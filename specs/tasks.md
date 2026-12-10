@@ -46,4 +46,19 @@ Cada tarea referencia su feature/criterio. `[x]` = hecha, `[ ]` = pendiente.
 - [x] T7.2 README (instalación, despliegue, uso, trazabilidad)
 - [x] T7.3 git init + commits; empaquetar; pasos GitHub
 
-> Nota: las marcas reflejan el estado al cierre del primer incremento.
+## T8 · Reconciliación de documentación (2026-12-10)
+- [x] T8.1 spec de recuperación de contraseña en `features/01-auth.md` y `api-contract.md`
+- [x] T8.2 tabla completa de códigos de error en `api-contract.md` (incluye 429)
+- [x] T8.3 PASSWORD_RESET documentada como tabla técnica en `data-model.md`
+- [x] T8.4 constitución: dependencias reales, 429, reglas de seguridad, registro de enmiendas
+- [x] T8.5 README: conteo de pruebas, endpoints, estructura y seguridad
+
+## T9 · Rol Personal (RF-07, RF-08 · CP-06, CP-08)
+- [x] T9.1 spec `features/06-personal.md`
+- [x] T9.2 migración `003_personal_usuario.sql` (rol Personal + `personal.id_usuario`)
+- [x] T9.3 seed: cuentas de Carlos (vet) y Diana (estilista) enlazadas
+- [x] T9.4 citas: agenda propia, transiciones y tratamiento solo en citas asignadas
+- [x] T9.5 pruebas `tests/personal.test.js` (login, agenda, CP-06, CP-08, 403)
+- [ ] T9.6 gestión de personal por el Administrador (alta/enlace de cuentas vía API)
+
+> Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente.

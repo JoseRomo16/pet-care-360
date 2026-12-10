@@ -22,8 +22,13 @@ entidades del modelo de datos (MER / diccionario de datos de la Entrega 2).
 - **Base de datos:** PostgreSQL 16. Acceso con el driver `pg` (sin ORM) usando
   **consultas parametrizadas** siempre.
 - **Autenticación:** JSON Web Tokens (JWT), stateless.
-- **Hash de contraseñas:** bcrypt (coste ≥ 10).
+- **Hash de contraseñas:** bcrypt (coste ≥ 10), mediante `bcryptjs` (implementación
+  en JavaScript puro, mismo algoritmo y formato de hash; evita compilación nativa en
+  Windows y en el despliegue).
 - **Validación de entrada:** zod, en el borde (middleware), antes del controlador.
+- **Endurecimiento HTTP:** `helmet` (cabeceras de seguridad), `cors` (lista blanca de
+  orígenes), `express-rate-limit` (límite de peticiones).
+- **Configuración:** `dotenv` (variables de entorno desde `.env`).
 - **Pruebas:** Vitest + Supertest.
 - No se introducen dependencias fuera de esta lista sin actualizar esta constitución.
 
@@ -52,7 +57,8 @@ Un controlador no importa otro controlador; la lógica compartida va a `utils/`.
   { "error": { "code": "VALIDATION_ERROR", "message": "…", "details": [ … ] } }
   ```
 - Códigos: 200 OK, 201 Created, 204 No Content, 400 validación, 401 no autenticado,
-  403 sin permiso, 404 no encontrado, 409 conflicto, 422 regla de negocio, 500 interno.
+  403 sin permiso, 404 no encontrado, 409 conflicto, 422 regla de negocio,
+  429 demasiadas peticiones, 500 interno.
 
 ## 5. Seguridad y cumplimiento (Ley 1581 de 2012)
 
@@ -63,6 +69,11 @@ Un controlador no importa otro controlador; la lógica compartida va a `utils/`.
 - Autorización por rol: `Cliente`, `Personal`, `Administrador`. Un Cliente solo
   accede a sus propios recursos (sus mascotas, sus citas, sus suscripciones).
 - Datos sensibles mínimos; no se registran logs con credenciales ni tokens.
+- Los secretos de un solo uso (p. ej. tokens de recuperación de contraseña) se
+  guardan solo como hash, caducan y se consumen en una transacción.
+- Los endpoints de autenticación tienen límite estricto de peticiones por IP.
+- En producción: HTTPS obligatorio, `JWT_SECRET` fuerte (≥ 32 caracteres) y CORS
+  con lista blanca (nunca `*`); la app se niega a arrancar si no se cumple.
 
 ## 6. Datos
 
@@ -91,3 +102,13 @@ El orden de trabajo es **spec → plan → tasks → implement**:
 4. El código implementa las tareas y se valida contra los criterios del spec.
 
 Ningún endpoint se implementa sin un spec que lo describa.
+
+## 9. Enmiendas
+
+Registro de cambios a esta constitución (las enmiendas no se borran).
+
+| # | Fecha | Cambio | Motivo |
+|---|-------|--------|--------|
+| E-1 | 2026-12-10 | §2: se formalizan `bcryptjs`, `helmet`, `cors`, `express-rate-limit` y `dotenv`. | Ya estaban en uso tras la auditoría de seguridad sin haberse registrado aquí. |
+| E-2 | 2026-12-10 | §4: se añade 429. §5: reglas de secretos de un solo uso, límite de peticiones y requisitos de producción. | Alinear la constitución con el endurecimiento implementado. |
+| E-3 | 2026-12-10 | Se documenta en `features/01-auth.md` y `api-contract.md` la recuperación de contraseña. | Los endpoints existían sin spec (incumplía §8). |

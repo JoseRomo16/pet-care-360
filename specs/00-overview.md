@@ -36,7 +36,7 @@ portal web (clientes de esta API).
 | RF-05 | Contratar un plan | `suscripciones` | SUSCRIPCION, PAGO |
 | RF-06 | Programar una cita | `citas` | CITA |
 | RF-07 | Consultar citas e historial | `citas` | CITA, TRATAMIENTO |
-| RF-08 | Registrar tratamiento (Personal) | `citas` | TRATAMIENTO |
+| RF-08 | Registrar tratamiento (Personal) | `citas` | TRATAMIENTO, PERSONAL |
 | RF-10 | Gestionar catálogo (Administrador) | `catalogo` | PLAN, SERVICIO |
 | RF-11 | Registrar pago | `suscripciones` | PAGO |
 | RF-12 | Calificar la atención | `citas` | CALIFICACION |
@@ -44,7 +44,8 @@ portal web (clientes de esta API).
 ## Roles
 
 - **Cliente:** gestiona sus mascotas, contrata planes, agenda y califica citas.
-- **Personal:** ve su agenda y registra tratamientos de las citas que atiende.
+- **Personal:** ve su agenda y registra tratamientos de las citas que atiende
+  (`features/06-personal.md`; cuenta enlazada vía `PERSONAL.id_usuario`).
 - **Administrador:** gestiona el catálogo (planes, servicios) y el personal.
 
 ## Criterios de aceptación de referencia (Entrega 3)

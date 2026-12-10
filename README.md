@@ -64,7 +64,7 @@ npm start                  # producción
 
 ### 6. Pruebas
 ```bash
-npm test                   # Vitest + Supertest (24 pruebas)
+npm test                   # Vitest + Supertest (37 pruebas: aceptación CP-01…CP-08, seguridad y rol Personal)
 ```
 
 ## Credenciales de ejemplo (seed)
@@ -73,6 +73,8 @@ npm test                   # Vitest + Supertest (24 pruebas)
 |-----|--------|-----------|
 | Administrador | `admin@petcare360.co` | `Admin123*` |
 | Cliente | `cliente@demo.co` | `Cliente123*` |
+| Personal (veterinario) | `carlos.vet@vetsur.co` | `Personal123*` |
+| Personal (estilista) | `diana.estetica@vetsur.co` | `Personal123*` |
 
 ## Endpoints principales (`/api/v1`)
 
@@ -81,13 +83,15 @@ npm test                   # Vitest + Supertest (24 pruebas)
 | POST | `/auth/register` | — | RF-01 |
 | POST | `/auth/login` | — | RF-02 |
 | GET | `/auth/me` | autenticado | RF-02 |
+| POST | `/auth/forgot-password` | — | RF-02 |
+| POST | `/auth/reset-password` | — | RF-02 |
 | CRUD | `/mascotas` | Cliente | RF-03 |
 | GET | `/planes`, `/servicios` | autenticado | RF-04 |
 | POST/PATCH | `/planes`, `/servicios` | Administrador | RF-10 |
 | POST/GET | `/suscripciones` | Cliente | RF-05, RF-11 |
 | POST/GET | `/citas` | según rol | RF-06, RF-07 |
-| PATCH | `/citas/:id/estado` | Cliente/Admin | RF-07 |
-| POST | `/citas/:id/tratamiento` | Administrador | RF-08 |
+| PATCH | `/citas/:id/estado` | Cliente/Personal/Admin | RF-07 |
+| POST | `/citas/:id/tratamiento` | Personal asignado/Admin | RF-08 |
 | POST | `/citas/:id/calificacion` | Cliente | RF-12 |
 
 Contrato completo en [`specs/api-contract.md`](./specs/api-contract.md).
@@ -109,26 +113,43 @@ curl -s localhost:3000/api/v1/planes -H "Authorization: Bearer $TOKEN" | jq
 ```
 src/
 ├── config/        env + pool de PostgreSQL (query, withTransaction)
-├── middleware/    auth (JWT, rol), validate (zod), error (uniforme)
-├── utils/         AppError, jwt, password (bcrypt)
+├── middleware/    auth (JWT, rol), validate (zod), error (uniforme),
+│                  rateLimit, httpsOnly, accessLog
+├── utils/         AppError, jwt, password (bcrypt), logger (eventos de seguridad)
 ├── modules/       auth · mascotas · catalogo · suscripciones · citas
 │                  (cada uno: routes → controller → service → schema)
 ├── app.js         ensambla Express
 └── server.js      arranca el servidor
 db/
-├── migrations/001_init.sql   esquema (13 entidades, fiel al diccionario)
-└── seed.sql                   datos de ejemplo
+├── migrations/001_init.sql            esquema (13 entidades, fiel al diccionario)
+├── migrations/002_password_reset.sql  tokens de recuperación (tabla técnica)
+├── migrations/003_personal_usuario.sql rol Personal y enlace PERSONAL → USUARIO
+├── security/01_app_role.sql           rol petcare_app de mínimo privilegio
+└── seed.sql                           datos de ejemplo
+docs/
+└── INFORME_AUDITORIA_SEGURIDAD.md     auditoría (13 hallazgos) y riesgos residuales
 ```
 
 ## Seguridad y Ley 1581 de 2012
 
-Contraseñas solo como hash bcrypt; el registro exige consentimiento de datos
-(`autoriza_datos`); autorización por rol y aislamiento de recursos por propietario;
-`helmet` y CORS configurable.
+- Contraseñas solo como hash bcrypt; ningún endpoint devuelve `contrasena_hash`.
+- El registro exige consentimiento de datos (`autoriza_datos`).
+- Autorización por rol y aislamiento de recursos por propietario.
+- Recuperación de contraseña con tokens de un solo uso, guardados como hash SHA-256
+  y con caducidad de 30 minutos; la respuesta no revela si el correo existe.
+- Límite de peticiones (global y estricto en `/auth/*`), `helmet`, CORS con lista
+  blanca, HTTPS obligatorio en producción y validación del `JWT_SECRET` al arrancar.
+- Esquemas zod estrictos (rechazan campos desconocidos) y log de eventos de seguridad
+  sin credenciales ni tokens.
+
+Detalle en [`SECURITY.md`](./SECURITY.md) y
+[`docs/INFORME_AUDITORIA_SEGURIDAD.md`](./docs/INFORME_AUDITORIA_SEGURIDAD.md).
 
 ## Alcance y siguientes incrementos
 
-v0.1 cubre autenticación, mascotas, catálogo, suscripciones/pago y citas
-(programación, estados, tratamiento y calificación). Pendiente para después: login de
-Personal, rutas de atención optimizadas, notificaciones, pasarela de pago real,
+v0.1 cubre autenticación (con recuperación de contraseña), mascotas, catálogo,
+suscripciones/pago y citas (programación, estados, tratamiento y calificación). El rol
+**Personal** inicia sesión, ve su agenda y registra el tratamiento de sus citas
+(`specs/features/06-personal.md`). Pendiente para después: gestión de personal por el
+Administrador (alta de cuentas), rutas de atención optimizadas, notificaciones, pasarela de pago real,
 reportes del administrador y los clientes (app móvil y portal web) que consumen esta API.

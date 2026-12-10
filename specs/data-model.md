@@ -8,9 +8,9 @@ Todos los identificadores son `SERIAL`/`INT` PK autoincrementales.
 
 | Entidad | Rol en el dominio | PK | FKs |
 |---------|-------------------|----|-----|
-| USUARIO | Cliente o Administrador de la plataforma | id_usuario | — |
+| USUARIO | Cuenta de acceso: Cliente, Personal o Administrador | id_usuario | — |
 | EMPRESA | Prestador corporativo de servicios | id_empresa | — |
-| PERSONAL | Profesional que atiende (vet, auxiliar, estilista…) | id_personal | id_empresa? |
+| PERSONAL | Profesional que atiende (vet, auxiliar, estilista…) | id_personal | id_empresa?, id_usuario? (UQ) |
 | MASCOTA | Mascota de un usuario | id_mascota | id_usuario |
 | PLAN | Plan comercial de servicios | id_plan | — |
 | SERVICIO | Servicio individual | id_servicio | — |
@@ -24,14 +24,24 @@ Todos los identificadores son `SERIAL`/`INT` PK autoincrementales.
 
 `?` = FK opcional (nullable).
 
+### Tablas técnicas (fuera del diccionario de la Entrega 2)
+
+No son entidades del dominio académico; soportan requisitos de seguridad y se
+agregan por migración nueva, sin alterar las 13 entidades.
+
+| Tabla | Propósito | PK | FKs | Migración |
+|-------|-----------|----|-----|-----------|
+| PASSWORD_RESET | Tokens de recuperación de contraseña: solo `token_hash` (SHA-256), `expira_en`, `usado` | id_reset | id_usuario (ON DELETE CASCADE) | `002_password_reset.sql` |
+
 ## Reglas e invariantes (del diccionario)
 
-- **USUARIO.correo** y **USUARIO.numero_documento** son únicos. `rol ∈ {Cliente, Administrador}`.
+- **USUARIO.correo** y **USUARIO.numero_documento** son únicos. `rol ∈ {Cliente, Personal, Administrador}` (Personal desde migración 003).
   `autoriza_datos` debe ser `true` para crear la cuenta (Ley 1581 de 2012).
   `contrasena_hash` guarda solo el hash bcrypt. `estado ∈ {Activo, Inactivo}`.
 - **PERSONAL.cargo ∈ {Médico veterinario, Auxiliar, Estilista, Entrenador, Cuidador}**.
   `tarjeta_profesional` obligatoria cuando el cargo es *Médico veterinario*.
-  `estado ∈ {Disponible, Inactivo}`.
+  `estado ∈ {Disponible, Inactivo}`. `id_usuario` (FK opcional y única → USUARIO, migración
+  003) enlaza al profesional con su cuenta de acceso de rol Personal.
 - **MASCOTA** pertenece a un USUARIO. `especie ∈ {Canino, Felino, Otro}`,
   `sexo ∈ {M, H}`, `estado ∈ {Activa, Inactiva, Fallecida}`.
 - **PLAN.vigencia_dias ∈ {30, 90, 365}** (típico). `precio` en COP.
