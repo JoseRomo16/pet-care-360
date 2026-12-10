@@ -1,0 +1,30 @@
+# Política de seguridad — PETCARE 360° API
+
+## Medidas implementadas
+
+- **Autenticación:** JWT firmado; contraseñas con hash bcrypt; login que no revela la
+  causa del fallo; política de contraseña (≥8, letra + número).
+- **Recuperación de contraseña:** tokens aleatorios, hasheados (SHA-256), de un solo
+  uso y con caducidad (30 min); respuesta que no revela si el correo existe.
+- **Autorización:** por rol y por propiedad del recurso; verificaciones críticas y de
+  pago en el servidor.
+- **Entrada:** validación `zod` estricta (rechaza campos desconocidos); cuerpo ≤100 KB;
+  SQL siempre parametrizado.
+- **Capa web:** `helmet` (CSP `default-src 'none'`, HSTS, `nosniff`, `no-referrer`),
+  CORS por lista blanca, HTTPS forzado en producción, `X-Powered-By` desactivado.
+- **Abuso:** rate limiting global y estricto en `/auth`.
+- **Base de datos:** rol de aplicación de mínimo privilegio (`db/security/01_app_role.sql`).
+- **Monitoreo:** logging de accesos y de eventos de seguridad (sin datos sensibles).
+
+## Configuración segura en producción
+
+- `JWT_SECRET`: aleatorio y ≥32 caracteres (`openssl rand -hex 32`). La app no arranca
+  en producción con el valor por defecto.
+- `CORS_ORIGIN`: lista blanca de dominios reales (no `*`).
+- `DATABASE_URL`: usar el rol `petcare_app`, nunca superusuario.
+- `TRUST_PROXY`: `1` detrás de un proxy inverso (para HTTPS y rate limiting por IP).
+
+## Reporte de vulnerabilidades
+
+Proyecto académico. Reportar hallazgos al responsable del repositorio.
+El detalle de la auditoría está en [`docs/INFORME_AUDITORIA_SEGURIDAD.md`](./docs/INFORME_AUDITORIA_SEGURIDAD.md).

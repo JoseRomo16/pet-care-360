@@ -1,0 +1,64 @@
+# Tareas — v0.1 (spec → implementación)
+
+Cada tarea referencia su feature/criterio. `[x]` = hecha, `[ ]` = pendiente.
+
+## T0 · Scaffold
+- [x] T0.1 package.json (ESM, scripts, deps)
+- [x] T0.2 .env.example, .gitignore, docker-compose (PostgreSQL 16)
+- [x] T0.3 config/env.js, config/db.js (pool + withTransaction)
+- [x] T0.4 utils: AppError, jwt, password
+- [x] T0.5 middleware: auth, validate, error
+- [x] T0.6 app.js, server.js, runner db:migrate / db:seed
+
+## T1 · Datos
+- [x] T1.1 migrations/001_init.sql fiel al diccionario (13 tablas, CHECK, FK, índices)
+- [x] T1.2 seed.sql (admin, personal veterinario, planes, servicios, plan_servicio)
+
+## T2 · Auth (RF-01, RF-02 · CP-01, CP-02)
+- [x] T2.1 schema zod register/login
+- [x] T2.2 service: register (bcrypt, consentimiento, únicos), login, me
+- [x] T2.3 controller + routes
+- [x] T2.4 pruebas auth
+
+## T3 · Mascotas (RF-03 · CP-03)
+- [x] T3.1 schema + service (scoping por id_usuario del token)
+- [x] T3.2 controller + routes (CRUD + baja lógica)
+- [x] T3.3 pruebas (registro, aislamiento entre clientes)
+
+## T4 · Catálogo (RF-04, RF-10)
+- [x] T4.1 service planes/servicios (+ PLAN_SERVICIO)
+- [x] T4.2 controller + routes (lectura autenticada, escritura Admin)
+- [x] T4.3 pruebas (consulta cliente, escritura restringida)
+
+## T5 · Suscripciones (RF-05, RF-11 · CP-04)
+- [x] T5.1 service: contratar (transacción suscripción + pago, fecha_fin)
+- [x] T5.2 controller + routes
+- [x] T5.3 pruebas (feliz, mascota ajena, rollback)
+
+## T6 · Citas (RF-06, RF-07, RF-08, RF-12 · CP-05..CP-08)
+- [x] T6.1 service: programar (veterinario, solapamiento), listar por rol, estado
+- [x] T6.2 tratamiento + calificación
+- [x] T6.3 controller + routes
+- [x] T6.4 pruebas (programar, veterinario, solapamiento, tratamiento, calificación, rol)
+
+## T7 · Verificación y entrega
+- [x] T7.1 correr migración + seed + suite completa en PostgreSQL
+- [x] T7.2 README (instalación, despliegue, uso, trazabilidad)
+- [x] T7.3 git init + commits; empaquetar; pasos GitHub
+
+## T8 · Reconciliación de documentación (2026-12-10)
+- [x] T8.1 spec de recuperación de contraseña en `features/01-auth.md` y `api-contract.md`
+- [x] T8.2 tabla completa de códigos de error en `api-contract.md` (incluye 429)
+- [x] T8.3 PASSWORD_RESET documentada como tabla técnica en `data-model.md`
+- [x] T8.4 constitución: dependencias reales, 429, reglas de seguridad, registro de enmiendas
+- [x] T8.5 README: conteo de pruebas, endpoints, estructura y seguridad
+
+## T9 · Rol Personal (RF-07, RF-08 · CP-06, CP-08)
+- [x] T9.1 spec `features/06-personal.md`
+- [x] T9.2 migración `003_personal_usuario.sql` (rol Personal + `personal.id_usuario`)
+- [x] T9.3 seed: cuentas de Carlos (vet) y Diana (estilista) enlazadas
+- [x] T9.4 citas: agenda propia, transiciones y tratamiento solo en citas asignadas
+- [x] T9.5 pruebas `tests/personal.test.js` (login, agenda, CP-06, CP-08, 403)
+- [ ] T9.6 gestión de personal por el Administrador (alta/enlace de cuentas vía API)
+
+> Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente.

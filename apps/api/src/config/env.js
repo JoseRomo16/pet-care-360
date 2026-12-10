@@ -1,0 +1,44 @@
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+function required(name, fallback = undefined) {
+  const value = process.env[name] ?? fallback;
+  if (value === undefined || value === '') {
+    throw new Error(`Falta la variable de entorno requerida: ${name}`);
+  }
+  return value;
+}
+
+const DEV_SECRET_DEFAULT = 'dev-secret-no-usar-en-produccion';
+const nodeEnv = process.env.NODE_ENV ?? 'development';
+const isProd = nodeEnv === 'production';
+
+const jwtSecret = required('JWT_SECRET', DEV_SECRET_DEFAULT);
+
+// En producción el secreto nunca puede ser el valor por defecto ni ser débil.
+if (isProd) {
+  if (jwtSecret === DEV_SECRET_DEFAULT) {
+    throw new Error('JWT_SECRET no puede usar el valor por defecto en producción');
+  }
+  if (jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET debe tener al menos 32 caracteres en producción');
+  }
+  if ((process.env.CORS_ORIGIN ?? '*') === '*') {
+    throw new Error('CORS_ORIGIN no puede ser "*" en producción; use una lista blanca');
+  }
+}
+
+export const env = {
+  nodeEnv,
+  isProd,
+  port: Number(process.env.PORT ?? 3000),
+  databaseUrl: required('DATABASE_URL', 'postgres://petcare:petcare@localhost:5432/petcare360'),
+  jwtSecret,
+  jwtExpires: process.env.JWT_EXPIRES ?? '1d',
+  bcryptRounds: Number(process.env.BCRYPT_ROUNDS ?? 10),
+  // Lista blanca de orígenes CORS (coma-separada). "*" solo permitido fuera de producción.
+  corsOrigins: (process.env.CORS_ORIGIN ?? '*').split(',').map((s) => s.trim()).filter(Boolean),
+  // Cabecera que el proxy usa para indicar el esquema original (HTTPS).
+  trustProxy: process.env.TRUST_PROXY ?? (isProd ? '1' : 'false'),
+};
