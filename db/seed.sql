@@ -1,0 +1,60 @@
+-- PETCARE 360° — Datos de ejemplo (desarrollo/demostración)
+-- Las contraseñas se cifran con bcrypt vía pgcrypto (compatible con bcryptjs del backend).
+-- Credenciales demo:
+--   Administrador: admin@petcare360.co      / Admin123*
+--   Cliente:       cliente@demo.co          / Cliente123*
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+BEGIN;
+
+-- Usuarios ------------------------------------------------------
+INSERT INTO usuario (tipo_documento, numero_documento, nombres, apellidos, correo,
+                     telefono, direccion, ciudad, contrasena_hash, rol, autoriza_datos)
+VALUES
+ ('CC','1085000001','Admin','PetCare','admin@petcare360.co','3000000000',
+  'Cra 1 #1-01','Pasto', crypt('Admin123*',  gen_salt('bf',10)), 'Administrador', TRUE),
+ ('CC','1085000002','Laura','Gómez','cliente@demo.co','3010000001',
+  'Cll 20 #30-40','Pasto', crypt('Cliente123*', gen_salt('bf',10)), 'Cliente', TRUE);
+
+-- Empresa y personal -------------------------------------------
+INSERT INTO empresa (nit, razon_social, telefono, correo, direccion, ciudad)
+VALUES ('900123456-7','Clínica Veterinaria del Sur S.A.S.','6027200000',
+        'contacto@vetsur.co','Av Panamericana #10-20','Pasto');
+
+INSERT INTO personal (id_empresa, numero_documento, nombres, apellidos, cargo,
+                      tarjeta_profesional, telefono, correo, zona_cobertura)
+VALUES
+ (1,'1085100001','Carlos','Martínez','Médico veterinario','MV-12345','3020000001',
+  'carlos.vet@vetsur.co','Centro'),
+ (1,'1085100002','Diana','Rojas','Estilista', NULL,'3020000002',
+  'diana.estetica@vetsur.co','Norte');
+
+-- Catálogo: servicios ------------------------------------------
+INSERT INTO servicio (nombre, categoria, descripcion, duracion_min, precio_base, requiere_veterinario)
+VALUES
+ ('Consulta general','Salud','Valoración médica a domicilio',40, 60000, TRUE),
+ ('Vacunación','Vacunación','Aplicación de vacuna con carné',20, 45000, TRUE),
+ ('Baño y peluquería','Estética','Baño, secado y corte',60, 50000, FALSE),
+ ('Desparasitación','Salud','Desparasitación interna/externa',20, 35000, TRUE);
+
+-- Catálogo: planes ---------------------------------------------
+INSERT INTO plan (nombre, descripcion, precio, vigencia_dias)
+VALUES
+ ('Plan Básico','1 consulta y 1 baño al mes', 90000, 30),
+ ('Plan Integral','Consultas, vacunación y estética trimestral', 240000, 90);
+
+-- Servicios incluidos por plan (N:M) ---------------------------
+INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES
+ (1, 1, 1),  -- Básico: 1 consulta
+ (1, 3, 1),  -- Básico: 1 baño
+ (2, 1, 3),  -- Integral: 3 consultas
+ (2, 2, 2),  -- Integral: 2 vacunaciones
+ (2, 3, 3),  -- Integral: 3 baños
+ (2, 4, 1);  -- Integral: 1 desparasitación
+
+-- Mascota del cliente demo -------------------------------------
+INSERT INTO mascota (id_usuario, nombre, especie, raza, sexo, fecha_nacimiento, peso_kg, esterilizado)
+VALUES (2,'Firulais','Canino','Criollo','M','2021-05-10', 12.5, TRUE);
+
+COMMIT;
