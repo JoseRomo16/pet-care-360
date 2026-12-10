@@ -15,6 +15,13 @@ export async function loginClienteDemo() {
   return r.body.token;
 }
 
+// Seed: carlos.vet (id_personal 1, veterinario) · diana.estetica (id_personal 2, estilista).
+export async function loginPersonal(correo = 'carlos.vet@vetsur.co') {
+  const r = await request(app).post('/api/v1/auth/login')
+    .send({ correo, contrasena: 'Personal123*' });
+  return r.body.token;
+}
+
 let seq = 0;
 /** Registra un cliente nuevo con datos únicos y devuelve { token, usuario }. */
 export async function registrarCliente(overrides = {}) {

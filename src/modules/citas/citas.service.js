@@ -6,14 +6,26 @@ const CITA_COLS = 'id_cita, id_mascota, id_servicio, id_personal, id_suscripcion
 // Prefija cada columna con un alias de tabla (para JOINs sin ambigüedad).
 const qualify = (cols, alias) => cols.split(',').map((c) => `${alias}.${c.trim()}`).join(', ');
 
-// Transiciones permitidas por rol.
+// Transiciones permitidas por rol. Personal (en sus citas) y Administrador operan igual.
+const TRANSICIONES_OPERATIVAS = {
+  Programada: ['Confirmada', 'Cancelada'],
+  Confirmada: ['Realizada', 'No atendida', 'Cancelada'],
+};
 const TRANSICIONES = {
   Cliente: { Programada: ['Cancelada'], Confirmada: ['Cancelada'] },
-  Administrador: {
-    Programada: ['Confirmada', 'Cancelada'],
-    Confirmada: ['Realizada', 'No atendida', 'Cancelada'],
-  },
+  Personal: TRANSICIONES_OPERATIVAS,
+  Administrador: TRANSICIONES_OPERATIVAS,
 };
+
+/**
+ * Resuelve el id_personal de un usuario con rol Personal (no viaja en el JWT).
+ * Sin ficha de PERSONAL enlazada → 403.
+ */
+async function idPersonalDe(user) {
+  const r = await query('SELECT id_personal FROM personal WHERE id_usuario = $1', [user.id]);
+  if (r.rowCount === 0) throw AppError.sinPermiso('El usuario no está enlazado a una ficha de personal');
+  return r.rows[0].id_personal;
+}
 
 function sumarMinutos(hhmm, min) {
   const [h, m] = hhmm.split(':').map(Number);
@@ -81,7 +93,7 @@ export async function programar(idUsuario, data) {
   return r.rows[0];
 }
 
-/** Lista según rol: Cliente ve las suyas; Administrador ve todas (con filtros). */
+/** Lista según rol: Cliente ve las suyas; Personal, su agenda; Administrador, todas. */
 export async function listar(user, filtros = {}) {
   const cond = [];
   const params = [];
@@ -90,6 +102,11 @@ export async function listar(user, filtros = {}) {
   if (user.rol === 'Cliente') {
     cond.push(`m.id_usuario = $${i++}`);
     params.push(user.id);
+  } else if (user.rol === 'Personal') {
+    // Agenda propia: se fuerza su id_personal y se descarta cualquier otro filtro.
+    cond.push(`c.id_personal = $${i++}`);
+    params.push(await idPersonalDe(user));
+    filtros = { ...filtros, id_personal: undefined };
   }
   if (filtros.estado) { cond.push(`c.estado = $${i++}`); params.push(filtros.estado); }
   if (filtros.fecha) { cond.push(`c.fecha = $${i++}`); params.push(filtros.fecha); }
@@ -108,7 +125,7 @@ export async function listar(user, filtros = {}) {
   return r.rows;
 }
 
-/** Trae una cita verificando acceso (Cliente dueño o Administrador). */
+/** Trae una cita verificando acceso (Cliente dueño, Personal asignado o Administrador). */
 export async function obtener(user, idCita) {
   const r = await query(
     `SELECT c.*, m.id_usuario AS dueno FROM cita c
@@ -118,6 +135,9 @@ export async function obtener(user, idCita) {
   if (r.rowCount === 0) throw AppError.noEncontrado('Cita no encontrada');
   const cita = r.rows[0];
   if (user.rol === 'Cliente' && cita.dueno !== user.id) {
+    throw AppError.noEncontrado('Cita no encontrada');
+  }
+  if (user.rol === 'Personal' && cita.id_personal !== await idPersonalDe(user)) {
     throw AppError.noEncontrado('Cita no encontrada');
   }
 
@@ -141,7 +161,7 @@ export async function cambiarEstado(user, idCita, nuevoEstado) {
   return r.rows[0];
 }
 
-/** Registra el tratamiento de una cita Realizada (Administrador en v0.1). */
+/** Registra el tratamiento de una cita Realizada (Personal asignado o Administrador). */
 export async function registrarTratamiento(user, idCita, data) {
   const cita = await obtener(user, idCita);
   if (cita.estado !== 'Realizada') {

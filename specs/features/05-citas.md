@@ -37,7 +37,7 @@ Transiciones válidas (ver api-contract). Quién puede:
 - **Administrador:** todas. Filtros opcionales `?estado=&fecha=`.
 
 ## Tratamiento (RF-08) — POST /citas/:id/tratamiento
-- Solo el Personal asignado (o Admin).
+- Solo el Personal asignado (o Admin). Acceso del Personal: ver `06-personal.md`.
 - La cita debe estar `Realizada` → si no, 422 `ESTADO_INVALIDO`.
 - Crea TRATAMIENTO con tipo, descripción y datos clínicos opcionales.
 

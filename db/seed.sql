@@ -3,6 +3,8 @@
 -- Credenciales demo:
 --   Administrador: admin@petcare360.co      / Admin123*
 --   Cliente:       cliente@demo.co          / Cliente123*
+--   Personal:      carlos.vet@vetsur.co     / Personal123*  (Médico veterinario, id_personal 1)
+--   Personal:      diana.estetica@vetsur.co / Personal123*  (Estilista, id_personal 2)
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
@@ -15,7 +17,12 @@ VALUES
  ('CC','1085000001','Admin','PetCare','admin@petcare360.co','3000000000',
   'Cra 1 #1-01','Pasto', crypt('Admin123*',  gen_salt('bf',10)), 'Administrador', TRUE),
  ('CC','1085000002','Laura','Gómez','cliente@demo.co','3010000001',
-  'Cll 20 #30-40','Pasto', crypt('Cliente123*', gen_salt('bf',10)), 'Cliente', TRUE);
+  'Cll 20 #30-40','Pasto', crypt('Cliente123*', gen_salt('bf',10)), 'Cliente', TRUE),
+ -- Cuentas de acceso del personal (rol Personal; se enlazan abajo vía personal.id_usuario).
+ ('CC','1085100001','Carlos','Martínez','carlos.vet@vetsur.co','3020000001',
+  'Av Panamericana #10-20','Pasto', crypt('Personal123*', gen_salt('bf',10)), 'Personal', TRUE),
+ ('CC','1085100002','Diana','Rojas','diana.estetica@vetsur.co','3020000002',
+  'Av Panamericana #10-20','Pasto', crypt('Personal123*', gen_salt('bf',10)), 'Personal', TRUE);
 
 -- Empresa y personal -------------------------------------------
 INSERT INTO empresa (nit, razon_social, telefono, correo, direccion, ciudad)
@@ -23,12 +30,12 @@ VALUES ('900123456-7','Clínica Veterinaria del Sur S.A.S.','6027200000',
         'contacto@vetsur.co','Av Panamericana #10-20','Pasto');
 
 INSERT INTO personal (id_empresa, numero_documento, nombres, apellidos, cargo,
-                      tarjeta_profesional, telefono, correo, zona_cobertura)
+                      tarjeta_profesional, telefono, correo, zona_cobertura, id_usuario)
 VALUES
  (1,'1085100001','Carlos','Martínez','Médico veterinario','MV-12345','3020000001',
-  'carlos.vet@vetsur.co','Centro'),
+  'carlos.vet@vetsur.co','Centro', 3),
  (1,'1085100002','Diana','Rojas','Estilista', NULL,'3020000002',
-  'diana.estetica@vetsur.co','Norte');
+  'diana.estetica@vetsur.co','Norte', 4);
 
 -- Catálogo: servicios ------------------------------------------
 INSERT INTO servicio (nombre, categoria, descripcion, duracion_min, precio_base, requiere_veterinario)

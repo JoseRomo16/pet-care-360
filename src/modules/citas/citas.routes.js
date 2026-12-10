@@ -15,16 +15,16 @@ router.post('/', requireRole('Cliente'), validate(programarSchema), controller.p
 router.post('/:id/calificacion', requireRole('Cliente'),
   validate(idParamSchema, 'params'), validate(calificacionSchema), controller.calificar);
 
-// Administrador (acciones operativas; en v0.1 representa al Personal)
-router.post('/:id/tratamiento', requireRole('Administrador'),
+// Personal asignado o Administrador (acciones operativas)
+router.post('/:id/tratamiento', requireRole('Personal', 'Administrador'),
   validate(idParamSchema, 'params'), validate(tratamientoSchema), controller.registrarTratamiento);
 
-// Cliente o Administrador
-router.get('/', requireRole('Cliente', 'Administrador'),
-  validate(listarQuerySchema, 'query'), controller.listar);
-router.get('/:id', requireRole('Cliente', 'Administrador'),
-  validate(idParamSchema, 'params'), controller.obtener);
-router.patch('/:id/estado', requireRole('Cliente', 'Administrador'),
+// Lectura y ciclo de vida: el service aplica el alcance de cada rol
+// (Cliente: sus mascotas · Personal: su agenda · Administrador: todas).
+const lectores = requireRole('Cliente', 'Personal', 'Administrador');
+router.get('/', lectores, validate(listarQuerySchema, 'query'), controller.listar);
+router.get('/:id', lectores, validate(idParamSchema, 'params'), controller.obtener);
+router.patch('/:id/estado', lectores,
   validate(idParamSchema, 'params'), validate(cambiarEstadoSchema), controller.cambiarEstado);
 
 export default router;
