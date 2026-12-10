@@ -1,0 +1,66 @@
+import { useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { inicioDeRol, useAuth } from '../../lib/auth-context'
+import { erroresPorCampo } from '../../lib/api'
+import { AlertaError, Boton, Campo, Selector } from '../../components/ui'
+import { datosDeFormulario } from '../../lib/forms'
+import { AuthMarco } from './AuthMarco'
+
+export default function Registro() {
+  const { usuario, registrarse } = useAuth()
+  const navegar = useNavigate()
+  const [error, setError] = useState<unknown>(null)
+  const [enviando, setEnviando] = useState(false)
+  const [consiente, setConsiente] = useState(false)
+  if (usuario) return <Navigate to={inicioDeRol(usuario.rol)} replace />
+  const campos = erroresPorCampo(error)
+
+  async function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError(null)
+    setEnviando(true)
+    try {
+      await registrarse({ ...datosDeFormulario(e.currentTarget), autoriza_datos: consiente })
+      navegar('/cliente', { replace: true })
+    } catch (err) {
+      setError(err)
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <AuthMarco titulo="Crea tu cuenta">
+      <form className="pc-form" onSubmit={enviar}>
+        <AlertaError error={error} titulo="Revisa los datos" />
+        <div className="pc-form__fila">
+          <Campo label="Nombres" name="nombres" autoComplete="given-name" error={campos.nombres} />
+          <Campo label="Apellidos" name="apellidos" autoComplete="family-name" error={campos.apellidos} />
+        </div>
+        <div className="pc-form__fila">
+          <Selector label="Tipo de documento" name="tipo_documento" defaultValue="CC">
+            <option value="CC">Cédula de ciudadanía</option>
+            <option value="CE">Cédula de extranjería</option>
+            <option value="TI">Tarjeta de identidad</option>
+            <option value="PAS">Pasaporte</option>
+          </Selector>
+          <Campo label="Número de documento" name="numero_documento" inputMode="numeric" minLength={5} maxLength={20} error={campos.numero_documento} />
+        </div>
+        <Campo label="Correo electrónico" name="correo" type="email" autoComplete="email" error={campos.correo} />
+        <Campo label="Celular" name="telefono" type="tel" autoComplete="tel" minLength={7} maxLength={15} error={campos.telefono} />
+        <Campo label="Dirección" name="direccion" autoComplete="street-address" ayuda="Aquí llegará el profesional a atender a tu mascota." error={campos.direccion} />
+        <Campo label="Ciudad" name="ciudad" autoComplete="address-level2" error={campos.ciudad} />
+        <Campo label="Contraseña" name="contrasena" type="password" autoComplete="new-password" minLength={8} maxLength={72}
+          ayuda="Mínimo 8 caracteres, con al menos una letra y un número." error={campos.contrasena} />
+        <label className="pc-check">
+          <input type="checkbox" checked={consiente} onChange={(e) => setConsiente(e.target.checked)} required />
+          <span className="pc-check__texto">
+            Autorizo el tratamiento de mis datos personales según la Ley 1581 de 2012, para gestionar mis
+            mascotas, citas y pagos en PetCare 360°.
+          </span>
+        </label>
+        <Boton type="submit" bloque cargando={enviando}>Crear cuenta</Boton>
+      </form>
+      <p className="pc-auth__pie">¿Ya tienes cuenta? <Link to="/acceso" style={{ fontWeight: 700 }}>Inicia sesión</Link></p>
+    </AuthMarco>
+  )
+}

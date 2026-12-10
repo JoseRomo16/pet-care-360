@@ -1,0 +1,95 @@
+// Formato para Colombia (es-CO). Las fechas de calendario ('YYYY-MM-DD') se tratan como
+// fechas locales, sin zona horaria, para no correrlas un día.
+
+const ZONA = 'America/Bogota'
+
+/** 'YYYY-MM-DD' → Date a mediodía UTC (estable para formatear el día en cualquier zona). */
+export function fechaDeCalendario(iso: string): Date {
+  return new Date(`${iso.slice(0, 10)}T12:00:00Z`)
+}
+
+/** Hoy en la zona del negocio, como 'YYYY-MM-DD'. */
+export function hoyISO(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date())
+}
+
+/** Suma días a una fecha de calendario. */
+export function sumarDias(iso: string, dias: number): string {
+  const d = fechaDeCalendario(iso)
+  d.setUTCDate(d.getUTCDate() + dias)
+  return d.toISOString().slice(0, 10)
+}
+
+const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', ...opts })
+const fmtLarga = fmt({ weekday: 'long', day: 'numeric', month: 'long' })
+const fmtCorta = fmt({ day: 'numeric', month: 'short', year: 'numeric' })
+const fmtDiaSemana = fmt({ weekday: 'short' })
+const fmtMes = fmt({ month: 'short' })
+
+/** «martes 15 de octubre», o «hoy» / «mañana». */
+export function fechaLarga(iso: string): string {
+  const hoy = hoyISO()
+  if (iso === hoy) return 'hoy'
+  if (iso === sumarDias(hoy, 1)) return 'mañana'
+  return fmtLarga.format(fechaDeCalendario(iso))
+}
+
+/** «15 oct 2026». */
+export function fechaCorta(iso: string): string {
+  return fmtCorta.format(fechaDeCalendario(iso)).replace('.', '')
+}
+
+export function diaSemanaCorto(iso: string): string {
+  return fmtDiaSemana.format(fechaDeCalendario(iso)).replace('.', '')
+}
+
+export function mesCorto(iso: string): string {
+  return fmtMes.format(fechaDeCalendario(iso)).replace('.', '')
+}
+
+export function diaDelMes(iso: string): number {
+  return fechaDeCalendario(iso).getUTCDate()
+}
+
+/** 'HH:MM:SS' → '9:30 a. m.' (formato 12 h usual en Colombia). */
+export function hora(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number)
+  const sufijo = h < 12 ? 'a. m.' : 'p. m.'
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  return `${h12}:${String(m).padStart(2, '0')} ${sufijo}`
+}
+
+/** 'HH:MM:SS' → 'HH:MM'. */
+export const hhmm = (h: string) => h.slice(0, 5)
+
+const cop = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
+export function dinero(valor: string | number): string {
+  return cop.format(Number(valor))
+}
+
+/** Edad legible desde la fecha de nacimiento: «3 años», «8 meses». */
+export function edad(nacimiento: string | null): string | null {
+  if (!nacimiento) return null
+  const n = fechaDeCalendario(nacimiento)
+  const h = fechaDeCalendario(hoyISO())
+  let meses = (h.getUTCFullYear() - n.getUTCFullYear()) * 12 + (h.getUTCMonth() - n.getUTCMonth())
+  if (h.getUTCDate() < n.getUTCDate()) meses -= 1
+  if (meses < 1) return 'menos de un mes'
+  if (meses < 12) return `${meses} ${meses === 1 ? 'mes' : 'meses'}`
+  const anios = Math.floor(meses / 12)
+  return `${anios} ${anios === 1 ? 'año' : 'años'}`
+}
+
+export function nombreCorto(nombres: string): string {
+  return nombres.trim().split(/\s+/)[0] ?? nombres
+}
+
+export function iniciales(texto: string): string {
+  return texto.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('')
+}
+
+/** 'HH:MM:SS' → { valor: '9:30', sufijo: 'a. m.' } para tipografía con jerarquía. */
+export function horaPartes(hhmm: string): { valor: string; sufijo: string } {
+  const [valor, ...resto] = hora(hhmm).split(' ')
+  return { valor, sufijo: resto.join(' ') }
+}

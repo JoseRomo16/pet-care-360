@@ -9,7 +9,7 @@ instalable (PWA) sirve a los tres roles: **Cliente**, **Personal** y **Administr
 ```
 apps/
 ├── api/    Backend REST — Node 22 · Express · PostgreSQL 16 (ver apps/api/README.md)
-└── web/    Frontend — React · Vite · TypeScript (PWA, en construcción)
+└── web/    Frontend — React · Vite · TypeScript (PWA instalable, tres roles)
 DESIGN.md        Sistema de diseño (fuente de verdad de tokens)
 DEPLOYMENT.md    Despliegue a producción: Vercel + Supabase, costo $0
 docs/            Informes de diseño
@@ -40,6 +40,19 @@ npm run dev
 
 Pruebas: `cd apps/api && npm test` (recrea el esquema; se niega a correr contra bases
 remotas). Credenciales de demostración en `apps/api/README.md`.
+
+## La app web
+
+| Rol | Qué hace | Entra en |
+|---|---|---|
+| Cliente | Registra mascotas, agenda visitas a domicilio con horarios libres reales, contrata planes, cancela y califica | `/cliente` |
+| Personal | Agenda por día, confirma, marca realizada / no atendida y registra el tratamiento | `/personal` |
+| Administrador | Panel del día, todas las citas con filtros, catálogo (planes y servicios) y gestión de personal | `/admin` |
+
+Móvil primero con barra inferior; en escritorio (≥ 1024 px) navegación lateral. Cada rol
+tiene su color en la barra superior (Cliente navy, Personal verde, Administrador ámbar).
+Spec: `apps/web/specs/00-frontend.md`. La PWA guarda en caché solo la aplicación, nunca
+los datos de la API.
 
 ## Forma de trabajo
 
