@@ -87,7 +87,7 @@ describe('Lectura enriquecida de citas (spec 07 §2)', () => {
     });
     const lista = await request(app).get(`/api/v1/citas?id_mascota=${idMascota}`).set(auth(token));
     expect(lista.body).toHaveLength(1);
-    expect(lista.body[0]).toMatchObject({ personal: 'Diana Rojas', especie: 'Canino' });
+    expect(lista.body[0]).toMatchObject({ personal: 'Diana Rojas', especie: 'Canino', fecha: '2027-08-05' });
 
     const delCliente = await request(app).get(`/api/v1/citas/${c.body.id_cita}`).set(auth(token));
     expect(delCliente.body.mascota.nombre).toBe('Soporte');
