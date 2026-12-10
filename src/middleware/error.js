@@ -1,0 +1,42 @@
+import { AppError } from '../utils/AppError.js';
+import { env } from '../config/env.js';
+
+/** 404 para rutas no definidas. */
+export function notFound(_req, res) {
+  res.status(404).json({
+    error: { code: 'NO_ENCONTRADO', message: 'Ruta no encontrada' },
+  });
+}
+
+/** Manejador de errores global: formatea AppError y errores de PostgreSQL. */
+// eslint-disable-next-line no-unused-vars
+export function errorHandler(err, _req, res, _next) {
+  // Violación de restricción única de PostgreSQL → 409.
+  if (err.code === '23505') {
+    return res.status(409).json({
+      error: { code: 'CONFLICTO', message: 'El registro ya existe', detalle: err.detail },
+    });
+  }
+  // Violación de CHECK (p. ej. consentimiento) → 422.
+  if (err.code === '23514') {
+    return res.status(422).json({
+      error: { code: 'REGLA_VIOLADA', message: 'La operación viola una regla del modelo', detalle: err.constraint },
+    });
+  }
+
+  if (err instanceof AppError) {
+    return res.status(err.status).json({
+      error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) },
+    });
+  }
+
+  // No controlado: registrar y responder genérico (sin filtrar el stack en prod).
+  console.error('[error]', err);
+  return res.status(500).json({
+    error: {
+      code: 'ERROR_INTERNO',
+      message: 'Ocurrió un error inesperado',
+      ...(env.isProd ? {} : { detalle: err.message }),
+    },
+  });
+}
