@@ -1,5 +1,6 @@
 import { AppError } from '../utils/AppError.js';
 import { env } from '../config/env.js';
+import { logSecurityEvent } from '../utils/logger.js';
 
 /** 404 para rutas no definidas. */
 export function notFound(_req, res) {
@@ -24,7 +25,19 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
+  // Origen bloqueado por CORS.
+  if (err.message === 'Origen no permitido por CORS') {
+    logSecurityEvent('cors_bloqueado', { ruta: _req.originalUrl, ip: _req.ip });
+    return res.status(403).json({ error: { code: 'CORS_BLOQUEADO', message: err.message } });
+  }
+
   if (err instanceof AppError) {
+    // Vigilancia: registra accesos no autenticados o denegados.
+    if (err.status === 401 || err.status === 403) {
+      logSecurityEvent('acceso_denegado', {
+        code: err.code, estado: err.status, ruta: _req.originalUrl, ip: _req.ip,
+      });
+    }
     return res.status(err.status).json({
       error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) },
     });

@@ -9,8 +9,8 @@ export const crearMascotaSchema = z.object({
   peso_kg: z.number().positive().max(999).optional(),
   color: z.string().max(30).optional(),
   esterilizado: z.boolean().optional().default(false),
-  condiciones_medicas: z.string().optional(),
-});
+  condiciones_medicas: z.string().max(1000).optional(),
+}).strict();
 
 // Para PATCH: todos opcionales, al menos uno.
 export const actualizarMascotaSchema = crearMascotaSchema.partial().refine(

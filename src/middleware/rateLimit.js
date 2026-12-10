@@ -1,0 +1,35 @@
+import { rateLimit } from 'express-rate-limit';
+import { env } from '../config/env.js';
+import { logSecurityEvent } from '../utils/logger.js';
+
+// En pruebas los límites se relajan para no interferir con la suite.
+const isTest = env.nodeEnv === 'test';
+
+function onLimit(req, _res, _next, options) {
+  logSecurityEvent('rate_limit', { ip: req.ip, ruta: req.originalUrl, limite: options.max });
+}
+
+const handler = (req, res, _next, options) => {
+  onLimit(req, res, _next, options);
+  res.status(options.statusCode).json({
+    error: { code: 'DEMASIADAS_PETICIONES', message: 'Demasiadas peticiones; intente más tarde' },
+  });
+};
+
+// Límite global: protege toda la API de abuso por IP.
+export const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isTest ? 100000 : 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler,
+});
+
+// Límite estricto para autenticación y recuperación (anti fuerza bruta).
+export const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isTest ? 100000 : 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler,
+});
