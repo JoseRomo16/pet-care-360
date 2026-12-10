@@ -127,3 +127,15 @@ export async function restablecer(token, nuevaContrasena) {
     return { ok: true };
   });
 }
+
+/** Actualiza los datos de contacto del usuario autenticado. */
+export async function actualizarPerfil(id, data) {
+  const campos = Object.keys(data);
+  const sets = campos.map((c, i) => `${c} = $${i + 1}`);
+  const r = await query(
+    `UPDATE usuario SET ${sets.join(', ')} WHERE id_usuario = $${campos.length + 1} RETURNING ${PUBLIC_COLS}`,
+    [...campos.map((c) => data[c]), id],
+  );
+  if (r.rowCount === 0) throw AppError.noEncontrado('Usuario no encontrado');
+  return r.rows[0];
+}

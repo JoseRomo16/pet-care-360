@@ -36,4 +36,10 @@ export const listarQuerySchema = z.object({
   estado: z.enum(['Programada', 'Confirmada', 'Realizada', 'Cancelada', 'No atendida']).optional(),
   fecha: z.string().date().optional(),
   id_personal: z.coerce.number().int().positive().optional(),
-});
+  id_mascota: z.coerce.number().int().positive().optional(),
+}).strict();
+
+export const disponibilidadQuerySchema = z.object({
+  id_servicio: z.coerce.number().int().positive(),
+  fecha: z.string().date(),
+}).strict();

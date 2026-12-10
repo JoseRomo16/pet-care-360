@@ -22,6 +22,8 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 | POST | `/auth/forgot-password` | — | RF-02 | `{ correo }` → 200 `{ mensaje }` siempre (no revela si existe). Emite token de un solo uso (30 min). Fuera de producción incluye `token_dev`. |
 | POST | `/auth/reset-password` | — | RF-02 | `{ token, contrasena }` → 200 `{ mensaje }`. Token inexistente/usado/vencido → 422 `TOKEN_INVALIDO`. |
 
+| PATCH | `/auth/me` | JWT | RF-02 | Edita `nombres`, `apellidos`, `telefono`, `direccion`, `ciudad` (spec 07 §5). |
+
 `register`, `login`, `forgot-password` y `reset-password` tienen límite estricto
 (10 peticiones / 15 min por IP). Spec: `features/01-auth.md`.
 
@@ -37,11 +39,11 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 ### Catálogo — `/planes`, `/servicios`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| GET | `/planes` | JWT | RF-04 | Lista planes activos (incluye servicios del plan). |
+| GET | `/planes` | JWT | RF-04 | Lista planes activos (incluye servicios del plan). Admin con `?todos=true`: también inactivos. |
 | GET | `/planes/:id` | JWT | RF-04 | Detalle de un plan con sus servicios. |
 | POST | `/planes` | Administrador | RF-10 | Crea un plan. |
 | PATCH | `/planes/:id` | Administrador | RF-10 | Edita/activa/desactiva un plan. |
-| GET | `/servicios` | JWT | RF-04 | Lista servicios activos. |
+| GET | `/servicios` | JWT | RF-04 | Lista servicios activos. Admin con `?todos=true`: también inactivos. |
 | POST | `/servicios` | Administrador | RF-10 | Crea un servicio. |
 | PATCH | `/servicios/:id` | Administrador | RF-10 | Edita un servicio. |
 
@@ -54,9 +56,19 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 ### Citas — `/citas`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
+| GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 | `?id_servicio&fecha` → horarios 08:00–18:00 (paso 30 min) con profesional asignado (spec 07 §1). |
 | POST | `/citas` | Cliente(dueño) | RF-06 | Programa una cita (estado Programada). Valida solapamiento del personal y `requiere_veterinario`. |
-| GET | `/citas` | según rol | RF-07 | Cliente: sus citas. Personal: su agenda (se ignora `id_personal` ajeno). Admin: todas. Filtros `?estado&fecha&id_personal`. |
-| GET | `/citas/:id` | dueño/personal asignado/admin | RF-07 | Detalle, con tratamiento y calificación si existen. Cita ajena → 404. |
+| GET | `/citas` | según rol | RF-07 | Cliente: sus citas. Personal: su agenda (se ignora `id_personal` ajeno). Admin: todas. Filtros `?estado&fecha&id_personal&id_mascota`. Incluye `mascota`, `especie`, `servicio`, `personal`. |
+| GET | `/citas/:id` | dueño/personal asignado/admin | RF-07 | Detalle con `mascota`, `servicio`, `personal`, tratamiento y calificación; Personal/Admin reciben además `cliente` (contacto). Cita ajena → 404. |
+
+### Personal — `/personal` (Administrador)
+| Método | Ruta | Auth | RF | Descripción |
+|-------|------|------|----|-------------|
+| GET | `/personal` | Administrador | RF-05* | Lista fichas con `tiene_cuenta`. |
+| POST | `/personal` | Administrador | RF-05* | Crea ficha y, con `cuenta`, su usuario rol Personal (transacción). |
+| PATCH | `/personal/:id` | Administrador | RF-05* | Edita contacto, cargo, tarjeta y estado (sincroniza la cuenta). |
+
+\* Numeración del documento maestro (RF-05 = personal responsable). Spec: `features/07-soporte-frontend.md`.
 | PATCH | `/citas/:id/estado` | personal asignado/admin/dueño | RF-07 | Cambia estado según transiciones válidas para el rol. |
 | POST | `/citas/:id/tratamiento` | Personal(asignado)/Admin | RF-08 | Registra TRATAMIENTO; requiere cita Realizada. |
 | POST | `/citas/:id/calificacion` | Cliente(dueño) | RF-12 | Califica (1..5) una cita Realizada; única por cita. |
@@ -90,6 +102,8 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `CITA_SOLAPADA` | 422 | El personal ya tiene una cita en ese horario. |
 | `REQUIERE_VETERINARIO` | 422 | Servicio que exige médico veterinario asignado a otro cargo. |
 | `SERVICIO_INACTIVO` | 422 | Se agenda un servicio inactivo. |
+| `FECHA_INVALIDA` | 422 | Fecha/hora anterior al momento actual (zona America/Bogota). |
+| `PERSONAL_NO_DISPONIBLE` | 422 | Se agenda con un profesional Inactivo. |
 | `PLAN_INACTIVO` | 422 | Se contrata un plan inactivo. |
 | `SUSCRIPCION_INVALIDA` | 422 | Suscripción ajena a la mascota o no activa. |
 | `YA_CALIFICADA` | 422 | La cita ya tiene calificación. |

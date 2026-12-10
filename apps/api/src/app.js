@@ -12,6 +12,7 @@ import mascotasRoutes from './modules/mascotas/mascotas.routes.js';
 import catalogoRoutes from './modules/catalogo/catalogo.routes.js';
 import suscripcionesRoutes from './modules/suscripciones/suscripciones.routes.js';
 import citasRoutes from './modules/citas/citas.routes.js';
+import personalRoutes from './modules/personal/personal.routes.js';
 
 // Política CORS: lista blanca de orígenes. "*" solo se permite fuera de producción.
 function corsOptions() {
@@ -61,6 +62,7 @@ export function createApp() {
   app.use('/api/v1', catalogoRoutes);
   app.use('/api/v1/suscripciones', suscripcionesRoutes);
   app.use('/api/v1/citas', citasRoutes);
+  app.use('/api/v1/personal', personalRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

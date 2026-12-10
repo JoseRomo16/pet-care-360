@@ -4,11 +4,15 @@ import { validate } from '../../middleware/validate.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import {
   idParamSchema, programarSchema, cambiarEstadoSchema,
-  tratamientoSchema, calificacionSchema, listarQuerySchema,
+  tratamientoSchema, calificacionSchema, listarQuerySchema, disponibilidadQuerySchema,
 } from './citas.schema.js';
 
 const router = Router();
 router.use(requireAuth);
+
+// Horarios libres para agendar. Debe ir antes de '/:id' para no capturarse como id.
+router.get('/disponibilidad', requireRole('Cliente', 'Administrador'),
+  validate(disponibilidadQuerySchema, 'query'), controller.disponibilidad);
 
 // Cliente
 router.post('/', requireRole('Cliente'), validate(programarSchema), controller.programar);

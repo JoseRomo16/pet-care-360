@@ -1,5 +1,20 @@
 import { query, withTransaction } from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
+import { ahoraNegocio, aMinutos, aHHMM } from '../../utils/tiempo.js';
+
+// Jornada de atención a domicilio (spec 07): 08:00–18:00 en pasos de 30 min.
+const JORNADA_INICIO = 8 * 60;
+const JORNADA_FIN = 18 * 60;
+const PASO_MIN = 30;
+const ESTADOS_LIBERAN = "('Cancelada','No atendida')";
+
+/** Rechaza fechas pasadas y, para hoy, horas ya iniciadas (zona del negocio). */
+function exigirFechaFutura(fecha, horaInicio) {
+  const ahora = ahoraNegocio();
+  if (fecha < ahora.fecha || (fecha === ahora.fecha && horaInicio && aMinutos(horaInicio) <= ahora.minutos)) {
+    throw AppError.negocio('FECHA_INVALIDA', 'La fecha y hora deben ser posteriores al momento actual');
+  }
+}
 
 const CITA_COLS = 'id_cita, id_mascota, id_servicio, id_personal, id_suscripcion, id_ruta, fecha, hora_inicio, hora_fin, direccion_atencion, orden_en_ruta, estado, observaciones, fecha_creacion';
 
@@ -44,6 +59,7 @@ export async function programar(idUsuario, data) {
   );
   if (m.rowCount === 0) throw AppError.noEncontrado('Mascota no encontrada');
   const direccionUsuario = m.rows[0].direccion;
+  exigirFechaFutura(data.fecha, data.hora_inicio);
 
   const s = await query(
     `SELECT duracion_min, requiere_veterinario, estado FROM servicio WHERE id_servicio = $1`,
@@ -56,6 +72,9 @@ export async function programar(idUsuario, data) {
   const per = await query(`SELECT cargo, estado FROM personal WHERE id_personal = $1`, [data.id_personal]);
   if (per.rowCount === 0) throw AppError.noEncontrado('Personal no encontrado');
   const personal = per.rows[0];
+  if (personal.estado !== 'Disponible') {
+    throw AppError.negocio('PERSONAL_NO_DISPONIBLE', 'El profesional no está disponible');
+  }
   if (servicio.requiere_veterinario && personal.cargo !== 'Médico veterinario') {
     throw AppError.negocio('REQUIERE_VETERINARIO', 'Este servicio debe ser atendido por un médico veterinario');
   }
@@ -111,13 +130,16 @@ export async function listar(user, filtros = {}) {
   if (filtros.estado) { cond.push(`c.estado = $${i++}`); params.push(filtros.estado); }
   if (filtros.fecha) { cond.push(`c.fecha = $${i++}`); params.push(filtros.fecha); }
   if (filtros.id_personal) { cond.push(`c.id_personal = $${i++}`); params.push(filtros.id_personal); }
+  if (filtros.id_mascota) { cond.push(`c.id_mascota = $${i++}`); params.push(filtros.id_mascota); }
 
   const where = cond.length ? `WHERE ${cond.join(' AND ')}` : '';
   const r = await query(
-    `SELECT ${qualify(CITA_COLS, 'c')}, m.nombre AS mascota, s.nombre AS servicio
+    `SELECT ${qualify(CITA_COLS, 'c')}, m.nombre AS mascota, m.especie, s.nombre AS servicio,
+            p.nombres || ' ' || p.apellidos AS personal
        FROM cita c
        JOIN mascota m  ON m.id_mascota = c.id_mascota
        JOIN servicio s ON s.id_servicio = c.id_servicio
+       JOIN personal p ON p.id_personal = c.id_personal
        ${where}
       ORDER BY c.fecha DESC, c.hora_inicio`,
     params,
@@ -128,8 +150,17 @@ export async function listar(user, filtros = {}) {
 /** Trae una cita verificando acceso (Cliente dueño, Personal asignado o Administrador). */
 export async function obtener(user, idCita) {
   const r = await query(
-    `SELECT c.*, m.id_usuario AS dueno FROM cita c
-       JOIN mascota m ON m.id_mascota = c.id_mascota WHERE c.id_cita = $1`,
+    `SELECT c.*, m.id_usuario AS dueno,
+            m.nombre AS m_nombre, m.especie AS m_especie, m.raza AS m_raza,
+            s.nombre AS s_nombre, s.duracion_min AS s_duracion,
+            p.nombres || ' ' || p.apellidos AS p_nombre, p.cargo AS p_cargo,
+            u.nombres AS u_nombres, u.apellidos AS u_apellidos, u.telefono AS u_telefono
+       FROM cita c
+       JOIN mascota m  ON m.id_mascota = c.id_mascota
+       JOIN usuario u  ON u.id_usuario = m.id_usuario
+       JOIN servicio s ON s.id_servicio = c.id_servicio
+       JOIN personal p ON p.id_personal = c.id_personal
+      WHERE c.id_cita = $1`,
     [idCita],
   );
   if (r.rowCount === 0) throw AppError.noEncontrado('Cita no encontrada');
@@ -143,8 +174,24 @@ export async function obtener(user, idCita) {
 
   const trat = await query(`SELECT * FROM tratamiento WHERE id_cita = $1`, [idCita]);
   const cal = await query(`SELECT id_calificacion, puntaje, comentario, fecha FROM calificacion WHERE id_cita = $1`, [idCita]);
-  const { dueno, ...datos } = cita;
-  return { ...datos, tratamiento: trat.rows[0] ?? null, calificacion: cal.rows[0] ?? null };
+  const {
+    dueno, m_nombre, m_especie, m_raza, s_nombre, s_duracion, p_nombre, p_cargo,
+    u_nombres, u_apellidos, u_telefono, ...datos
+  } = cita;
+  const detalle = {
+    ...datos,
+    mascota: { nombre: m_nombre, especie: m_especie, raza: m_raza },
+    servicio: s_nombre,
+    duracion_min: s_duracion,
+    personal: { nombre: p_nombre, cargo: p_cargo },
+    tratamiento: trat.rows[0] ?? null,
+    calificacion: cal.rows[0] ?? null,
+  };
+  // Solo quien atiende o administra recibe los datos de contacto del propietario.
+  if (user.rol !== 'Cliente') {
+    detalle.cliente = { nombres: u_nombres, apellidos: u_apellidos, telefono: u_telefono };
+  }
+  return detalle;
 }
 
 export async function cambiarEstado(user, idCita, nuevoEstado) {
@@ -197,4 +244,55 @@ export async function calificar(user, idCita, data) {
     if (err.code === '23505') throw AppError.negocio('YA_CALIFICADA', 'La cita ya fue calificada');
     throw err;
   }
+}
+
+/**
+ * Horarios de un día para un servicio (spec 07 §1). Asigna en cada horario libre al
+ * profesional elegible con menos citas ese día (empate: menor id_personal).
+ */
+export async function disponibilidad({ id_servicio, fecha }) {
+  exigirFechaFutura(fecha);
+
+  const s = await query(
+    'SELECT duracion_min, requiere_veterinario, estado FROM servicio WHERE id_servicio = $1',
+    [id_servicio],
+  );
+  if (s.rowCount === 0) throw AppError.noEncontrado('Servicio no encontrado');
+  const servicio = s.rows[0];
+  if (servicio.estado !== 'Activo') throw AppError.negocio('SERVICIO_INACTIVO', 'El servicio no está disponible');
+
+  const elegibles = (await query(
+    `SELECT id_personal, nombres || ' ' || apellidos AS nombre FROM personal
+      WHERE estado = 'Disponible' AND ($1::boolean = FALSE OR cargo = 'Médico veterinario')
+      ORDER BY id_personal`,
+    [servicio.requiere_veterinario],
+  )).rows;
+
+  const ocupadas = (await query(
+    `SELECT id_personal, hora_inicio, hora_fin FROM cita
+      WHERE fecha = $1 AND estado NOT IN ${ESTADOS_LIBERAN}`,
+    [fecha],
+  )).rows.map((c) => ({ ...c, ini: aMinutos(c.hora_inicio), fin: aMinutos(c.hora_fin) }));
+
+  const carga = new Map(elegibles.map((p) => [p.id_personal, 0]));
+  ocupadas.forEach((c) => { if (carga.has(c.id_personal)) carga.set(c.id_personal, carga.get(c.id_personal) + 1); });
+
+  const ahora = ahoraNegocio();
+  const esHoy = fecha === ahora.fecha;
+  const horarios = [];
+  for (let ini = JORNADA_INICIO; ini + servicio.duracion_min <= JORNADA_FIN; ini += PASO_MIN) {
+    if (esHoy && ini <= ahora.minutos) continue;
+    const fin = ini + servicio.duracion_min;
+    const libres = elegibles.filter((p) => !ocupadas.some(
+      (c) => c.id_personal === p.id_personal && c.ini < fin && c.fin > ini,
+    ));
+    const base = { hora_inicio: aHHMM(ini), hora_fin: aHHMM(fin) };
+    if (libres.length === 0) {
+      horarios.push({ ...base, disponible: false });
+    } else {
+      const elegido = libres.reduce((a, b) => (carga.get(b.id_personal) < carga.get(a.id_personal) ? b : a));
+      horarios.push({ ...base, disponible: true, id_personal: elegido.id_personal, personal: elegido.nombre });
+    }
+  }
+  return { fecha, id_servicio, duracion_min: servicio.duracion_min, horarios };
 }

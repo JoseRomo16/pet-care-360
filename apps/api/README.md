@@ -64,7 +64,7 @@ npm start                  # producci贸n
 
 ### 6. Pruebas
 ```bash
-npm test                   # Vitest + Supertest (37 pruebas: aceptaci贸n CP-01鈥P-08, seguridad y rol Personal)
+npm test                   # Vitest + Supertest (48 pruebas: aceptaci贸n CP-01鈥P-08, seguridad, rol Personal y soporte a la app web)
 ```
 
 ## Credenciales de ejemplo (seed)
@@ -90,9 +90,12 @@ npm test                   # Vitest + Supertest (37 pruebas: aceptaci贸n CP-01鈥
 | POST/PATCH | `/planes`, `/servicios` | Administrador | RF-10 |
 | POST/GET | `/suscripciones` | Cliente | RF-05, RF-11 |
 | POST/GET | `/citas` | seg煤n rol | RF-06, RF-07 |
+| GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 |
 | PATCH | `/citas/:id/estado` | Cliente/Personal/Admin | RF-07 |
 | POST | `/citas/:id/tratamiento` | Personal asignado/Admin | RF-08 |
 | POST | `/citas/:id/calificacion` | Cliente | RF-12 |
+| GET/POST/PATCH | `/personal` | Administrador | RF-05 (maestro) |
+| PATCH | `/auth/me` | autenticado | RF-02 |
 
 Contrato completo en [`specs/api-contract.md`](./specs/api-contract.md).
 
