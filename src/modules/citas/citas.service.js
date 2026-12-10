@@ -1,0 +1,180 @@
+import { query, withTransaction } from '../../config/db.js';
+import { AppError } from '../../utils/AppError.js';
+
+const CITA_COLS = 'id_cita, id_mascota, id_servicio, id_personal, id_suscripcion, id_ruta, fecha, hora_inicio, hora_fin, direccion_atencion, orden_en_ruta, estado, observaciones, fecha_creacion';
+
+// Prefija cada columna con un alias de tabla (para JOINs sin ambigüedad).
+const qualify = (cols, alias) => cols.split(',').map((c) => `${alias}.${c.trim()}`).join(', ');
+
+// Transiciones permitidas por rol.
+const TRANSICIONES = {
+  Cliente: { Programada: ['Cancelada'], Confirmada: ['Cancelada'] },
+  Administrador: {
+    Programada: ['Confirmada', 'Cancelada'],
+    Confirmada: ['Realizada', 'No atendida', 'Cancelada'],
+  },
+};
+
+function sumarMinutos(hhmm, min) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const total = h * 60 + m + min;
+  const hh = String(Math.floor(total / 60) % 24).padStart(2, '0');
+  const mm = String(total % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+/** Programa una cita para una mascota del cliente autenticado. */
+export async function programar(idUsuario, data) {
+  const m = await query(
+    `SELECT u.direccion FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
+      WHERE m.id_mascota = $1 AND m.id_usuario = $2 AND m.estado = 'Activa'`,
+    [data.id_mascota, idUsuario],
+  );
+  if (m.rowCount === 0) throw AppError.noEncontrado('Mascota no encontrada');
+  const direccionUsuario = m.rows[0].direccion;
+
+  const s = await query(
+    `SELECT duracion_min, requiere_veterinario, estado FROM servicio WHERE id_servicio = $1`,
+    [data.id_servicio],
+  );
+  if (s.rowCount === 0) throw AppError.noEncontrado('Servicio no encontrado');
+  const servicio = s.rows[0];
+  if (servicio.estado !== 'Activo') throw AppError.negocio('SERVICIO_INACTIVO', 'El servicio no está disponible');
+
+  const per = await query(`SELECT cargo, estado FROM personal WHERE id_personal = $1`, [data.id_personal]);
+  if (per.rowCount === 0) throw AppError.noEncontrado('Personal no encontrado');
+  const personal = per.rows[0];
+  if (servicio.requiere_veterinario && personal.cargo !== 'Médico veterinario') {
+    throw AppError.negocio('REQUIERE_VETERINARIO', 'Este servicio debe ser atendido por un médico veterinario');
+  }
+
+  // Suscripción opcional: debe ser de la misma mascota y estar activa.
+  if (data.id_suscripcion != null) {
+    const sus = await query(
+      `SELECT 1 FROM suscripcion WHERE id_suscripcion = $1 AND id_mascota = $2 AND estado = 'Activa'`,
+      [data.id_suscripcion, data.id_mascota],
+    );
+    if (sus.rowCount === 0) throw AppError.negocio('SUSCRIPCION_INVALIDA', 'La suscripción no es válida para esta mascota');
+  }
+
+  const horaFin = data.hora_fin ?? sumarMinutos(data.hora_inicio, servicio.duracion_min);
+
+  // Solapamiento del personal en la misma fecha.
+  const overlap = await query(
+    `SELECT 1 FROM cita
+      WHERE id_personal = $1 AND fecha = $2 AND estado NOT IN ('Cancelada','No atendida')
+        AND hora_inicio < $4::time AND hora_fin > $3::time`,
+    [data.id_personal, data.fecha, data.hora_inicio, horaFin],
+  );
+  if (overlap.rowCount > 0) throw AppError.negocio('CITA_SOLAPADA', 'El personal ya tiene una cita en ese horario');
+
+  const r = await query(
+    `INSERT INTO cita
+       (id_mascota, id_servicio, id_personal, id_suscripcion, fecha, hora_inicio, hora_fin,
+        direccion_atencion, observaciones, estado)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'Programada')
+     RETURNING ${CITA_COLS}`,
+    [data.id_mascota, data.id_servicio, data.id_personal, data.id_suscripcion ?? null,
+     data.fecha, data.hora_inicio, horaFin,
+     data.direccion_atencion ?? direccionUsuario, data.observaciones ?? null],
+  );
+  return r.rows[0];
+}
+
+/** Lista según rol: Cliente ve las suyas; Administrador ve todas (con filtros). */
+export async function listar(user, filtros = {}) {
+  const cond = [];
+  const params = [];
+  let i = 1;
+
+  if (user.rol === 'Cliente') {
+    cond.push(`m.id_usuario = $${i++}`);
+    params.push(user.id);
+  }
+  if (filtros.estado) { cond.push(`c.estado = $${i++}`); params.push(filtros.estado); }
+  if (filtros.fecha) { cond.push(`c.fecha = $${i++}`); params.push(filtros.fecha); }
+  if (filtros.id_personal) { cond.push(`c.id_personal = $${i++}`); params.push(filtros.id_personal); }
+
+  const where = cond.length ? `WHERE ${cond.join(' AND ')}` : '';
+  const r = await query(
+    `SELECT ${qualify(CITA_COLS, 'c')}, m.nombre AS mascota, s.nombre AS servicio
+       FROM cita c
+       JOIN mascota m  ON m.id_mascota = c.id_mascota
+       JOIN servicio s ON s.id_servicio = c.id_servicio
+       ${where}
+      ORDER BY c.fecha DESC, c.hora_inicio`,
+    params,
+  );
+  return r.rows;
+}
+
+/** Trae una cita verificando acceso (Cliente dueño o Administrador). */
+export async function obtener(user, idCita) {
+  const r = await query(
+    `SELECT c.*, m.id_usuario AS dueno FROM cita c
+       JOIN mascota m ON m.id_mascota = c.id_mascota WHERE c.id_cita = $1`,
+    [idCita],
+  );
+  if (r.rowCount === 0) throw AppError.noEncontrado('Cita no encontrada');
+  const cita = r.rows[0];
+  if (user.rol === 'Cliente' && cita.dueno !== user.id) {
+    throw AppError.noEncontrado('Cita no encontrada');
+  }
+
+  const trat = await query(`SELECT * FROM tratamiento WHERE id_cita = $1`, [idCita]);
+  const cal = await query(`SELECT id_calificacion, puntaje, comentario, fecha FROM calificacion WHERE id_cita = $1`, [idCita]);
+  const { dueno, ...datos } = cita;
+  return { ...datos, tratamiento: trat.rows[0] ?? null, calificacion: cal.rows[0] ?? null };
+}
+
+export async function cambiarEstado(user, idCita, nuevoEstado) {
+  const cita = await obtener(user, idCita); // valida acceso
+  const permitidas = TRANSICIONES[user.rol]?.[cita.estado] ?? [];
+  if (!permitidas.includes(nuevoEstado)) {
+    throw AppError.negocio('ESTADO_INVALIDO',
+      `No se permite pasar de ${cita.estado} a ${nuevoEstado} con el rol ${user.rol}`);
+  }
+  const r = await query(
+    `UPDATE cita SET estado = $1 WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
+    [nuevoEstado, idCita],
+  );
+  return r.rows[0];
+}
+
+/** Registra el tratamiento de una cita Realizada (Administrador en v0.1). */
+export async function registrarTratamiento(user, idCita, data) {
+  const cita = await obtener(user, idCita);
+  if (cita.estado !== 'Realizada') {
+    throw AppError.negocio('ESTADO_INVALIDO', 'Solo se registra tratamiento en citas Realizadas');
+  }
+  const r = await query(
+    `INSERT INTO tratamiento
+       (id_cita, tipo_tratamiento, descripcion, medicamentos, dosis, recomendaciones, proximo_control)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+    [idCita, data.tipo_tratamiento, data.descripcion, data.medicamentos ?? null,
+     data.dosis ?? null, data.recomendaciones ?? null, data.proximo_control ?? null],
+  );
+  return r.rows[0];
+}
+
+/** Califica una cita Realizada (solo el Cliente dueño, una sola vez). */
+export async function calificar(user, idCita, data) {
+  const cita = await obtener(user, idCita);
+  if (user.rol !== 'Cliente') throw AppError.sinPermiso('Solo el cliente califica la atención');
+  if (cita.estado !== 'Realizada') {
+    throw AppError.negocio('ESTADO_INVALIDO', 'Solo se califica una cita Realizada');
+  }
+  if (cita.calificacion) throw AppError.negocio('YA_CALIFICADA', 'La cita ya fue calificada');
+
+  try {
+    const r = await query(
+      `INSERT INTO calificacion (id_cita, id_usuario, puntaje, comentario)
+       VALUES ($1,$2,$3,$4) RETURNING id_calificacion, id_cita, puntaje, comentario, fecha`,
+      [idCita, user.id, data.puntaje, data.comentario ?? null],
+    );
+    return r.rows[0];
+  } catch (err) {
+    if (err.code === '23505') throw AppError.negocio('YA_CALIFICADA', 'La cita ya fue calificada');
+    throw err;
+  }
+}
