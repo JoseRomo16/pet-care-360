@@ -1,0 +1,65 @@
+.pc-shell {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--pc-space-6) var(--pc-space-4);
+  display: grid;
+  gap: var(--pc-space-5);
+}
+
+.pc-header {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-3);
+}
+
+/* El coral de marca es superficie, nunca tinta (DESIGN.md §3). */
+.pc-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--pc-radius-sm);
+  background: var(--pc-color-brand-decor);
+}
+
+.pc-brand { font: var(--pc-text-h1); color: var(--pc-navy); }
+
+.pc-card {
+  background: var(--pc-color-bg-elevated);
+  border-radius: var(--pc-radius-card);
+  box-shadow: var(--pc-shadow-card);
+  padding: var(--pc-space-4);
+  display: grid;
+  gap: var(--pc-space-3);
+  justify-items: start;
+}
+
+.pc-card-title { font: var(--pc-text-title); }
+
+.pc-status { margin: 0; color: var(--pc-color-text-muted); min-height: var(--pc-touch-min); display: flex; align-items: center; }
+
+.pc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  padding: var(--pc-space-1) var(--pc-space-3);
+  border-radius: var(--pc-radius-pill);
+  background: var(--pc-color-bg-subtle);
+  font: var(--pc-text-body-sm);
+}
+.pc-chip--success { color: var(--pc-color-success); }
+.pc-chip--danger { color: var(--pc-color-danger); }
+
+.pc-button {
+  min-height: var(--pc-touch-min);
+  padding: var(--pc-space-2) var(--pc-space-4);
+  border: 0;
+  border-radius: var(--pc-radius-button);
+  background: var(--pc-color-primary);
+  color: var(--pc-color-on-primary);
+  font: var(--pc-text-button);
+  cursor: pointer;
+  transition: filter 120ms ease-out;
+}
+.pc-button:hover { filter: brightness(0.94); }
+.pc-button:active { filter: brightness(0.88); }
+.pc-button:disabled { cursor: not-allowed; opacity: 0.6; }
+.pc-button:focus-visible { outline: none; box-shadow: var(--pc-shadow-focus); }

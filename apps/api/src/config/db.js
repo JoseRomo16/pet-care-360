@@ -3,7 +3,39 @@ import { env } from './env.js';
 
 const { Pool } = pg;
 
-export const pool = new Pool({ connectionString: env.databaseUrl });
+/**
+ * Quita los parámetros ssl* de la URL: en `pg`, los de la cadena de conexión
+ * sobrescriben la opción `ssl`, y `sslmode=require` exigiría verificar contra las CA
+ * públicas (Supabase usa su propia CA). La política SSL se define solo en sslConfig().
+ */
+function sinParametrosSsl(url) {
+  try {
+    const u = new URL(url);
+    ['sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat'].forEach((k) => u.searchParams.delete(k));
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * SSL obligatorio en producción, siempre verificando el servidor contra la CA del
+ * proveedor (env.js garantiza que exista cuando dbSsl está activo).
+ */
+function sslConfig() {
+  if (!env.dbSsl) return undefined;
+  return { ca: env.dbCaCert, rejectUnauthorized: true };
+}
+
+// Pool único a nivel de módulo: en serverless se reutiliza entre invocaciones de la
+// misma instancia. `max` bajo porque el pooler de transacciones multiplexa.
+export const pool = new Pool({
+  connectionString: sinParametrosSsl(env.databaseUrl),
+  ssl: sslConfig(),
+  max: env.dbPoolMax,
+  idleTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 10_000,
+});
 
 pool.on('error', (err) => {
   // Un error en un cliente inactivo no debe tumbar el proceso.

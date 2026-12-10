@@ -1,0 +1,10 @@
+tests/
+specs/
+docs/
+db/
+scripts/
+coverage/
+docker-compose.yml
+vitest.config.js
+.env
+.env.*

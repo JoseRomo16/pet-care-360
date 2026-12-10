@@ -5,6 +5,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { pool, closePool } from '../src/config/db.js';
+import { exigirBaseLocal } from './guard.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(here, '..', 'db', 'migrations');
@@ -12,6 +13,7 @@ const migrationsDir = path.join(here, '..', 'db', 'migrations');
 async function main() {
   const reset = process.argv.includes('--reset');
   if (reset) {
+    exigirBaseLocal('db:reset (DROP SCHEMA public)');
     console.log('[migrate] recreando esquema public…');
     await pool.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
   }

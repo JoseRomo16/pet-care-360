@@ -1,0 +1,31 @@
+@import './styles/tokens.css';
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--pc-color-bg);
+  color: var(--pc-color-text);
+  font: var(--pc-text-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { margin: 0; color: var(--pc-color-text); }
+
+a { color: var(--pc-color-link); }
+
+/* Foco siempre visible: anillo accent con separación (DESIGN.md §8). Nunca quitar. */
+:focus-visible {
+  outline: 2px solid var(--pc-color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

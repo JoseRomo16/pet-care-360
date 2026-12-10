@@ -1,11 +1,18 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
 import { app, registrarCliente } from './helpers.js';
-import { closePool } from '../src/config/db.js';
+import { closePool, query } from '../src/config/db.js';
 
 afterAll(closePool);
 
 describe('Seguridad', () => {
+  it('todas las tablas de public tienen RLS activo (deny-all para la API REST de Supabase)', async () => {
+    const r = await query(
+      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND NOT rowsecurity ORDER BY 1`,
+    );
+    expect(r.rows.map((x) => x.tablename)).toEqual([]);
+  });
+
   it('rechaza campos desconocidos en el cuerpo (anti mass-assignment)', async () => {
     const r = await request(app).post('/api/v1/auth/register').send({
       tipo_documento: 'CC', numero_documento: '770001', nombres: 'X', apellidos: 'Y',

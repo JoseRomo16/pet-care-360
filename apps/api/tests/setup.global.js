@@ -5,11 +5,13 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import pg from 'pg';
 import { env } from '../src/config/env.js';
+import { exigirBaseLocal } from '../scripts/guard.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 
 export default async function setup() {
+  exigirBaseLocal('La suite de pruebas (recrea el esquema)');
   const client = new pg.Client({ connectionString: env.databaseUrl });
   await client.connect();
   await client.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');

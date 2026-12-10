@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -27,6 +28,28 @@ if (isProd) {
   if ((process.env.CORS_ORIGIN ?? '*') === '*') {
     throw new Error('CORS_ORIGIN no puede ser "*" en producción; use una lista blanca');
   }
+  if (!process.env.DATABASE_URL) {
+    throw new Error('DATABASE_URL es obligatoria en producción');
+  }
+  if (process.env.DATABASE_SSL === 'disable') {
+    throw new Error('DATABASE_SSL=disable no está permitido en producción');
+  }
+}
+
+// SSL hacia PostgreSQL: obligatorio en producción; opcional fuera (DATABASE_SSL=require).
+const dbSsl = isProd || process.env.DATABASE_SSL === 'require';
+// Certificado CA del proveedor (PEM), obligatorio cuando hay SSL: siempre se verifica
+// la identidad del servidor. Se toma de DATABASE_CA_CERT (texto; admite "\n" escapados
+// para paneles que no aceptan multilínea) o de DATABASE_CA_CERT_FILE (ruta, para
+// scripts locales como las migraciones).
+let dbCaCert;
+if (process.env.DATABASE_CA_CERT) {
+  dbCaCert = process.env.DATABASE_CA_CERT.replace(/\\n/g, '\n');
+} else if (process.env.DATABASE_CA_CERT_FILE) {
+  dbCaCert = readFileSync(process.env.DATABASE_CA_CERT_FILE, 'utf8');
+}
+if (dbSsl && !dbCaCert) {
+  throw new Error('Con SSL activo se requiere DATABASE_CA_CERT o DATABASE_CA_CERT_FILE (certificado CA del proveedor)');
 }
 
 export const env = {
@@ -34,6 +57,10 @@ export const env = {
   isProd,
   port: Number(process.env.PORT ?? 3000),
   databaseUrl: required('DATABASE_URL', 'postgres://petcare:petcare@localhost:5432/petcare360'),
+  dbSsl,
+  dbCaCert,
+  // Serverless: cada instancia mantiene pocas conexiones (el pooler de Supabase multiplexa).
+  dbPoolMax: Number(process.env.DB_POOL_MAX ?? (isProd ? 3 : 10)),
   jwtSecret,
   jwtExpires: process.env.JWT_EXPIRES ?? '1d',
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS ?? 10),
