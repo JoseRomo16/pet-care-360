@@ -104,6 +104,7 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `FECHA_NO_ALCANZADA` | 422 | Se intentó marcar Realizada una cita cuya fecha aún no llega. |
 | `CITA_SOLAPADA` | 422 | El personal ya tiene una cita en ese horario. |
 | `REQUIERE_VETERINARIO` | 422 | Servicio que exige médico veterinario asignado a otro cargo. |
+| `REQUIERE_ESTILISTA` | 422 | Servicio de categoría Estética asignado a quien no es estilista. |
 | `SERVICIO_INACTIVO` | 422 | Se agenda un servicio inactivo. |
 | `FECHA_INVALIDA` | 422 | Fecha/hora anterior al momento actual (zona America/Bogota). |
 | `PERSONAL_NO_DISPONIBLE` | 422 | Se agenda con un profesional Inactivo. |

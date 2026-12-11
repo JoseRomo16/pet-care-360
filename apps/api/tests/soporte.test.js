@@ -49,6 +49,13 @@ describe('Disponibilidad de horarios (spec 07 §1)', () => {
   });
 
   it('reparte la carga entre profesionales elegibles', async () => {
+    // Segunda estilista activa para que haya a quién repartir el baño.
+    const admin = await loginAdmin();
+    const uniq = String(Date.now()).slice(-7);
+    await request(app).post('/api/v1/personal').set(auth(admin)).send({
+      numero_documento: `77${uniq}`, nombres: 'Sara', apellidos: 'Lima', cargo: 'Estilista',
+      telefono: '3101112244', correo: `s_${uniq}@vetsur.co`,
+    });
     const { token, idMascota } = await clienteConMascota();
     const fecha = '2027-08-03';
     const r1 = await request(app).get(`/api/v1/citas/disponibilidad?id_servicio=3&fecha=${fecha}`).set(auth(token));
@@ -58,6 +65,19 @@ describe('Disponibilidad de horarios (spec 07 §1)', () => {
     });
     const r2 = await request(app).get(`/api/v1/citas/disponibilidad?id_servicio=3&fecha=${fecha}`).set(auth(token));
     expect(r2.body.horarios.find((h) => h.hora_inicio === '14:00').id_personal).not.toBe(primero);
+  });
+
+  it('el baño solo lo atienden estilistas (422 REQUIERE_ESTILISTA)', async () => {
+    const { token, idMascota } = await clienteConMascota();
+    const r = await request(app).get('/api/v1/citas/disponibilidad?id_servicio=3&fecha=2027-08-07').set(auth(token));
+    expect(r.status).toBe(200);
+    expect(r.body.horarios.length).toBeGreaterThan(0);
+    expect(r.body.horarios.some((h) => h.id_personal === 1)).toBe(false);
+    const c = await request(app).post('/api/v1/citas').set(auth(token)).send({
+      id_mascota: idMascota, id_servicio: 3, id_personal: 1, fecha: '2027-08-07', hora_inicio: '09:00',
+    });
+    expect(c.status).toBe(422);
+    expect(c.body.error.code).toBe('REQUIERE_ESTILISTA');
   });
 
   it('rechaza fechas pasadas en disponibilidad y al agendar (422 FECHA_INVALIDA)', async () => {

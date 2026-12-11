@@ -9,9 +9,13 @@ export function IconoEspecie({ especie, size = 22 }: { especie: Especie; size?: 
   return <Icono size={size} aria-hidden="true" />
 }
 
-/** Fila de cita reutilizada por los tres roles. `conFecha` muestra el día (listas largas). */
-export function FilaCita({ cita, to, conFecha = true, mostrar = 'personal' }: {
-  cita: Cita; to: string; conFecha?: boolean; mostrar?: 'personal' | 'mascota'
+/**
+ * Fila de cita reutilizada por los tres roles. `conFecha` muestra el día (listas largas);
+ * `conMascota={false}` la omite cuando la lista ya es de una sola mascota.
+ * En pantallas estrechas el estado baja bajo el título para que la fila no se parta en 4–5 líneas.
+ */
+export function FilaCita({ cita, to, conFecha = true, conMascota = true, mostrar = 'personal' }: {
+  cita: Cita; to: string; conFecha?: boolean; conMascota?: boolean; mostrar?: 'personal' | 'mascota'
 }) {
   return (
     <li>
@@ -20,13 +24,14 @@ export function FilaCita({ cita, to, conFecha = true, mostrar = 'personal' }: {
         <span className="pc-fila__cuerpo">
           <span className="pc-fila__titulo">{cita.servicio}</span>
           <span className="pc-fila__meta">
-            <span><IconoEspecie especie={cita.especie} size={15} />{cita.mascota}</span>
+            {conMascota && <span><IconoEspecie especie={cita.especie} size={15} />{cita.mascota}</span>}
             {conFecha && <span>{fechaLarga(cita.fecha)}</span>}
             <span>{mostrar === 'personal' ? cita.personal : cita.direccion_atencion}</span>
           </span>
+          <span className="pc-fila__estado"><ChipEstado estado={cita.estado} /></span>
         </span>
         <span className="pc-fila__fin">
-          <ChipEstado estado={cita.estado} />
+          <span className="pc-fila__estado-lateral"><ChipEstado estado={cita.estado} /></span>
           <ChevronRight size={18} aria-hidden="true" />
         </span>
       </Link>

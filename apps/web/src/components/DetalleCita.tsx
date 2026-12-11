@@ -29,29 +29,29 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
           <dt><Clock size={16} role="img" aria-label="Cuándo" /></dt>
           <dd>{mayus(fechaLarga(cita.fecha))}, {hora(cita.hora_inicio)} a {hora(cita.hora_fin)}</dd>
           <dt><MapPin size={16} role="img" aria-label="Dirección" /></dt>
-          <dd className="pc-datos__linea">
-            <span>{cita.direccion_atencion}</span>
+          <dd>{cita.direccion_atencion}</dd>
+          {cita.cliente && (
+            <>
+              <dt><UserRound size={16} role="img" aria-label="Propietario" /></dt>
+              <dd>{cita.cliente.nombres} {cita.cliente.apellidos}, <span className="pc-numerico">{cita.cliente.telefono}</span></dd>
+            </>
+          )}
+        </dl>
+        {/* Acciones de contacto: solo para quien va a la casa (el Cliente ya está en ella). */}
+        {cita.cliente && (
+          <div className="pc-acciones-contacto">
             {cita.direccion_atencion && (
               <a className="pc-btn pc-btn--secondary" href={urlMapa(cita.direccion_atencion)} target="_blank" rel="noopener noreferrer">
                 <Navigation size={18} aria-hidden="true" />Cómo llegar<span className="pc-sr"> (abre Google Maps en otra pestaña)</span>
               </a>
             )}
-          </dd>
-          <dt><UserRound size={16} role="img" aria-label="Profesional" /></dt><dd>{cita.personal.nombre}, {cita.personal.cargo.toLowerCase()}</dd>
-          {cita.cliente && (
-            <>
-              <dt><Phone size={16} role="img" aria-label="Propietario" /></dt>
-              <dd className="pc-datos__linea">
-                <span>{cita.cliente.nombres} {cita.cliente.apellidos}, <span className="pc-numerico">{cita.cliente.telefono}</span></span>
-                {cita.cliente.telefono && (
-                  <a className="pc-btn pc-btn--secondary" href={`tel:${cita.cliente.telefono.replace(/[^\d+]/g, '')}`}>
-                    <Phone size={18} aria-hidden="true" />Llamar<span className="pc-sr"> a {cita.cliente.nombres}</span>
-                  </a>
-                )}
-              </dd>
-            </>
-          )}
-        </dl>
+            {cita.cliente.telefono && (
+              <a className="pc-btn pc-btn--secondary" href={`tel:${cita.cliente.telefono.replace(/[^\d+]/g, '')}`}>
+                <Phone size={18} aria-hidden="true" />Llamar<span className="pc-sr"> a {cita.cliente.nombres}</span>
+              </a>
+            )}
+          </div>
+        )}
         {cita.observaciones && (
           <p className="pc-nota">
             <strong>Indicaciones: </strong>{cita.observaciones}

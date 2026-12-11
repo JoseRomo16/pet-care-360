@@ -6,7 +6,7 @@ import {
 } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowLeft, CheckCircle2, Info, RotateCw, SearchX, X, type LucideIcon } from 'lucide-react'
-import { ApiError, mensajeDeError } from '../lib/api'
+import { ApiError, erroresPorCampo, mensajeDeError } from '../lib/api'
 import type { EstadoCita } from '../lib/types'
 
 // ── Marca ────────────────────────────────────────────────────────────────
@@ -120,10 +120,29 @@ export function AlertaError({ error, titulo }: { error: unknown; titulo?: string
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { if (error) ref.current?.focus() }, [error])
   if (!error) return null
+  const campos = Object.entries(erroresPorCampo(error))
+  // Resumen de errores: cada error lleva al campo que lo tiene (patrón de resumen enlazado).
+  const irAlCampo = (nombre: string) => {
+    const form = ref.current?.closest('form') ?? document
+    const control = form.querySelector<HTMLElement>(`[name="${CSS.escape(nombre)}"]`)
+    control?.scrollIntoView({ block: 'center' })
+    control?.focus()
+  }
   return (
     <div ref={ref} className="pc-alerta pc-alerta--error" role="alert" tabIndex={-1}>
       <AlertCircle size={18} aria-hidden="true" />
-      <p>{titulo && <strong>{titulo}</strong>}{mensajeDeError(error)}</p>
+      <div className="pc-alerta__cuerpo">
+        <p>{titulo && <strong>{titulo}</strong>}{mensajeDeError(error)}</p>
+        {campos.length > 0 && (
+          <ul className="pc-resumen-errores">
+            {campos.map(([nombre, mensaje]) => (
+              <li key={nombre}>
+                <button type="button" className="pc-resumen-errores__enlace" onClick={() => irAlCampo(nombre)}>{mensaje}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   )
 }

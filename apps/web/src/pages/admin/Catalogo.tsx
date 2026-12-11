@@ -28,7 +28,8 @@ function FormServicio({ s, onListo }: { s?: Servicio; onListo: () => void }) {
     <form className="pc-form" onSubmit={enviar}>
       <AlertaError error={guardar.error} titulo="No se pudo guardar" />
       <Campo label="Nombre" name="nombre" defaultValue={s?.nombre} maxLength={60} error={campos.nombre} />
-      <Campo label="Categoría" name="categoria" defaultValue={s?.categoria} maxLength={30} placeholder="Salud, Estética, Bienestar…" error={campos.categoria} />
+      <Campo label="Categoría" name="categoria" defaultValue={s?.categoria} maxLength={30} placeholder="Salud, Estética, Bienestar…" error={campos.categoria}
+        ayuda="Los servicios de Estética solo los atienden estilistas." />
       <AreaTexto label="Descripción" name="descripcion" opcional defaultValue={s?.descripcion ?? ''} maxLength={1000} />
       <div className="pc-form__fila">
         <Campo label="Duración (min)" name="duracion_min" type="number" min={10} max={600} step={5} defaultValue={s?.duracion_min ?? 60} error={campos.duracion_min} />

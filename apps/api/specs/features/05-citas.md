@@ -17,6 +17,9 @@ TRATAMIENTO (FK id_cita), CALIFICACION (FK id_cita UQ, id_usuario).
 - El servicio debe estar `Activo`.
 - Si `SERVICIO.requiere_veterinario = true`, el `id_personal` debe tener
   `cargo = Médico veterinario` → si no, 422 `REQUIERE_VETERINARIO`.
+- Si `SERVICIO.categoria = 'Estética'` (baño, peluquería…), el `id_personal` debe tener
+  `cargo = Estilista` → si no, 422 `REQUIERE_ESTILISTA`. La disponibilidad solo ofrece
+  profesionales del cargo que exige el servicio.
 - El personal no puede tener otra cita que se solape en fecha/hora
   (`[hora_inicio, hora_fin)`) → si se solapa, 422 `CITA_SOLAPADA`.
 - `hora_fin` se calcula como `hora_inicio + SERVICIO.duracion_min` si no se envía.
@@ -54,6 +57,8 @@ Transiciones válidas (ver api-contract). Quién puede:
 
 **Servicio que requiere veterinario:** `id_personal` no veterinario → 422
 `REQUIERE_VETERINARIO`.
+
+**Servicio de Estética:** `id_personal` que no es estilista → 422 `REQUIERE_ESTILISTA`.
 
 **Solapamiento:** personal con cita que se cruza en horario → 422 `CITA_SOLAPADA`.
 

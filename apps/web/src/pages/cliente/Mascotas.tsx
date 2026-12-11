@@ -86,7 +86,7 @@ export function DetalleMascota() {
                           .sort((a, b) => (b.fecha + b.hora_inicio).localeCompare(a.fecha + a.hora_inicio))
                         const lista = tab === 'proximas' ? prox : hist
                         if (lista.length > 0) {
-                          return <ul className="pc-lista">{lista.map((c) => <FilaCita key={c.id_cita} cita={c} to={`/cliente/citas/${c.id_cita}`} />)}</ul>
+                          return <ul className="pc-lista">{lista.map((c) => <FilaCita key={c.id_cita} cita={c} conMascota={false} to={`/cliente/citas/${c.id_cita}`} />)}</ul>
                         }
                         return tab === 'proximas'
                           ? <Vacio icono={CalendarDays} nivel="h3" titulo={`${m.nombre} no tiene visitas próximas`} />

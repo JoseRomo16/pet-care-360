@@ -36,6 +36,16 @@ const TRANSICIONES = {
  * Resuelve el id_personal de un usuario con rol Personal (no viaja en el JWT).
  * Sin ficha de PERSONAL enlazada → 403.
  */
+/**
+ * Cargo que exige un servicio: los que requieren veterinario, un médico veterinario; los de
+ * categoría Estética (baño, peluquería…), un estilista; el resto lo atiende cualquiera.
+ */
+export function cargoRequerido(servicio) {
+  if (servicio.requiere_veterinario) return 'Médico veterinario';
+  if (servicio.categoria === 'Estética') return 'Estilista';
+  return null;
+}
+
 async function idPersonalDe(user) {
   const r = await query('SELECT id_personal FROM personal WHERE id_usuario = $1', [user.id]);
   if (r.rowCount === 0) throw AppError.sinPermiso('El usuario no está enlazado a una ficha de personal');
@@ -62,7 +72,7 @@ export async function programar(idUsuario, data) {
   exigirFechaFutura(data.fecha, data.hora_inicio);
 
   const s = await query(
-    `SELECT duracion_min, requiere_veterinario, estado FROM servicio WHERE id_servicio = $1`,
+    `SELECT duracion_min, requiere_veterinario, categoria, estado FROM servicio WHERE id_servicio = $1`,
     [data.id_servicio],
   );
   if (s.rowCount === 0) throw AppError.noEncontrado('Servicio no encontrado');
@@ -75,8 +85,12 @@ export async function programar(idUsuario, data) {
   if (personal.estado !== 'Disponible') {
     throw AppError.negocio('PERSONAL_NO_DISPONIBLE', 'El profesional no está disponible');
   }
-  if (servicio.requiere_veterinario && personal.cargo !== 'Médico veterinario') {
+  const cargo = cargoRequerido(servicio);
+  if (cargo === 'Médico veterinario' && personal.cargo !== cargo) {
     throw AppError.negocio('REQUIERE_VETERINARIO', 'Este servicio debe ser atendido por un médico veterinario');
+  }
+  if (cargo === 'Estilista' && personal.cargo !== cargo) {
+    throw AppError.negocio('REQUIERE_ESTILISTA', 'Este servicio debe ser atendido por un estilista');
   }
 
   // Suscripción opcional: debe ser de la misma mascota y estar activa.
@@ -259,7 +273,7 @@ export async function disponibilidad({ id_servicio, fecha }) {
   exigirFechaFutura(fecha);
 
   const s = await query(
-    'SELECT duracion_min, requiere_veterinario, estado FROM servicio WHERE id_servicio = $1',
+    'SELECT duracion_min, requiere_veterinario, categoria, estado FROM servicio WHERE id_servicio = $1',
     [id_servicio],
   );
   if (s.rowCount === 0) throw AppError.noEncontrado('Servicio no encontrado');
@@ -268,9 +282,9 @@ export async function disponibilidad({ id_servicio, fecha }) {
 
   const elegibles = (await query(
     `SELECT id_personal, nombres || ' ' || apellidos AS nombre FROM personal
-      WHERE estado = 'Disponible' AND ($1::boolean = FALSE OR cargo = 'Médico veterinario')
+      WHERE estado = 'Disponible' AND ($1::text IS NULL OR cargo = $1)
       ORDER BY id_personal`,
-    [servicio.requiere_veterinario],
+    [cargoRequerido(servicio)],
   )).rows;
 
   const ocupadas = (await query(

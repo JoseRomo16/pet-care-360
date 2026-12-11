@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ChevronDown, ClipboardList, SearchX, SlidersHorizontal, X, XCircle } from 'lucide-react'
+import { ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, X, XCircle } from 'lucide-react'
 import { useCambiarEstadoCita, useCita, useCitas, usePersonal, usePlanes } from '../../lib/queries'
-import { fechaLarga, hoyISO } from '../../lib/format'
+import { fechaLarga, hora, hoyISO } from '../../lib/format'
 import type { EstadoCita } from '../../lib/types'
 import { AlertaError, Boton, Campo, Consulta, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
@@ -11,12 +11,19 @@ import { FichaCita } from '../../components/DetalleCita'
 
 const ESTADOS: EstadoCita[] = ['Programada', 'Confirmada', 'Realizada', 'Cancelada', 'No atendida']
 
-function Cifra({ valor, label }: { valor: number | string; label: string }) {
+/** Cifra del panel: el número, qué es y una línea de contexto; toda la tarjeta lleva a su gestión. */
+function Cifra({ valor, label, contexto, to, principal }: {
+  valor: number | string; label: string; contexto?: string; to: string; principal?: boolean
+}) {
   return (
-    <div className="pc-tarjeta pc-cifra">
+    <Link to={to} className={`pc-cifra${principal ? ' pc-cifra--principal' : ''}`}>
       <span className="pc-cifra__valor">{valor}</span>
-      <span className="pc-cifra__label">{label}</span>
-    </div>
+      <span className="pc-cifra__texto">
+        <span className="pc-cifra__label">{label}</span>
+        {contexto && <span className="pc-cifra__contexto">{contexto}</span>}
+      </span>
+      <ChevronRight className="pc-cifra__ir" size={18} aria-hidden="true" />
+    </Link>
   )
 }
 
@@ -53,17 +60,27 @@ export default function Panel() {
       <Consulta q={citas}>
         {(cs) => {
           const deHoy = cs.filter((c) => c.fecha === hoy).sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
-          const pendientes = cs.filter((c) => (c.estado === 'Programada' || c.estado === 'Confirmada') && c.fecha >= hoy).length
+          const porConfirmar = cs.filter((c) => c.estado === 'Programada' && c.fecha >= hoy).length
+          const confirmadas = cs.filter((c) => c.estado === 'Confirmada' && c.fecha >= hoy).length
+          const pendientes = porConfirmar + confirmadas
+          const ahora = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
+          const siguienteHoy = deHoy.find((c) => c.hora_inicio.slice(0, 5) >= ahora && (c.estado === 'Programada' || c.estado === 'Confirmada'))
+          const equipo = personal.data ?? []
+          const disponibles = equipo.filter((p) => p.estado === 'Disponible').length
           const porEstado = ESTADOS.map((e) => [e, cs.filter((c) => c.estado === e).length] as [string, number])
           const porServicio = Object.entries(cs.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.servicio]: (acc[c.servicio] ?? 0) + 1 }), {}))
             .sort((a, b) => b[1] - a[1]).slice(0, 6)
           return (
             <>
               <div className="pc-cifras">
-                <Cifra valor={deHoy.length} label="Visitas hoy" />
-                <Cifra valor={pendientes} label="Por atender" />
-                <Cifra valor={personal.data?.filter((p) => p.estado === 'Disponible').length ?? '–'} label="Profesionales disponibles" />
-                <Cifra valor={planes.data?.filter((p) => p.estado === 'Activo').length ?? '–'} label="Planes activos" />
+                <Cifra principal to="/admin/citas" valor={pendientes} label="Visitas por atender"
+                  contexto={pendientes === 0 ? 'No hay visitas pendientes.' : `${porConfirmar} sin confirmar y ${confirmadas} confirmadas.`} />
+                <Cifra to="/admin/citas" valor={deHoy.length} label="Visitas hoy"
+                  contexto={siguienteHoy ? `La siguiente a las ${hora(siguienteHoy.hora_inicio)}` : 'Sin más visitas hoy'} />
+                <Cifra to="/admin/personal" valor={personal.data ? disponibles : '–'} label="Profesionales disponibles"
+                  contexto={personal.data ? `De ${equipo.length} en el equipo` : undefined} />
+                <Cifra to="/admin/catalogo" valor={planes.data?.filter((p) => p.estado === 'Activo').length ?? '–'} label="Planes activos"
+                  contexto="Gestionar catálogo" />
               </div>
               <div className="pc-panel">
                 <Seccion titulo="Visitas de hoy" accion={<Link className="pc-enlace-seccion" to="/admin/citas">Ver todas las citas</Link>}>

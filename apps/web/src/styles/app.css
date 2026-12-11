@@ -288,6 +288,21 @@ textarea.pc-campo__control { min-height: 96px; resize: vertical; }
 .pc-alerta p { margin: 0; }
 .pc-alerta strong { display: block; }
 .pc-alerta__cuerpo { display: grid; gap: var(--pc-space-2); justify-items: start; }
+.pc-resumen-errores { margin: 0; padding-left: var(--pc-space-4); display: grid; }
+.pc-resumen-errores__enlace {
+  min-height: var(--pc-touch-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pc-resumen-errores__enlace:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; }
 
 /* ── Chips de estado ────────────────────────────────────────────────────── */
 .pc-chip {
@@ -350,6 +365,13 @@ a.pc-fila:focus-visible { outline-offset: -3px; }
   font-variant-numeric: tabular-nums;
 }
 .pc-fila__fin { flex: none; display: flex; align-items: center; gap: var(--pc-space-2); color: var(--pc-color-text-muted); }
+/* Estado: bajo el título en móvil, al final de la fila desde 560 px (solo uno es visible). */
+.pc-fila__estado { display: flex; margin-top: var(--pc-space-1); }
+.pc-fila__estado-lateral { display: none; }
+@media (min-width: 560px) {
+  .pc-fila__estado { display: none; }
+  .pc-fila__estado-lateral { display: flex; }
+}
 
 /* ── Avatares ───────────────────────────────────────────────────────────── */
 .pc-avatar {
@@ -400,6 +422,9 @@ a.pc-fila:focus-visible { outline-offset: -3px; }
 .pc-nota { margin: 0; padding: var(--pc-space-3); background: var(--pc-color-bg-subtle); border-radius: var(--pc-radius-sm); }
 .pc-texto { margin: 0; }
 /* Contacto en la ficha (Cómo llegar / Llamar): enlaces secundarios de 44 px */
+.pc-acciones-contacto { display: flex; flex-wrap: wrap; gap: var(--pc-space-2); margin-top: var(--pc-space-3); }
+.pc-acciones-contacto .pc-btn { flex: 1 1 10rem; }
+@media (min-width: 1024px) { .pc-acciones-contacto .pc-btn { flex: 0 0 auto; } }
 .pc-datos__linea { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pc-space-2) var(--pc-space-3); }
 .pc-datos__linea > span { flex: 1 1 12rem; min-width: 0; }
 .pc-tarjeta__titulo { font: var(--pc-text-title); font-weight: 600; }
@@ -692,18 +717,40 @@ a.pc-fila:focus-visible { outline-offset: -3px; }
 .pc-estrella input:focus-visible + span { outline: 2px solid var(--pc-color-focus); outline-offset: 1px; }
 
 /* ── Panel (admin) ─────────────────────────────────────────────────────── */
-.pc-cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--pc-space-3); }
-@media (min-width: 720px) { .pc-cifras { grid-template-columns: repeat(4, 1fr); } }
+.pc-cifras { display: grid; grid-template-columns: 1fr; gap: var(--pc-space-3); }
+@media (min-width: 720px) { .pc-cifras { grid-template-columns: repeat(3, 1fr); } .pc-cifra--principal { grid-column: 1 / -1; } }
+@media (min-width: 1024px) { .pc-cifras { grid-template-columns: 1.6fr repeat(3, 1fr); } .pc-cifra--principal { grid-column: auto; } }
+/* Cifra: número + qué es + contexto; toda la tarjeta es un enlace a su gestión. */
 .pc-cifra {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-3);
   padding: var(--pc-space-4);
+  min-height: var(--pc-touch-min);
   border-radius: var(--pc-radius-card);
   background: var(--pc-color-bg-elevated);
   box-shadow: var(--pc-shadow-card);
-  display: grid;
-  gap: var(--pc-space-1);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow var(--pc-dur-press) var(--pc-ease-out);
 }
-.pc-cifra__valor { font: var(--pc-text-h1); font-variant-numeric: tabular-nums; color: var(--pc-navy); }
-.pc-cifra__label { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+.pc-cifra:hover { box-shadow: var(--pc-shadow-card), 0 0 0 1px var(--pc-color-border-strong); }
+.pc-cifra:focus-visible { outline: none; box-shadow: var(--pc-shadow-focus); }
+.pc-cifra__valor { flex: none; min-width: 2.5ch; font: var(--pc-text-h1); font-variant-numeric: tabular-nums; color: var(--pc-navy); }
+.pc-cifra__texto { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.pc-cifra__label { font-weight: 700; color: var(--pc-color-text); }
+.pc-cifra__contexto { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+.pc-cifra__ir { flex: none; color: var(--pc-color-text-muted); }
+@media (min-width: 720px) {
+  .pc-cifra { flex-direction: column; align-items: flex-start; }
+  .pc-cifra__ir { display: none; }
+}
+/* La principal es la que pide acción: fondo del rol con texto blanco. */
+.pc-cifra--principal { background: var(--pc-role); color: var(--pc-color-on-role); }
+.pc-cifra--principal .pc-cifra__valor { font: var(--pc-text-display); color: inherit; }
+.pc-cifra--principal .pc-cifra__label,
+.pc-cifra--principal .pc-cifra__contexto,
+.pc-cifra--principal .pc-cifra__ir { color: inherit; }
 .pc-barras { display: grid; gap: var(--pc-space-2); }
 .pc-barra { display: grid; grid-template-columns: 7.5rem 1fr 2.5rem; align-items: center; gap: var(--pc-space-3); font: var(--pc-text-body-sm); }
 .pc-barra__pista { height: 12px; border-radius: var(--pc-radius-pill); background: var(--pc-color-bg-subtle); overflow: hidden; }

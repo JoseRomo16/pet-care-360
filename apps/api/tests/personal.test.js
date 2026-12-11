@@ -11,12 +11,14 @@ const CARLOS = 'carlos.vet@vetsur.co';
 const DIANA = 'diana.estetica@vetsur.co';
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 
+// Baño (3) lo atiende la estilista; a Carlos (veterinario) se le agenda una consulta (1).
 async function citaPara(idPersonal, fecha, hora) {
+  const idServicio = idPersonal === 1 ? 1 : 3;
   const { token } = await registrarCliente();
   const m = await request(app).post('/api/v1/mascotas').set(auth(token))
     .send({ nombre: 'Agenda', especie: 'Felino', sexo: 'H' });
   const c = await request(app).post('/api/v1/citas').set(auth(token))
-    .send({ id_mascota: m.body.id_mascota, id_servicio: 3, id_personal: idPersonal, fecha, hora_inicio: hora });
+    .send({ id_mascota: m.body.id_mascota, id_servicio: idServicio, id_personal: idPersonal, fecha, hora_inicio: hora });
   expect(c.status).toBe(201);
   return c.body.id_cita;
 }
