@@ -2,7 +2,13 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  color-scheme: light;
+  scrollbar-color: var(--pc-gray-300) transparent;
+  scrollbar-width: thin;
+}
 
 body {
   margin: 0;
@@ -10,14 +16,28 @@ body {
   background: var(--pc-color-bg);
   color: var(--pc-color-text);
   font: var(--pc-text-body);
+  font-feature-settings: var(--pc-font-features);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  caret-color: var(--pc-color-primary);
 }
 
-h1, h2, h3 { margin: 0; color: var(--pc-color-text); }
+h1, h2, h3, h4 { margin: 0; color: var(--pc-color-text); text-wrap: balance; }
+p { text-wrap: pretty; }
 
-a { color: var(--pc-color-link); }
+button, input, select, textarea { font: inherit; font-feature-settings: inherit; color: inherit; }
 
-/* Foco siempre visible: anillo accent con separación (DESIGN.md §8). Nunca quitar. */
+a { color: var(--pc-color-link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+
+::selection { background: var(--pc-blue-100); color: var(--pc-color-text); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--pc-gray-300); border-radius: var(--pc-radius-pill); border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--pc-gray-400); }
+
+/* Foco siempre visible: 2 px azul con 2 px de separación. Nunca quitar. */
 :focus-visible {
   outline: 2px solid var(--pc-color-focus);
   outline-offset: 2px;
@@ -31,3 +51,7 @@ a { color: var(--pc-color-link); }
     scroll-behavior: auto !important;
   }
 }
+
+/* Encabezados y contenedores que reciben el foco por código (tabIndex=-1) para anunciar un cambio:
+   no son controles, así que no dibujan anillo. Los controles conservan su :focus-visible. */
+[tabindex="-1"]:focus { outline: none; }

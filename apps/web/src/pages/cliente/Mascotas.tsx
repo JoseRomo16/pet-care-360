@@ -1,17 +1,21 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { CalendarDays, CalendarPlus, ChevronRight, ClipboardList, Pencil, PawPrint, Plus } from 'lucide-react'
+import { ArrowLeft, CalendarDays, CalendarPlus, ChevronRight, ClipboardList, Pencil, PawPrint, Plus } from 'lucide-react'
 import { useCitas, useDarDeBajaMascota, useGuardarMascota, useMascota, useMascotas, type MascotaEntrada } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
-import { edad, fechaCorta } from '../../lib/format'
-import type { Mascota } from '../../lib/types'
+import { edad, fechaCorta, hora } from '../../lib/format'
+import type { Cita, Mascota } from '../../lib/types'
 import {
-  AlertaError, AreaTexto, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Pestanas, Seccion, Selector, Vacio,
+  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Datos, Dialogo, Encabezado, EventoTiempo,
+  LineaTiempo, Seccion, Selector, Vacio,
 } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
-import { FilaCita, IconoEspecie } from '../../components/Filas'
+import { IconoEspecie } from '../../components/Filas'
 import { proximas } from '../../lib/citas'
+import { FilaCitaCliente } from './Citas'
+
+const ESPECIE: Record<Mascota['especie'], string> = { Canino: 'Perro', Felino: 'Gato', Otro: 'Otra especie' }
 
 export function ListaMascotas() {
   const q = useMascotas()
@@ -28,15 +32,18 @@ export function ListaMascotas() {
             {ms.map((m) => (
               <li key={m.id_mascota}>
                 <Link to={`/cliente/mascotas/${m.id_mascota}`} className="pc-fila">
-                  <span className="pc-avatar"><IconoEspecie especie={m.especie} /></span>
+                  <Avatar><IconoEspecie especie={m.especie} /></Avatar>
                   <span className="pc-fila__cuerpo">
                     <span className="pc-fila__titulo">{m.nombre}</span>
                     <span className="pc-fila__meta">
-                      <span>{m.raza ?? m.especie}</span>
+                      <span>{m.raza ?? ESPECIE[m.especie]}</span>
                       {edad(m.fecha_nacimiento) && <span>{edad(m.fecha_nacimiento)}</span>}
                     </span>
                   </span>
-                  <span className="pc-fila__fin"><ChevronRight size={18} aria-hidden="true" /></span>
+                  <span className="pc-fila__fin">
+                    {m.estado !== 'Activa' && <ChipEstado estado={m.estado} />}
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </span>
                 </Link>
               </li>
             ))}
@@ -47,17 +54,33 @@ export function ListaMascotas() {
   )
 }
 
-type PestanaMascota = 'proximas' | 'historial'
-const PESTANAS_MASCOTA: { valor: PestanaMascota; texto: string }[] = [
-  { valor: 'proximas', texto: 'Próximas' },
-  { valor: 'historial', texto: 'Historial' },
-]
+const TONO_HISTORIAL: Record<Cita['estado'], 'exito' | 'aviso' | 'peligro' | 'neutro'> = {
+  Realizada: 'exito', 'No atendida': 'aviso', Cancelada: 'peligro', Programada: 'neutro', Confirmada: 'neutro',
+}
+
+/** Cabecera del perfil: avatar de la especie junto al nombre, como una ficha de salud. */
+function CabeceraMascota({ m }: { m: Mascota }) {
+  useEffect(() => { document.title = `${m.nombre} · PetCare 360°` }, [m.nombre])
+  const sobre = [ESPECIE[m.especie], m.raza, edad(m.fecha_nacimiento)].filter(Boolean).join(', ')
+  return (
+    <header className="pc-encabezado">
+      <Link className="pc-volver" to="/cliente/mascotas"><ArrowLeft size={18} aria-hidden="true" />Mis mascotas</Link>
+      <div className="pc-perfil-mascota">
+        <Avatar tamano="lg"><IconoEspecie especie={m.especie} size={28} /></Avatar>
+        <div className="pc-perfil-mascota__texto">
+          <h1 className="pc-encabezado__titulo">{m.nombre}</h1>
+          <p className="pc-encabezado__sub">{sobre}</p>
+        </div>
+        {m.estado !== 'Activa' && <ChipEstado estado={m.estado} />}
+      </div>
+    </header>
+  )
+}
 
 export function DetalleMascota() {
   const id = Number(useParams().id)
   const q = useMascota(id)
   const citas = useCitas({ id_mascota: id })
-  const [tab, setTab] = useState<PestanaMascota>('proximas')
   const [bajaAbierta, setBajaAbierta] = useState(false)
   const baja = useDarDeBajaMascota()
   const navegar = useNavigate()
@@ -68,56 +91,83 @@ export function DetalleMascota() {
       <Consulta q={q} volver={{ to: '/cliente/mascotas', texto: 'Volver a mis mascotas' }}>
         {(m) => (
           <>
-            <Encabezado titulo={m.nombre} volver={{ to: '/cliente/mascotas', texto: 'Mis mascotas' }}
-              sub={[m.especie, m.raza, edad(m.fecha_nacimiento)].filter(Boolean).join(', ')}
-              acciones={<BotonEnlace to={`/cliente/mascotas/${id}/editar`} variante="secondary" icono={Pencil}>Editar</BotonEnlace>} />
-            {m.estado === 'Activa' && (
-              <BotonEnlace to={`/cliente/agendar?mascota=${id}`} icono={CalendarPlus} bloque>Programar cita para {m.nombre}</BotonEnlace>
-            )}
-            <div className="pc-detalle">
-              <div className="pc-detalle__principal">
-                <Seccion titulo="Visitas">
-                  <Pestanas etiqueta={`Visitas de ${m.nombre}`} opciones={PESTANAS_MASCOTA} valor={tab} onCambiar={setTab}>
-                    <Consulta q={citas}>
-                      {(cs) => {
-                        const prox = proximas(cs)
-                        const ids = new Set(prox.map((c) => c.id_cita))
-                        const hist = cs.filter((c) => !ids.has(c.id_cita))
-                          .sort((a, b) => (b.fecha + b.hora_inicio).localeCompare(a.fecha + a.hora_inicio))
-                        const lista = tab === 'proximas' ? prox : hist
-                        if (lista.length > 0) {
-                          return <ul className="pc-lista">{lista.map((c) => <FilaCita key={c.id_cita} cita={c} conMascota={false} to={`/cliente/citas/${c.id_cita}`} />)}</ul>
-                        }
-                        return tab === 'proximas'
-                          ? <Vacio icono={CalendarDays} nivel="h3" titulo={`${m.nombre} no tiene visitas próximas`} />
-                          : <Vacio icono={ClipboardList} nivel="h3" titulo="Sin historial todavía"
-                              texto={`Aquí verás las visitas realizadas de ${m.nombre} y sus tratamientos.`} />
-                      }}
-                    </Consulta>
-                  </Pestanas>
+            <CabeceraMascota m={m} />
+            <div className="pc-acciones">
+              {m.estado === 'Activa' && (
+                <BotonEnlace to={`/cliente/agendar?mascota=${id}`} icono={CalendarPlus}>Programar cita</BotonEnlace>
+              )}
+              <BotonEnlace to={`/cliente/mascotas/${id}/editar`} variante="secondary" icono={Pencil}>Editar</BotonEnlace>
+            </div>
+
+            <div className="pc-mascota-cuerpo">
+              <div className="pc-mascota-cuerpo__proximas">
+                <Seccion titulo="Próximas visitas">
+                  <Consulta q={citas} filas={1}>
+                    {(cs) => {
+                      const prox = proximas(cs)
+                      return prox.length > 0
+                        ? <ul className="pc-lista">{prox.map((c) => <FilaCitaCliente key={c.id_cita} cita={c} conMascota={false} />)}</ul>
+                        : <Vacio icono={CalendarDays} nivel="h3" titulo={`${m.nombre} no tiene visitas próximas`} />
+                    }}
+                  </Consulta>
                 </Seccion>
               </div>
-              <div className="pc-detalle__lateral">
+
+              <div className="pc-mascota-cuerpo__ficha">
                 <Seccion titulo="Ficha">
-                  <div className="pc-tarjeta">
-                    <dl className="pc-datos">
-                      <dt>Sexo</dt><dd>{m.sexo === 'M' ? 'Macho' : 'Hembra'}</dd>
-                      <dt>Nacimiento</dt><dd>{m.fecha_nacimiento ? fechaCorta(m.fecha_nacimiento) : 'Sin registrar'}</dd>
-                      <dt>Peso</dt><dd>{m.peso_kg ? <span className="pc-numerico">{Number(m.peso_kg).toLocaleString('es-CO')} kg</span> : 'Sin registrar'}</dd>
-                      <dt>Color</dt><dd>{m.color ?? 'Sin registrar'}</dd>
-                      <dt>Esterilizado</dt><dd>{m.esterilizado ? 'Sí' : 'No'}</dd>
-                      <dt>Condiciones</dt><dd>{m.condiciones_medicas ?? 'Ninguna registrada'}</dd>
-                      <dt>Estado</dt><dd><ChipEstado estado={m.estado} /></dd>
-                    </dl>
-                    {m.estado === 'Activa' && (
-                      <Boton variante="ghost" className="pc-mascota__baja" onClick={() => setBajaAbierta(true)}>
-                        Dar de baja a {m.nombre}
-                      </Boton>
-                    )}
+                  <div className="pc-tarjeta pc-datos-en-linea">
+                    <Datos items={[
+                      { etiqueta: 'Sexo', valor: m.sexo === 'M' ? 'Macho' : 'Hembra' },
+                      { etiqueta: 'Nacimiento', valor: m.fecha_nacimiento ? fechaCorta(m.fecha_nacimiento) : 'Sin registrar' },
+                      { etiqueta: 'Peso', valor: m.peso_kg ? `${Number(m.peso_kg).toLocaleString('es-CO')} kg` : 'Sin registrar' },
+                      { etiqueta: 'Color', valor: m.color ?? 'Sin registrar' },
+                      { etiqueta: 'Esterilizado', valor: m.esterilizado ? 'Sí' : 'No' },
+                      { etiqueta: 'Estado', valor: <ChipEstado estado={m.estado} /> },
+                    ]} />
+                    <div className="pc-ficha-condiciones">
+                      <span className="pc-ficha-condiciones__etiqueta">Condiciones médicas</span>
+                      <p className="pc-texto">{m.condiciones_medicas ?? 'Ninguna registrada'}</p>
+                    </div>
                   </div>
+                  {m.estado === 'Activa' && (
+                    <Boton variante="peligro" className="pc-alinear-inicio" onClick={() => setBajaAbierta(true)}>
+                      Dar de baja a {m.nombre}
+                    </Boton>
+                  )}
+                </Seccion>
+              </div>
+
+              <div className="pc-mascota-cuerpo__historial">
+                <Seccion titulo="Historial de salud">
+                  <Consulta q={citas} filas={2}>
+                    {(cs) => {
+                      const ids = new Set(proximas(cs).map((c) => c.id_cita))
+                      const hist = cs.filter((c) => !ids.has(c.id_cita))
+                        .sort((a, b) => (b.fecha + b.hora_inicio).localeCompare(a.fecha + a.hora_inicio))
+                      if (hist.length === 0) {
+                        return <Vacio icono={ClipboardList} nivel="h3" titulo="Sin historial todavía"
+                          texto={`Aquí verás las visitas realizadas de ${m.nombre} y sus tratamientos.`} />
+                      }
+                      return (
+                        <div className="pc-tarjeta">
+                          <LineaTiempo etiqueta={`Historial de ${m.nombre}`}>
+                            {hist.map((c) => (
+                              <EventoTiempo key={c.id_cita} fecha={c.fecha} tono={TONO_HISTORIAL[c.estado]}
+                                titulo={<Link className="pc-historial__enlace" to={`/cliente/citas/${c.id_cita}`}>{c.servicio}</Link>}
+                                detalle={`Con ${c.personal}`}
+                                meta={<span className="pc-numerico">{hora(c.hora_inicio)}</span>}>
+                                {c.estado !== 'Realizada' && <ChipEstado estado={c.estado} />}
+                              </EventoTiempo>
+                            ))}
+                          </LineaTiempo>
+                        </div>
+                      )
+                    }}
+                  </Consulta>
                 </Seccion>
               </div>
             </div>
+
             <Dialogo abierto={bajaAbierta} onCerrar={() => setBajaAbierta(false)} titulo={`¿Dar de baja a ${m.nombre}?`}>
               <p className="pc-texto">Ya no aparecerá para agendar citas. Su historial se conserva.</p>
               <AlertaError error={baja.error} />
@@ -161,29 +211,25 @@ function FormMascota({ inicial, id }: { inicial?: Mascota; id?: number }) {
     <form className="pc-form" onSubmit={enviar}>
       <AlertaError error={guardar.error} titulo="No se pudo guardar" />
       <Campo label="Nombre" name="nombre" defaultValue={inicial?.nombre} maxLength={40} error={campos.nombre} />
-      <div className="pc-form__fila">
-        <Selector label="Especie" name="especie" defaultValue={inicial?.especie ?? 'Canino'}>
-          <option value="Canino">Perro</option><option value="Felino">Gato</option><option value="Otro">Otra</option>
-        </Selector>
-        <Selector label="Sexo" name="sexo" defaultValue={inicial?.sexo ?? 'H'}>
-          <option value="H">Hembra</option><option value="M">Macho</option>
-        </Selector>
-      </div>
-      <div className="pc-form__fila">
-        <Campo label="Raza" name="raza" opcional defaultValue={inicial?.raza ?? ''} maxLength={40} />
-        <Campo label="Color" name="color" opcional defaultValue={inicial?.color ?? ''} maxLength={30} />
-      </div>
-      <div className="pc-form__fila">
-        <Campo label="Fecha de nacimiento" name="fecha_nacimiento" type="date" opcional defaultValue={inicial?.fecha_nacimiento ?? ''} error={campos.fecha_nacimiento} />
-        <Campo label="Peso (kg)" name="peso_kg" inputMode="decimal" opcional defaultValue={inicial?.peso_kg ? String(Number(inicial.peso_kg)) : ''}
-          pattern="[0-9]+([.,][0-9]{1,2})?" error={campos.peso_kg} />
-      </div>
+      <Selector label="Especie" name="especie" defaultValue={inicial?.especie ?? 'Canino'}>
+        <option value="Canino">Perro</option><option value="Felino">Gato</option><option value="Otro">Otra</option>
+      </Selector>
+      <Selector label="Sexo" name="sexo" defaultValue={inicial?.sexo ?? 'H'}>
+        <option value="H">Hembra</option><option value="M">Macho</option>
+      </Selector>
+      <Campo label="Raza" name="raza" opcional defaultValue={inicial?.raza ?? ''} maxLength={40} />
+      <Campo label="Color" name="color" opcional defaultValue={inicial?.color ?? ''} maxLength={30} />
+      <Campo label="Fecha de nacimiento" name="fecha_nacimiento" type="date" opcional defaultValue={inicial?.fecha_nacimiento ?? ''} error={campos.fecha_nacimiento} />
+      <Campo label="Peso (kg)" name="peso_kg" inputMode="decimal" opcional defaultValue={inicial?.peso_kg ? String(Number(inicial.peso_kg)) : ''}
+        pattern="[0-9]+([.,][0-9]{1,2})?" ayuda="Ej.: 12,5" error={campos.peso_kg} />
       <Selector label="¿Está esterilizado?" name="esterilizado" defaultValue={inicial?.esterilizado ? 'si' : 'no'}>
         <option value="no">No</option><option value="si">Sí</option>
       </Selector>
       <AreaTexto label="Condiciones médicas" name="condiciones_medicas" opcional maxLength={1000}
         ayuda="Alergias, enfermedades o cuidados especiales que deba conocer el profesional." defaultValue={inicial?.condiciones_medicas ?? ''} />
-      <Boton type="submit" bloque cargando={guardar.isPending}>{id ? 'Guardar cambios' : 'Registrar mascota'}</Boton>
+      <div className="pc-barra-accion">
+        <Boton type="submit" bloque cargando={guardar.isPending}>{id ? 'Guardar cambios' : 'Registrar mascota'}</Boton>
+      </div>
     </form>
   )
 }

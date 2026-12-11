@@ -1,46 +1,92 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { CalendarCheck, CheckCircle2, ChevronRight, ClipboardPlus, MapPin, UserX } from 'lucide-react'
+import { CalendarCheck, CheckCircle2, ChevronRight, ClipboardPlus, Clock, MapPin, Navigation, UserX } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
 import { useCambiarEstadoCita, useCita, useCitas, useRegistrarTratamiento } from '../../lib/queries'
-import { diaDelMes, diaSemanaCorto, fechaCorta, fechaLarga, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias } from '../../lib/format'
+import { diaDelMes, diaSemanaCorto, fechaCorta, fechaLarga, hora, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias } from '../../lib/format'
 import { ApiError, erroresPorCampo } from '../../lib/api'
 import type { Cita, CitaDetalle } from '../../lib/types'
-import { AlertaError, AreaTexto, Boton, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Vacio } from '../../components/ui'
+import { AlertaError, AreaTexto, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Vacio } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { FichaCita } from '../../components/DetalleCita'
-import { Visita } from '../../components/Visita'
 
-/** Fila de la agenda: la hora manda (tabular) y la dirección se lee sin abrir la visita. */
-function FilaAgenda({ cita, siguiente }: { cita: Cita; siguiente: boolean }) {
+/** Búsqueda en Google Maps (la cita no trae ciudad: se acota a Colombia), igual que en la ficha. */
+const urlMapa = (direccion: string) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${direccion}, Colombia`)}`
+
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
+
+/** Acciones a una mano de la siguiente visita: llegar y, si falta, confirmar. El resto se hace en la visita. */
+function AccionesSiguiente({ cita }: { cita: Cita }) {
+  const estado = useCambiarEstadoCita(cita.id_cita)
+  const avisar = useAviso()
+  return (
+    <div className="pc-ruta__acciones">
+      <AlertaError error={estado.error} titulo="No se pudo confirmar" />
+      <div className="pc-ruta__botones">
+        {cita.direccion_atencion && (
+          <a className="pc-btn pc-btn--secondary" href={urlMapa(cita.direccion_atencion)} target="_blank" rel="noopener noreferrer">
+            <Navigation size={18} aria-hidden="true" />Cómo llegar<span className="pc-sr"> a la visita de {cita.mascota} (abre Google Maps en otra pestaña)</span>
+          </a>
+        )}
+        {cita.estado === 'Programada' ? (
+          <Boton icono={CalendarCheck} cargando={estado.isPending}
+            onClick={() => estado.mutate('Confirmada', { onSuccess: () => avisar('Visita confirmada') })}>
+            Confirmar<span className="pc-sr"> la visita de {cita.mascota}</span>
+          </Boton>
+        ) : (
+          <BotonEnlace to={`/personal/citas/${cita.id_cita}`} icono={CheckCircle2}>Atender</BotonEnlace>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Parada de la ruta: la hora manda (grande, tabular); la siguiente se tiñe y trae sus acciones. */
+function Parada({ cita, siguiente }: { cita: Cita; siguiente: boolean }) {
   const { valor, sufijo } = horaPartes(cita.hora_inicio)
   const cerrada = cita.estado !== 'Programada' && cita.estado !== 'Confirmada'
-  const clases = ['pc-fila', 'pc-agenda__fila', siguiente && 'pc-agenda__fila--siguiente', cerrada && 'pc-agenda__fila--cerrada'].filter(Boolean).join(' ')
+  const clases = ['pc-ruta__parada', siguiente && 'pc-ruta__parada--siguiente', cerrada && 'pc-ruta__parada--cerrada'].filter(Boolean).join(' ')
   return (
-    <li>
-      <Link to={`/personal/citas/${cita.id_cita}`} className={clases}
-        aria-current={siguiente ? 'step' : undefined}>
-        <span className="pc-agenda__hora">{valor}<small>{sufijo}</small></span>
+    <li className={clases} aria-current={siguiente ? 'step' : undefined}>
+      <Link to={`/personal/citas/${cita.id_cita}`} className="pc-fila pc-ruta__enlace">
+        <span className="pc-ruta__hora">{valor}<small>{sufijo}</small></span>
         <span className="pc-fila__cuerpo">
-          {siguiente && <span className="pc-agenda__marca">Siguiente</span>}
+          {siguiente && <span className="pc-ruta__siguiente">Siguiente</span>}
           <span className="pc-fila__titulo">{cita.servicio} para {cita.mascota}</span>
-          <span className="pc-fila__meta">
+          <span className="pc-fila__meta pc-ruta__meta">
             <span><IconoEspecie especie={cita.especie} size={15} />{cita.especie}</span>
+            <span><Clock size={15} aria-hidden="true" />Hasta {hora(cita.hora_fin)}</span>
             <span><MapPin size={15} aria-hidden="true" />{cita.direccion_atencion}</span>
           </span>
+          <span className="pc-fila__estado"><ChipEstado estado={cita.estado} /></span>
         </span>
         <span className="pc-fila__fin">
-          <ChipEstado estado={cita.estado} />
-          <ChevronRight size={18} aria-hidden="true" />
+          <span className="pc-fila__estado-lateral"><ChipEstado estado={cita.estado} /></span>
+          <ChevronRight size={20} aria-hidden="true" />
         </span>
       </Link>
+      {siguiente && <AccionesSiguiente cita={cita} />}
     </li>
   )
 }
 
-/** Agenda del día (manual, pantalla 17): la siguiente visita arriba y el resto en orden. */
+/** Resumen del día en texto llano: cuántas visitas y qué falta. */
+function resumenDelDia(cs: Cita[], esHoy: boolean): string {
+  const cuenta = (e: Cita['estado']) => cs.filter((c) => c.estado === e).length
+  const partes = [`${plural(cs.length, 'visita', 'visitas')}${esHoy ? ' hoy' : ''}`]
+  const porConfirmar = cuenta('Programada')
+  const confirmadas = cuenta('Confirmada')
+  const realizadas = cuenta('Realizada')
+  if (porConfirmar) partes.push(`${porConfirmar} por confirmar`)
+  if (confirmadas) partes.push(plural(confirmadas, 'confirmada', 'confirmadas'))
+  if (realizadas) partes.push(plural(realizadas, 'realizada', 'realizadas'))
+  return partes.join(', ')
+}
+
+/** Agenda del día (manual, pantalla 17): la ruta ordenada por hora, con la siguiente visita marcada. */
 export default function Agenda() {
   const { usuario } = useAuth()
   const hoy = hoyISO()
@@ -71,22 +117,15 @@ export default function Agenda() {
             return <Vacio icono={CalendarCheck} titulo="Sin visitas este día" texto="Cuando un cliente agende contigo, la visita aparecerá aquí." />
           }
           const cs = [...datos].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
-          const activas = cs.filter((c) => c.estado === 'Programada' || c.estado === 'Confirmada')
-          const siguiente = activas[0]
+          // La siguiente es la primera visita abierta; en días pasados no hay «siguiente».
+          const siguiente = fecha >= hoy ? cs.find((c) => c.estado === 'Programada' || c.estado === 'Confirmada') : undefined
           return (
-            <>
-              {siguiente && (
-                <Visita to={`/personal/citas/${siguiente.id_cita}`} fecha={siguiente.fecha} horaInicio={siguiente.hora_inicio}
-                  titulo={`${siguiente.servicio} para ${siguiente.mascota}`} detalle={siguiente.especie}
-                  direccion={siguiente.direccion_atencion} accion="Abrir la visita" />
-              )}
-              {/* Si la única visita del día ya está arriba, la lista sería un duplicado. */}
-              {!(cs.length === 1 && siguiente) && <Seccion titulo={`${cs.length} ${cs.length === 1 ? 'visita' : 'visitas'}, ${activas.length === 0 ? 'ninguna pendiente' : `${activas.length} ${activas.length === 1 ? 'pendiente' : 'pendientes'}`}`}>
-                <ul className="pc-lista">
-                  {cs.map((c) => <FilaAgenda key={c.id_cita} cita={c} siguiente={c.id_cita === siguiente?.id_cita} />)}
-                </ul>
-              </Seccion>}
-            </>
+            <section className="pc-ruta" aria-labelledby="ruta-resumen">
+              <h2 id="ruta-resumen" className="pc-ruta__resumen">{resumenDelDia(cs, fecha === hoy)}</h2>
+              <ol className="pc-lista pc-ruta__lista">
+                {cs.map((c) => <Parada key={c.id_cita} cita={c} siguiente={c.id_cita === siguiente?.id_cita} />)}
+              </ol>
+            </section>
           )
         }}
       </Consulta>
@@ -135,17 +174,20 @@ export function AtencionCita() {
       <Consulta q={q}>
         {(c) => {
           const antesDeLaFecha = c.fecha > hoyISO()
+          // Con acciones pendientes, la tarjeta baja a una barra fija al alcance del pulgar (móvil).
+          const conAcciones = c.estado === 'Programada' || c.estado === 'Confirmada' || (c.estado === 'Realizada' && !c.tratamiento)
           return (
-            <div className="pc-detalle">
+            <div className="pc-detalle pc-detalle--atencion">
               <div className="pc-detalle__principal">
                 <FichaCita cita={c} />
               </div>
-              <aside className="pc-detalle__lateral" aria-label="Atención de la visita">
-                <div className="pc-tarjeta pc-atencion">
-                  <h2 className="pc-tarjeta__titulo">Atención</h2>
+              <aside className={`pc-detalle__lateral pc-atencion${conAcciones ? ' pc-atencion--fija' : ''}`} aria-labelledby="atencion-titulo">
+                <div className="pc-tarjeta pc-atencion__tarjeta">
+                  <h2 id="atencion-titulo" className="pc-atencion__titulo">Atención</h2>
                   <AlertaError error={estado.error} />
                   {c.estado === 'Programada' && (
                     <>
+                      <p className="pc-atencion__texto">La visita espera tu confirmación.</p>
                       <Boton variante="rol" bloque icono={CalendarCheck} cargando={estado.isPending}
                         onClick={() => estado.mutate('Confirmada', { onSuccess: () => avisar('Visita confirmada') })}>Confirmar visita</Boton>
                     </>
@@ -153,26 +195,28 @@ export function AtencionCita() {
                   {c.estado === 'Confirmada' && (
                     <>
                       {antesDeLaFecha && (
-                        <p id="ayuda-realizada" className="pc-texto pc-muted">Podrás marcarla como realizada a partir del día de la visita ({fechaCorta(c.fecha)}).</p>
+                        <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada a partir del día de la visita ({fechaCorta(c.fecha)}).</p>
                       )}
-                      <Boton variante="rol" bloque icono={CheckCircle2} cargando={estado.isPending} disabled={antesDeLaFecha} aria-describedby={antesDeLaFecha ? 'ayuda-realizada' : undefined}
-                        onClick={() => estado.mutate('Realizada', { onSuccess: () => { avisar('Visita marcada como realizada'); setTratamiento(true) } })}>
-                        Marcar como realizada
-                      </Boton>
-                      <Boton variante="secondary" bloque icono={UserX} onClick={() => setAusente(true)}>Marcar no atendida</Boton>
+                      <div className="pc-atencion__botones">
+                        <Boton variante="rol" icono={CheckCircle2} cargando={estado.isPending} disabled={antesDeLaFecha} aria-describedby={antesDeLaFecha ? 'ayuda-realizada' : undefined}
+                          onClick={() => estado.mutate('Realizada', { onSuccess: () => { avisar('Visita marcada como realizada'); setTratamiento(true) } })}>
+                          Marcar realizada
+                        </Boton>
+                        <Boton variante="secondary" icono={UserX} onClick={() => setAusente(true)}>No atendida</Boton>
+                      </div>
                     </>
                   )}
                   {c.estado === 'Realizada' && !c.tratamiento && (
                     <>
-                      <p className="pc-texto pc-muted">Deja constancia de lo que hiciste y de las recomendaciones para el propietario.</p>
+                      <p className="pc-atencion__texto">Deja constancia de lo que hiciste y de las recomendaciones para el propietario.</p>
                       <Boton variante="rol" bloque icono={ClipboardPlus} onClick={() => setTratamiento(true)}>Registrar tratamiento</Boton>
                     </>
                   )}
                   {c.estado === 'Realizada' && c.tratamiento && (
-                    <p className="pc-texto pc-muted">Visita atendida. El tratamiento ya quedó en el historial de {c.mascota.nombre}.</p>
+                    <p className="pc-atencion__texto">Visita atendida. El tratamiento ya quedó en el historial de {c.mascota.nombre}.</p>
                   )}
                   {(c.estado === 'Cancelada' || c.estado === 'No atendida') && (
-                    <p className="pc-texto pc-muted">Esta visita está {c.estado.toLowerCase()}: no requiere acciones.</p>
+                    <p className="pc-atencion__texto">Esta visita está {c.estado.toLowerCase()}: no requiere acciones.</p>
                   )}
                 </div>
               </aside>

@@ -1,115 +1,129 @@
 /*
- * Tokens de PETCARE 360° — materialización de DESIGN.md (fuente de verdad).
- * Si cambias un valor, cámbialo primero en DESIGN.md: no deben divergir.
- * Los componentes consumen los tokens SEMÁNTICOS (--pc-color-*), no los primitivos.
+ * Tokens de PETCARE 360°: canon de la categoría de servicio a domicilio, tema claro único.
+ * Los componentes consumen los SEMÁNTICOS (--pc-color-*, --pc-text-*, --pc-radius-*, --pc-shadow-*).
+ * Contrastes verificados (WCAG 2.2 AA) junto a cada valor.
+ *
+ * Al final del archivo hay ALIAS de nombres antiguos (navy, coral, role…) que siguen usando
+ * cliente.css y operacion.css: apuntan a los valores nuevos. No usarlos en código nuevo.
  */
 :root {
-  /* Color: primitivos */
-  --pc-coral: #E8734A;
-  --pc-coral-action: #BE5130;
-  --pc-navy: #1F3B57;
-  --pc-navy-deep: #16324A;
-  --pc-ink: #16222E;
-  --pc-accent: #2E86AB;
-  --pc-link: #256E8C;
-  --pc-muted: #5B6B78;
-  --pc-border: #E2E9EF;
-  --pc-border-strong: #7F92A1;   /* bordes que identifican un control (campos, estrellas): 3.22:1 sobre blanco */
-  --pc-canvas: #FBFCFD;
-  --pc-surface: #FFFFFF;
-  --pc-surface-alt: #EAF1F7;
-  --pc-success: #1E7D4F;
-  --pc-warning: #9A5B00;
-  --pc-danger: #C0392B;
-  --pc-success-on-dark: #7FD1A6; /* ícono de éxito sobre ink (aviso): 8.89:1 */
-  --pc-gold: #F2B544;            /* acento NO semántico del Admin; solo sobre navy-deep (7.22:1), nunca sobre blanco */
-  --pc-scrim: rgba(22, 34, 46, .45);
+  /* ── Primitivos ─────────────────────────────────────────────────────────── */
+  --pc-gray-50: #F9FAFB;
+  --pc-gray-100: #F3F4F6;
+  --pc-gray-200: #E5E7EB;
+  --pc-gray-300: #D1D5DB;
+  --pc-gray-400: #858D9B;   /* borde de control: 3.34:1 sobre blanco, 3.2:1 sobre gray-50 */
+  --pc-gray-500: #6B7280;   /* solo íconos (4.83:1 en blanco); NO texto sobre gray-100 (4.39) */
+  --pc-gray-600: #4B5563;   /* texto secundario: 7.56:1 blanco, 6.87:1 gray-100 */
+  --pc-gray-700: #374151;
+  --pc-gray-900: #111827;
+  --pc-blue-50: #EFF6FF;
+  --pc-blue-100: #DBEAFE;
+  --pc-blue-600: #2563EB;   /* acción: 5.17:1 con blanco */
+  --pc-blue-700: #1D4ED8;   /* hover y texto sobre tinte: 6.16:1 sobre blue-50 */
+  --pc-green-50: #ECFDF5;
+  --pc-green-600: #059669;
+  --pc-green-700: #047857;  /* 5.21:1 sobre green-50 */
+  --pc-amber-50: #FFFBEB;
+  --pc-amber-600: #D97706;
+  --pc-amber-700: #B45309;  /* 4.84:1 sobre amber-50 */
+  --pc-red-50: #FEF2F2;
+  --pc-red-600: #DC2626;
+  --pc-red-700: #B91C1C;    /* 5.91:1 sobre red-50, 6.47:1 sobre blanco */
 
-  /* Color: semánticos */
-  --pc-color-primary: var(--pc-coral-action);
+  /* ── Color semántico ───────────────────────────────────────────────────── */
+  --pc-color-bg: var(--pc-gray-100);              /* lienzo */
+  --pc-color-bg-elevated: #FFFFFF;                /* superficie (tarjetas, barras) */
+  --pc-color-bg-subtle: var(--pc-gray-50);        /* superficie sutil, hover de fila */
+  --pc-color-bg-muted: var(--pc-gray-100);        /* relleno de botón secundario en tarjeta */
+  --pc-color-border: var(--pc-gray-200);          /* filetes y separadores */
+  --pc-color-border-control: var(--pc-gray-300);  /* borde de botón secundario sobre lienzo */
+  --pc-color-border-strong: var(--pc-gray-400);   /* borde que identifica un control (≥ 3:1) */
+  --pc-color-text: var(--pc-gray-900);
+  --pc-color-text-secondary: var(--pc-gray-700);
+  --pc-color-text-muted: var(--pc-gray-600);
+  --pc-color-icon: var(--pc-gray-500);
+  --pc-color-primary: var(--pc-blue-600);
+  --pc-color-primary-hover: var(--pc-blue-700);
   --pc-color-on-primary: #FFFFFF;
-  --pc-color-brand-decor: var(--pc-coral);
-  --pc-color-text: var(--pc-ink);
-  --pc-color-text-muted: var(--pc-muted);
-  --pc-color-link: var(--pc-link);
-  --pc-color-bg: var(--pc-canvas);
-  --pc-color-bg-elevated: var(--pc-surface);
-  --pc-color-bg-subtle: var(--pc-surface-alt);
-  --pc-color-border: var(--pc-border);
-  --pc-color-border-strong: var(--pc-border-strong);
-  --pc-color-on-role: #FFFFFF;
-  --pc-color-focus: var(--pc-accent);
-  --pc-color-success: var(--pc-success);
-  --pc-color-warning: var(--pc-warning);
-  --pc-color-danger: var(--pc-danger);
-  --pc-color-info: var(--pc-link);
+  --pc-color-primary-tint: var(--pc-blue-50);
+  --pc-color-primary-tint-text: var(--pc-blue-700);
+  --pc-color-link: var(--pc-blue-600);
+  --pc-color-focus: var(--pc-blue-600);
+  --pc-color-avatar-bg: var(--pc-blue-100);
+  --pc-color-avatar-text: var(--pc-blue-700);     /* 5.49:1 */
+  --pc-color-rating: var(--pc-amber-600);         /* estrellas (no texto) */
+  --pc-color-scrim: rgba(17, 24, 39, .5);
+  --pc-color-toast: var(--pc-gray-900);
+  --pc-color-toast-icon: #34D399;
 
-  /* Tipografía (Poppins títulos/CTA, Mulish cuerpo; tamaños en rem, base 16px) */
-  --pc-font-heading: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --pc-font-body: 'Mulish Variable', 'Mulish', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --pc-text-display: 600 2.5rem/1.1 var(--pc-font-heading);
-  --pc-text-h1: 600 1.75rem/1.2 var(--pc-font-heading);
-  --pc-text-h2: 600 1.375rem/1.3 var(--pc-font-heading);
-  --pc-text-title: 500 1.125rem/1.4 var(--pc-font-heading);
-  --pc-text-body: 400 1rem/1.55 var(--pc-font-body);
-  --pc-text-body-sm: 400 0.875rem/1.5 var(--pc-font-body);
-  --pc-text-caption: 500 0.75rem/1.4 var(--pc-font-body);
-  --pc-text-button: 600 0.9375rem/1 var(--pc-font-heading);
+  /* Pares de estado: fondo tinte / texto (AA) / punto */
+  --pc-color-success-bg: var(--pc-green-50);
+  --pc-color-success: var(--pc-green-700);
+  --pc-color-success-dot: var(--pc-green-600);
+  --pc-color-warning-bg: var(--pc-amber-50);
+  --pc-color-warning: var(--pc-amber-700);
+  --pc-color-warning-dot: var(--pc-amber-600);
+  --pc-color-danger-bg: var(--pc-red-50);
+  --pc-color-danger: var(--pc-red-700);
+  --pc-color-danger-dot: var(--pc-red-600);
+  --pc-color-info-bg: var(--pc-blue-50);
+  --pc-color-info: var(--pc-blue-700);
+  --pc-color-info-dot: var(--pc-blue-600);
+  --pc-color-neutral-bg: var(--pc-gray-100);
+  --pc-color-neutral: var(--pc-gray-700);         /* 9.37:1 */
+  --pc-color-neutral-dot: var(--pc-gray-500);
 
-  /* Espaciado (rejilla 4/8) */
+  /* ── Tipografía: Inter Variable, autoalojada ───────────────────────────── */
+  --pc-font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pc-font-features: 'cv11', 'ss01';
+  --pc-text-caption: 500 0.75rem/1rem var(--pc-font);        /* 12/16 */
+  --pc-text-label: 500 0.8125rem/1.125rem var(--pc-font);    /* 13/18 */
+  --pc-text-body-sm: 400 0.875rem/1.25rem var(--pc-font);    /* 14/20 */
+  --pc-text-body: 400 1rem/1.5rem var(--pc-font);            /* 16/24 */
+  --pc-text-title: 600 1.125rem/1.5rem var(--pc-font);       /* 18/24 */
+  --pc-text-h2: 600 1.25rem/1.75rem var(--pc-font);          /* 20/28 */
+  --pc-text-h1: 700 1.5rem/2rem var(--pc-font);              /* 24/32, tracking -0.01em */
+  --pc-text-display: 700 1.875rem/2.25rem var(--pc-font);    /* 30/36, tracking -0.02em */
+  --pc-text-button: 600 0.9375rem/1.25rem var(--pc-font);    /* 15/20 */
+  --pc-tracking-h1: -0.01em;
+  --pc-tracking-display: -0.02em;
+
+  /* ── Espaciado (rejilla de 4 px) ───────────────────────────────────────── */
   --pc-space-1: 4px;
   --pc-space-2: 8px;
   --pc-space-3: 12px;
   --pc-space-4: 16px;
   --pc-space-5: 24px;
   --pc-space-6: 32px;
+  --pc-space-7: 40px;
   --pc-space-8: 48px;
   --pc-space-10: 64px;
+  --pc-gutter: 16px;          /* 24 en tableta, 32 en escritorio (app.css) */
 
-  /* Radios */
-  --pc-radius-sm: 8px;
-  --pc-radius-button: 10px;
-  --pc-radius-card: 16px;
-  --pc-radius-sheet: 24px;
-  --pc-radius-pill: 999px;
+  /* ── Forma ─────────────────────────────────────────────────────────────── */
+  --pc-radius-sm: 8px;        /* chips cuadrados, botones pequeños */
+  --pc-radius-md: 12px;       /* botones, campos, mosaicos internos */
+  --pc-radius-lg: 16px;       /* tarjetas, diálogos */
+  --pc-radius-pill: 999px;    /* chips, avatares */
+  --pc-shadow-card: 0 1px 2px rgba(17, 24, 39, .04), 0 4px 16px rgba(17, 24, 39, .06);
+  --pc-shadow-raised: 0 2px 4px rgba(17, 24, 39, .06), 0 12px 32px rgba(17, 24, 39, .14);
+  --pc-shadow-bar: 0 -1px 0 var(--pc-gray-200);
 
-  /* Elevación */
-  --pc-shadow-card: 0 1px 2px rgba(22, 34, 46, .06), 0 4px 12px rgba(22, 34, 46, .08);
-  --pc-shadow-sheet: 0 -2px 16px rgba(22, 34, 46, .12);
-  --pc-shadow-focus: 0 0 0 2px var(--pc-canvas), 0 0 0 4px var(--pc-accent);
+  /* ── Movimiento ────────────────────────────────────────────────────────── */
+  --pc-ease: cubic-bezier(.2, .8, .2, 1);
+  --pc-dur-fast: 120ms;       /* presión, hover */
+  --pc-dur-base: 200ms;       /* aparición de contenido, avisos */
 
-  /* Tinte por rol. Una sola regla: el tinte (--pc-role en .pc-app) pinta barra superior,
-     indicador de navegación activa, .pc-btn--rol y día/hora seleccionados. Texto blanco
-     ≥ 4.5:1 encima. El Admin NO usa el ámbar de aviso: navy-deep + barra de acento oro. */
-  --pc-role-cliente: var(--pc-navy);
-  --pc-role-personal: var(--pc-success);
-  --pc-role-admin: var(--pc-navy-deep);
-  /* Fondo suave del ítem de navegación activo (tinte de rol ≥ 4.5:1 encima) */
-  --pc-role-cliente-suave: var(--pc-surface-alt);
-  --pc-role-personal-suave: #EDF6F1;
-  --pc-role-admin-suave: var(--pc-surface-alt);
-  /* Barra de acento bajo la barra superior (decorativa) */
-  --pc-role-admin-acento: var(--pc-gold);
-
-  /* Tonos suaves de estado (fondos de chips al ~12 %, DESIGN.md §7) */
-  --pc-tint-success: #EDF6F1;  /* 4.65:1 con success */
-  --pc-tint-warning: #F6ECDD;  /* 4.64:1 con warning */
-  --pc-tint-danger: #FBEEEC;   /* 4.80:1 con danger */
-  --pc-tint-info: #E2EEF3;     /* 4.82:1 con link */
-  --pc-tint-coral: #FCEDE6;    /* solo superficie decorativa: no lleva texto coral pequeño */
-
-  /* Movimiento (DESIGN.md §8: feedback 80–150 ms) */
-  --pc-dur-press: 120ms;
-  --pc-dur-ui: 200ms;
-  --pc-ease-out: cubic-bezier(.2, .8, .2, 1);
-
-  /* Objetivo táctil mínimo */
+  /* ── Medidas ───────────────────────────────────────────────────────────── */
   --pc-touch-min: 44px;
+  --pc-control-h: 48px;       /* campos de texto */
+  --pc-topbar-h: 56px;
+  --pc-tabbar-h: 64px;
+  --pc-sidebar-w: 240px;
+  --pc-ancho-contenido: 1120px;
+  --pc-ancho-form: 40rem;
+  --pc-ancho-lateral: 20rem;
+  --pc-btn-min-escritorio: 12rem;
 
-  /* Contenedores (escritorio, ≥ 1024) */
-  --pc-ancho-contenido: 960px;   /* Cliente y Personal */
-  --pc-ancho-admin: 1200px;      /* Admin: lienzo ancho y denso */
-  --pc-ancho-form: 40rem;        /* formularios: medida de lectura */
-  --pc-ancho-lateral: 20rem;     /* columna lateral de .pc-detalle */
-  --pc-btn-min-escritorio: 16rem;
 }

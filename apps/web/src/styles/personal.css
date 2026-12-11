@@ -1,0 +1,103 @@
+/* Estilos propios del rol Personal (agenda y atención). Usa solo tokens --pc-color-* y clases de app.css.
+ * Ruta del día ..... .pc-ruta(__resumen __lista __parada(--siguiente --cerrada) __enlace __hora __siguiente
+ *                    __meta __acciones __botones)  [Agenda]
+ * Atención ......... .pc-atencion(--fija __tarjeta __titulo __texto __botones)  [AtencionCita]
+ */
+
+/* ── Ruta del día ───────────────────────────────────────────────────────── */
+.pc-ruta { display: grid; gap: var(--pc-space-3); min-width: 0; }
+.pc-ruta__resumen {
+  font: var(--pc-text-title);
+  color: var(--pc-color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-ruta__parada { display: grid; transition: background-color var(--pc-dur-fast) var(--pc-ease); }
+.pc-ruta__enlace { align-items: flex-start; padding-block: var(--pc-space-4); min-height: 76px; }
+.pc-ruta__enlace .pc-fila__fin { align-self: center; }
+
+/* La hora es lo primero que se lee en la calle: grande, tabular, en tinta. */
+.pc-ruta__hora {
+  flex: none;
+  width: 4.5rem;
+  display: grid;
+  font: 700 1.375rem/1.75rem var(--pc-font);
+  letter-spacing: -0.01em;
+  color: var(--pc-color-text);
+  font-variant-numeric: tabular-nums;
+}
+.pc-ruta__hora small { font: var(--pc-text-caption); color: var(--pc-color-text-muted); letter-spacing: 0; }
+
+/* Siguiente visita: fondo teñido completo + etiqueta llena; nunca anillo ni barra lateral. */
+.pc-ruta__parada--siguiente { background: var(--pc-color-primary-tint); }
+.pc-ruta__parada--siguiente a.pc-ruta__enlace:hover { background: var(--pc-blue-100); }
+.pc-ruta__parada--siguiente .pc-ruta__meta { color: var(--pc-color-text-secondary); }
+.pc-ruta__parada--siguiente .pc-ruta__meta svg { color: var(--pc-color-primary-tint-text); }
+/* El chip azul se perdería sobre el tinte azul: pasa a blanco con su texto azul. */
+.pc-ruta__parada--siguiente .pc-chip--info { background: var(--pc-color-bg-elevated); }
+.pc-ruta__siguiente {
+  justify-self: start;
+  margin-bottom: var(--pc-space-1);
+  padding: 2px var(--pc-space-2);
+  border-radius: var(--pc-radius-pill);
+  background: var(--pc-color-primary);
+  color: var(--pc-color-on-primary);
+  font: var(--pc-text-caption);
+  font-weight: 700;
+}
+/* La dirección se lee entera (es a donde hay que llegar): la meta parte en líneas, no se corta. */
+.pc-ruta__meta { flex-wrap: wrap; overflow: visible; }
+.pc-ruta__meta span,
+.pc-ruta__meta span:last-child { white-space: normal; overflow: visible; display: inline-flex; flex: 0 1 auto; }
+
+/* Visitas cerradas (realizada, cancelada, no atendida) se retiran: hora y título en gris. */
+.pc-ruta__parada--cerrada .pc-ruta__hora,
+.pc-ruta__parada--cerrada .pc-fila__titulo { color: var(--pc-color-text-muted); }
+.pc-ruta__parada--cerrada .pc-fila__titulo { font-weight: 500; }
+.pc-ruta__parada--cerrada .pc-ruta__hora { font-weight: 600; }
+
+.pc-ruta__acciones {
+  display: grid;
+  gap: var(--pc-space-3);
+  padding: 0 var(--pc-space-4) var(--pc-space-4);
+}
+.pc-ruta__botones { display: flex; flex-wrap: wrap; gap: var(--pc-space-2); }
+.pc-ruta__botones > .pc-btn { flex: 1 1 9rem; }
+@media (min-width: 560px) {
+  /* Las acciones arrancan bajo el título, alineadas con el cuerpo de la fila. */
+  .pc-ruta__acciones { padding-left: calc(var(--pc-space-4) + 4.5rem + var(--pc-space-3)); }
+  .pc-ruta__botones > .pc-btn { flex: 0 0 auto; min-width: 10rem; }
+}
+
+/* ── Atención de la visita ──────────────────────────────────────────────── */
+.pc-atencion__tarjeta { gap: var(--pc-space-3); }
+.pc-atencion__titulo { font: var(--pc-text-title); color: var(--pc-color-text); }
+.pc-atencion__texto { margin: 0; font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+.pc-atencion__tarjeta .pc-btn--bloque { width: 100%; min-width: 0; align-self: stretch; }
+.pc-atencion__botones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pc-space-2); }
+.pc-atencion__botones > .pc-btn { min-width: 0; padding-inline: var(--pc-space-3); }
+@media (min-width: 1024px) {
+  .pc-atencion__botones { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Móvil: con acciones pendientes la tarjeta se vuelve barra fija sobre las pestañas (al alcance del pulgar). */
+@keyframes pc-atencion-fundido { from { opacity: 0; } }
+@media (max-width: 1023.98px) {
+  .pc-detalle--atencion { align-items: stretch; }
+  /* Reserva el alto de la barra para que no tape el final de la ficha. */
+  .pc-detalle--atencion:has(.pc-atencion--fija) { padding-bottom: 7rem; }
+  /* Sin desplazamiento en la entrada: un transform en el ancestro rompería el position: fixed. */
+  .pc-pantalla:has(.pc-atencion--fija) { animation-name: pc-atencion-fundido; }
+  .pc-atencion--fija {
+    position: fixed;
+    inset: auto 0 calc(var(--pc-tabbar-h) + env(safe-area-inset-bottom)) 0;
+    z-index: 20;
+  }
+  .pc-atencion--fija .pc-atencion__tarjeta {
+    border-radius: 0;
+    box-shadow: 0 -4px 16px rgba(17, 24, 39, .06);
+    border-top: 1px solid var(--pc-color-border);
+    padding: var(--pc-space-3) var(--pc-gutter);
+  }
+  .pc-atencion--fija .pc-atencion__titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

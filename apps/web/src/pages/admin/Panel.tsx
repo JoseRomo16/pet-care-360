@@ -2,50 +2,61 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, X, XCircle } from 'lucide-react'
 import { useCambiarEstadoCita, useCita, useCitas, usePersonal, usePlanes } from '../../lib/queries'
-import { fechaLarga, hora, hoyISO } from '../../lib/format'
-import type { EstadoCita } from '../../lib/types'
-import { AlertaError, Boton, Campo, Consulta, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
+import { diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO } from '../../lib/format'
+import type { Cita, EstadoCita } from '../../lib/types'
+import { AlertaError, Boton, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
-import { FilaCita } from '../../components/Filas'
 import { FichaCita } from '../../components/DetalleCita'
 
 const ESTADOS: EstadoCita[] = ['Programada', 'Confirmada', 'Realizada', 'Cancelada', 'No atendida']
 
-/** Cifra del panel: el número, qué es y una línea de contexto; toda la tarjeta lleva a su gestión. */
-function Cifra({ valor, label, contexto, to, principal }: {
-  valor: number | string; label: string; contexto?: string; to: string; principal?: boolean
+/** Tono de la barra por estado: el mismo par de color que el chip de ese estado. */
+const TONO_BARRA: Record<string, string> = {
+  Programada: 'info', Confirmada: 'exito', Realizada: 'neutro', Cancelada: 'peligro', 'No atendida': 'aviso',
+}
+
+const porcentaje = new Intl.NumberFormat('es-CO', { style: 'percent', maximumFractionDigits: 0 })
+
+/** Cifra del resumen (las cuatro con el mismo peso): qué es, el número y una línea de contexto; toda la celda lleva a su gestión. */
+function Cifra({ valor, label, contexto, to }: {
+  valor: number | string; label: string; contexto?: string; to: string
 }) {
   return (
-    <Link to={to} className={`pc-cifra${principal ? ' pc-cifra--principal' : ''}`}>
-      <span className="pc-cifra__valor">{valor}</span>
-      <span className="pc-cifra__texto">
-        <span className="pc-cifra__label">{label}</span>
-        {contexto && <span className="pc-cifra__contexto">{contexto}</span>}
-      </span>
-      <ChevronRight className="pc-cifra__ir" size={18} aria-hidden="true" />
-    </Link>
+    <li className="pc-resumen__celda">
+      <Link to={to} className="pc-resumen__item">
+        <span className="pc-resumen__label">{label}<ChevronRight className="pc-resumen__ir" size={16} aria-hidden="true" /></span>
+        <span className="pc-resumen__valor">{valor}</span>
+        {contexto && <span className="pc-resumen__contexto">{contexto}</span>}
+      </Link>
+    </li>
   )
 }
 
-/** Barras horizontales; el largo se dibuja con un rect SVG (sin estilos en línea). */
-function Barras({ datos, etiqueta }: { datos: [string, number][]; etiqueta: string }) {
+/** Reparto en barras: etiqueta y cifra en una línea, la barra debajo (el largo es un rect SVG, sin estilos en línea). */
+function Barras({ datos, etiqueta, tonos }: { datos: [string, number][]; etiqueta: string; tonos?: Record<string, string> }) {
   const max = Math.max(1, ...datos.map(([, n]) => n))
+  const total = datos.reduce((s, [, n]) => s + n, 0)
   return (
-    <ul className="pc-barras" aria-label={etiqueta}>
+    <ul className="pc-reparto" aria-label={etiqueta}>
       {datos.map(([k, n]) => (
-        <li key={k} className="pc-barra">
-          <span className="pc-barra__k">{k}</span>
-          <span className="pc-barra__pista" aria-hidden="true">
-            <svg className="pc-barra__svg" viewBox="0 0 100 1" preserveAspectRatio="none" focusable="false">
-              <rect className="pc-barra__rect" width={(n / max) * 100} height="1" />
+        <li key={k} className="pc-reparto__fila" data-tono={tonos?.[k]}>
+          <span className="pc-reparto__k">{k}</span>
+          <span className="pc-reparto__n">
+            {n}<span className="pc-reparto__pct">{porcentaje.format(total ? n / total : 0)}</span>
+          </span>
+          <span className="pc-reparto__pista" aria-hidden="true">
+            <svg className="pc-reparto__svg" viewBox="0 0 100 1" preserveAspectRatio="none" focusable="false">
+              <rect className="pc-reparto__rect" width={(n / max) * 100} height="1" />
             </svg>
           </span>
-          <span className="pc-barra__n">{n}</span>
         </li>
       ))}
     </ul>
   )
 }
+
+/** Fecha de tabla: «lun 14 dic 2026» (día de la semana para agendar, año para el histórico). */
+const fechaTabla = (iso: string) => `${diaSemanaCorto(iso)} ${fechaCorta(iso)}`
 
 /** Panel de operación: lo que pasa hoy y cómo se reparte el trabajo. */
 export default function Panel() {
@@ -72,8 +83,8 @@ export default function Panel() {
             .sort((a, b) => b[1] - a[1]).slice(0, 6)
           return (
             <>
-              <div className="pc-cifras">
-                <Cifra principal to="/admin/citas" valor={pendientes} label="Visitas por atender"
+              <ul className="pc-resumen" aria-label="Resumen de la operación">
+                <Cifra to="/admin/citas" valor={pendientes} label="Visitas por atender"
                   contexto={pendientes === 0 ? 'No hay visitas pendientes.' : `${porConfirmar} sin confirmar y ${confirmadas} ${confirmadas === 1 ? 'confirmada' : 'confirmadas'}.`} />
                 <Cifra to="/admin/citas" valor={deHoy.length} label="Visitas hoy"
                   contexto={siguienteHoy ? `La siguiente a las ${hora(siguienteHoy.hora_inicio)}` : 'Sin más visitas hoy'} />
@@ -81,11 +92,11 @@ export default function Panel() {
                   contexto={personal.data ? `De ${equipo.length} en el equipo` : undefined} />
                 <Cifra to="/admin/catalogo" valor={planes.data?.filter((p) => p.estado === 'Activo').length ?? '–'} label="Planes activos"
                   contexto="Gestionar catálogo" />
-              </div>
+              </ul>
               <div className="pc-panel">
                 <Seccion titulo="Visitas de hoy" accion={<Link className="pc-enlace-seccion" to="/admin/citas">Ver todas las citas</Link>}>
                   {deHoy.length === 0 ? <Vacio nivel="h3" icono={ClipboardList} titulo="No hay visitas hoy" /> : (
-                    <ul className="pc-lista">{deHoy.map((c) => <FilaCita key={c.id_cita} cita={c} conFecha={false} to={`/admin/citas/${c.id_cita}`} />)}</ul>
+                    <TablaCitas citas={deHoy} conFecha={false} etiqueta="Visitas de hoy por hora" />
                   )}
                 </Seccion>
                 {cs.length === 0 ? (
@@ -94,7 +105,9 @@ export default function Panel() {
                   </Seccion>
                 ) : (
                   <div className="pc-panel__lateral">
-                    <Seccion titulo="Citas por estado"><div className="pc-tarjeta"><Barras datos={porEstado} etiqueta="Citas por estado" /></div></Seccion>
+                    <Seccion titulo="Citas por estado">
+                      <div className="pc-tarjeta"><Barras datos={porEstado} etiqueta="Citas por estado" tonos={TONO_BARRA} /></div>
+                    </Seccion>
                     <Seccion titulo="Servicios más pedidos">
                       <div className="pc-tarjeta"><Barras datos={porServicio} etiqueta="Servicios más pedidos" /></div>
                     </Seccion>
@@ -105,6 +118,55 @@ export default function Panel() {
           )
         }}
       </Consulta>
+    </div>
+  )
+}
+
+/**
+ * Tabla densa de citas. En pantallas estrechas las columnas secundarias se ocultan
+ * y su contenido baja como segunda línea de la celda principal. Toda la fila lleva al detalle.
+ */
+function TablaCitas({ citas, conFecha = true, etiqueta, alta }: {
+  citas: Cita[]; conFecha?: boolean; etiqueta: string; alta?: boolean
+}) {
+  return (
+    <div className={`pc-tabla-envoltura${alta ? ' pc-tabla-envoltura--alta' : ''}`}>
+      <table className="pc-tabla pc-tabla--compacta pc-citas">
+        <caption className="pc-sr">{etiqueta}</caption>
+        <thead>
+          <tr>
+            {conFecha && <th scope="col">Fecha</th>}
+            <th scope="col" className={conFecha ? 'pc-col-amplia' : undefined}>Hora</th>
+            <th scope="col">Servicio</th>
+            <th scope="col" className="pc-col-amplia">Mascota</th>
+            {conFecha && <th scope="col" className="pc-col-amplia">Dirección</th>}
+            <th scope="col" className="pc-col-amplia">Profesional</th>
+            <th scope="col" className="pc-col-amplia">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {citas.map((c) => (
+            <tr key={c.id_cita}>
+              {conFecha && (
+                <td className="pc-citas__fecha">
+                  {fechaTabla(c.fecha)}
+                  <span className="pc-tabla__secundario pc-solo-estrecho">{hora(c.hora_inicio)}</span>
+                </td>
+              )}
+              <td className={`pc-citas__hora${conFecha ? ' pc-col-amplia' : ''}`}>{hora(c.hora_inicio)}</td>
+              <td className="pc-citas__servicio">
+                <Link className="pc-tabla__enlace" to={`/admin/citas/${c.id_cita}`}>{c.servicio}</Link>
+                <span className="pc-tabla__secundario pc-solo-estrecho">{c.mascota} con {c.personal}</span>
+                <span className="pc-citas__chip pc-solo-estrecho"><ChipEstado estado={c.estado} /></span>
+              </td>
+              <td className="pc-col-amplia">{c.mascota}</td>
+              {conFecha && <td className="pc-col-amplia pc-citas__direccion">{c.direccion_atencion}</td>}
+              <td className="pc-col-amplia pc-citas__persona">{c.personal}</td>
+              <td className="pc-col-amplia"><ChipEstado estado={c.estado} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -125,8 +187,8 @@ export function CitasAdmin() {
       <Encabezado titulo="Citas" sub="Todas las visitas agendadas, ordenadas de la fecha más reciente a la más antigua." />
       <details className="pc-filtros" open={abiertos} onToggle={(e) => setAbiertos(e.currentTarget.open)}>
         <summary className="pc-filtros__resumen">
-          <SlidersHorizontal size={18} aria-hidden="true" />Filtrar{activos > 0 && <span className="pc-filtros__cuenta">{activos} {activos === 1 ? 'activo' : 'activos'}</span>}
-          <ChevronDown size={18} aria-hidden="true" className="pc-filtros__flecha" />
+          <SlidersHorizontal size={16} aria-hidden="true" />Filtrar{activos > 0 && <span className="pc-filtros__cuenta">{activos} {activos === 1 ? 'activo' : 'activos'}</span>}
+          <ChevronDown size={16} aria-hidden="true" className="pc-filtros__flecha" />
         </summary>
         <div className="pc-filtros__campos">
           <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoCita | '')}>
@@ -137,7 +199,7 @@ export function CitasAdmin() {
             <option value="">Todos</option>
             {personal.data?.map((p) => <option key={p.id_personal} value={p.id_personal}>{p.nombres} {p.apellidos}</option>)}
           </Selector>
-          {activos > 0 && <Boton variante="ghost" icono={X} onClick={limpiar}>Limpiar filtros</Boton>}
+          {activos > 0 && <Boton variante="ghost" pequeno icono={X} onClick={limpiar}>Limpiar filtros</Boton>}
         </div>
       </details>
       <Consulta q={q}>
@@ -147,13 +209,11 @@ export function CitasAdmin() {
                 accion={<Boton variante="secondary" icono={X} onClick={limpiar}>Limpiar filtros</Boton>} />
             : <Vacio icono={ClipboardList} titulo="Aún no hay citas" texto="Cuando los clientes agenden visitas, aparecerán aquí." />
         ) : (
-          <>
-            <p className="pc-texto pc-muted" aria-live="polite">{cs.length} {cs.length === 1 ? 'cita' : 'citas'}</p>
-            <ul className="pc-lista">
-              {[...cs].sort((a, b) => (b.fecha + b.hora_inicio).localeCompare(a.fecha + a.hora_inicio))
-                .map((c) => <FilaCita key={c.id_cita} cita={c} to={`/admin/citas/${c.id_cita}`} />)}
-            </ul>
-          </>
+          <div className="pc-citas-lista">
+            <p className="pc-texto pc-citas-lista__cuenta" aria-live="polite">{cs.length} {cs.length === 1 ? 'cita' : 'citas'}</p>
+            <TablaCitas alta etiqueta="Citas, de la más reciente a la más antigua"
+              citas={[...cs].sort((a, b) => (b.fecha + b.hora_inicio).localeCompare(a.fecha + a.hora_inicio))} />
+          </div>
         )}
       </Consulta>
     </div>
@@ -177,11 +237,11 @@ export function DetalleCitaAdmin() {
             <div className="pc-detalle">
               <div className="pc-detalle__principal"><FichaCita cita={c} /></div>
               <aside className="pc-detalle__lateral" aria-label="Gestión de la cita">
-                <div className="pc-tarjeta pc-atencion">
+                <div className="pc-tarjeta">
                   <h2 className="pc-tarjeta__titulo">Gestión</h2>
                   <AlertaError error={estado.error} />
                   {c.estado === 'Programada' && (
-                    <Boton variante="rol" bloque cargando={estado.isPending} onClick={() => estado.mutate('Confirmada', { onSuccess: () => avisar('Cita confirmada') })}>Confirmar cita</Boton>
+                    <Boton bloque cargando={estado.isPending} onClick={() => estado.mutate('Confirmada', { onSuccess: () => avisar('Cita confirmada') })}>Confirmar cita</Boton>
                   )}
                   {abierta ? (
                     <Boton variante="secondary" bloque icono={XCircle} onClick={() => setCancelando(true)}>Cancelar cita</Boton>
@@ -190,6 +250,7 @@ export function DetalleCitaAdmin() {
                   )}
                 </div>
               </aside>
+              {/* Confirmación destructiva: el diálogo protege el foco antes de liberar el horario. */}
               <Dialogo abierto={cancelando} onCerrar={() => setCancelando(false)} titulo="¿Cancelar esta cita?">
                 <p className="pc-texto">Avisa al cliente: el horario quedará libre.</p>
                 <div className="pc-dialogo__acciones">

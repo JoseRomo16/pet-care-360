@@ -5,9 +5,12 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ArrowLeft, CheckCircle2, Info, RotateCw, SearchX, X, type LucideIcon } from 'lucide-react'
+import {
+  AlertCircle, ArrowLeft, Check, CheckCircle2, Info, RotateCw, SearchX, TriangleAlert, X, type LucideIcon,
+} from 'lucide-react'
 import { ApiError, erroresPorCampo, mensajeDeError } from '../lib/api'
 import type { EstadoCita } from '../lib/types'
+import { diaDelMes, iniciales, mesCorto } from '../lib/format'
 
 // ── Marca ────────────────────────────────────────────────────────────────
 /** Huella con una casa: la atención llega a domicilio. Trazo vectorial, sin emoji. */
@@ -27,7 +30,10 @@ export function Isotipo({ size = 28 }: { size?: number }) {
 }
 
 // ── Botón ────────────────────────────────────────────────────────────────
-type Variante = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'rol'
+/** primary: acción principal (azul). secondary: borde sobre el lienzo, gris dentro de tarjetas.
+ * tonal: gris. ghost: enlace. peligro: texto rojo con borde. destructive: rojo lleno (confirmación).
+ * rol: heredado, igual a primary. */
+type Variante = 'primary' | 'secondary' | 'tonal' | 'ghost' | 'peligro' | 'destructive' | 'rol'
 
 interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variante?: Variante
@@ -147,8 +153,8 @@ export function AlertaError({ error, titulo }: { error: unknown; titulo?: string
   )
 }
 
-export function Alerta({ tipo = 'info', children }: { tipo?: 'info' | 'exito'; children: ReactNode }) {
-  const Icono = tipo === 'exito' ? CheckCircle2 : Info
+export function Alerta({ tipo = 'info', children }: { tipo?: 'info' | 'exito' | 'aviso'; children: ReactNode }) {
+  const Icono = tipo === 'exito' ? CheckCircle2 : tipo === 'aviso' ? TriangleAlert : Info
   return (
     <div className={`pc-alerta pc-alerta--${tipo}`} role="status">
       <Icono size={18} aria-hidden="true" />
@@ -162,11 +168,140 @@ const TONO_CITA: Record<EstadoCita, string> = {
   Programada: 'info', Confirmada: 'exito', Realizada: '', Cancelada: 'peligro', 'No atendida': 'aviso',
 }
 
+const TONO_OTROS: Record<string, string> = {
+  Activo: 'exito', Activa: 'exito', Disponible: 'exito', Aprobado: 'exito', Pagado: 'exito',
+  Inactivo: '', Inactiva: '', Vencida: 'aviso', Pendiente: 'aviso', Fallecida: '', Rechazado: 'peligro',
+}
+
+export type TonoChip = 'info' | 'exito' | 'aviso' | 'peligro' | 'neutro'
+
+/** Tono del chip para un estado conocido (citas, mascotas, planes, pagos). */
+function tonoDeEstado(estado: string): TonoChip | undefined {
+  const t = (TONO_CITA as Record<string, string>)[estado] ?? TONO_OTROS[estado] ?? ''
+  return (t || undefined) as TonoChip | undefined
+}
+
+/** Chip con punto (o ícono) + texto: el color nunca va solo. */
+export function Chip({ tono, icono: Icono, children }: { tono?: TonoChip; icono?: LucideIcon; children: ReactNode }) {
+  return (
+    <span className={`pc-chip${tono ? ` pc-chip--${tono}` : ''}`}>
+      {Icono && <Icono size={14} aria-hidden="true" />}{children}
+    </span>
+  )
+}
+
 export function ChipEstado({ estado }: { estado: string }) {
-  const tono = (TONO_CITA as Record<string, string>)[estado]
-    ?? ({ Activo: 'exito', Activa: 'exito', Disponible: 'exito', Inactivo: '', Inactiva: '', Vencida: 'aviso', Fallecida: '' } as Record<string, string>)[estado]
-    ?? ''
-  return <span className={`pc-chip${tono ? ` pc-chip--${tono}` : ''}`}>{estado}</span>
+  return <Chip tono={tonoDeEstado(estado)}>{estado}</Chip>
+}
+
+// ── Avatar ───────────────────────────────────────────────────────────────
+/**
+ * Avatar circular. Con `nombre`: iniciales en tinte azul (personas). Con `icono` o `children`:
+ * círculo neutro (mascotas). Decorativo: el nombre siempre está escrito al lado.
+ */
+export function Avatar({ nombre, icono: Icono, tamano = 'md', children }: {
+  nombre?: string; icono?: LucideIcon; tamano?: 'sm' | 'md' | 'lg'; children?: ReactNode
+}) {
+  const clases = ['pc-avatar', nombre && 'pc-avatar--persona', tamano !== 'md' && `pc-avatar--${tamano}`].filter(Boolean).join(' ')
+  return (
+    <span className={clases} aria-hidden="true">
+      {nombre ? iniciales(nombre) : Icono ? <Icono size={tamano === 'lg' ? 28 : 22} /> : children}
+    </span>
+  )
+}
+
+// ── Progreso de la cita ──────────────────────────────────────────────────
+const PASOS_CITA: EstadoCita[] = ['Programada', 'Confirmada', 'Realizada']
+
+/**
+ * Pasos Programada → Confirmada → Realizada. Cancelada y No atendida son finales alternos:
+ * se muestran tras «Programada» (no se afirma una confirmación que quizá no ocurrió).
+ */
+export function ProgresoCita({ estado }: { estado: EstadoCita }) {
+  const terminal = estado === 'Cancelada' || estado === 'No atendida'
+  const pasos: { texto: string; estado: 'hecho' | 'actual' | 'pendiente' | 'cancelado' | 'alerta' }[] = terminal
+    ? [{ texto: 'Programada', estado: 'hecho' }, { texto: estado, estado: estado === 'Cancelada' ? 'cancelado' : 'alerta' }]
+    : PASOS_CITA.map((p, i) => {
+      const actual = PASOS_CITA.indexOf(estado)
+      return { texto: p, estado: i < actual || estado === 'Realizada' ? 'hecho' : i === actual ? 'actual' : 'pendiente' }
+    })
+  return (
+    <ol className="pc-progreso" aria-label="Estado de la cita">
+      {pasos.map((p, i) => (
+        <li key={p.texto} className="pc-progreso__paso" data-estado={p.estado}
+          aria-current={p.estado !== 'hecho' && p.estado !== 'pendiente' ? 'step' : undefined}>
+          <span className="pc-progreso__punto" aria-hidden="true">
+            {p.estado === 'hecho' || p.estado === 'actual' ? <Check size={14} strokeWidth={3} />
+              : p.estado === 'cancelado' ? <X size={14} strokeWidth={3} />
+                : p.estado === 'alerta' ? <TriangleAlert size={13} strokeWidth={2.5} /> : i + 1}
+          </span>
+          <span className="pc-progreso__texto">
+            {p.texto}{p.estado === 'hecho' && <span className="pc-sr"> (completado)</span>}
+            {p.estado === 'actual' && <span className="pc-sr"> (estado actual)</span>}
+            {p.estado === 'pendiente' && <span className="pc-sr"> (pendiente)</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+// ── Datos clave-valor ────────────────────────────────────────────────────
+/** Lista de datos con filetes: etiqueta a la izquierda, valor a la derecha (apilado en pantallas muy angostas). */
+export function Datos({ items }: { items: { etiqueta: ReactNode; valor: ReactNode }[] }) {
+  return (
+    <dl className="pc-datos pc-datos--filas">
+      {items.map((it, i) => (
+        <div key={i} className="pc-datos__fila"><dt>{it.etiqueta}</dt><dd>{it.valor}</dd></div>
+      ))}
+    </dl>
+  )
+}
+
+// ── Línea de tiempo (historial) ──────────────────────────────────────────
+export function LineaTiempo({ etiqueta, children }: { etiqueta?: string; children: ReactNode }) {
+  return <ol className="pc-timeline" aria-label={etiqueta}>{children}</ol>
+}
+
+/** Evento del historial. `fecha` en formato 'YYYY-MM-DD'. */
+export function EventoTiempo({ fecha, titulo, detalle, meta, tono, children }: {
+  fecha: string; titulo: ReactNode; detalle?: ReactNode; meta?: ReactNode; tono?: 'exito' | 'aviso' | 'peligro' | 'neutro'; children?: ReactNode
+}) {
+  return (
+    <li className={`pc-timeline__item${tono ? ` pc-timeline__item--${tono}` : ''}`}>
+      <time className="pc-timeline__fecha" dateTime={fecha.slice(0, 10)}>
+        <span className="pc-timeline__dia">{diaDelMes(fecha)}</span>
+        <span className="pc-timeline__mes">{mesCorto(fecha)} {fecha.slice(0, 4)}</span>
+      </time>
+      <span className="pc-timeline__riel" aria-hidden="true"><span className="pc-timeline__punto" /></span>
+      <div className="pc-timeline__cuerpo">
+        <span className="pc-timeline__titulo">{titulo}</span>
+        {detalle && <p className="pc-timeline__detalle">{detalle}</p>}
+        {meta && <span className="pc-timeline__meta">{meta}</span>}
+        {children}
+      </div>
+    </li>
+  )
+}
+
+// ── Accesos rápidos ──────────────────────────────────────────────────────
+export function Accesos({ etiqueta = 'Accesos rápidos', items }: {
+  etiqueta?: string; items: { to: string; texto: string; icono: LucideIcon }[]
+}) {
+  return (
+    <nav aria-label={etiqueta}>
+      <ul className="pc-accesos">
+        {items.map(({ to, texto, icono: Icono }) => (
+          <li key={to}>
+            <Link className="pc-acceso" to={to}>
+              <span className="pc-acceso__icono"><Icono size={20} aria-hidden="true" /></span>
+              <span className="pc-acceso__texto">{texto}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
 }
 
 // ── Estructura de pantalla ───────────────────────────────────────────────
@@ -217,7 +352,7 @@ export function Vacio({ icono: Icono, titulo, texto, accion, nivel: Nivel = 'h2'
 }) {
   return (
     <div className="pc-vacio">
-      <div className="pc-vacio__icono"><Icono size={26} aria-hidden="true" /></div>
+      <div className="pc-vacio__icono"><Icono size={24} aria-hidden="true" /></div>
       <Nivel className="pc-vacio__titulo">{titulo}</Nivel>
       {texto && <p className="pc-vacio__texto">{texto}</p>}
       {accion}

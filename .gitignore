@@ -1,1 +1,5 @@
 __pycache__/
+
+# Material de trabajo de impeccable (bocetos, capturas, estado); solo se versiona el sidecar del sistema
+.impeccable/*
+!.impeccable/design.json

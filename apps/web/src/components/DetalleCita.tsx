@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Clock, MapPin, Navigation, Phone, Pill, Stethoscope, UserRound } from 'lucide-react'
 import type { CitaDetalle } from '../lib/types'
 import { fechaCorta, fechaLarga, hora } from '../lib/format'
-import { ChipEstado, Seccion } from './ui'
+import { ChipEstado, ProgresoCita, Seccion } from './ui'
 import { IconoEspecie } from './Filas'
 
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
@@ -24,6 +24,7 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
           </div>
           <ChipEstado estado={cita.estado} />
         </div>
+        <ProgresoCita estado={cita.estado} />
         <hr className="pc-separador" />
         <dl className="pc-datos">
           <dt><Clock size={16} role="img" aria-label="Cuándo" /></dt>
