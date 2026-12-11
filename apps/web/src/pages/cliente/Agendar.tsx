@@ -1,28 +1,38 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { CalendarCheck, Check, Clock, PawPrint, Stethoscope, UserRound, Wallet } from 'lucide-react'
+import { CalendarCheck, Check, PawPrint } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
 import { useDisponibilidad, useMascotas, useProgramarCita, useServicios } from '../../lib/queries'
 import { diaDelMes, diaSemanaCorto, dinero, fechaLarga, hoyISO, hora, mesCorto, primerDiaAgendable, sumarDias } from '../../lib/format'
 import type { Horario } from '../../lib/types'
 import {
-  Alerta, AlertaError, AreaTexto, Boton, BotonEnlace, Campo, Cargando, Consulta, Encabezado, ErrorCarga, Vacio,
+  Alerta, AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, Cargando, Consulta, Datos, Encabezado, ErrorCarga, Vacio,
 } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 
 const DIAS_VISIBLES = 14
-const PASOS = ['Mascota', 'Servicio', 'Día y hora', 'Confirmar'] as const
+const PASOS = ['Mascota y servicio', 'Día y hora', 'Confirmar'] as const
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 function Paso({ n, titulo, children }: { n: number; titulo: string; children: ReactNode }) {
   return (
-    <section className="pc-paso" aria-labelledby={`paso-${n}`}>
+    <section className="pc-paso pc-tarjeta" aria-labelledby={`paso-${n}`}>
       <h2 className="pc-paso__titulo" id={`paso-${n}`} tabIndex={-1}>
         <span className="pc-paso__num" aria-hidden="true">{n}</span>{titulo}
       </h2>
       {children}
     </section>
+  )
+}
+
+/** Grupo dentro de un paso (mascota, servicio): su título recibe el foco al avanzar. */
+function Grupo({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
+  return (
+    <div className="pc-agendar__grupo" role="group" aria-labelledby={id}>
+      <h3 className="pc-agendar__subtitulo" id={id} tabIndex={-1}>{titulo}</h3>
+      {children}
+    </div>
   )
 }
 
@@ -48,7 +58,7 @@ function Progreso({ actual }: { actual: number }) {
 const comportamiento = (): ScrollBehavior =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 
-/** Asistente de agendamiento (CU-02): mascota, servicio, día y hora, dirección. */
+/** Asistente de agendamiento (CU-02) en tres pasos: mascota y servicio, día y hora, confirmación con dirección. */
 export default function Agendar() {
   const [params] = useSearchParams()
   const { usuario } = useAuth()
@@ -73,30 +83,30 @@ export default function Agendar() {
   const servicio = servicios.data?.find((s) => s.id_servicio === idServicio)
   const mascota = mascotas.data?.find((m) => m.id_mascota === idMascota)
   const libres = disp.data?.horarios.filter((h) => h.disponible).length ?? 0
-  const pasoActual = !mascota ? 1 : !idServicio ? 2 : !horario ? 3 : 4
+  const pasoActual = !mascota || !idServicio ? 1 : !horario ? 2 : 3
 
-  // Tras cada elección se lleva la vista (y el foco) al paso que acaba de quedar disponible.
-  const destino = useRef<number | null>(null)
+  // Tras cada elección se lleva la vista (y el foco) a lo que acaba de quedar disponible.
+  const destino = useRef<string | null>(null)
   useEffect(() => {
     if (destino.current === null) return
-    const titulo = document.getElementById(`paso-${destino.current}`)
+    const titulo = document.getElementById(destino.current)
     if (!titulo) return
     destino.current = null
-    titulo.closest('section')?.scrollIntoView({ block: 'start', behavior: comportamiento() })
+    ;(titulo.closest('.pc-agendar__grupo') ?? titulo.closest('section'))?.scrollIntoView({ block: 'start', behavior: comportamiento() })
     titulo.focus({ preventScroll: true })
   })
 
   function elegirMascota(id: number) {
     setIdElegida(id)
-    if (!idServicio) destino.current = 2
+    if (!idServicio) destino.current = 'grupo-servicio'
   }
   function elegirServicio(id: number) {
     setIdServicio(id)
     setHorario(undefined)
-    destino.current = 3
+    destino.current = 'paso-2'
   }
   function elegirHorario(h: Horario) {
-    if (!horario) destino.current = 4
+    if (!horario) destino.current = 'paso-3'
     setHorario(h)
   }
 
@@ -114,6 +124,7 @@ export default function Agendar() {
   }
 
   const porElegir = <span className="pc-muted">Por elegir</span>
+  const cuando = horario ? `${mayus(fechaLarga(fecha))}, ${hora(horario.hora_inicio)}` : idServicio ? `${mayus(fechaLarga(fecha))}, hora por elegir` : porElegir
 
   return (
     <div className="pc-pantalla">
@@ -124,54 +135,56 @@ export default function Agendar() {
 
       <div className="pc-detalle">
         <div className="pc-detalle__principal">
-          <Paso n={1} titulo="¿Para quién es la cita?">
-            <Consulta q={mascotas} filas={2}>
-              {(ms) => ms.length === 0 ? (
-                <Vacio icono={PawPrint} nivel="h3" titulo="Primero registra a tu mascota"
-                  accion={<BotonEnlace to="/cliente/mascotas/nueva">Registrar mascota</BotonEnlace>} />
-              ) : (
-                <div className="pc-opciones pc-opciones--2">
-                  {ms.map((m) => (
-                    <button key={m.id_mascota} type="button" className="pc-opcion" aria-pressed={idMascota === m.id_mascota}
-                      onClick={() => elegirMascota(m.id_mascota)}>
-                      <span className="pc-avatar"><IconoEspecie especie={m.especie} /></span>
-                      <span className="pc-opcion__texto">
-                        <span className="pc-opcion__titulo">{m.nombre}</span>
-                        <span className="pc-opcion__meta">{m.raza ?? m.especie}</span>
-                      </span>
-                      {idMascota === m.id_mascota && <Check className="pc-opcion__marca" size={22} aria-hidden="true" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </Consulta>
-          </Paso>
-
-          <Paso n={2} titulo="¿Qué servicio necesitas?">
-            <Consulta q={servicios} filas={3}>
-              {(ss) => (
-                <div className="pc-opciones pc-opciones--2">
-                  {ss.map((s) => (
-                    <button key={s.id_servicio} type="button" className="pc-opcion" aria-pressed={idServicio === s.id_servicio}
-                      onClick={() => elegirServicio(s.id_servicio)}>
-                      <span className="pc-opcion__texto">
-                        <span className="pc-opcion__titulo">{s.nombre}</span>
-                        <span className="pc-opcion__meta">
-                          {s.duracion_min} min, desde <span className="pc-numerico">{dinero(s.precio_base)}</span>
-                          {s.requiere_veterinario ? ', con veterinario' : ''}
+          <Paso n={1} titulo="Mascota y servicio">
+            <Grupo id="grupo-mascota" titulo="¿Para quién es la cita?">
+              <Consulta q={mascotas} filas={2}>
+                {(ms) => ms.length === 0 ? (
+                  <Vacio icono={PawPrint} nivel="h4" titulo="Primero registra a tu mascota"
+                    accion={<BotonEnlace to="/cliente/mascotas/nueva">Registrar mascota</BotonEnlace>} />
+                ) : (
+                  <div className="pc-opciones pc-opciones--2">
+                    {ms.map((m) => (
+                      <button key={m.id_mascota} type="button" className="pc-opcion" aria-pressed={idMascota === m.id_mascota}
+                        onClick={() => elegirMascota(m.id_mascota)}>
+                        <Avatar><IconoEspecie especie={m.especie} /></Avatar>
+                        <span className="pc-opcion__texto">
+                          <span className="pc-opcion__titulo">{m.nombre}</span>
+                          <span className="pc-opcion__meta">{m.raza ?? m.especie}</span>
                         </span>
-                      </span>
-                      {idServicio === s.id_servicio && <Check className="pc-opcion__marca" size={22} aria-hidden="true" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </Consulta>
+                        {idMascota === m.id_mascota && <Check className="pc-opcion__marca" size={22} aria-hidden="true" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Consulta>
+            </Grupo>
+
+            <Grupo id="grupo-servicio" titulo="¿Qué servicio necesitas?">
+              <Consulta q={servicios} filas={3}>
+                {(ss) => (
+                  <div className="pc-opciones pc-opciones--2">
+                    {ss.map((s) => (
+                      <button key={s.id_servicio} type="button" className="pc-opcion" aria-pressed={idServicio === s.id_servicio}
+                        onClick={() => elegirServicio(s.id_servicio)}>
+                        <span className="pc-opcion__texto">
+                          <span className="pc-opcion__titulo">{s.nombre}</span>
+                          <span className="pc-opcion__meta">
+                            {s.duracion_min} min, desde <span className="pc-numerico">{dinero(s.precio_base)}</span>
+                            {s.requiere_veterinario ? ', con veterinario' : ''}
+                          </span>
+                        </span>
+                        {idServicio === s.id_servicio && <Check className="pc-opcion__marca" size={22} aria-hidden="true" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Consulta>
+            </Grupo>
           </Paso>
 
           {idServicio && (
-            <Paso n={3} titulo="Elige el día y la hora">
-              <div className="pc-dias" role="group" aria-label="Día de la cita">
+            <Paso n={2} titulo="Elige el día y la hora">
+              <div className="pc-dias pc-agendar__dias" role="group" aria-label="Día de la cita">
                 {dias.map((d) => (
                   <button key={d} type="button" className="pc-dia" aria-pressed={fecha === d}
                     aria-label={fechaLarga(d)} onClick={() => { setFecha(d); setHorario(undefined) }}>
@@ -187,8 +200,8 @@ export default function Agendar() {
                 <Alerta>No quedan horarios para {fechaLarga(fecha)}. Prueba con otro día.</Alerta>
               ) : (
                 <>
-                  <p className="pc-texto pc-muted">
-                    {libres} horarios libres para {fechaLarga(fecha)}.
+                  <p className="pc-texto pc-agendar__libres">
+                    <span className="pc-numerico">{libres}</span> horarios libres para {fechaLarga(fecha)}.
                     {libres < (disp.data?.horarios.length ?? 0) ? ' Los tachados ya están ocupados.' : ''}
                   </p>
                   <div className="pc-horas" role="group" aria-label="Hora de inicio">
@@ -207,16 +220,16 @@ export default function Agendar() {
           )}
 
           {horario && servicio && mascota && (
-            <Paso n={4} titulo="Confirma los detalles">
+            <Paso n={3} titulo="Confirma los detalles">
               {/* En escritorio este resumen vive en la columna lateral. */}
-              <div className="pc-tarjeta pc-agendar__resumen-paso">
-                <dl className="pc-datos">
-                  <dt><Stethoscope size={16} role="img" aria-label="Servicio" /></dt>
-                  <dd><strong>{servicio.nombre}</strong> para {mascota.nombre}</dd>
-                  <dt><Clock size={16} role="img" aria-label="Cuándo" /></dt>
-                  <dd>{mayus(fechaLarga(fecha))}, de {hora(horario.hora_inicio)} a {hora(horario.hora_fin)}</dd>
-                  <dt><UserRound size={16} role="img" aria-label="Profesional" /></dt><dd>Te atiende {horario.personal}</dd>
-                </dl>
+              <div className="pc-agendar__resumen-paso pc-datos-en-linea">
+                <Datos items={[
+                  { etiqueta: 'Mascota', valor: mascota.nombre },
+                  { etiqueta: 'Servicio', valor: servicio.nombre },
+                  { etiqueta: 'Cuándo', valor: `${mayus(fechaLarga(fecha))}, ${hora(horario.hora_inicio)} a ${hora(horario.hora_fin)}` },
+                  { etiqueta: 'Te atiende', valor: horario.personal ?? 'Por asignar' },
+                  { etiqueta: 'Valor', valor: `Desde ${dinero(servicio.precio_base)}` },
+                ]} />
               </div>
               <div className="pc-form">
                 <Campo label="Dirección de la visita" value={direccion} onChange={(e) => setDireccion(e.target.value)} maxLength={150}
@@ -236,17 +249,15 @@ export default function Agendar() {
         </div>
 
         <aside className="pc-detalle__lateral pc-agendar__lateral" aria-labelledby="resumen-cita">
-          <div className="pc-tarjeta">
+          <div className="pc-tarjeta pc-datos-en-linea">
             <h2 className="pc-tarjeta__titulo" id="resumen-cita">Tu cita</h2>
-            <dl className="pc-datos">
-              <dt><PawPrint size={16} role="img" aria-label="Mascota" /></dt><dd>{mascota ? <strong>{mascota.nombre}</strong> : porElegir}</dd>
-              <dt><Stethoscope size={16} role="img" aria-label="Servicio" /></dt><dd>{servicio?.nombre ?? porElegir}</dd>
-              <dt><Clock size={16} role="img" aria-label="Cuándo" /></dt>
-              <dd>{horario ? `${mayus(fechaLarga(fecha))}, ${hora(horario.hora_inicio)}` : idServicio ? `${mayus(fechaLarga(fecha))}, hora por elegir` : porElegir}</dd>
-              {horario?.personal && (<><dt><UserRound size={16} role="img" aria-label="Profesional" /></dt><dd>{horario.personal}</dd></>)}
-              {servicio && (<><dt><Wallet size={16} role="img" aria-label="Valor" /></dt>
-                <dd>Desde <span className="pc-numerico">{dinero(servicio.precio_base)}</span></dd></>)}
-            </dl>
+            <Datos items={[
+              { etiqueta: 'Mascota', valor: mascota ? mascota.nombre : porElegir },
+              { etiqueta: 'Servicio', valor: servicio?.nombre ?? porElegir },
+              { etiqueta: 'Cuándo', valor: cuando },
+              ...(horario?.personal ? [{ etiqueta: 'Te atiende', valor: horario.personal }] : []),
+              ...(servicio ? [{ etiqueta: 'Valor', valor: `Desde ${dinero(servicio.precio_base)}` }] : []),
+            ]} />
           </div>
         </aside>
       </div>

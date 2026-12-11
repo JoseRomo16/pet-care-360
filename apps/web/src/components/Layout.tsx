@@ -5,7 +5,7 @@ import {
 import { inicioDeRol, useAuth } from '../lib/auth-context'
 import type { Rol } from '../lib/types'
 import { nombreCorto } from '../lib/format'
-import { Isotipo } from './ui'
+import { Avatar, Isotipo } from './ui'
 
 interface ItemNav { to: string; texto: string; icono: LucideIcon; exacto?: boolean; /** Otras rutas que también marcan el destino como actual. */ incluye?: string }
 
@@ -33,7 +33,11 @@ const NAV: Record<Rol, ItemNav[]> = {
 
 const NOMBRE_ROL: Record<Rol, string> = { Cliente: 'Cliente', Personal: 'Equipo de atención', Administrador: 'Administración' }
 
-/** Protege un grupo de rutas por rol y pinta la estructura (barra superior + navegación). */
+/**
+ * Protege un grupo de rutas por rol y pinta la estructura.
+ * Móvil (< 1024): barra superior (marca + salir) + pestañas fijas abajo. Escritorio: barra lateral de 240 px.
+ * Ambas comparten la misma lista de destinos (un único <nav>).
+ */
 export function Layout({ rol }: { rol: Rol }) {
   const { usuario, cerrarSesion } = useAuth()
   const ubicacion = useLocation()
@@ -45,25 +49,39 @@ export function Layout({ rol }: { rol: Rol }) {
       <a className="pc-skip" href="#contenido">Saltar al contenido</a>
       <header className="pc-topbar">
         <NavLink to={inicioDeRol(rol)} end className="pc-topbar__marca" aria-label="PetCare 360°, ir al inicio">
-          <span className="pc-topbar__isotipo"><Isotipo size={26} /></span>PetCare 360°
+          <span className="pc-topbar__isotipo"><Isotipo size={24} /></span>PETCARE 360°
         </NavLink>
-        <div className="pc-topbar__rol">
-          <div><strong>{nombreCorto(usuario.nombres)}</strong></div>
-          <div>{NOMBRE_ROL[rol]}</div>
-        </div>
         <button type="button" className="pc-icon-btn" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión">
           <LogOut size={20} aria-hidden="true" />
         </button>
       </header>
-      <nav className="pc-nav" aria-label="Principal">
-        <div className="pc-nav__grupo">
-          {NAV[rol].map(({ to, texto, icono: Icono, exacto, incluye }) => (
-            <NavLink key={to} to={to} end={exacto && !(incluye && ubicacion.pathname.startsWith(incluye))} className="pc-nav__item">
-              <Icono size={22} aria-hidden="true" />{texto}
-            </NavLink>
-          ))}
+      <aside className="pc-lateral">
+        <NavLink to={inicioDeRol(rol)} end className="pc-lateral__marca" aria-label="PetCare 360°, ir al inicio">
+          <span className="pc-lateral__isotipo"><Isotipo size={24} /></span>PETCARE 360°
+        </NavLink>
+        <nav className="pc-nav" aria-label="Principal">
+          <div className="pc-nav__grupo">
+            {NAV[rol].map(({ to, texto, icono: Icono, exacto, incluye }) => (
+              <NavLink key={to} to={to} end={exacto && !(incluye && ubicacion.pathname.startsWith(incluye))} className="pc-nav__item">
+                <span className="pc-nav__icono"><Icono size={24} aria-hidden="true" /></span>
+                <span className="pc-nav__texto">{texto}</span>
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+        <div className="pc-lateral__usuario">
+          <div className="pc-lateral__persona">
+            <Avatar nombre={`${nombreCorto(usuario.nombres)} ${usuario.apellidos}`} tamano="sm" />
+            <span>
+              <span className="pc-lateral__nombre">{nombreCorto(usuario.nombres)}</span>
+              <span className="pc-lateral__rol">{NOMBRE_ROL[rol]}</span>
+            </span>
+          </div>
+          <button type="button" className="pc-lateral__salir" onClick={cerrarSesion}>
+            <LogOut size={18} aria-hidden="true" />Cerrar sesión
+          </button>
         </div>
-      </nav>
+      </aside>
       <main className="pc-main" id="contenido" tabIndex={-1}>
         <Outlet />
       </main>

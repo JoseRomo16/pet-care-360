@@ -1,14 +1,49 @@
-import { useState, type FormEvent } from 'react'
-import { Pencil, Plus, Tags } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Pencil, Plus, Tags, X } from 'lucide-react'
 import { useGuardarPlan, useGuardarServicio, usePlanes, useServicios } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
 import { dinero } from '../../lib/format'
 import type { Plan, Servicio } from '../../lib/types'
 import {
-  AlertaError, AreaTexto, Boton, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Pestanas, Selector, Vacio,
+  AlertaError, AreaTexto, Boton, Campo, ChipEstado, Consulta, Encabezado, Pestanas, Selector, Vacio,
 } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
+
+/**
+ * Panel lateral de edición (sin modal): en escritorio acompaña a la tabla, en móvil aparece encima.
+ * Al abrir lleva el foco al título; Escape o «Cerrar» lo cierran y el foco vuelve a quien lo abrió.
+ */
+export function PanelEdicion({ titulo, onCerrar, children }: { titulo: string; onCerrar: () => void; children: ReactNode }) {
+  const id = useId()
+  const ref = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    const previo = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    return () => { if (previo?.isConnected) previo.focus() }
+  }, [])
+  useEffect(() => { ref.current?.focus() }, [titulo])
+  return (
+    <section className="pc-tarjeta pc-edicion" aria-labelledby={id}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCerrar() } }}>
+      <div className="pc-edicion__cabeza">
+        <h2 className="pc-edicion__titulo" id={id} ref={ref} tabIndex={-1}>{titulo}</h2>
+        <button type="button" className="pc-icon-btn" onClick={onCerrar} aria-label="Cerrar edición">
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** Botón de editar en la fila: texto corto visible, nombre completo para lectores de pantalla. */
+export function EditarFila({ nombre, onClick }: { nombre: string; onClick: () => void }) {
+  return (
+    <Boton variante="ghost" pequeno icono={Pencil} className="pc-editar" onClick={onClick}>
+      <span className="pc-editar__texto">Editar</span><span className="pc-sr"> {nombre}</span>
+    </Boton>
+  )
+}
 
 function FormServicio({ s, onListo }: { s?: Servicio; onListo: () => void }) {
   const guardar = useGuardarServicio(s?.id_servicio)
@@ -45,7 +80,10 @@ function FormServicio({ s, onListo }: { s?: Servicio; onListo: () => void }) {
           </Selector>
         )}
       </div>
-      <Boton type="submit" cargando={guardar.isPending}>{s ? 'Guardar cambios' : 'Crear servicio'}</Boton>
+      <div className="pc-edicion__acciones">
+        <Boton type="submit" cargando={guardar.isPending}>{s ? 'Guardar cambios' : 'Crear servicio'}</Boton>
+        <Boton variante="secondary" onClick={onListo}>Cancelar</Boton>
+      </div>
     </form>
   )
 }
@@ -89,7 +127,10 @@ function FormPlan({ p, servicios, onListo }: { p?: Plan; servicios: Servicio[]; 
           </label>
         ))}
       </fieldset>
-      <Boton type="submit" cargando={guardar.isPending}>{p ? 'Guardar cambios' : 'Crear plan'}</Boton>
+      <div className="pc-edicion__acciones">
+        <Boton type="submit" cargando={guardar.isPending}>{p ? 'Guardar cambios' : 'Crear plan'}</Boton>
+        <Boton variante="secondary" onClick={onListo}>Cancelar</Boton>
+      </div>
     </form>
   )
 }
@@ -103,75 +144,108 @@ export default function Catalogo() {
   const servicios = useServicios(true)
   const cerrar = () => setEdicion(null)
 
+  const tituloEdicion = edicion?.tipo === 'plan'
+    ? (edicion.p ? `Editar ${edicion.p.nombre}` : 'Nuevo plan')
+    : edicion?.tipo === 'servicio' ? (edicion.s ? `Editar ${edicion.s.nombre}` : 'Nuevo servicio') : ''
+
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Catálogo" sub="Lo que ven los clientes al contratar y agendar. Lo inactivo deja de ofrecerse."
         acciones={<Boton icono={Plus} onClick={() => setEdicion(tab === 'planes' ? { tipo: 'plan' } : { tipo: 'servicio' })}>
           {tab === 'planes' ? 'Nuevo plan' : 'Nuevo servicio'}</Boton>} />
-      <Pestanas etiqueta="Catálogo" valor={tab} onCambiar={setTab}
-        opciones={[{ valor: 'planes', texto: 'Planes' }, { valor: 'servicios', texto: 'Servicios' }]}>
-        {tab === 'planes' ? (
-          <Consulta q={planes}>
-            {(ps) => ps.length === 0 ? <Vacio nivel="h2" icono={Tags} titulo="Aún no hay planes" texto="Crea el primero con «Nuevo plan»." /> : (
-              <ul className="pc-rejilla pc-catalogo">
-                {ps.map((p) => (
-                  <li key={p.id_plan} className="pc-tarjeta">
-                    <div className="pc-tarjeta__cabeza">
-                      <h2 className="pc-tarjeta__titulo pc-tarjeta__cabeza-texto">{p.nombre}</h2>
-                      <ChipEstado estado={p.estado} />
-                    </div>
-                    <p className="pc-precio">{dinero(p.precio)}<span className="pc-catalogo__unidad"> por {p.vigencia_dias} días</span></p>
-                    {p.servicios.length > 0 ? (
-                      <ul className="pc-catalogo__incluye">
-                        {p.servicios.map((s) => <li key={s.id_servicio}><span className="pc-numerico">{s.cantidad_incluida}</span> × {s.nombre}</li>)}
-                      </ul>
-                    ) : <p className="pc-texto pc-muted">Sin servicios incluidos.</p>}
-                    <div className="pc-tarjeta__pie">
-                      <Boton variante="secondary" bloque icono={Pencil} onClick={() => setEdicion({ tipo: 'plan', p })}>
-                        Editar plan<span className="pc-sr"> {p.nombre}</span>
-                      </Boton>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+      <div className={`pc-gestion${edicion ? ' pc-gestion--editando' : ''}`}>
+        <div className="pc-gestion__principal">
+          <Pestanas etiqueta="Catálogo" valor={tab} onCambiar={setTab}
+            opciones={[{ valor: 'planes', texto: 'Planes' }, { valor: 'servicios', texto: 'Servicios' }]}>
+            {tab === 'planes' ? (
+              <Consulta q={planes}>
+                {(ps) => ps.length === 0 ? <Vacio nivel="h2" icono={Tags} titulo="Aún no hay planes" texto="Crea el primero con «Nuevo plan»." /> : (
+                  <div className="pc-tabla-envoltura">
+                    <table className="pc-tabla pc-tabla--compacta">
+                      <caption className="pc-sr">Planes</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Plan</th>
+                          <th scope="col" className="pc-tabla__num">Precio</th>
+                          <th scope="col" className="pc-tabla__num pc-col-amplia">Vigencia</th>
+                          <th scope="col" className="pc-col-amplia">Incluye</th>
+                          <th scope="col">Estado</th>
+                          <th scope="col"><span className="pc-sr">Acciones</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ps.map((p) => (
+                          <tr key={p.id_plan} aria-current={edicion?.tipo === 'plan' && edicion.p?.id_plan === p.id_plan ? 'true' : undefined}>
+                            <td className="pc-catalogo__nombre">
+                              {p.nombre}
+                              <span className="pc-tabla__secundario pc-solo-estrecho">Por {p.vigencia_dias} días</span>
+                            </td>
+                            <td className="pc-tabla__num">{dinero(p.precio)}</td>
+                            <td className="pc-tabla__num pc-col-amplia">{p.vigencia_dias} días</td>
+                            <td className="pc-col-amplia">
+                              {p.servicios.length > 0 ? (
+                                <ul className="pc-catalogo__incluye">
+                                  {p.servicios.map((s) => <li key={s.id_servicio}><span className="pc-numerico">{s.cantidad_incluida}</span> × {s.nombre}</li>)}
+                                </ul>
+                              ) : <span className="pc-muted">Sin servicios incluidos</span>}
+                            </td>
+                            <td><ChipEstado estado={p.estado} /></td>
+                            <td className="pc-tabla__accion"><EditarFila nombre={p.nombre} onClick={() => setEdicion({ tipo: 'plan', p })} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Consulta>
+            ) : (
+              <Consulta q={servicios}>
+                {(ss) => ss.length === 0 ? <Vacio nivel="h2" icono={Tags} titulo="Aún no hay servicios" texto="Crea el primero con «Nuevo servicio»." /> : (
+                  <div className="pc-tabla-envoltura">
+                    <table className="pc-tabla pc-tabla--compacta">
+                      <caption className="pc-sr">Servicios</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Servicio</th>
+                          <th scope="col" className="pc-col-amplia">Categoría</th>
+                          <th scope="col" className="pc-tabla__num pc-col-amplia">Duración</th>
+                          <th scope="col" className="pc-tabla__num">Precio base</th>
+                          <th scope="col" className="pc-col-amplia">Profesional</th>
+                          <th scope="col">Estado</th>
+                          <th scope="col"><span className="pc-sr">Acciones</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ss.map((s) => (
+                          <tr key={s.id_servicio} aria-current={edicion?.tipo === 'servicio' && edicion.s?.id_servicio === s.id_servicio ? 'true' : undefined}>
+                            <td className="pc-catalogo__nombre">
+                              {s.nombre}
+                              <span className="pc-tabla__secundario pc-solo-estrecho">{s.categoria}, {s.duracion_min} min</span>
+                            </td>
+                            <td className="pc-col-amplia">{s.categoria}</td>
+                            <td className="pc-tabla__num pc-col-amplia">{s.duracion_min} min</td>
+                            <td className="pc-tabla__num">{dinero(s.precio_base)}</td>
+                            <td className="pc-col-amplia">{s.requiere_veterinario ? 'Veterinario' : 'Cualquiera'}</td>
+                            <td><ChipEstado estado={s.estado} /></td>
+                            <td className="pc-tabla__accion"><EditarFila nombre={s.nombre} onClick={() => setEdicion({ tipo: 'servicio', s })} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Consulta>
             )}
-          </Consulta>
-        ) : (
-          <Consulta q={servicios}>
-            {(ss) => ss.length === 0 ? <Vacio nivel="h2" icono={Tags} titulo="Aún no hay servicios" texto="Crea el primero con «Nuevo servicio»." /> : (
-              <ul className="pc-rejilla pc-catalogo">
-                {ss.map((s) => (
-                  <li key={s.id_servicio} className="pc-tarjeta">
-                    <div className="pc-tarjeta__cabeza">
-                      <div className="pc-tarjeta__cabeza-texto">
-                        <h2 className="pc-tarjeta__titulo">{s.nombre}</h2>
-                        <div className="pc-tarjeta__meta">{s.categoria}</div>
-                      </div>
-                      <ChipEstado estado={s.estado} />
-                    </div>
-                    <dl className="pc-catalogo__datos">
-                      <div><dt>Precio base</dt><dd className="pc-numerico">{dinero(s.precio_base)}</dd></div>
-                      <div><dt>Duración</dt><dd className="pc-numerico">{s.duracion_min} min</dd></div>
-                      <div><dt>Profesional</dt><dd>{s.requiere_veterinario ? 'Veterinario' : 'Cualquiera'}</dd></div>
-                    </dl>
-                    <div className="pc-tarjeta__pie">
-                      <Boton variante="secondary" bloque icono={Pencil} onClick={() => setEdicion({ tipo: 'servicio', s })}>
-                        Editar servicio<span className="pc-sr"> {s.nombre}</span>
-                      </Boton>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Consulta>
+          </Pestanas>
+        </div>
+        {edicion && (
+          <PanelEdicion titulo={tituloEdicion} onCerrar={cerrar}>
+            {edicion.tipo === 'plan'
+              ? <FormPlan key={edicion.p?.id_plan ?? 'nuevo'} p={edicion.p} servicios={servicios.data ?? []} onListo={cerrar} />
+              : <FormServicio key={edicion.s?.id_servicio ?? 'nuevo'} s={edicion.s} onListo={cerrar} />}
+          </PanelEdicion>
         )}
-      </Pestanas>
-      <Dialogo abierto={edicion?.tipo === 'plan'} onCerrar={cerrar} titulo={edicion?.tipo === 'plan' && edicion.p ? `Editar ${edicion.p.nombre}` : 'Nuevo plan'}>
-        {edicion?.tipo === 'plan' && <FormPlan p={edicion.p} servicios={servicios.data ?? []} onListo={cerrar} />}
-      </Dialogo>
-      <Dialogo abierto={edicion?.tipo === 'servicio'} onCerrar={cerrar} titulo={edicion?.tipo === 'servicio' && edicion.s ? `Editar ${edicion.s.nombre}` : 'Nuevo servicio'}>
-        {edicion?.tipo === 'servicio' && <FormServicio s={edicion.s} onListo={cerrar} />}
-      </Dialogo>
+      </div>
     </div>
   )
 }

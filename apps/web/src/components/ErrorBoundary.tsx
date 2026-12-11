@@ -12,9 +12,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { fallo: b
   render() {
     if (!this.state.fallo) return this.props.children
     return (
-      <main className="pc-main" style={{ paddingTop: 'var(--pc-space-10)' }}>
+      <main className="pc-fallo">
         <div className="pc-vacio">
-          <div className="pc-vacio__icono"><AlertCircle size={26} aria-hidden="true" /></div>
+          <div className="pc-vacio__icono"><AlertCircle size={24} aria-hidden="true" /></div>
           <h1 className="pc-vacio__titulo">Algo falló al mostrar esta pantalla</h1>
           <p className="pc-vacio__texto">Tus datos están a salvo. Recarga la aplicación para continuar.</p>
           <button type="button" className="pc-btn pc-btn--primary" onClick={() => window.location.assign('/')}>Recargar</button>

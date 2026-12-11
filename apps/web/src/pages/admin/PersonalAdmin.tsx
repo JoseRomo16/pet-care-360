@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Pencil, Search, UserPlus, Users } from 'lucide-react'
+import { Search, UserPlus, Users } from 'lucide-react'
 import { useGuardarPersonal, usePersonal, type PersonalEntrada } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
-import { iniciales } from '../../lib/format'
 import type { Cargo, Personal } from '../../lib/types'
-import { AlertaError, Boton, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Selector, Vacio } from '../../components/ui'
+import { AlertaError, Avatar, Boton, Campo, ChipEstado, Consulta, Encabezado, Selector, Vacio } from '../../components/ui'
+import { EditarFila, PanelEdicion } from './Catalogo'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
 
@@ -82,7 +82,10 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
           )}
         </>
       )}
-      <Boton type="submit" cargando={guardar.isPending}>{p ? 'Guardar cambios' : 'Crear profesional'}</Boton>
+      <div className="pc-edicion__acciones">
+        <Boton type="submit" cargando={guardar.isPending}>{p ? 'Guardar cambios' : 'Crear profesional'}</Boton>
+        <Boton variante="secondary" onClick={onListo}>Cancelar</Boton>
+      </div>
     </form>
   )
 }
@@ -92,48 +95,73 @@ export default function PersonalAdmin() {
   const [busqueda, setBusqueda] = useState('')
   const [edicion, setEdicion] = useState<{ p?: Personal } | null>(null)
   const filtro = busqueda.trim().toLowerCase()
+  const cerrar = () => setEdicion(null)
 
   return (
     <div className="pc-pantalla">
-      <Encabezado titulo="Personal" acciones={<Boton icono={UserPlus} onClick={() => setEdicion({})}>Nuevo profesional</Boton>} />
-      <div className="pc-buscador">
-        <label className="pc-sr" htmlFor="buscar-personal">Buscar por nombre o cargo</label>
-        <Search size={18} aria-hidden="true" className="pc-buscador__icono" />
-        <input id="buscar-personal" className="pc-campo__control pc-buscador__control" type="search" placeholder="Buscar por nombre o cargo"
-          value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+      <Encabezado titulo="Personal" sub="Quién atiende las visitas. Inactivo deja de recibir citas y no puede iniciar sesión."
+        acciones={<Boton icono={UserPlus} onClick={() => setEdicion({})}>Nuevo profesional</Boton>} />
+      <div className={`pc-gestion${edicion ? ' pc-gestion--editando' : ''}`}>
+        <div className="pc-gestion__principal">
+          <div className="pc-buscador">
+            <label className="pc-sr" htmlFor="buscar-personal">Buscar por nombre o cargo</label>
+            <Search size={16} aria-hidden="true" className="pc-buscador__icono" />
+            <input id="buscar-personal" className="pc-campo__control pc-buscador__control" type="search" placeholder="Buscar por nombre o cargo"
+              value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+          </div>
+          <Consulta q={q}>
+            {(ps) => {
+              const lista = ps.filter((p) => `${p.nombres} ${p.apellidos} ${p.cargo}`.toLowerCase().includes(filtro))
+              if (lista.length === 0) return <Vacio icono={Users} titulo={ps.length ? 'Nadie coincide con la búsqueda' : 'Aún no hay profesionales'} />
+              return (
+                <div className="pc-tabla-envoltura">
+                  <table className="pc-tabla pc-tabla--compacta">
+                    <caption className="pc-sr">Equipo de profesionales</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Profesional</th>
+                        <th scope="col" className="pc-col-amplia">Cargo</th>
+                        <th scope="col" className="pc-col-amplia">Zona</th>
+                        <th scope="col" className="pc-col-amplia">Celular</th>
+                        <th scope="col" className="pc-col-amplia">Acceso a la app</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col"><span className="pc-sr">Acciones</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lista.map((p) => (
+                        <tr key={p.id_personal} aria-current={edicion?.p?.id_personal === p.id_personal ? 'true' : undefined}>
+                          <td>
+                            <span className="pc-persona">
+                              <Avatar nombre={`${p.nombres} ${p.apellidos}`} tamano="sm" />
+                              <span className="pc-persona__texto">
+                                <span className="pc-persona__nombre">{p.nombres} {p.apellidos}</span>
+                                <span className="pc-tabla__secundario pc-col-amplia">{p.correo}</span>
+                                <span className="pc-tabla__secundario pc-solo-estrecho">{p.cargo}</span>
+                              </span>
+                            </span>
+                          </td>
+                          <td className="pc-col-amplia">{p.cargo}</td>
+                          <td className="pc-col-amplia">{p.zona_cobertura ?? <span className="pc-muted">Sin zona</span>}</td>
+                          <td className="pc-col-amplia pc-numerico">{p.telefono}</td>
+                          <td className="pc-col-amplia">{p.tiene_cuenta ? 'Con acceso' : <span className="pc-muted">Sin cuenta</span>}</td>
+                          <td><ChipEstado estado={p.estado} /></td>
+                          <td className="pc-tabla__accion"><EditarFila nombre={`a ${p.nombres} ${p.apellidos}`} onClick={() => setEdicion({ p })} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            }}
+          </Consulta>
+        </div>
+        {edicion && (
+          <PanelEdicion titulo={edicion.p ? `${edicion.p.nombres} ${edicion.p.apellidos}` : 'Nuevo profesional'} onCerrar={cerrar}>
+            <FormPersonal key={edicion.p?.id_personal ?? 'nuevo'} p={edicion.p} onListo={cerrar} />
+          </PanelEdicion>
+        )}
       </div>
-      <Consulta q={q}>
-        {(ps) => {
-          const lista = ps.filter((p) => `${p.nombres} ${p.apellidos} ${p.cargo}`.toLowerCase().includes(filtro))
-          if (lista.length === 0) return <Vacio icono={Users} titulo={ps.length ? 'Nadie coincide con la búsqueda' : 'Aún no hay profesionales'} />
-          return (
-            <ul className="pc-lista">
-              {lista.map((p) => (
-                <li key={p.id_personal} className="pc-fila">
-                  <span className="pc-avatar pc-avatar--persona" aria-hidden="true">{iniciales(`${p.nombres} ${p.apellidos}`)}</span>
-                  <span className="pc-fila__cuerpo">
-                    <span className="pc-fila__titulo">{p.nombres} {p.apellidos}</span>
-                    <span className="pc-fila__meta">
-                      <span>{p.cargo}</span>{p.zona_cobertura && <span>{p.zona_cobertura}</span>}
-                      <span>{p.tiene_cuenta ? 'Con acceso a la app' : 'Sin cuenta'}</span>
-                    </span>
-                  </span>
-                  <span className="pc-fila__fin">
-                    <ChipEstado estado={p.estado} />
-                    <button type="button" className="pc-icon-btn" aria-label={`Editar a ${p.nombres} ${p.apellidos}`} onClick={() => setEdicion({ p })}>
-                      <Pencil size={18} aria-hidden="true" />
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )
-        }}
-      </Consulta>
-      <Dialogo abierto={!!edicion} onCerrar={() => setEdicion(null)}
-        titulo={edicion?.p ? `${edicion.p.nombres} ${edicion.p.apellidos}` : 'Nuevo profesional'}>
-        {edicion && <FormPersonal p={edicion.p} onListo={() => setEdicion(null)} />}
-      </Dialogo>
     </div>
   )
 }

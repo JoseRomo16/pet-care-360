@@ -3,8 +3,8 @@ import { LogOut } from 'lucide-react'
 import { useAuth } from '../lib/auth-context'
 import { erroresPorCampo } from '../lib/api'
 import { useActualizarPerfil, useYo } from '../lib/queries'
-import { fechaCorta, iniciales } from '../lib/format'
-import { AlertaError, Boton, Campo, Consulta, Encabezado, Seccion } from '../components/ui'
+import { fechaCorta, nombreCorto } from '../lib/format'
+import { AlertaError, Avatar, Boton, Campo, Consulta, Encabezado, Seccion } from '../components/ui'
 import { datosDeFormulario } from '../lib/forms'
 import { useAviso } from '../components/aviso-context'
 
@@ -28,18 +28,20 @@ export default function Perfil() {
       <Consulta q={yo}>
         {(u) => (
           <>
-            <div className="pc-perfil__cabeza">
-              <span className="pc-avatar pc-avatar--persona pc-avatar--lg" aria-hidden="true">{iniciales(`${u.nombres} ${u.apellidos}`)}</span>
-              <div className="pc-perfil__texto">
-                <div className="pc-tarjeta__titulo pc-perfil__nombre">{u.nombres} {u.apellidos}</div>
-                <div className="pc-muted pc-perfil__correo">{u.correo}</div>
-                <div className="pc-tarjeta__meta">
-                  {u.tipo_documento} {u.numero_documento}, miembro desde {fechaCorta(u.fecha_registro)}
+            <div className="pc-card">
+              <div className="pc-card__cabeza">
+                <Avatar nombre={`${nombreCorto(u.nombres)} ${u.apellidos}`} tamano="lg" />
+                <div className="pc-card__cabeza-texto">
+                  <div className="pc-card__titulo">{u.nombres} {u.apellidos}</div>
+                  <div className="pc-card__meta">{u.correo}</div>
+                  <div className="pc-card__meta">
+                    {u.tipo_documento} <span className="pc-numerico">{u.numero_documento}</span>, miembro desde {fechaCorta(u.fecha_registro)}
+                  </div>
                 </div>
               </div>
             </div>
             <Seccion titulo="Datos de contacto">
-              <form className="pc-form" onSubmit={enviar}>
+              <form className="pc-card pc-form" onSubmit={enviar}>
                 <AlertaError error={actualizar.error} titulo="No se pudo guardar" />
                 <div className="pc-form__fila">
                   <Campo label="Nombres" name="nombres" defaultValue={u.nombres} maxLength={60} error={campos.nombres} />
@@ -52,7 +54,7 @@ export default function Perfil() {
                 <Boton type="submit" bloque cargando={actualizar.isPending}>Guardar cambios</Boton>
               </form>
             </Seccion>
-            <Boton variante="secondary" icono={LogOut} className="pc-cliente__accion" onClick={cerrarSesion}>Cerrar sesión</Boton>
+            <Boton variante="secondary" icono={LogOut} className="pc-alinear-inicio" onClick={cerrarSesion}>Cerrar sesión</Boton>
           </>
         )}
       </Consulta>

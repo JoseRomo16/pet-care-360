@@ -1,14 +1,56 @@
 import { useState, type FormEvent } from 'react'
-import { useParams } from 'react-router'
-import { CalendarDays, CalendarPlus, XCircle } from 'lucide-react'
+import { Link, useParams } from 'react-router'
+import { CalendarDays, CalendarPlus, ChevronRight, XCircle } from 'lucide-react'
 import { useCalificar, useCambiarEstadoCita, useCita, useCitas } from '../../lib/queries'
-import { hoyISO } from '../../lib/format'
-import { AlertaError, AreaTexto, Boton, BotonEnlace, Consulta, Dialogo, Encabezado, Pestanas, Seccion, Vacio } from '../../components/ui'
+import { diaDelMes, diaSemanaCorto, hoyISO, hora, mesCorto, sumarDias } from '../../lib/format'
+import type { Cita } from '../../lib/types'
+import {
+  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, ChipEstado, Consulta, Datos, Dialogo, Encabezado, Pestanas, Seccion, Vacio,
+} from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
-import { FilaCita } from '../../components/Filas'
+import { IconoEspecie } from '../../components/Filas'
 import { FichaCita } from '../../components/DetalleCita'
 import { Estrellas, EstrellasFijas } from '../../components/Estrellas'
 import { proximas } from '../../lib/citas'
+
+/** Rótulo del día en la columna de fecha: «hoy», «mañana» o el día de la semana abreviado. */
+function rotuloDia(iso: string) {
+  const hoy = hoyISO()
+  if (iso === hoy) return 'hoy'
+  if (iso === sumarDias(hoy, 1)) return 'mañana'
+  return diaSemanaCorto(iso)
+}
+
+/**
+ * Fila de cita del Cliente: columna de fecha (día de la semana, número, mes) y, al lado,
+ * servicio, hora, mascota y profesional. El estado va bajo el título en móvil y a la derecha en pantallas anchas.
+ */
+export function FilaCitaCliente({ cita, conMascota = true }: { cita: Cita; conMascota?: boolean }) {
+  return (
+    <li>
+      <Link to={`/cliente/citas/${cita.id_cita}`} className="pc-fila">
+        <span className="pc-cita-fecha">
+          <span className="pc-cita-fecha__sem">{rotuloDia(cita.fecha)}</span>
+          <span className="pc-cita-fecha__dia">{diaDelMes(cita.fecha)}</span>
+          <span className="pc-cita-fecha__mes">{mesCorto(cita.fecha)}</span>
+        </span>
+        <span className="pc-fila__cuerpo">
+          <span className="pc-fila__titulo">{cita.servicio}</span>
+          <span className="pc-fila__meta">
+            <span className="pc-numerico">{hora(cita.hora_inicio)}</span>
+            {conMascota && <span><IconoEspecie especie={cita.especie} size={15} />{cita.mascota}</span>}
+            <span>{cita.personal}</span>
+          </span>
+          <span className="pc-fila__estado"><ChipEstado estado={cita.estado} /></span>
+        </span>
+        <span className="pc-fila__fin">
+          <span className="pc-fila__estado-lateral"><ChipEstado estado={cita.estado} /></span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </span>
+      </Link>
+    </li>
+  )
+}
 
 type Pestana = 'proximas' | 'historial'
 const PESTANAS: { valor: Pestana; texto: string }[] = [
@@ -39,7 +81,7 @@ export function ListaCitas() {
                     accion={<BotonEnlace to="/cliente/agendar" icono={CalendarPlus}>Programar cita</BotonEnlace>} />
                 : <Vacio icono={CalendarDays} titulo="Aún no hay historial" texto="Las citas realizadas, canceladas o vencidas aparecerán aquí." />
             }
-            return <ul className="pc-lista">{lista.map((c) => <FilaCita key={c.id_cita} cita={c} to={`/cliente/citas/${c.id_cita}`} />)}</ul>
+            return <ul className="pc-lista">{lista.map((c) => <FilaCitaCliente key={c.id_cita} cita={c} />)}</ul>
           }}
         </Consulta>
       </Pestanas>
@@ -82,21 +124,45 @@ export function DetalleCitaCliente() {
           const cancelable = (c.estado === 'Programada' || c.estado === 'Confirmada') && c.fecha >= hoyISO()
           return (
             <>
-              <Encabezado titulo={c.servicio} volver={{ to: '/cliente/citas', texto: 'Mis citas' }} />
-              <FichaCita cita={c}>
-                {c.estado === 'Realizada' && !c.calificacion && <Calificar id={id} />}
-                {c.calificacion && (
-                  <Seccion titulo="Tu calificación">
-                    <div className="pc-tarjeta">
-                      <EstrellasFijas puntaje={c.calificacion.puntaje} />
-                      {c.calificacion.comentario && <p className="pc-texto">{c.calificacion.comentario}</p>}
+              <Encabezado titulo={c.servicio} volver={{ to: '/cliente/citas', texto: 'Mis citas' }}
+                sub={`Visita a domicilio para ${c.mascota.nombre}`} />
+              <div className="pc-detalle">
+                <div className="pc-detalle__principal">
+                  <FichaCita cita={c}>
+                    {c.estado === 'Realizada' && !c.calificacion && <Calificar id={id} />}
+                    {c.calificacion && (
+                      <Seccion titulo="Tu calificación">
+                        <div className="pc-tarjeta">
+                          <EstrellasFijas puntaje={c.calificacion.puntaje} />
+                          {c.calificacion.comentario && <p className="pc-texto">{c.calificacion.comentario}</p>}
+                        </div>
+                      </Seccion>
+                    )}
+                  </FichaCita>
+                </div>
+                <aside className="pc-detalle__lateral" aria-label="Profesional y gestión de la cita">
+                  <Seccion titulo="Quién te atiende">
+                    <div className="pc-tarjeta pc-datos-en-linea">
+                      <div className="pc-tarjeta__cabeza">
+                        <Avatar nombre={c.personal.nombre} />
+                        <div className="pc-tarjeta__cabeza-texto">
+                          <span className="pc-tarjeta__titulo">{c.personal.nombre}</span>
+                          <span className="pc-tarjeta__meta">{c.personal.cargo}</span>
+                        </div>
+                      </div>
+                      <Datos items={[
+                        { etiqueta: 'Duración', valor: `${c.duracion_min} min` },
+                      ]} />
                     </div>
                   </Seccion>
-                )}
-              </FichaCita>
-              {cancelable && (
-                <Boton variante="secondary" icono={XCircle} className="pc-cliente__accion" onClick={() => setConfirmando(true)}>Cancelar cita</Boton>
-              )}
+                  {cancelable && (
+                    <div className="pc-tarjeta">
+                      <p className="pc-texto pc-muted">¿Cambiaron tus planes? Puedes cancelar mientras la visita no se haya realizado.</p>
+                      <Boton variante="peligro" icono={XCircle} bloque onClick={() => setConfirmando(true)}>Cancelar cita</Boton>
+                    </div>
+                  )}
+                </aside>
+              </div>
               <Dialogo abierto={confirmando} onCerrar={() => setConfirmando(false)} titulo="¿Cancelar esta cita?">
                 <p className="pc-texto">El horario quedará libre para otra persona. Esta acción no se puede deshacer.</p>
                 <AlertaError error={cancelar.error} />
