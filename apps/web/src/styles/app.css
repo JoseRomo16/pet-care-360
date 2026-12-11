@@ -42,6 +42,7 @@
   font: var(--pc-text-title);
   font-weight: 600;
   min-height: var(--pc-touch-min);
+  white-space: nowrap;
 }
 /* El isotipo coral va sobre una pastilla blanca: visible sobre cualquier tinte (coral/blanco 3.01:1). */
 .pc-topbar__isotipo {
@@ -354,6 +355,12 @@ a.pc-fila:focus-visible { outline-offset: -3px; }
   color: var(--pc-color-text-muted);
 }
 .pc-fila__meta span { display: inline-flex; align-items: center; gap: var(--pc-space-1); }
+/* En móvil los metadatos caben en una línea: el último (profesional o dirección) se recorta. */
+@media (max-width: 559.98px) {
+  .pc-fila__meta { flex-wrap: nowrap; overflow: hidden; }
+  .pc-fila__meta span { flex: none; white-space: nowrap; }
+  .pc-fila__meta span:last-child { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; }
+}
 .pc-fila__hora {
   flex: none;
   width: 3.75rem;

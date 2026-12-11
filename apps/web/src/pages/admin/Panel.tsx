@@ -74,7 +74,7 @@ export default function Panel() {
             <>
               <div className="pc-cifras">
                 <Cifra principal to="/admin/citas" valor={pendientes} label="Visitas por atender"
-                  contexto={pendientes === 0 ? 'No hay visitas pendientes.' : `${porConfirmar} sin confirmar y ${confirmadas} confirmadas.`} />
+                  contexto={pendientes === 0 ? 'No hay visitas pendientes.' : `${porConfirmar} sin confirmar y ${confirmadas} ${confirmadas === 1 ? 'confirmada' : 'confirmadas'}.`} />
                 <Cifra to="/admin/citas" valor={deHoy.length} label="Visitas hoy"
                   contexto={siguienteHoy ? `La siguiente a las ${hora(siguienteHoy.hora_inicio)}` : 'Sin más visitas hoy'} />
                 <Cifra to="/admin/personal" valor={personal.data ? disponibles : '–'} label="Profesionales disponibles"

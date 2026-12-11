@@ -66,7 +66,7 @@ export default function Registro() {
           ayuda="Mínimo 8 caracteres, con al menos una letra y un número." error={campos.contrasena} />
         <div className="pc-campo">
           <label className="pc-check">
-            <input type="checkbox" checked={consiente} onChange={(e) => setConsiente(e.target.checked)}
+            <input type="checkbox" name="autoriza_datos" checked={consiente} onChange={(e) => setConsiente(e.target.checked)}
               aria-invalid={!!campos.autoriza_datos || undefined} aria-describedby={campos.autoriza_datos ? 'consentimiento-e' : undefined} />
             <span className="pc-check__texto">
               Autorizo el tratamiento de mis datos personales según la Ley 1581 de 2012, para gestionar mis

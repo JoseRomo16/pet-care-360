@@ -45,7 +45,17 @@ export function fechaLarga(iso: string): string {
 
 /** «15 oct 2026». */
 export function fechaCorta(iso: string): string {
-  return fmtCorta.format(fechaDeCalendario(iso)).replace('.', '')
+  // Se arma con las partes para evitar el «10 de may. de 2021» de es-CO.
+  const p = Object.fromEntries(fmtCorta.formatToParts(fechaDeCalendario(iso)).map((x) => [x.type, x.value]))
+  return `${p.day} ${String(p.month).replace('.', '')} ${p.year}`
+}
+
+/** Fecha para filas de lista: «hoy», «mañana» o «lun 14 dic». */
+export function fechaFila(iso: string): string {
+  const hoy = hoyISO()
+  if (iso === hoy) return 'hoy'
+  if (iso === sumarDias(hoy, 1)) return 'mañana'
+  return `${diaSemanaCorto(iso)} ${diaDelMes(iso)} ${mesCorto(iso)}`
 }
 
 export function diaSemanaCorto(iso: string): string {

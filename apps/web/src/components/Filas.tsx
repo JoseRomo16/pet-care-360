@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { Cat, ChevronRight, Dog, PawPrint } from 'lucide-react'
 import type { Cita, Especie } from '../lib/types'
-import { fechaLarga, horaPartes } from '../lib/format'
+import { fechaFila, horaPartes } from '../lib/format'
 import { ChipEstado } from './ui'
 
 export function IconoEspecie({ especie, size = 22 }: { especie: Especie; size?: number }) {
@@ -25,7 +25,7 @@ export function FilaCita({ cita, to, conFecha = true, conMascota = true, mostrar
           <span className="pc-fila__titulo">{cita.servicio}</span>
           <span className="pc-fila__meta">
             {conMascota && <span><IconoEspecie especie={cita.especie} size={15} />{cita.mascota}</span>}
-            {conFecha && <span>{fechaLarga(cita.fecha)}</span>}
+            {conFecha && <span>{fechaFila(cita.fecha)}</span>}
             <span>{mostrar === 'personal' ? cita.personal : cita.direccion_atencion}</span>
           </span>
           <span className="pc-fila__estado"><ChipEstado estado={cita.estado} /></span>
