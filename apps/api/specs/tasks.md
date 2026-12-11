@@ -59,6 +59,14 @@ Cada tarea referencia su feature/criterio. `[x]` = hecha, `[ ]` = pendiente.
 - [x] T9.3 seed: cuentas de Carlos (vet) y Diana (estilista) enlazadas
 - [x] T9.4 citas: agenda propia, transiciones y tratamiento solo en citas asignadas
 - [x] T9.5 pruebas `tests/personal.test.js` (login, agenda, CP-06, CP-08, 403)
-- [ ] T9.6 gestión de personal por el Administrador (alta/enlace de cuentas vía API)
+- [x] T9.6 gestión de personal por el Administrador (resuelto en T10.4)
+
+## T10 · Soporte a la app web (spec 07)
+- [x] T10.1 spec `features/07-soporte-frontend.md`
+- [x] T10.2 `GET /citas/disponibilidad` con asignación por carga; fechas pasadas → 422
+- [x] T10.3 lectura enriquecida de citas y filtro `id_mascota`; contacto solo para Personal/Admin
+- [x] T10.4 módulo `personal` (listar, crear con cuenta, editar con sincronía de estado) — cierra T9.6
+- [x] T10.5 catálogo `?todos=true` (Admin) y `PATCH /auth/me`
+- [x] T10.6 pruebas `tests/soporte.test.js`
 
 > Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente.

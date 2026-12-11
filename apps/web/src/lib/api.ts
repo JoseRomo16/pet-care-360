@@ -1,12 +1,13 @@
 import { config } from './config'
+import { guardarSesion, leerSesion } from './session'
 
 /** Error uniforme de la API: { error: { code, message, details? } } (api-contract.md). */
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
-  readonly details?: unknown
+  readonly details?: { campo: string; mensaje: string }[]
 
-  constructor(status: number, code: string, message: string, details?: unknown) {
+  constructor(status: number, code: string, message: string, details?: { campo: string; mensaje: string }[]) {
     super(message)
     this.name = 'ApiError'
     this.status = status
@@ -19,15 +20,17 @@ type Metodo = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
 interface Opciones {
   body?: unknown
-  token?: string
   signal?: AbortSignal
+  /** Por defecto se envía el token de la sesión si existe. */
+  anonimo?: boolean
 }
 
 /** Petición JSON a la API. Lanza ApiError ante respuestas no exitosas o fallos de red. */
 export async function apiFetch<T>(metodo: Metodo, ruta: string, opts: Opciones = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
-  if (opts.token) headers.Authorization = `Bearer ${opts.token}`
+  const sesion = opts.anonimo ? null : leerSesion()
+  if (sesion) headers.Authorization = `Bearer ${sesion.token}`
 
   let res: Response
   try {
@@ -39,22 +42,29 @@ export async function apiFetch<T>(metodo: Metodo, ruta: string, opts: Opciones =
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new ApiError(0, 'RED_NO_DISPONIBLE', 'No se pudo conectar con el servidor')
+    throw new ApiError(0, 'RED_NO_DISPONIBLE', 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.')
   }
 
   if (res.status === 204) return undefined as T
   const data: unknown = await res.json().catch(() => null)
 
   if (!res.ok) {
-    const e = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error
+    // Token vencido o revocado: se cierra la sesión y la app vuelve a «Acceso».
+    if (res.status === 401 && sesion) guardarSesion(null)
+    const e = (data as { error?: { code?: string; message?: string; details?: ApiError['details'] } } | null)?.error
     throw new ApiError(res.status, e?.code ?? 'ERROR_DESCONOCIDO', e?.message ?? `Error ${res.status}`, e?.details)
   }
   return data as T
 }
 
-export interface Health {
-  status: 'ok'
-  service: string
+/** Mensaje para mostrar al usuario a partir de cualquier error. */
+export function mensajeDeError(err: unknown): string {
+  if (err instanceof ApiError) return err.message
+  return 'Ocurrió un error inesperado. Inténtalo de nuevo.'
 }
 
-export const getHealth = (signal?: AbortSignal) => apiFetch<Health>('GET', '/health', { signal })
+/** Errores por campo de un VALIDATION_ERROR, indexados por nombre de campo. */
+export function erroresPorCampo(err: unknown): Record<string, string> {
+  if (!(err instanceof ApiError) || !err.details) return {}
+  return Object.fromEntries(err.details.map((d) => [d.campo, d.mensaje]))
+}

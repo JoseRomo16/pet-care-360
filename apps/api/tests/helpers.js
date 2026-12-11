@@ -43,3 +43,13 @@ export async function registrarCliente(overrides = {}) {
   const r = await request(app).post('/api/v1/auth/register').send(body);
   return { res: r, token: r.body.token, usuario: r.body.usuario };
 }
+
+/**
+ * Simula que llegó el día de la cita: la API no deja crear citas en el pasado, así que
+ * las pruebas mueven la fecha directamente en la base (hoy, en la zona del negocio).
+ */
+export async function llegaElDiaDe(idCita) {
+  const { query } = await import('../src/config/db.js');
+  const { ahoraNegocio } = await import('../src/utils/tiempo.js');
+  await query('UPDATE cita SET fecha = $1 WHERE id_cita = $2', [ahoraNegocio().fecha, idCita]);
+}

@@ -1,0 +1,207 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, X, XCircle } from 'lucide-react'
+import { useCambiarEstadoCita, useCita, useCitas, usePersonal, usePlanes } from '../../lib/queries'
+import { fechaLarga, hora, hoyISO } from '../../lib/format'
+import type { EstadoCita } from '../../lib/types'
+import { AlertaError, Boton, Campo, Consulta, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
+import { useAviso } from '../../components/aviso-context'
+import { FilaCita } from '../../components/Filas'
+import { FichaCita } from '../../components/DetalleCita'
+
+const ESTADOS: EstadoCita[] = ['Programada', 'Confirmada', 'Realizada', 'Cancelada', 'No atendida']
+
+/** Cifra del panel: el número, qué es y una línea de contexto; toda la tarjeta lleva a su gestión. */
+function Cifra({ valor, label, contexto, to, principal }: {
+  valor: number | string; label: string; contexto?: string; to: string; principal?: boolean
+}) {
+  return (
+    <Link to={to} className={`pc-cifra${principal ? ' pc-cifra--principal' : ''}`}>
+      <span className="pc-cifra__valor">{valor}</span>
+      <span className="pc-cifra__texto">
+        <span className="pc-cifra__label">{label}</span>
+        {contexto && <span className="pc-cifra__contexto">{contexto}</span>}
+      </span>
+      <ChevronRight className="pc-cifra__ir" size={18} aria-hidden="true" />
+    </Link>
+  )
+}
+
+/** Barras horizontales; el largo se dibuja con un rect SVG (sin estilos en línea). */
+function Barras({ datos, etiqueta }: { datos: [string, number][]; etiqueta: string }) {
+  const max = Math.max(1, ...datos.map(([, n]) => n))
+  return (
+    <ul className="pc-barras" aria-label={etiqueta}>
+      {datos.map(([k, n]) => (
+        <li key={k} className="pc-barra">
+          <span className="pc-barra__k">{k}</span>
+          <span className="pc-barra__pista" aria-hidden="true">
+            <svg className="pc-barra__svg" viewBox="0 0 100 1" preserveAspectRatio="none" focusable="false">
+              <rect className="pc-barra__rect" width={(n / max) * 100} height="1" />
+            </svg>
+          </span>
+          <span className="pc-barra__n">{n}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Panel de operación: lo que pasa hoy y cómo se reparte el trabajo. */
+export default function Panel() {
+  const citas = useCitas()
+  const personal = usePersonal()
+  const planes = usePlanes(true)
+  const hoy = hoyISO()
+
+  return (
+    <div className="pc-pantalla">
+      <Encabezado titulo="Panel" sub={`Operación de ${fechaLarga(hoy)}.`} />
+      <Consulta q={citas}>
+        {(cs) => {
+          const deHoy = cs.filter((c) => c.fecha === hoy).sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
+          const porConfirmar = cs.filter((c) => c.estado === 'Programada' && c.fecha >= hoy).length
+          const confirmadas = cs.filter((c) => c.estado === 'Confirmada' && c.fecha >= hoy).length
+          const pendientes = porConfirmar + confirmadas
+          const ahora = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
+          const siguienteHoy = deHoy.find((c) => c.hora_inicio.slice(0, 5) >= ahora && (c.estado === 'Programada' || c.estado === 'Confirmada'))
+          const equipo = personal.data ?? []
+          const disponibles = equipo.filter((p) => p.estado === 'Disponible').length
+          const porEstado = ESTADOS.map((e) => [e, cs.filter((c) => c.estado === e).length] as [string, number])
+          const porServicio = Object.entries(cs.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.servicio]: (acc[c.servicio] ?? 0) + 1 }), {}))
+            .sort((a, b) => b[1] - a[1]).slice(0, 6)
+          return (
+            <>
+              <div className="pc-cifras">
+                <Cifra principal to="/admin/citas" valor={pendientes} label="Visitas por atender"
+                  contexto={pendientes === 0 ? 'No hay visitas pendientes.' : `${porConfirmar} sin confirmar y ${confirmadas} ${confirmadas === 1 ? 'confirmada' : 'confirmadas'}.`} />
+                <Cifra to="/admin/citas" valor={deHoy.length} label="Visitas hoy"
+                  contexto={siguienteHoy ? `La siguiente a las ${hora(siguienteHoy.hora_inicio)}` : 'Sin más visitas hoy'} />
+                <Cifra to="/admin/personal" valor={personal.data ? disponibles : '–'} label="Profesionales disponibles"
+                  contexto={personal.data ? `De ${equipo.length} en el equipo` : undefined} />
+                <Cifra to="/admin/catalogo" valor={planes.data?.filter((p) => p.estado === 'Activo').length ?? '–'} label="Planes activos"
+                  contexto="Gestionar catálogo" />
+              </div>
+              <div className="pc-panel">
+                <Seccion titulo="Visitas de hoy" accion={<Link className="pc-enlace-seccion" to="/admin/citas">Ver todas las citas</Link>}>
+                  {deHoy.length === 0 ? <Vacio nivel="h3" icono={ClipboardList} titulo="No hay visitas hoy" /> : (
+                    <ul className="pc-lista">{deHoy.map((c) => <FilaCita key={c.id_cita} cita={c} conFecha={false} to={`/admin/citas/${c.id_cita}`} />)}</ul>
+                  )}
+                </Seccion>
+                {cs.length === 0 ? (
+                  <Seccion titulo="Actividad">
+                    <p className="pc-tarjeta pc-texto pc-muted">Aún no hay citas: el reparto por estado y los servicios más pedidos aparecerán con la primera.</p>
+                  </Seccion>
+                ) : (
+                  <div className="pc-panel__lateral">
+                    <Seccion titulo="Citas por estado"><div className="pc-tarjeta"><Barras datos={porEstado} etiqueta="Citas por estado" /></div></Seccion>
+                    <Seccion titulo="Servicios más pedidos">
+                      <div className="pc-tarjeta"><Barras datos={porServicio} etiqueta="Servicios más pedidos" /></div>
+                    </Seccion>
+                  </div>
+                )}
+              </div>
+            </>
+          )
+        }}
+      </Consulta>
+    </div>
+  )
+}
+
+export function CitasAdmin() {
+  const [estado, setEstado] = useState<EstadoCita | ''>('')
+  const [fecha, setFecha] = useState('')
+  const [idPersonal, setIdPersonal] = useState('')
+  // En escritorio los filtros arrancan abiertos; en móvil quedan tras «Filtrar».
+  const [abiertos, setAbiertos] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  const personal = usePersonal()
+  const q = useCitas({ estado: estado || undefined, fecha: fecha || undefined, id_personal: idPersonal ? Number(idPersonal) : undefined })
+  const activos = [estado, fecha, idPersonal].filter(Boolean).length
+  const limpiar = () => { setEstado(''); setFecha(''); setIdPersonal('') }
+
+  return (
+    <div className="pc-pantalla">
+      <Encabezado titulo="Citas" sub="Todas las visitas agendadas, ordenadas de la fecha más reciente a la más antigua." />
+      <details className="pc-filtros" open={abiertos} onToggle={(e) => setAbiertos(e.currentTarget.open)}>
+        <summary className="pc-filtros__resumen">
+          <SlidersHorizontal size={18} aria-hidden="true" />Filtrar{activos > 0 && <span className="pc-filtros__cuenta">{activos} {activos === 1 ? 'activo' : 'activos'}</span>}
+          <ChevronDown size={18} aria-hidden="true" className="pc-filtros__flecha" />
+        </summary>
+        <div className="pc-filtros__campos">
+          <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoCita | '')}>
+            <option value="">Todos</option>{ESTADOS.map((e) => <option key={e}>{e}</option>)}
+          </Selector>
+          <Campo label="Fecha" type="date" required={false} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+          <Selector label="Profesional" required={false} value={idPersonal} onChange={(e) => setIdPersonal(e.target.value)}>
+            <option value="">Todos</option>
+            {personal.data?.map((p) => <option key={p.id_personal} value={p.id_personal}>{p.nombres} {p.apellidos}</option>)}
+          </Selector>
+          {activos > 0 && <Boton variante="ghost" icono={X} onClick={limpiar}>Limpiar filtros</Boton>}
+        </div>
+      </details>
+      <Consulta q={q}>
+        {(cs) => cs.length === 0 ? (
+          activos > 0
+            ? <Vacio icono={SearchX} titulo="No hay citas con estos filtros" texto="Prueba con otra fecha, estado o profesional."
+                accion={<Boton variante="secondary" icono={X} onClick={limpiar}>Limpiar filtros</Boton>} />
+            : <Vacio icono={ClipboardList} titulo="Aún no hay citas" texto="Cuando los clientes agenden visitas, aparecerán aquí." />
+        ) : (
+          <>
+            <p className="pc-texto pc-muted" aria-live="polite">{cs.length} {cs.length === 1 ? 'cita' : 'citas'}</p>
+            <ul className="pc-lista">
+              {[...cs].sort((a, b) => (b.fecha + b.hora_inicio).localeCompare(a.fecha + a.hora_inicio))
+                .map((c) => <FilaCita key={c.id_cita} cita={c} to={`/admin/citas/${c.id_cita}`} />)}
+            </ul>
+          </>
+        )}
+      </Consulta>
+    </div>
+  )
+}
+
+export function DetalleCitaAdmin() {
+  const id = Number(useParams().id)
+  const q = useCita(id)
+  const estado = useCambiarEstadoCita(id)
+  const avisar = useAviso()
+  const [cancelando, setCancelando] = useState(false)
+  const volver = { to: '/admin/citas', texto: 'Volver a citas' }
+  return (
+    <div className="pc-pantalla">
+      <Encabezado titulo={q.data?.servicio ?? 'Cita'} volver={volver} />
+      <Consulta q={q} volver={volver}>
+        {(c) => {
+          const abierta = c.estado === 'Programada' || c.estado === 'Confirmada'
+          return (
+            <div className="pc-detalle">
+              <div className="pc-detalle__principal"><FichaCita cita={c} /></div>
+              <aside className="pc-detalle__lateral" aria-label="Gestión de la cita">
+                <div className="pc-tarjeta pc-atencion">
+                  <h2 className="pc-tarjeta__titulo">Gestión</h2>
+                  <AlertaError error={estado.error} />
+                  {c.estado === 'Programada' && (
+                    <Boton variante="rol" bloque cargando={estado.isPending} onClick={() => estado.mutate('Confirmada', { onSuccess: () => avisar('Cita confirmada') })}>Confirmar cita</Boton>
+                  )}
+                  {abierta ? (
+                    <Boton variante="secondary" bloque icono={XCircle} onClick={() => setCancelando(true)}>Cancelar cita</Boton>
+                  ) : (
+                    <p className="pc-texto pc-muted">Esta cita está {c.estado.toLowerCase()}: ya no admite cambios.</p>
+                  )}
+                </div>
+              </aside>
+              <Dialogo abierto={cancelando} onCerrar={() => setCancelando(false)} titulo="¿Cancelar esta cita?">
+                <p className="pc-texto">Avisa al cliente: el horario quedará libre.</p>
+                <div className="pc-dialogo__acciones">
+                  <Boton variante="secondary" onClick={() => setCancelando(false)}>Conservar cita</Boton>
+                  <Boton variante="destructive" cargando={estado.isPending}
+                    onClick={() => estado.mutate('Cancelada', { onSuccess: () => { setCancelando(false); avisar('Cita cancelada') } })}>Cancelar cita</Boton>
+                </div>
+              </Dialogo>
+            </div>
+          )
+        }}
+      </Consulta>
+    </div>
+  )
+}

@@ -14,12 +14,16 @@
   --pc-link: #256E8C;
   --pc-muted: #5B6B78;
   --pc-border: #E2E9EF;
+  --pc-border-strong: #7F92A1;   /* bordes que identifican un control (campos, estrellas): 3.22:1 sobre blanco */
   --pc-canvas: #FBFCFD;
   --pc-surface: #FFFFFF;
   --pc-surface-alt: #EAF1F7;
   --pc-success: #1E7D4F;
   --pc-warning: #9A5B00;
   --pc-danger: #C0392B;
+  --pc-success-on-dark: #7FD1A6; /* ícono de éxito sobre ink (aviso): 8.89:1 */
+  --pc-gold: #F2B544;            /* acento NO semántico del Admin; solo sobre navy-deep (7.22:1), nunca sobre blanco */
+  --pc-scrim: rgba(22, 34, 46, .45);
 
   /* Color: semánticos */
   --pc-color-primary: var(--pc-coral-action);
@@ -32,6 +36,8 @@
   --pc-color-bg-elevated: var(--pc-surface);
   --pc-color-bg-subtle: var(--pc-surface-alt);
   --pc-color-border: var(--pc-border);
+  --pc-color-border-strong: var(--pc-border-strong);
+  --pc-color-on-role: #FFFFFF;
   --pc-color-focus: var(--pc-accent);
   --pc-color-success: var(--pc-success);
   --pc-color-warning: var(--pc-warning);
@@ -40,7 +46,7 @@
 
   /* Tipografía (Poppins títulos/CTA, Mulish cuerpo; tamaños en rem, base 16px) */
   --pc-font-heading: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --pc-font-body: 'Mulish', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --pc-font-body: 'Mulish Variable', 'Mulish', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --pc-text-display: 600 2.5rem/1.1 var(--pc-font-heading);
   --pc-text-h1: 600 1.75rem/1.2 var(--pc-font-heading);
   --pc-text-h2: 600 1.375rem/1.3 var(--pc-font-heading);
@@ -72,6 +78,38 @@
   --pc-shadow-sheet: 0 -2px 16px rgba(22, 34, 46, .12);
   --pc-shadow-focus: 0 0 0 2px var(--pc-canvas), 0 0 0 4px var(--pc-accent);
 
+  /* Tinte por rol. Una sola regla: el tinte (--pc-role en .pc-app) pinta barra superior,
+     indicador de navegación activa, .pc-btn--rol y día/hora seleccionados. Texto blanco
+     ≥ 4.5:1 encima. El Admin NO usa el ámbar de aviso: navy-deep + barra de acento oro. */
+  --pc-role-cliente: var(--pc-navy);
+  --pc-role-personal: var(--pc-success);
+  --pc-role-admin: var(--pc-navy-deep);
+  /* Fondo suave del ítem de navegación activo (tinte de rol ≥ 4.5:1 encima) */
+  --pc-role-cliente-suave: var(--pc-surface-alt);
+  --pc-role-personal-suave: #EDF6F1;
+  --pc-role-admin-suave: var(--pc-surface-alt);
+  /* Barra de acento bajo la barra superior (decorativa) */
+  --pc-role-admin-acento: var(--pc-gold);
+
+  /* Tonos suaves de estado (fondos de chips al ~12 %, DESIGN.md §7) */
+  --pc-tint-success: #EDF6F1;  /* 4.65:1 con success */
+  --pc-tint-warning: #F6ECDD;  /* 4.64:1 con warning */
+  --pc-tint-danger: #FBEEEC;   /* 4.80:1 con danger */
+  --pc-tint-info: #E2EEF3;     /* 4.82:1 con link */
+  --pc-tint-coral: #FCEDE6;    /* solo superficie decorativa: no lleva texto coral pequeño */
+
+  /* Movimiento (DESIGN.md §8: feedback 80–150 ms) */
+  --pc-dur-press: 120ms;
+  --pc-dur-ui: 200ms;
+  --pc-ease-out: cubic-bezier(.2, .8, .2, 1);
+
   /* Objetivo táctil mínimo */
   --pc-touch-min: 44px;
+
+  /* Contenedores (escritorio, ≥ 1024) */
+  --pc-ancho-contenido: 960px;   /* Cliente y Personal */
+  --pc-ancho-admin: 1200px;      /* Admin: lienzo ancho y denso */
+  --pc-ancho-form: 40rem;        /* formularios: medida de lectura */
+  --pc-ancho-lateral: 20rem;     /* columna lateral de .pc-detalle */
+  --pc-btn-min-escritorio: 16rem;
 }

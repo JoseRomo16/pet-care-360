@@ -37,3 +37,9 @@ export async function resetPassword(req, res, next) {
     res.status(200).json({ mensaje: 'Contraseña actualizada correctamente' });
   } catch (err) { next(err); }
 }
+
+export async function actualizarPerfil(req, res, next) {
+  try {
+    res.status(200).json(await service.actualizarPerfil(req.user.id, req.body));
+  } catch (err) { next(err); }
+}

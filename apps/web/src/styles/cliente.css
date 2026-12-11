@@ -1,0 +1,183 @@
+/* Estilos propios de las pantallas del Cliente (fase 2). Usa solo tokens --pc-*. */
+
+/* Acción suelta en una pantalla (Cancelar cita, Cerrar sesión): no se estira. */
+.pc-cliente__accion { justify-self: start; }
+
+/* ── Inicio ─────────────────────────────────────────────────────────────── */
+.pc-inicio__visita { display: grid; gap: var(--pc-space-3); }
+.pc-inicio__programar { justify-self: start; }
+
+/* Tira de mascotas: desplazable en móvil, en filas en escritorio. */
+.pc-mascotas-tira {
+  list-style: none;
+  margin: 0 calc(var(--pc-space-4) * -1);
+  padding: var(--pc-space-1) var(--pc-space-4) var(--pc-space-2);
+  display: flex;
+  gap: var(--pc-space-3);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--pc-space-4);
+  scrollbar-width: none;
+}
+.pc-mascotas-tira::-webkit-scrollbar { display: none; }
+.pc-mascotas-tira > li { flex: none; display: flex; scroll-snap-align: start; }
+@media (min-width: 1024px) {
+  .pc-mascotas-tira { margin: 0; padding: 0; flex-wrap: wrap; overflow: visible; }
+}
+.pc-mascota-mini {
+  width: 11rem;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--pc-space-1);
+  padding: var(--pc-space-4);
+  border: 1px solid var(--pc-color-border);
+  border-radius: var(--pc-radius-card);
+  background: var(--pc-color-bg-elevated);
+  color: var(--pc-color-text);
+  text-decoration: none;
+  transition: border-color var(--pc-dur-press) var(--pc-ease-out);
+}
+.pc-mascota-mini:hover { border-color: var(--pc-accent); }
+.pc-mascota-mini:focus-visible { outline: none; box-shadow: var(--pc-shadow-focus); }
+.pc-mascota-mini .pc-avatar { margin-bottom: var(--pc-space-1); }
+.pc-mascota-mini__nombre { font: var(--pc-text-title); font-weight: 600; overflow-wrap: anywhere; }
+.pc-mascota-mini__meta, .pc-mascota-mini__visita { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+.pc-mascota-mini__visita { margin-top: var(--pc-space-1); font-weight: 700; color: var(--pc-navy); }
+.pc-mascota-mini--nueva {
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  border: 1px dashed var(--pc-color-border-strong);
+  background: transparent;
+  color: var(--pc-color-link);
+}
+.pc-mascota-mini--nueva .pc-mascota-mini__nombre { font: var(--pc-text-body-sm); font-weight: 700; }
+.pc-mascota-mini__mas {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pc-color-bg-subtle);
+}
+
+/* ── Agendar ────────────────────────────────────────────────────────────── */
+.pc-progreso {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--pc-space-2);
+}
+.pc-progreso__paso {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  padding-top: var(--pc-space-2);
+  border-top: 3px solid var(--pc-color-border);
+  font: var(--pc-text-caption);
+  color: var(--pc-color-text-muted);
+  min-width: 0;
+}
+.pc-progreso__paso[data-estado='hecho'], .pc-progreso__paso[data-estado='actual'] { border-top-color: var(--pc-role); color: var(--pc-color-text); }
+.pc-progreso__paso[data-estado='actual'] { font-weight: 800; }
+.pc-progreso__num {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--pc-color-border-strong);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.pc-progreso__paso[data-estado='hecho'] .pc-progreso__num,
+.pc-progreso__paso[data-estado='actual'] .pc-progreso__num { background: var(--pc-role); border-color: var(--pc-role); color: var(--pc-color-on-role); }
+.pc-progreso__texto { min-width: 0; overflow-wrap: anywhere; }
+/* En pantallas angostas el número va sobre la etiqueta para que esta no se parta. */
+@media (max-width: 559.98px) {
+  .pc-progreso__paso { flex-direction: column; align-items: flex-start; gap: var(--pc-space-1); }
+  .pc-progreso__texto { white-space: nowrap; }
+}
+
+.pc-paso { scroll-margin-top: var(--pc-space-4); }
+.pc-paso__titulo:focus { outline: none; }
+.pc-paso__titulo:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 4px; border-radius: var(--pc-radius-sm); }
+.pc-agendar__nota { text-align: center; }
+
+/* Escritorio: el resumen vive en la columna lateral (fija); en móvil, dentro del paso 4. */
+@media (max-width: 1023.98px) { .pc-agendar__lateral { display: none; } }
+@media (min-width: 1024px) {
+  .pc-agendar__resumen-paso { display: none; }
+  .pc-agendar__nota { text-align: left; }
+  .pc-agendar__barra { justify-content: flex-start; }
+}
+
+/* ── Mascotas ───────────────────────────────────────────────────────────── */
+.pc-mascota__baja { color: var(--pc-color-danger); align-self: flex-start; }
+
+/* ── Planes ─────────────────────────────────────────────────────────────── */
+.pc-plan__cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--pc-space-2); flex-wrap: wrap; }
+.pc-plan__nombre { font: var(--pc-text-h2); color: var(--pc-navy); }
+.pc-plan__precio { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--pc-space-1) var(--pc-space-2); }
+.pc-plan__equivale { font: var(--pc-text-body-sm); color: var(--pc-color-success); font-weight: 700; }
+.pc-plan { position: relative; }
+/* Distintivo sobre el borde superior: no desplaza el contenido, así los precios quedan alineados. */
+.pc-plan__distintivo {
+  position: absolute;
+  top: 0;
+  right: var(--pc-space-4);
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-1);
+  padding: 2px var(--pc-space-2);
+  border-radius: var(--pc-radius-pill);
+  background: var(--pc-role);
+  color: var(--pc-color-on-role);
+  font: var(--pc-text-caption);
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* El plan recomendado se distingue por el anillo del tinte de rol (como una opción elegida). */
+.pc-plan--recomendado { box-shadow: var(--pc-shadow-card), inset 0 0 0 2px var(--pc-role); }
+
+.pc-incluye { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pc-space-2); }
+.pc-incluye__item { display: flex; gap: var(--pc-space-2); align-items: flex-start; }
+.pc-incluye__marca { flex: none; margin-top: 3px; color: var(--pc-color-success); }
+
+.pc-opcion__icono { flex: none; color: var(--pc-navy); }
+
+/* Detalle del plan: en móvil el resumen (precio) va antes de las elecciones. */
+@media (max-width: 1023.98px) { .pc-plan-detalle .pc-detalle__lateral { order: -1; } }
+
+/* Comprobante tras contratar */
+.pc-comprobante {
+  display: grid;
+  justify-items: center;
+  gap: var(--pc-space-3);
+  padding: var(--pc-space-6) var(--pc-space-4);
+  text-align: center;
+  border: 1px solid var(--pc-color-border);
+  border-radius: var(--pc-radius-card);
+  background: var(--pc-color-bg-elevated);
+}
+.pc-comprobante__icono {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pc-tint-success);
+  color: var(--pc-color-success);
+}
+.pc-comprobante__titulo { font: var(--pc-text-h1); color: var(--pc-navy); }
+.pc-comprobante__datos { max-width: var(--pc-ancho-form); }
+
+/* ── Perfil ─────────────────────────────────────────────────────────────── */
+.pc-perfil__cabeza { display: flex; align-items: center; gap: var(--pc-space-4); }
+.pc-perfil__texto { display: grid; gap: 2px; min-width: 0; }
+.pc-perfil__correo { overflow-wrap: anywhere; }

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginPersonal } from './helpers.js';
+import { app, registrarCliente, loginPersonal, llegaElDiaDe } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 
 afterAll(closePool);
@@ -11,12 +11,14 @@ const CARLOS = 'carlos.vet@vetsur.co';
 const DIANA = 'diana.estetica@vetsur.co';
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 
+// Baño (3) lo atiende la estilista; a Carlos (veterinario) se le agenda una consulta (1).
 async function citaPara(idPersonal, fecha, hora) {
+  const idServicio = idPersonal === 1 ? 1 : 3;
   const { token } = await registrarCliente();
   const m = await request(app).post('/api/v1/mascotas').set(auth(token))
     .send({ nombre: 'Agenda', especie: 'Felino', sexo: 'H' });
   const c = await request(app).post('/api/v1/citas').set(auth(token))
-    .send({ id_mascota: m.body.id_mascota, id_servicio: 3, id_personal: idPersonal, fecha, hora_inicio: hora });
+    .send({ id_mascota: m.body.id_mascota, id_servicio: idServicio, id_personal: idPersonal, fecha, hora_inicio: hora });
   expect(c.status).toBe(201);
   return c.body.id_cita;
 }
@@ -56,6 +58,7 @@ describe('Personal (RF-07, RF-08 · CP-06, CP-08)', () => {
 
     const conf = await request(app).patch(`/api/v1/citas/${id}/estado`).set(auth(tok)).send({ estado: 'Confirmada' });
     expect(conf.status).toBe(200);
+    await llegaElDiaDe(id);
     const real = await request(app).patch(`/api/v1/citas/${id}/estado`).set(auth(tok)).send({ estado: 'Realizada' });
     expect(real.status).toBe(200);
 

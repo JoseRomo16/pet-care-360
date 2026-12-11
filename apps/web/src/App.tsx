@@ -1,82 +1,64 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ApiError, getHealth } from './lib/api'
-import './App.css'
+import { Navigate, Route, Routes } from 'react-router'
+import { Layout } from './components/Layout'
+import { inicioDeRol, useAuth } from './lib/auth-context'
+import Acceso from './pages/auth/Acceso'
+import Registro from './pages/auth/Registro'
+import { Recuperar, Restablecer } from './pages/auth/Recuperar'
+import Inicio from './pages/cliente/Inicio'
+import { DetalleMascota, EditarMascota, ListaMascotas, NuevaMascota } from './pages/cliente/Mascotas'
+import { DetalleCitaCliente, ListaCitas } from './pages/cliente/Citas'
+import Agendar from './pages/cliente/Agendar'
+import { DetallePlan, ListaPlanes } from './pages/cliente/Planes'
+import Perfil from './pages/Perfil'
+import Agenda, { AtencionCita } from './pages/personal/Agenda'
+import Panel, { CitasAdmin, DetalleCitaAdmin } from './pages/admin/Panel'
+import Catalogo from './pages/admin/Catalogo'
+import PersonalAdmin from './pages/admin/PersonalAdmin'
 
-type Estado =
-  | { tipo: 'cargando' }
-  | { tipo: 'ok'; servicio: string }
-  | { tipo: 'error'; mensaje: string }
-
-// Íconos vectoriales de trazo (DESIGN.md §11.8): el estado nunca se comunica solo con color.
-function IconoOk() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" />
-    </svg>
-  )
-}
-function IconoError() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 17h.01" />
-    </svg>
-  )
+function Raiz() {
+  const { usuario } = useAuth()
+  return <Navigate to={usuario ? inicioDeRol(usuario.rol) : '/acceso'} replace />
 }
 
 export default function App() {
-  const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
-
-  // Consulta la API y publica el resultado. El estado solo cambia en callbacks de la
-  // promesa (nunca de forma síncrona dentro del efecto).
-  const consultar = useCallback((signal?: AbortSignal) => {
-    getHealth(signal)
-      .then((h) => setEstado({ tipo: 'ok', servicio: h.service }))
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return
-        setEstado({ tipo: 'error', mensaje: err instanceof ApiError ? err.message : 'Error inesperado' })
-      })
-  }, [])
-
-  useEffect(() => {
-    const ctrl = new AbortController()
-    consultar(ctrl.signal)
-    return () => ctrl.abort()
-  }, [consultar])
-
-  const reintentar = () => {
-    setEstado({ tipo: 'cargando' })
-    consultar()
-  }
-
   return (
-    <main className="pc-shell">
-      <header className="pc-header">
-        <span className="pc-logo" aria-hidden="true" />
-        <h1 className="pc-brand">PETCARE 360°</h1>
-      </header>
+    <Routes>
+      <Route path="/" element={<Raiz />} />
+      <Route path="/acceso" element={<Acceso />} />
+      <Route path="/registro" element={<Registro />} />
+      <Route path="/recuperar" element={<Recuperar />} />
+      <Route path="/restablecer" element={<Restablecer />} />
 
-      <section className="pc-card" aria-labelledby="estado-titulo">
-        <h2 id="estado-titulo" className="pc-card-title">Estado del servicio</h2>
+      <Route path="/cliente" element={<Layout rol="Cliente" />}>
+        <Route index element={<Inicio />} />
+        <Route path="mascotas" element={<ListaMascotas />} />
+        <Route path="mascotas/nueva" element={<NuevaMascota />} />
+        <Route path="mascotas/:id" element={<DetalleMascota />} />
+        <Route path="mascotas/:id/editar" element={<EditarMascota />} />
+        <Route path="citas" element={<ListaCitas />} />
+        <Route path="citas/:id" element={<DetalleCitaCliente />} />
+        <Route path="agendar" element={<Agendar />} />
+        <Route path="planes" element={<ListaPlanes />} />
+        <Route path="planes/:id" element={<DetallePlan />} />
+        <Route path="perfil" element={<Perfil />} />
+      </Route>
 
-        <p className="pc-status" role="status" aria-live="polite" aria-busy={estado.tipo === 'cargando'}>
-          {estado.tipo === 'cargando' && <span>Verificando conexión con la API…</span>}
-          {estado.tipo === 'ok' && (
-            <span className="pc-chip pc-chip--success"><IconoOk /> Conectado a {estado.servicio}</span>
-          )}
-          {estado.tipo === 'error' && (
-            <span className="pc-chip pc-chip--danger"><IconoError /> Sin conexión: {estado.mensaje}</span>
-          )}
-        </p>
+      <Route path="/personal" element={<Layout rol="Personal" />}>
+        <Route index element={<Agenda />} />
+        <Route path="citas/:id" element={<AtencionCita />} />
+        <Route path="perfil" element={<Perfil />} />
+      </Route>
 
-        <button
-          type="button"
-          className="pc-button"
-          onClick={reintentar}
-          disabled={estado.tipo === 'cargando'}
-        >
-          Verificar de nuevo
-        </button>
-      </section>
-    </main>
+      <Route path="/admin" element={<Layout rol="Administrador" />}>
+        <Route index element={<Panel />} />
+        <Route path="citas" element={<CitasAdmin />} />
+        <Route path="citas/:id" element={<DetalleCitaAdmin />} />
+        <Route path="catalogo" element={<Catalogo />} />
+        <Route path="personal" element={<PersonalAdmin />} />
+        <Route path="perfil" element={<Perfil />} />
+      </Route>
+
+      <Route path="*" element={<Raiz />} />
+    </Routes>
   )
 }

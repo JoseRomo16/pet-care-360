@@ -1,0 +1,62 @@
+# Spec — App web PETCARE 360° (PWA, tres roles)
+
+Fuente del *qué*: `Manual_Usuario_PetCare360.pdf` (pantallas 00–24) y los casos de uso
+CU-01…CU-07 del documento maestro. Fuente visual: `DESIGN.md` (tokens obligatorios).
+Contrato de datos: `apps/api/specs/api-contract.md`.
+
+## Principios
+
+- Una sola PWA instalable; el inicio de sesión decide la experiencia por rol.
+- Móvil primero (375 px), escritorio a partir de 1024 px. Navegación ≤ 3 niveles (RNF-02).
+- WCAG 2.2 AA: foco visible, objetivos ≥ 44 px, el color nunca es el único indicador,
+  `prefers-reduced-motion` respetado.
+- Cada pantalla define sus estados **cargando / vacío / error** (manual, pantalla 16).
+- Textos en segunda persona, verbos claros; los botones dicen lo que hacen y la
+  confirmación repite el mismo verbo («Confirmar cita» → «Cita confirmada»).
+
+## Sesión
+
+- `POST /auth/login` devuelve `{ usuario, token }`. El token se guarda en
+  `localStorage` (la PWA debe sobrevivir al cierre de la app); la CSP `script-src 'self'`
+  mitiga XSS. Al expirar el token (`exp` del JWT) o ante un 401, se cierra la sesión y
+  se vuelve a «Acceso».
+- Rutas protegidas por rol; un rol que entra a una ruta ajena es redirigido a su inicio.
+
+## Pantallas por rol
+
+| Ruta | Rol | Manual | API |
+|---|---|---|---|
+| `/acceso` | todos | 04 Acceso | `POST /auth/login` |
+| `/registro` | Cliente | 04 Registro | `POST /auth/register` (consentimiento Ley 1581 obligatorio) |
+| `/recuperar`, `/restablecer` | todos | 05 | `POST /auth/forgot-password`, `/reset-password` |
+| `/cliente` | Cliente | 06 Inicio | `GET /citas`, `GET /mascotas` |
+| `/cliente/mascotas`, `/nueva`, `/:id`, `/:id/editar` | Cliente | 07, 11 | `/mascotas`, `GET /citas?id_mascota` |
+| `/cliente/planes`, `/:id` | Cliente | 08, 09 | `GET /planes`, `POST /suscripciones` |
+| `/cliente/citas`, `/:id` | Cliente | 11, 12 | `GET /citas`, `GET /citas/:id`, calificar, cancelar |
+| `/cliente/agendar` | Cliente | 10, 15 | `GET /servicios`, `GET /citas/disponibilidad`, `POST /citas` |
+| `/{rol}/perfil` | todos | 13 | `GET/PATCH /auth/me` |
+| `/personal` | Personal | 17 Agenda | `GET /citas?fecha` |
+| `/personal/citas/:id` | Personal | 17–18 | `GET /citas/:id`, `PATCH estado`, `POST tratamiento` |
+| `/admin` | Admin | Panel | `GET /citas`, `/planes`, `/personal` |
+| `/admin/citas` | Admin | — | `GET /citas` con filtros |
+| `/admin/catalogo` | Admin | 19 | `/planes`, `/servicios` (`?todos=true`) |
+| `/admin/personal` | Admin | 20 | `/personal` |
+
+### Reglas de interacción relevantes
+
+- **Agendar (CU-02):** mascota → servicio → día (próximos 14 días) → hora libre → dirección
+  (precargada con la del perfil) → «Confirmar cita». El profesional lo asigna el sistema y
+  se muestra antes de confirmar. Horarios ocupados se ven tachados y no son seleccionables.
+- **Contratar plan (CU-01):** plan → mascota → medio de pago → «Pagar y activar» →
+  comprobante (referencia, valor, vigencia). Pago simulado: se indica en pantalla.
+- **Cancelar (CU-06):** solo Programada/Confirmada, con confirmación explícita.
+- **Calificar (CU-07):** solo Realizada y una vez; 1–5 estrellas accesibles por teclado.
+- **Atención (Personal, CU-03):** Confirmar → «Marcar como realizada» → formulario de
+  tratamiento. Se ofrece «No atendida» para ausencias. Muestra teléfono del propietario.
+- **Catálogo (Admin):** pestañas Planes/Servicios, crear, editar y activar/desactivar.
+- **Personal (Admin):** buscar, crear (con cuenta opcional), cambiar estado.
+
+## Fuera de este incremento
+
+Notificaciones push (pantalla 14), asignación de rutas (pantalla 21, RF-10 baja
+prioridad) y pasarela de pago real: no tienen backend todavía.

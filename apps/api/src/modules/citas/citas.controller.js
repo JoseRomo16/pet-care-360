@@ -29,3 +29,8 @@ export async function calificar(req, res, next) {
   try { res.status(201).json(await service.calificar(req.user, req.params.id, req.body)); }
   catch (e) { next(e); }
 }
+
+export async function disponibilidad(req, res, next) {
+  try { res.json(await service.disponibilidad(req.query)); }
+  catch (e) { next(e); }
+}

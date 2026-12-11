@@ -31,3 +31,12 @@ export const resetPasswordSchema = z.object({
   token: z.string().min(20).max(200),
   contrasena,
 }).strict();
+
+// Perfil propio (spec 07 §5): solo datos de contacto; correo, documento y rol no se editan.
+export const actualizarPerfilSchema = z.object({
+  nombres: z.string().min(1).max(60).optional(),
+  apellidos: z.string().min(1).max(60).optional(),
+  telefono: z.string().min(7).max(15).optional(),
+  direccion: z.string().min(1).max(150).optional(),
+  ciudad: z.string().min(1).max(60).optional(),
+}).strict().refine((o) => Object.keys(o).length > 0, { message: 'Debe enviar al menos un campo' });

@@ -1,7 +1,12 @@
 import pg from 'pg';
 import { env } from './env.js';
 
-const { Pool } = pg;
+const { Pool, types } = pg;
+
+// DATE (OID 1082) se entrega tal cual ('YYYY-MM-DD'). Por defecto `pg` lo convierte en
+// un Date a medianoche de la zona del servidor, y al serializarlo a JSON en UTC puede
+// correrse un día (p. ej. en Vercel). Una fecha de calendario no tiene zona horaria.
+types.setTypeParser(1082, (valor) => valor);
 
 /**
  * Quita los parámetros ssl* de la URL: en `pg`, los de la cadena de conexión
