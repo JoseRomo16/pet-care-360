@@ -28,12 +28,12 @@ export default function Perfil() {
       <Consulta q={yo}>
         {(u) => (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--pc-space-4)' }}>
+            <div className="pc-perfil__cabeza">
               <span className="pc-avatar pc-avatar--persona pc-avatar--lg" aria-hidden="true">{iniciales(`${u.nombres} ${u.apellidos}`)}</span>
-              <div>
-                <div className="pc-tarjeta__titulo">{u.nombres} {u.apellidos}</div>
-                <div className="pc-muted">{u.correo}</div>
-                <div className="pc-muted" style={{ font: 'var(--pc-text-body-sm)' }}>
+              <div className="pc-perfil__texto">
+                <div className="pc-tarjeta__titulo pc-perfil__nombre">{u.nombres} {u.apellidos}</div>
+                <div className="pc-muted pc-perfil__correo">{u.correo}</div>
+                <div className="pc-tarjeta__meta">
                   {u.tipo_documento} {u.numero_documento}, miembro desde {fechaCorta(u.fecha_registro)}
                 </div>
               </div>
@@ -49,10 +49,10 @@ export default function Perfil() {
                 <Campo label="Dirección" name="direccion" defaultValue={u.direccion} maxLength={150} error={campos.direccion} />
                 <Campo label="Ciudad" name="ciudad" defaultValue={u.ciudad} maxLength={60} error={campos.ciudad} />
                 <p className="pc-campo__ayuda">El correo y el documento no se pueden cambiar desde la app.</p>
-                <Boton type="submit" cargando={actualizar.isPending}>Guardar cambios</Boton>
+                <Boton type="submit" bloque cargando={actualizar.isPending}>Guardar cambios</Boton>
               </form>
             </Seccion>
-            <Boton variante="secondary" icono={LogOut} onClick={cerrarSesion}>Cerrar sesión</Boton>
+            <Boton variante="secondary" icono={LogOut} className="pc-cliente__accion" onClick={cerrarSesion}>Cerrar sesión</Boton>
           </>
         )}
       </Consulta>

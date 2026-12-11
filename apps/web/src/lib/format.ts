@@ -13,6 +13,15 @@ export function hoyISO(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date())
 }
 
+/**
+ * Primer día en que vale la pena buscar horarios: hoy, o mañana si la jornada
+ * (08:00–18:00, zona del negocio) ya casi terminó y no quedarían cupos.
+ */
+export function primerDiaAgendable(): string {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
+  return h >= 17 ? sumarDias(hoyISO(), 1) : hoyISO()
+}
+
 /** Suma días a una fecha de calendario. */
 export function sumarDias(iso: string, dias: number): string {
   const d = fechaDeCalendario(iso)

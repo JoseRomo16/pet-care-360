@@ -7,7 +7,7 @@ import type { Rol } from '../lib/types'
 import { nombreCorto } from '../lib/format'
 import { Isotipo } from './ui'
 
-interface ItemNav { to: string; texto: string; icono: LucideIcon; exacto?: boolean }
+interface ItemNav { to: string; texto: string; icono: LucideIcon; exacto?: boolean; /** Otras rutas que también marcan el destino como actual. */ incluye?: string }
 
 // ≤ 5 destinos por rol (barra inferior móvil); el resto se alcanza desde el contenido.
 const NAV: Record<Rol, ItemNav[]> = {
@@ -19,7 +19,7 @@ const NAV: Record<Rol, ItemNav[]> = {
     { to: '/cliente/perfil', texto: 'Perfil', icono: UserRound },
   ],
   Personal: [
-    { to: '/personal', texto: 'Agenda', icono: CalendarDays, exacto: true },
+    { to: '/personal', texto: 'Agenda', icono: CalendarDays, exacto: true, incluye: '/personal/citas' },
     { to: '/personal/perfil', texto: 'Perfil', icono: UserRound },
   ],
   Administrador: [
@@ -44,23 +44,25 @@ export function Layout({ rol }: { rol: Rol }) {
     <div className="pc-app" data-rol={rol}>
       <a className="pc-skip" href="#contenido">Saltar al contenido</a>
       <header className="pc-topbar">
-        <NavLink to={inicioDeRol(rol)} className="pc-topbar__marca" aria-label="PetCare 360°, ir al inicio">
-          <Isotipo />PetCare 360°
+        <NavLink to={inicioDeRol(rol)} end className="pc-topbar__marca" aria-label="PetCare 360°, ir al inicio">
+          <span className="pc-topbar__isotipo"><Isotipo size={26} /></span>PetCare 360°
         </NavLink>
         <div className="pc-topbar__rol">
           <div><strong>{nombreCorto(usuario.nombres)}</strong></div>
           <div>{NOMBRE_ROL[rol]}</div>
         </div>
-        <button type="button" className="pc-icon-btn" style={{ color: '#FFFFFF' }} onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión">
+        <button type="button" className="pc-icon-btn" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión">
           <LogOut size={20} aria-hidden="true" />
         </button>
       </header>
       <nav className="pc-nav" aria-label="Principal">
-        {NAV[rol].map(({ to, texto, icono: Icono, exacto }) => (
-          <NavLink key={to} to={to} end={exacto} className="pc-nav__item">
-            <Icono size={22} aria-hidden="true" />{texto}
-          </NavLink>
-        ))}
+        <div className="pc-nav__grupo">
+          {NAV[rol].map(({ to, texto, icono: Icono, exacto, incluye }) => (
+            <NavLink key={to} to={to} end={exacto && !(incluye && ubicacion.pathname.startsWith(incluye))} className="pc-nav__item">
+              <Icono size={22} aria-hidden="true" />{texto}
+            </NavLink>
+          ))}
+        </div>
       </nav>
       <main className="pc-main" id="contenido" tabIndex={-1}>
         <Outlet />

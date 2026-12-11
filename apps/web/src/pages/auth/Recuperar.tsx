@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, apiFetch, erroresPorCampo } from '../../lib/api'
 import { Alerta, AlertaError, Boton, Campo } from '../../components/ui'
 import { AuthMarco } from './AuthMarco'
+import { contrasenaNueva, correo as reglaCorreo, validar } from './validacion'
 
 export function Recuperar() {
   const [error, setError] = useState<unknown>(null)
@@ -11,7 +12,9 @@ export function Recuperar() {
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setError(null)
+    const local = validar(e.currentTarget, { correo: reglaCorreo })
+    setError(local)
+    if (local) return
     setEnviando(true)
     try {
       const correo = String(new FormData(e.currentTarget).get('correo')).trim()
@@ -37,14 +40,14 @@ export function Recuperar() {
           )}
         </>
       ) : (
-        <form className="pc-form" onSubmit={enviar}>
-          <p className="pc-muted" style={{ margin: 0 }}>Escribe el correo de tu cuenta y te enviaremos un enlace para restablecerla.</p>
+        <form className="pc-form" onSubmit={enviar} noValidate>
+          <p className="pc-texto pc-muted">Escribe el correo de tu cuenta y te enviaremos un enlace para restablecerla.</p>
           <AlertaError error={error} />
-          <Campo label="Correo electrónico" name="correo" type="email" autoComplete="email" />
+          <Campo label="Correo electrónico" name="correo" type="email" autoComplete="email" inputMode="email" error={erroresPorCampo(error).correo} />
           <Boton type="submit" bloque cargando={enviando}>Enviar enlace</Boton>
         </form>
       )}
-      <p className="pc-auth__pie"><Link to="/acceso" style={{ fontWeight: 700 }}>Volver a iniciar sesión</Link></p>
+      <p className="pc-auth__pie"><Link className="pc-auth__enlace" to="/acceso">Volver a iniciar sesión</Link></p>
     </AuthMarco>
   )
 }
@@ -62,11 +65,12 @@ export function Restablecer() {
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    if (f.get('contrasena') !== f.get('confirmacion')) {
-      setError(new ApiError(0, 'VALIDACION_LOCAL', 'Las contraseñas no coinciden.'))
-      return
-    }
-    setError(null)
+    const local = validar(e.currentTarget, {
+      contrasena: contrasenaNueva,
+      confirmacion: (v, datos) => (!v ? 'Repite la contraseña.' : v !== datos.get('contrasena') ? 'Las contraseñas no coinciden.' : undefined),
+    })
+    setError(local)
+    if (local) return
     setEnviando(true)
     try {
       await apiFetch('POST', '/auth/reset-password', { body: { token, contrasena: f.get('contrasena') }, anonimo: true })
@@ -89,11 +93,11 @@ export function Restablecer() {
       ) : !token ? (
         <AlertaError error={ENLACE_INVALIDO} />
       ) : (
-        <form className="pc-form" onSubmit={enviar}>
+        <form className="pc-form" onSubmit={enviar} noValidate>
           <AlertaError error={error} />
           <Campo label="Nueva contraseña" name="contrasena" type="password" autoComplete="new-password" minLength={8} maxLength={72}
             ayuda="Mínimo 8 caracteres, con al menos una letra y un número." error={campos.contrasena} />
-          <Campo label="Confirma la contraseña" name="confirmacion" type="password" autoComplete="new-password" minLength={8} maxLength={72} />
+          <Campo label="Confirma la contraseña" name="confirmacion" type="password" autoComplete="new-password" minLength={8} maxLength={72} error={campos.confirmacion} />
           <Boton type="submit" bloque cargando={enviando}>Guardar contraseña</Boton>
         </form>
       )}

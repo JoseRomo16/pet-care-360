@@ -15,14 +15,14 @@ export function Estrellas({ valor, onCambio, nombre = 'puntaje' }: { valor: numb
           </label>
         ))}
       </div>
-      <span className="pc-muted" aria-hidden="true" style={{ font: 'var(--pc-text-body-sm)', minHeight: '1.5em' }}>{TEXTO[valor]}</span>
+      <span className="pc-estrellas__texto" aria-hidden="true">{TEXTO[valor]}</span>
     </fieldset>
   )
 }
 
 export function EstrellasFijas({ puntaje }: { puntaje: number }) {
   return (
-    <span role="img" aria-label={`${puntaje} de 5 estrellas`} style={{ display: 'inline-flex', color: 'var(--pc-coral-action)' }}>
+    <span role="img" aria-label={`${puntaje} de 5 estrellas`} className="pc-estrellas-fijas">
       {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={18} fill={n <= puntaje ? 'currentColor' : 'none'} aria-hidden="true" />)}
     </span>
   )

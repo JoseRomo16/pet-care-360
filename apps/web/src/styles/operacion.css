@@ -1,0 +1,145 @@
+/* Estilos propios de Personal, Administrador y acceso (fase 2). Usa solo tokens --pc-*. */
+
+/* ── Agenda (Personal) ─────────────────────────────────────────────────── */
+/* La hora es lo primero que se lee en la calle: grande, tabular y en el tinte del rol. */
+.pc-agenda__fila { align-items: flex-start; padding-block: var(--pc-space-4); }
+.pc-agenda__fila .pc-fila__fin { align-self: center; }
+.pc-agenda__hora {
+  flex: none;
+  width: 4.5rem;
+  display: grid;
+  font: var(--pc-text-h2);
+  line-height: 1.1;
+  color: var(--pc-role);
+  font-variant-numeric: tabular-nums;
+}
+.pc-agenda__hora small { font: var(--pc-text-caption); color: var(--pc-color-text-muted); }
+.pc-agenda__fila--siguiente { box-shadow: inset 0 0 0 2px var(--pc-role); }
+.pc-agenda__marca { font: var(--pc-text-caption); font-weight: 800; color: var(--pc-role); }
+
+/* Tarjeta de acciones en la columna lateral del detalle (Personal y Admin). */
+.pc-atencion { gap: var(--pc-space-3); }
+
+/* ── Panel (Admin) ─────────────────────────────────────────────────────── */
+.pc-panel { display: grid; gap: var(--pc-space-5); align-items: start; }
+.pc-panel .pc-seccion__cabeza { min-height: var(--pc-touch-min); } /* títulos alineados entre columnas */
+.pc-panel__lateral { display: grid; gap: var(--pc-space-5); align-content: start; min-width: 0; }
+@media (min-width: 1024px) {
+  .pc-panel { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+.pc-barras { list-style: none; margin: 0; padding: 0; }
+.pc-barra__k { min-width: 0; overflow-wrap: anywhere; }
+.pc-barra__svg { display: block; width: 100%; height: 100%; }
+.pc-barra__rect { fill: var(--pc-accent); }
+
+/* ── Filtros de citas: plegables en móvil (details nativo) ─────────────── */
+.pc-filtros { display: grid; gap: var(--pc-space-3); }
+.pc-filtros__resumen {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  min-height: var(--pc-touch-min);
+  padding: 0 var(--pc-space-4);
+  border: 1px solid var(--pc-color-border-strong);
+  border-radius: var(--pc-radius-button);
+  background: var(--pc-color-bg-elevated);
+  color: var(--pc-navy);
+  font: var(--pc-text-button);
+  cursor: pointer;
+  list-style: none;
+}
+.pc-filtros__resumen::-webkit-details-marker { display: none; }
+.pc-filtros__resumen:focus-visible { outline: none; box-shadow: var(--pc-shadow-focus); }
+.pc-filtros__resumen:hover { background: var(--pc-color-bg-subtle); }
+.pc-filtros__cuenta {
+  padding: 2px var(--pc-space-2);
+  border-radius: var(--pc-radius-pill);
+  background: var(--pc-role-suave);
+  color: var(--pc-role);
+  font: var(--pc-text-caption);
+  font-weight: 700;
+}
+.pc-filtros__flecha { transition: transform var(--pc-dur-ui) var(--pc-ease-out); }
+.pc-filtros[open] .pc-filtros__flecha { transform: rotate(180deg); }
+.pc-filtros__campos {
+  display: grid;
+  gap: var(--pc-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+}
+.pc-filtros__campos > .pc-btn { justify-self: start; }
+@media (prefers-reduced-motion: reduce) { .pc-filtros__flecha { transition: none; } }
+
+/* ── Catálogo (Admin) ──────────────────────────────────────────────────── */
+.pc-catalogo { list-style: none; margin: 0; padding: 0; }
+.pc-catalogo .pc-precio { margin: 0; }
+.pc-catalogo__unidad { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+.pc-catalogo__incluye {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--pc-space-1);
+  font: var(--pc-text-body-sm);
+}
+.pc-catalogo__datos { margin: 0; display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: var(--pc-space-5); }
+.pc-catalogo__datos dt { font: var(--pc-text-caption); color: var(--pc-color-text-muted); }
+.pc-catalogo__datos dd { margin: 0; font-weight: 700; }
+.pc-incluidos { border: 0; padding: 0; margin: 0; display: grid; gap: var(--pc-space-2); min-width: 0; }
+.pc-incluidos legend { margin-bottom: var(--pc-space-2); padding: 0; }
+.pc-incluidos__fila { display: flex; align-items: center; gap: var(--pc-space-3); }
+.pc-incluidos__cantidad { flex: none; width: 5.5rem; }
+
+/* ── Personal (Admin): buscador con ícono ──────────────────────────────── */
+.pc-buscador { position: relative; max-width: var(--pc-ancho-form); }
+.pc-buscador__icono {
+  position: absolute;
+  left: var(--pc-space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--pc-color-text-muted);
+  pointer-events: none;
+}
+.pc-buscador__control { width: 100%; padding-left: calc(var(--pc-space-6) + var(--pc-space-2)); }
+
+/* ── Acceso / registro ─────────────────────────────────────────────────── */
+.pc-auth__titulo { font: var(--pc-text-h1); color: var(--pc-navy); }
+.pc-auth__lema { font-family: var(--pc-font-heading); font-weight: 600; margin: 0; }
+.pc-auth__enlace { font-weight: 700; }
+.pc-auth__enlace--inicio { justify-self: start; }
+.pc-auth__puntos { display: none; }
+/* Registro en móvil: la portada se reduce a la marca para llegar antes al formulario. */
+@media (max-width: 1023.98px) {
+  .pc-auth__portada--compacta { padding-block: calc(var(--pc-space-5) + env(safe-area-inset-top)) var(--pc-space-5); }
+  .pc-auth__portada--compacta .pc-auth__lema,
+  .pc-auth__portada--compacta .pc-auth__bajada { display: none; }
+}
+@media (min-width: 1024px) {
+  .pc-auth__puntos {
+    list-style: none;
+    margin: var(--pc-space-5) 0 0;
+    padding: var(--pc-space-5) 0 0;
+    border-top: 1px solid color-mix(in srgb, var(--pc-color-on-role) 20%, transparent);
+    display: grid;
+    gap: var(--pc-space-5);
+    max-width: 30rem;
+  }
+  .pc-auth__punto { display: flex; align-items: flex-start; gap: var(--pc-space-4); }
+  .pc-auth__punto > span:last-child { display: grid; gap: 2px; font: var(--pc-text-body-sm); opacity: .92; }
+  .pc-auth__punto strong { font: var(--pc-text-title); font-weight: 600; opacity: 1; }
+  .pc-auth__punto-icono {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--pc-radius-button);
+    background: color-mix(in srgb, var(--pc-color-on-role) 12%, transparent);
+    color: var(--pc-coral);
+  }
+}
+/* Visitas ya cerradas (realizada, cancelada, no atendida): la hora pierde el tinte para que destaquen las pendientes. */
+.pc-agenda__fila--cerrada .pc-agenda__hora { color: var(--pc-color-text-muted); }
+/* Dentro de tarjetas (catálogo, columna de acciones) el botón «bloque» llena la tarjeta también en escritorio. */
+.pc-catalogo .pc-btn--bloque, .pc-atencion .pc-btn--bloque { width: 100%; min-width: 0; align-self: stretch; }

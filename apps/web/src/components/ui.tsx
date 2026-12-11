@@ -1,12 +1,12 @@
 import { AvisoContext } from './aviso-context'
 import {
   useCallback, useEffect, useId, useRef, useState,
-  type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes,
+  type ButtonHTMLAttributes, type KeyboardEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ArrowLeft, CheckCircle2, Info, RotateCw, X, type LucideIcon } from 'lucide-react'
-import { mensajeDeError } from '../lib/api'
+import { AlertCircle, ArrowLeft, CheckCircle2, Info, RotateCw, SearchX, X, type LucideIcon } from 'lucide-react'
+import { ApiError, mensajeDeError } from '../lib/api'
 import type { EstadoCita } from '../lib/types'
 
 // ── Marca ────────────────────────────────────────────────────────────────
@@ -47,11 +47,11 @@ export function Boton({ variante = 'primary', cargando, bloque, pequeno, icono: 
   )
 }
 
-export function BotonEnlace({ to, variante = 'primary', bloque, icono: Icono, children }: {
-  to: string; variante?: Variante; bloque?: boolean; icono?: LucideIcon; children: ReactNode
+export function BotonEnlace({ to, variante = 'primary', bloque, icono: Icono, className, children }: {
+  to: string; variante?: Variante; bloque?: boolean; icono?: LucideIcon; className?: string; children: ReactNode
 }) {
   return (
-    <Link to={to} className={['pc-btn', `pc-btn--${variante}`, bloque && 'pc-btn--bloque'].filter(Boolean).join(' ')}>
+    <Link to={to} className={['pc-btn', `pc-btn--${variante}`, bloque && 'pc-btn--bloque', className].filter(Boolean).join(' ')}>
       {Icono && <Icono size={18} aria-hidden="true" />}
       {children}
     </Link>
@@ -192,38 +192,110 @@ export function Cargando({ filas = 3, etiqueta = 'Cargando' }: { filas?: number;
   )
 }
 
-export function Vacio({ icono: Icono, titulo, texto, accion }: { icono: LucideIcon; titulo: string; texto?: string; accion?: ReactNode }) {
+/** Estado vacío. `nivel` fija el encabezado para respetar el orden (h2 suelto, h3 dentro de una Seccion). */
+export function Vacio({ icono: Icono, titulo, texto, accion, nivel: Nivel = 'h2' }: {
+  icono: LucideIcon; titulo: string; texto?: string; accion?: ReactNode; nivel?: 'h2' | 'h3' | 'h4'
+}) {
   return (
     <div className="pc-vacio">
       <div className="pc-vacio__icono"><Icono size={26} aria-hidden="true" /></div>
-      <h3 className="pc-vacio__titulo">{titulo}</h3>
+      <Nivel className="pc-vacio__titulo">{titulo}</Nivel>
       {texto && <p className="pc-vacio__texto">{texto}</p>}
       {accion}
     </div>
   )
 }
 
-export function ErrorCarga({ error, reintentar }: { error: unknown; reintentar: () => void }) {
+/** Enlace de regreso para errores sin reintento (p. ej. `{ to: '/personal', texto: 'Volver a la agenda' }`). */
+export interface Volver { to: string; texto: string }
+
+/** Solo los fallos transitorios (sin red, 5xx, error inesperado) admiten «Reintentar». */
+const esReintentable = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status >= 500
+
+export function ErrorCarga({ error, reintentar, volver }: { error: unknown; reintentar: () => void; volver?: Volver }) {
+  const enlace = volver && (
+    <Link className="pc-btn pc-btn--secondary" to={volver.to}><ArrowLeft size={18} aria-hidden="true" />{volver.texto}</Link>
+  )
+  if (error instanceof ApiError && error.status === 404) {
+    return (
+      <div className="pc-alerta pc-alerta--info" role="status">
+        <SearchX size={18} aria-hidden="true" />
+        <div className="pc-alerta__cuerpo">
+          <p><strong>No encontramos lo que buscas</strong>Puede que se haya eliminado o que el enlace no sea correcto.</p>
+          {enlace}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="pc-alerta pc-alerta--error" role="alert">
       <AlertCircle size={18} aria-hidden="true" />
-      <div style={{ display: 'grid', gap: 'var(--pc-space-2)', justifyItems: 'start' }}>
+      <div className="pc-alerta__cuerpo">
         <p><strong>No se pudo cargar la información</strong>{mensajeDeError(error)}</p>
-        <Boton variante="secondary" pequeno icono={RotateCw} onClick={reintentar}>Reintentar</Boton>
+        {esReintentable(error) ? <Boton variante="secondary" icono={RotateCw} onClick={reintentar}>Reintentar</Boton> : enlace}
       </div>
     </div>
   )
 }
 
 /** Resuelve los tres estados de una consulta y entrega los datos al render. */
-export function Consulta<T>({ q, filas, children }: {
+export function Consulta<T>({ q, filas, volver, children }: {
   q: { data?: T; isPending: boolean; error: unknown; refetch: () => unknown }
   filas?: number
+  /** Salida ofrecida si el recurso no existe (404) o el error no admite reintento. */
+  volver?: Volver
   children: (data: T) => ReactNode
 }) {
   if (q.isPending) return <Cargando filas={filas} />
-  if (q.error || q.data === undefined) return <ErrorCarga error={q.error} reintentar={() => void q.refetch()} />
+  if (q.error || q.data === undefined) return <ErrorCarga error={q.error} reintentar={() => void q.refetch()} volver={volver} />
   return <>{children(q.data)}</>
+}
+
+// ── Pestañas (patrón ARIA Tabs, activación automática) ──────────────────
+export interface OpcionPestana<T extends string> { valor: T; texto: ReactNode }
+
+/**
+ * Pestañas accesibles: tablist + un único tabpanel con el contenido de la pestaña activa.
+ * Tabulador entra a la pestaña activa (tabindex itinerante); ← → Inicio Fin cambian de pestaña.
+ * Uso: <Pestanas etiqueta="Citas" opciones={[{ valor: 'proximas', texto: 'Próximas' }, …]}
+ *        valor={tab} onCambiar={setTab}>{contenido de la pestaña activa}</Pestanas>
+ */
+export function Pestanas<T extends string>({ etiqueta, opciones, valor, onCambiar, children }: {
+  etiqueta: string; opciones: OpcionPestana<T>[]; valor: T; onCambiar: (v: T) => void; children: ReactNode
+}) {
+  const base = useId()
+  const refs = useRef<(HTMLButtonElement | null)[]>([])
+  const idTab = (i: number) => `${base}-tab-${i}`
+  const idPanel = `${base}-panel`
+  const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
+    const actual = opciones.findIndex((o) => o.valor === valor)
+    const n = opciones.length
+    const destino = ({ ArrowRight: actual + 1, ArrowLeft: actual - 1 + n, Home: 0, End: n - 1 } as Record<string, number>)[e.key]
+    if (destino === undefined) return
+    e.preventDefault()
+    const i = destino % n
+    onCambiar(opciones[i].valor)
+    refs.current[i]?.focus()
+  }
+  return (
+    <>
+      <div className="pc-tabs" role="tablist" aria-label={etiqueta} onKeyDown={teclas}>
+        {opciones.map((o, i) => {
+          const activa = o.valor === valor
+          return (
+            <button key={o.valor} ref={(el) => { refs.current[i] = el }} type="button" role="tab" id={idTab(i)}
+              className="pc-tabs__tab" aria-selected={activa} aria-controls={activa ? idPanel : undefined}
+              tabIndex={activa ? 0 : -1} onClick={() => onCambiar(o.valor)}>
+              {o.texto}
+            </button>
+          )
+        })}
+      </div>
+      <div className="pc-tabs__panel" role="tabpanel" id={idPanel} aria-labelledby={idTab(Math.max(0, opciones.findIndex((o) => o.valor === valor)))} tabIndex={0}>
+        {children}
+      </div>
+    </>
+  )
 }
 
 // ── Diálogo modal (elemento nativo: foco atrapado y Escape gratis) ───────

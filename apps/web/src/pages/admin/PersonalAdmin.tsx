@@ -95,12 +95,12 @@ export default function PersonalAdmin() {
 
   return (
     <div className="pc-pantalla">
-      <Encabezado titulo="Personal" acciones={<Boton icono={UserPlus} onClick={() => setEdicion({})}>Nuevo</Boton>} />
-      <div className="pc-campo" style={{ position: 'relative' }}>
+      <Encabezado titulo="Personal" acciones={<Boton icono={UserPlus} onClick={() => setEdicion({})}>Nuevo profesional</Boton>} />
+      <div className="pc-buscador">
         <label className="pc-sr" htmlFor="buscar-personal">Buscar por nombre o cargo</label>
-        <Search size={18} aria-hidden="true" style={{ position: 'absolute', left: 12, top: 13, color: 'var(--pc-color-text-muted)' }} />
-        <input id="buscar-personal" className="pc-campo__control" type="search" placeholder="Buscar por nombre o cargo"
-          style={{ paddingLeft: 40 }} value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+        <Search size={18} aria-hidden="true" className="pc-buscador__icono" />
+        <input id="buscar-personal" className="pc-campo__control pc-buscador__control" type="search" placeholder="Buscar por nombre o cargo"
+          value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
       </div>
       <Consulta q={q}>
         {(ps) => {
