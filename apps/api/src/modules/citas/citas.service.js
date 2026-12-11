@@ -201,6 +201,11 @@ export async function cambiarEstado(user, idCita, nuevoEstado) {
     throw AppError.negocio('ESTADO_INVALIDO',
       `No se permite pasar de ${cita.estado} a ${nuevoEstado} con el rol ${user.rol}`);
   }
+  // Una cita solo se marca Realizada el mismo día de la cita o después (zona del negocio).
+  if (nuevoEstado === 'Realizada' && String(cita.fecha) > ahoraNegocio().fecha) {
+    throw AppError.negocio('FECHA_NO_ALCANZADA',
+      'Solo puedes marcar la cita como realizada el día de la cita o después');
+  }
   const r = await query(
     `UPDATE cita SET estado = $1 WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
     [nuevoEstado, idCita],

@@ -83,6 +83,8 @@ Confirmada → Cancelada | No atendida
 
 Cliente dueño: solo `→ Cancelada` (desde Programada o Confirmada). Personal asignado y
 Administrador: el resto. Transiciones no listadas devuelven 422 `ESTADO_INVALIDO`.
+`→ Realizada` solo se permite el día de la cita o después (zona America/Bogota); antes
+devuelve 422 `FECHA_NO_ALCANZADA`.
 Permisos del rol Personal: `features/06-personal.md`.
 
 ## Códigos de error
@@ -99,6 +101,7 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `CONSENTIMIENTO_REQUERIDO` | 422 | Registro con `autoriza_datos != true`. |
 | `TOKEN_INVALIDO` | 422 | Token de recuperación inexistente, usado o vencido. |
 | `ESTADO_INVALIDO` | 422 | Transición de cita no permitida o acción sobre cita en estado incorrecto. |
+| `FECHA_NO_ALCANZADA` | 422 | Se intentó marcar Realizada una cita cuya fecha aún no llega. |
 | `CITA_SOLAPADA` | 422 | El personal ya tiene una cita en ese horario. |
 | `REQUIERE_VETERINARIO` | 422 | Servicio que exige médico veterinario asignado a otro cargo. |
 | `SERVICIO_INACTIVO` | 422 | Se agenda un servicio inactivo. |

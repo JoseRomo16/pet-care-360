@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginPersonal } from './helpers.js';
+import { app, registrarCliente, loginPersonal, llegaElDiaDe } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 
 afterAll(closePool);
@@ -56,6 +56,7 @@ describe('Personal (RF-07, RF-08 · CP-06, CP-08)', () => {
 
     const conf = await request(app).patch(`/api/v1/citas/${id}/estado`).set(auth(tok)).send({ estado: 'Confirmada' });
     expect(conf.status).toBe(200);
+    await llegaElDiaDe(id);
     const real = await request(app).patch(`/api/v1/citas/${id}/estado`).set(auth(tok)).send({ estado: 'Realizada' });
     expect(real.status).toBe(200);
 

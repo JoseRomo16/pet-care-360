@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin } from './helpers.js';
+import { app, registrarCliente, loginAdmin, llegaElDiaDe } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 
 afterAll(closePool);
@@ -57,7 +57,17 @@ describe('Citas (RF-06, RF-07, RF-08, RF-12)', () => {
     expect(pronto.status).toBe(422);
 
     await request(app).patch(`/api/v1/citas/${id}/estado`).set('Authorization', `Bearer ${adminTok}`).send({ estado: 'Confirmada' });
-    await request(app).patch(`/api/v1/citas/${id}/estado`).set('Authorization', `Bearer ${adminTok}`).send({ estado: 'Realizada' });
+
+    // Antes del día de la cita no se puede marcar Realizada
+    const antes = await request(app).patch(`/api/v1/citas/${id}/estado`)
+      .set('Authorization', `Bearer ${adminTok}`).send({ estado: 'Realizada' });
+    expect(antes.status).toBe(422);
+    expect(antes.body.error.code).toBe('FECHA_NO_ALCANZADA');
+
+    await llegaElDiaDe(id);
+    const real = await request(app).patch(`/api/v1/citas/${id}/estado`)
+      .set('Authorization', `Bearer ${adminTok}`).send({ estado: 'Realizada' });
+    expect(real.status).toBe(200);
 
     const trat = await request(app).post(`/api/v1/citas/${id}/tratamiento`)
       .set('Authorization', `Bearer ${adminTok}`).send({ tipo_tratamiento: 'Baño', descripcion: 'Baño completo' });

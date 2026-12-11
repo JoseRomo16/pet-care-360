@@ -3,7 +3,7 @@ import { useParams } from 'react-router'
 import { CalendarCheck, CheckCircle2, ClipboardPlus, UserX } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
 import { useCambiarEstadoCita, useCita, useCitas, useRegistrarTratamiento } from '../../lib/queries'
-import { diaDelMes, diaSemanaCorto, fechaLarga, hoyISO, mesCorto, nombreCorto, sumarDias } from '../../lib/format'
+import { diaDelMes, diaSemanaCorto, fechaCorta, fechaLarga, hoyISO, mesCorto, nombreCorto, sumarDias } from '../../lib/format'
 import { erroresPorCampo } from '../../lib/api'
 import type { CitaDetalle } from '../../lib/types'
 import { AlertaError, AreaTexto, Boton, Campo, Consulta, Dialogo, Encabezado, Seccion, Vacio } from '../../components/ui'
@@ -105,9 +105,12 @@ export function AtencionCita() {
                     onClick={() => estado.mutate('Confirmada', { onSuccess: () => avisar('Visita confirmada') })}>Confirmar visita</Boton>
                 </div>
               )}
+              {c.estado === 'Confirmada' && c.fecha > hoyISO() && (
+                <p className="pc-campo__ayuda">Podrás marcarla como realizada a partir del día de la visita ({fechaCorta(c.fecha)}).</p>
+              )}
               {c.estado === 'Confirmada' && (
                 <div className="pc-acciones">
-                  <Boton variante="rol" icono={CheckCircle2} cargando={estado.isPending}
+                  <Boton variante="rol" icono={CheckCircle2} cargando={estado.isPending} disabled={c.fecha > hoyISO()}
                     onClick={() => estado.mutate('Realizada', { onSuccess: () => { avisar('Visita marcada como realizada'); setTratamiento(true) } })}>
                     Marcar como realizada
                   </Boton>
