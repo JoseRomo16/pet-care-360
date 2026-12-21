@@ -8,4 +8,5 @@ if (!apiUrl) {
 
 export const config = {
   apiUrl: apiUrl.replace(/\/+$/, ''),
+  googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || null,
 } as const

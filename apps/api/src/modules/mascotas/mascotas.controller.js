@@ -34,3 +34,9 @@ export async function darDeBaja(req, res, next) {
     res.status(204).send();
   } catch (err) { next(err); }
 }
+
+export async function historial(req, res, next) {
+  try {
+    res.status(200).json(await service.historial(req.user, req.params.id));
+  } catch (err) { next(err); }
+}

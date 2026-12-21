@@ -8,3 +8,15 @@ export function proximas(citas: Cita[]): Cita[] {
     .filter((c) => (c.estado === 'Programada' || c.estado === 'Confirmada') && c.fecha >= hoy)
     .sort((a, b) => (a.fecha + a.hora_inicio).localeCompare(b.fecha + b.hora_inicio))
 }
+
+/** Estado que ve la persona: una visita confirmada con aviso «va en camino» se muestra «En camino». */
+export type EstadoVisible = Cita['estado'] | 'En camino'
+
+export function estadoVisible(c: Pick<Cita, 'estado' | 'en_camino_desde'>): EstadoVisible {
+  return c.estado === 'Confirmada' && c.en_camino_desde ? 'En camino' : c.estado
+}
+
+/** Instante de inicio de la visita (fecha y hora locales de Bogotá, UTC−5 sin horario de verano). */
+export function inicioDeVisita(fecha: string, horaInicio: string): number {
+  return Date.parse(`${fecha}T${horaInicio.slice(0, 5)}:00-05:00`)
+}

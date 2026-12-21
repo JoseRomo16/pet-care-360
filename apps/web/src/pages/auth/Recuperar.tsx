@@ -34,7 +34,7 @@ export function Recuperar() {
           <Alerta tipo="exito">
             Si el correo está registrado, te enviamos un enlace para crear una nueva contraseña. Vence en 30 minutos.
           </Alerta>
-          {/* Solo en desarrollo la API devuelve el token (no hay servicio de correo). */}
+          {/* Solo en desarrollo la API devuelve el token, para probar sin buzón. */}
           {listo.token && (
             <Link className="pc-btn pc-btn--secondary" to={`/restablecer?token=${listo.token}`}>Abrir enlace de prueba</Link>
           )}

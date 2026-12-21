@@ -33,3 +33,12 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   handler,
 });
+
+// Reenvío de activación: aún más estricto, porque cada petición puede enviar un correo.
+export const reenvioLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isTest ? 100000 : 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler,
+});

@@ -1,5 +1,6 @@
 import { query } from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
+import { ahoraNegocio } from '../../utils/tiempo.js';
 
 const COLS = `id_mascota, id_usuario, nombre, especie, raza, sexo, fecha_nacimiento,
   peso_kg, color, esterilizado, condiciones_medicas, fecha_registro, estado`;
@@ -63,4 +64,94 @@ export async function darDeBaja(idUsuario, idMascota) {
     `UPDATE mascota SET estado = 'Inactiva' WHERE id_mascota = $1 AND id_usuario = $2`,
     [idMascota, idUsuario],
   );
+}
+
+// ── Historial de salud ──────────────────────────────────────────────────────
+const ES_VACUNA = /vacun/i;
+const DIAS_POR_VENCER = 30;
+const ORDEN_ESTADO_VACUNA = { Vencida: 0, 'Por vencer': 1, 'Al día': 2, 'Sin refuerzo': 3 };
+
+/** 'YYYY-MM-DD' + n días (aritmética de calendario, sin zona horaria). */
+function sumarDias(fecha, n) {
+  const [y, m, d] = fecha.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Estado del refuerzo de una vacuna respecto a hoy (zona del negocio). */
+export function estadoVacuna(proxima, hoy = ahoraNegocio().fecha) {
+  if (!proxima) return 'Sin refuerzo';
+  if (proxima < hoy) return 'Vencida';
+  if (proxima <= sumarDias(hoy, DIAS_POR_VENCER)) return 'Por vencer';
+  return 'Al día';
+}
+
+/**
+ * Verifica que el usuario pueda leer la historia de la mascota:
+ * Cliente → dueño; Personal → tiene al menos una cita con ella; Administrador → todas.
+ * Si no existe o no tiene acceso → 404 (no se revela que existe).
+ */
+async function exigirAccesoHistorial(user, idMascota) {
+  let r;
+  if (user.rol === 'Cliente') {
+    r = await query('SELECT 1 FROM mascota WHERE id_mascota = $1 AND id_usuario = $2', [idMascota, user.id]);
+  } else if (user.rol === 'Personal') {
+    r = await query(
+      `SELECT 1 FROM cita c JOIN personal p ON p.id_personal = c.id_personal
+        WHERE c.id_mascota = $1 AND p.id_usuario = $2 LIMIT 1`,
+      [idMascota, user.id],
+    );
+  } else {
+    r = await query('SELECT 1 FROM mascota WHERE id_mascota = $1', [idMascota]);
+  }
+  if (r.rowCount === 0) throw AppError.noEncontrado('Mascota no encontrada');
+}
+
+/** Tratamientos, curva de peso y vacunas (última aplicación de cada una) de la mascota. */
+export async function historial(user, idMascota) {
+  await exigirAccesoHistorial(user, idMascota);
+  const r = await query(
+    `SELECT t.id_tratamiento, t.id_cita, c.fecha, s.nombre AS servicio, s.categoria,
+            p.nombres || ' ' || p.apellidos AS profesional,
+            t.tipo_tratamiento, t.descripcion, t.medicamentos, t.dosis, t.recomendaciones,
+            t.proximo_control, t.peso_kg
+       FROM tratamiento t
+       JOIN cita c     ON c.id_cita = t.id_cita
+       JOIN servicio s ON s.id_servicio = c.id_servicio
+       JOIN personal p ON p.id_personal = c.id_personal
+      WHERE c.id_mascota = $1
+      ORDER BY c.fecha DESC, c.hora_inicio DESC, t.id_tratamiento DESC`,
+    [idMascota],
+  );
+  // NUMERIC llega como texto desde pg; aquí se entrega como número (para graficar).
+  const tratamientos = r.rows.map((t) => ({ ...t, peso_kg: t.peso_kg == null ? null : Number(t.peso_kg) }));
+
+  const pesos = tratamientos
+    .filter((t) => t.peso_kg != null)
+    .map((t) => ({ fecha: t.fecha, peso_kg: t.peso_kg }))
+    .reverse(); // ascendente por fecha
+
+  // Vacuna: el tipo de tratamiento o el servicio mencionan "vacun". Como los tratamientos
+  // vienen del más reciente al más antiguo, la primera aparición de cada nombre es la última.
+  const hoy = ahoraNegocio().fecha;
+  const vistas = new Set();
+  const vacunas = [];
+  for (const t of tratamientos) {
+    if (!ES_VACUNA.test(t.tipo_tratamiento) && !ES_VACUNA.test(t.servicio)) continue;
+    const nombre = ES_VACUNA.test(t.tipo_tratamiento) ? t.tipo_tratamiento : (t.medicamentos || t.tipo_tratamiento);
+    const clave = nombre.trim().toLowerCase();
+    if (vistas.has(clave)) continue;
+    vistas.add(clave);
+    vacunas.push({
+      id_tratamiento: t.id_tratamiento,
+      nombre,
+      aplicada: t.fecha,
+      proxima: t.proximo_control,
+      estado: estadoVacuna(t.proximo_control, hoy),
+    });
+  }
+  // Lo urgente primero: Vencida, Por vencer, Al día, Sin refuerzo; luego por próxima fecha.
+  vacunas.sort((a, b) => (ORDEN_ESTADO_VACUNA[a.estado] - ORDEN_ESTADO_VACUNA[b.estado])
+    || String(a.proxima ?? '').localeCompare(String(b.proxima ?? '')));
+
+  return { tratamientos, pesos, vacunas };
 }

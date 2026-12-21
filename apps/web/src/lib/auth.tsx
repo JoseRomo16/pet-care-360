@@ -26,9 +26,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const iniciarSesion = useCallback(async (correo: string, contrasena: string) =>
     abrir(await apiFetch<Sesion>('POST', '/auth/login', { body: { correo, contrasena }, anonimo: true })), [abrir])
 
-  const registrarse = useCallback(async (datos: Record<string, unknown>) =>
-    abrir(await apiFetch<Sesion>('POST', '/auth/register', { body: datos, anonimo: true })), [abrir])
-
   const cerrarSesion = useCallback(() => {
     guardarSesion(null)
     qc.clear()
@@ -40,8 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const valor = useMemo(
-    () => ({ usuario: sesion?.usuario ?? null, iniciarSesion, registrarse, cerrarSesion, actualizarUsuario }),
-    [sesion, iniciarSesion, registrarse, cerrarSesion, actualizarUsuario],
+    () => ({ usuario: sesion?.usuario ?? null, iniciarSesion, abrirSesion: abrir, cerrarSesion, actualizarUsuario }),
+    [sesion, iniciarSesion, abrir, cerrarSesion, actualizarUsuario],
   )
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>
 }

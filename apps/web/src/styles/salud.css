@@ -1,0 +1,290 @@
+/* ==========================================================================
+ * PetCare 360° · Aviso «en camino» e historial de salud.
+ * Solo tokens semánticos (--pc-color-*, --pc-space-*, --pc-radius-*, --pc-text-*).
+ *
+ *  En camino ..... .pc-encamino(__fila __icono __texto __titulo __llegada(--tarde) __faltan __barra)  [EstadoEnCamino]
+ *                  .pc-visita--en-camino
+ *  ETA ........... .pc-eta(--enviado __grupo __pregunta __opciones __opcion __botones __estado __iniciar)  [EnCaminoAccion]
+ *  Salud ......... .pc-salud-secciones .pc-salud-par .pc-salud(--compacta __resumen(--peligro|--aviso|--ok))
+ *  Vacunas ....... .pc-vacunas > .pc-vacuna(__icono __cuerpo __nombre __meta __estado)
+ *  Peso .......... .pc-peso(__actual __cifra __unidad __contexto __dif __grafico __svg __linea __punto(--ultimo) __extremos)
+ *  Tratamientos .. .pc-tratamiento__datos
+ *  Compacta ...... .pc-salud-compacta(__ultimo)
+ * ========================================================================== */
+
+/* ── En camino ─────────────────────────────────────────────────────────── */
+.pc-encamino {
+  display: grid;
+  gap: var(--pc-space-3);
+  margin-top: var(--pc-space-3);
+  padding: var(--pc-space-3);
+  border-radius: var(--pc-radius-md);
+  background: var(--pc-color-primary-tint);
+  color: var(--pc-color-text);
+}
+/* Sobre la tarjeta héroe (ya teñida) el aviso sube a superficie blanca. */
+.pc-inicio__visita .pc-encamino { background: var(--pc-color-bg-elevated); box-shadow: var(--pc-shadow-card); }
+@media (min-width: 1024px) { .pc-inicio__visita .pc-encamino { grid-column: 1 / -1; } }
+.pc-tarjeta > .pc-encamino { margin-top: 0; }
+
+.pc-encamino__fila { display: flex; align-items: center; gap: var(--pc-space-3); min-width: 0; }
+/* Quién viene: sus iniciales (el mismo avatar que en la ficha), con el pulso «en movimiento» alrededor. */
+.pc-encamino__icono {
+  position: relative;
+  flex: none;
+  display: grid;
+  border-radius: 50%;
+}
+/* El único momento animado: un pulso suave que dice «en movimiento». */
+.pc-encamino__icono::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--pc-color-primary);
+  opacity: 0;
+  animation: pc-encamino-pulso 2.4s cubic-bezier(.16, 1, .3, 1) infinite;
+}
+@keyframes pc-encamino-pulso {
+  0% { transform: scale(1); opacity: .55; }
+  70%, 100% { transform: scale(1.45); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .pc-encamino__icono::after { animation: none; } }
+
+.pc-encamino__texto { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.pc-encamino__titulo { font: var(--pc-text-title); color: var(--pc-color-text); }
+.pc-encamino__llegada { font: var(--pc-text-body-sm); font-weight: 500; color: var(--pc-color-text-secondary); }
+/* Llegada después de la hora acordada: se dice en texto y en ámbar profundo (≥5.5:1 sobre blanco y coral-50). */
+.pc-encamino__llegada--tarde { font-weight: 600; color: var(--pc-color-warning); }
+.pc-encamino__faltan {
+  flex: none;
+  font: var(--pc-text-title);
+  color: var(--pc-color-primary-tint-text);
+  white-space: nowrap;
+}
+
+/* Línea de avance: <progress> nativo (sin estilos en línea), pista tenue y avance en el color de acción. */
+.pc-encamino__barra {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: var(--pc-radius-pill);
+  overflow: hidden;
+  background: var(--pc-color-primary-tint-strong);
+  color: var(--pc-color-primary);
+}
+.pc-encamino__barra::-webkit-progress-bar { background: var(--pc-color-primary-tint-strong); border-radius: var(--pc-radius-pill); }
+.pc-encamino__barra::-webkit-progress-value {
+  background: var(--pc-color-primary);
+  border-radius: var(--pc-radius-pill);
+  transition: width var(--pc-dur-base) var(--pc-ease);
+}
+.pc-encamino__barra::-moz-progress-bar { background: var(--pc-color-primary); border-radius: var(--pc-radius-pill); }
+
+/* ── Elección de hora de llegada (Personal) ────────────────────────────── */
+.pc-eta { display: grid; gap: var(--pc-space-3); min-width: 0; }
+.pc-eta__grupo { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--pc-space-2); }
+.pc-eta__pregunta { padding: 0; font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-text); }
+/* Control segmentado con radios nativos: flechas del teclado gratis, un solo tabulador. */
+.pc-eta__opciones {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--pc-radius-md);
+  background: var(--pc-color-bg-muted);
+}
+.pc-eta__opcion { position: relative; display: block; min-width: 0; }
+.pc-eta__opcion input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pc-eta__opcion > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: var(--pc-touch-min);
+  padding: 0 var(--pc-space-1);
+  border-radius: calc(var(--pc-radius-md) - 3px);
+  font: var(--pc-text-body-sm);
+  font-weight: 600;
+  color: var(--pc-color-text-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: background-color var(--pc-dur-fast) var(--pc-ease), color var(--pc-dur-fast) var(--pc-ease);
+}
+.pc-eta__opcion:hover > span { color: var(--pc-color-text); }
+.pc-eta__opcion input:checked + span {
+  background: var(--pc-color-primary);
+  color: var(--pc-color-on-primary);
+}
+.pc-eta__opcion input:focus-visible + span { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; }
+.pc-eta__botones { display: flex; flex-wrap: wrap; gap: var(--pc-space-2); }
+.pc-eta__botones > .pc-btn { flex: 1 1 9rem; }
+.pc-eta--enviado {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: var(--pc-space-2) var(--pc-space-2) var(--pc-space-2) var(--pc-space-3);
+  border-radius: var(--pc-radius-md);
+  background: var(--pc-color-bg-elevated);
+  box-shadow: 0 0 0 1px var(--pc-color-border);
+}
+.pc-eta__estado {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-2);
+  font: var(--pc-text-body-sm);
+  color: var(--pc-color-text);
+}
+.pc-eta__estado > svg { flex: none; color: var(--pc-color-primary); }
+.pc-eta__estado strong { font-weight: 700; white-space: nowrap; }
+.pc-eta__iniciar { width: 100%; }
+@media (min-width: 560px) {
+  .pc-ruta__acciones .pc-eta__iniciar { width: auto; justify-self: start; min-width: 12rem; }
+  .pc-ruta__acciones .pc-eta { max-width: 32rem; }
+  .pc-eta__botones > .pc-btn { flex: 0 0 auto; min-width: 10rem; }
+}
+@media (max-width: 400px) {
+  .pc-eta--enviado { grid-template-columns: minmax(0, 1fr); }
+}
+/* Panel de atención: el aviso queda dentro de la tarjeta, sin caja propia. */
+.pc-atencion__tarjeta .pc-eta--enviado { grid-template-columns: minmax(0, 1fr); background: var(--pc-color-bg-subtle); }
+@media (max-width: 1023.98px) {
+  /* La barra fija crece con el aviso y la elección: se reserva su alto. */
+  .pc-detalle--atencion:has(.pc-atencion--fija .pc-eta) { padding-bottom: 16rem; }
+}
+
+/* ── Historial de salud ─────────────────────────────────────────────────── */
+.pc-salud-secciones { display: grid; gap: var(--pc-space-5); min-width: 0; }
+.pc-salud-par { display: grid; gap: var(--pc-space-5); min-width: 0; }
+.pc-salud-par > * { min-width: 0; }
+@media (min-width: 720px) {
+  .pc-salud-par { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--pc-space-4); align-items: start; }
+}
+
+.pc-salud { gap: var(--pc-space-3); }
+.pc-salud__resumen {
+  margin: 0;
+  font: var(--pc-text-body-sm);
+  font-weight: 600;
+  color: var(--pc-color-text);
+}
+.pc-salud__resumen--peligro { color: var(--pc-color-danger); }
+.pc-salud__resumen--aviso { color: var(--pc-color-warning); }
+.pc-salud__resumen--ok { color: var(--pc-color-success); }
+
+/* Vacunas: filas con filete, nombre arriba, fechas abajo y estado a la derecha. */
+.pc-vacunas { list-style: none; margin: 0; padding: 0; display: grid; }
+.pc-vacuna {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--pc-space-3);
+  padding: var(--pc-space-3) 0;
+  border-top: 1px solid var(--pc-color-border);
+}
+.pc-vacuna:last-child { padding-bottom: 0; }
+.pc-vacuna__icono {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--pc-color-bg-muted);
+  color: var(--pc-color-icon);
+}
+.pc-vacuna__cuerpo { display: grid; gap: 2px; min-width: 0; }
+.pc-vacuna__nombre { font: var(--pc-text-body); font-weight: 600; color: var(--pc-color-text); overflow-wrap: anywhere; }
+.pc-vacuna__meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--pc-space-3);
+  font: var(--pc-text-label);
+  color: var(--pc-color-text-muted);
+}
+.pc-vacuna__estado { justify-self: end; }
+/* En tarjetas angostas (móvil o la mitad de una columna) el estado baja bajo las fechas. */
+.pc-salud { container-type: inline-size; }
+.pc-vacuna__meta > span { white-space: nowrap; }
+@container (max-width: 26rem) {
+  .pc-vacuna { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .pc-vacuna__icono { margin-top: 2px; }
+  .pc-vacuna__estado { grid-column: 2; justify-self: start; }
+  .pc-vacuna__meta { flex-direction: column; }
+}
+
+/* Peso: la cifra manda (tabular), el cambio en tinta secundaria; la curva debajo. */
+.pc-peso { gap: var(--pc-space-1); }
+.pc-peso__actual { margin: 0; display: flex; align-items: baseline; gap: var(--pc-space-1); color: var(--pc-color-text); }
+.pc-peso__cifra {
+  font: var(--pc-text-display);
+  font-size: 2.5rem;
+  line-height: 1;
+  letter-spacing: var(--pc-tracking-display);
+  font-variant-numeric: tabular-nums;
+}
+.pc-peso__unidad { font: var(--pc-text-title); color: var(--pc-color-text-secondary); }
+.pc-peso__contexto { margin: 0; font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+.pc-peso__dif { font-weight: 600; color: var(--pc-color-text); }
+.pc-peso__grafico { margin: var(--pc-space-3) 0 0; display: grid; gap: var(--pc-space-2); }
+.pc-peso__svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pc-peso__linea {
+  fill: none;
+  stroke: var(--pc-color-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.pc-peso__punto {
+  fill: var(--pc-color-bg-elevated);
+  stroke: var(--pc-color-primary);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.pc-peso__punto--ultimo { fill: var(--pc-color-primary); stroke: var(--pc-color-bg-elevated); }
+.pc-peso__extremos {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pc-space-3);
+  font: var(--pc-text-caption);
+  color: var(--pc-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pc-peso__extremos > span { display: grid; gap: 0; }
+.pc-peso__extremos > span:last-child { text-align: right; }
+.pc-peso__extremos strong { font: var(--pc-text-label); font-weight: 600; color: var(--pc-color-text); }
+
+/* Tratamientos: datos de la visita bajo la descripción, etiqueta tenue sobre el valor. */
+.pc-tratamiento__datos {
+  margin: var(--pc-space-2) 0 0;
+  display: grid;
+  gap: var(--pc-space-2);
+  width: 100%;
+  padding: var(--pc-space-3);
+  border-radius: var(--pc-radius-md);
+  background: var(--pc-color-bg-subtle);
+}
+.pc-tratamiento__datos > div { display: grid; gap: 0; min-width: 0; }
+.pc-tratamiento__datos dt { font: var(--pc-text-caption); color: var(--pc-color-text-muted); }
+.pc-tratamiento__datos dd { margin: 0; font: var(--pc-text-body-sm); color: var(--pc-color-text); overflow-wrap: anywhere; }
+@media (min-width: 720px) {
+  .pc-tratamiento__datos { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--pc-space-4); }
+}
+
+/* ── Versión compacta (atención del Personal) ──────────────────────────── */
+.pc-salud-compacta { display: grid; gap: var(--pc-space-3); min-width: 0; }
+@media (min-width: 720px) {
+  .pc-salud-compacta { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); align-items: start; }
+  .pc-salud-compacta__ultimo { grid-column: 1 / -1; }
+}
+.pc-salud--compacta .pc-peso__cifra { font-size: 2rem; }
+.pc-salud-compacta__ultimo { display: flex; gap: var(--pc-space-2); align-items: flex-start; }
+.pc-salud-compacta__ultimo > svg { flex: none; margin-top: 2px; color: var(--pc-color-icon); }

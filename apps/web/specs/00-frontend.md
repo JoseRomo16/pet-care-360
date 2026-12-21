@@ -28,13 +28,15 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 |---|---|---|---|
 | `/acceso` | todos | 04 Acceso | `POST /auth/login` |
 | `/registro` | Cliente | 04 Registro | `POST /auth/register` (consentimiento Ley 1581 obligatorio) |
+| `/registro/google` | Cliente | 04 Registro | `POST /auth/google/registro` (paso «Completa tus datos») |
+| `/activar?token=` | Cliente | 04 Registro | `POST /auth/activar` (con clic explícito) |
 | `/recuperar`, `/restablecer` | todos | 05 | `POST /auth/forgot-password`, `/reset-password` |
 | `/cliente` | Cliente | 06 Inicio | `GET /citas`, `GET /mascotas` |
 | `/cliente/mascotas`, `/nueva`, `/:id`, `/:id/editar` | Cliente | 07, 11 | `/mascotas`, `GET /citas?id_mascota` |
 | `/cliente/planes`, `/:id` | Cliente | 08, 09 | `GET /planes`, `POST /suscripciones` |
 | `/cliente/citas`, `/:id` | Cliente | 11, 12 | `GET /citas`, `GET /citas/:id`, calificar, cancelar |
 | `/cliente/agendar` | Cliente | 10, 15 | `GET /servicios`, `GET /citas/disponibilidad`, `POST /citas` |
-| `/{rol}/perfil` | todos | 13 | `GET/PATCH /auth/me` |
+| `/{rol}/perfil` | todos | 13 | `GET/PATCH /auth/me`, `/perfil/*` (foto, contraseña, preferencias, datos) |
 | `/personal` | Personal | 17 Agenda | `GET /citas?fecha` |
 | `/personal/citas/:id` | Personal | 17–18 | `GET /citas/:id`, `PATCH estado`, `POST tratamiento` |
 | `/admin` | Admin | Panel | `GET /citas`, `/planes`, `/personal` |
@@ -60,3 +62,12 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 
 Notificaciones push (pantalla 14), asignación de rutas (pantalla 21, RF-10 baja
 prioridad) y pasarela de pago real: no tienen backend todavía.
+
+## Acceso con Google y activación
+
+- `VITE_GOOGLE_CLIENT_ID`: sin él no se muestra «Continuar con Google» ni se carga el script
+  de Google. La CSP de `vercel.json` permite solo `https://accounts.google.com/gsi/`.
+- Tras registrarse se muestra «Revisa tu correo» (reenviar enlace; fuera de producción,
+  enlace de prueba). Login sin activar ofrece reenviar.
+- Estilos en `styles/acceso.css`.
+

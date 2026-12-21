@@ -2,14 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import type {
   Cita, CitaDetalle, Contratacion, Disponibilidad, EstadoCita, Mascota, MedioPago,
-  Personal, Plan, Servicio, Suscripcion, Usuario,
+  HistorialMascota, Personal, Plan, Servicio, Suscripcion, Usuario,
 } from './types'
+import { hoyISO } from './format'
 
 // Claves de caché centralizadas: las mutaciones invalidan exactamente lo que cambian.
 export const claves = {
   yo: ['yo'] as const,
   mascotas: ['mascotas'] as const,
   mascota: (id: number) => ['mascotas', id] as const,
+  historial: (id: number) => ['historial', id] as const,
   citas: (f: Record<string, string | number | undefined> = {}) => ['citas', f] as const,
   cita: (id: number) => ['cita', id] as const,
   planes: (todos = false) => ['planes', todos] as const,
@@ -51,6 +53,14 @@ export const useMascotas = (soloActivas = true) =>
 export const useMascota = (id: number) =>
   useQuery({ queryKey: claves.mascota(id), queryFn: ({ signal }) => apiFetch<Mascota>('GET', `/mascotas/${id}`, { signal }) })
 
+/** Historial de salud: tratamientos, curva de peso y estado de vacunas. */
+export const useHistorialMascota = (id: number, enabled = true) =>
+  useQuery({
+    queryKey: claves.historial(id),
+    queryFn: ({ signal }) => apiFetch<HistorialMascota>('GET', `/mascotas/${id}/historial`, { signal }),
+    enabled: enabled && id > 0,
+  })
+
 export type MascotaEntrada = Partial<Omit<Mascota, 'id_mascota' | 'estado' | 'peso_kg'>> & { peso_kg?: number }
 
 export function useGuardarMascota(id?: number) {
@@ -79,8 +89,16 @@ export const useCitas = (f: FiltrosCitas = {}) =>
     queryFn: ({ signal }) => apiFetch<Cita[]>('GET', `/citas${qs({ ...f })}`, { signal }),
   })
 
-export const useCita = (id: number) =>
-  useQuery({ queryKey: claves.cita(id), queryFn: ({ signal }) => apiFetch<CitaDetalle>('GET', `/citas/${id}`, { signal }) })
+/** Una cita confirmada de hoy puede cambiar sola (el profesional avisa que va en camino). */
+export const citaEnVivo = (c?: Pick<Cita, 'estado' | 'fecha'>) => !!c && c.estado === 'Confirmada' && c.fecha === hoyISO()
+
+/** `vivo`: con la cita confirmada y de hoy, se vuelve a pedir cada minuto (aviso «en camino»). */
+export const useCita = (id: number, { vivo = false }: { vivo?: boolean } = {}) =>
+  useQuery({
+    queryKey: claves.cita(id),
+    queryFn: ({ signal }) => apiFetch<CitaDetalle>('GET', `/citas/${id}`, { signal }),
+    refetchInterval: vivo ? (q) => (citaEnVivo(q.state.data) ? 60_000 : false) : undefined,
+  })
 
 export const useDisponibilidad = (idServicio?: number, fecha?: string) =>
   useQuery({
@@ -125,6 +143,19 @@ export function useCambiarEstadoCita(id: number) {
   })
 }
 
+/** El profesional avisa que va en camino con una llegada estimada (repetirlo la actualiza). */
+export function useEnCamino(id: number) {
+  const invalidar = useInvalidarCitas()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (minutos: number) => apiFetch<CitaDetalle>('POST', `/citas/${id}/en-camino`, { body: { minutos } }),
+    onSuccess: (c) => {
+      qc.setQueryData(claves.cita(id), (prev: CitaDetalle | undefined) => (prev ? { ...prev, ...c } : c))
+      invalidar(id)
+    },
+  })
+}
+
 export interface NuevoTratamiento {
   tipo_tratamiento: string
   descripcion: string
@@ -132,13 +163,20 @@ export interface NuevoTratamiento {
   dosis?: string
   recomendaciones?: string
   proximo_control?: string
+  /** >0, ≤200, hasta 2 decimales: actualiza también el peso de la mascota. */
+  peso_kg?: number
 }
 
 export function useRegistrarTratamiento(id: number) {
   const invalidar = useInvalidarCitas()
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: NuevoTratamiento) => apiFetch('POST', `/citas/${id}/tratamiento`, { body }),
-    onSuccess: () => invalidar(id),
+    onSuccess: () => {
+      invalidar(id)
+      void qc.invalidateQueries({ queryKey: ['historial'] })
+      void qc.invalidateQueries({ queryKey: claves.mascotas })
+    },
   })
 }
 

@@ -32,12 +32,17 @@ agregan por migración nueva, sin alterar las 13 entidades.
 | Tabla | Propósito | PK | FKs | Migración |
 |-------|-----------|----|-----|-----------|
 | PASSWORD_RESET | Tokens de recuperación de contraseña: solo `token_hash` (SHA-256), `expira_en`, `usado` | id_reset | id_usuario (ON DELETE CASCADE) | `002_password_reset.sql` |
+| ACTIVACION_CUENTA | Tokens de activación por correo: solo `token_hash`, `expira_en`, `usado` | id_activacion | id_usuario (ON DELETE CASCADE) | `006_autenticacion_correo.sql` |
+| USUARIO_FOTO | Foto de perfil (JPEG/WebP, ≤60 KB) | id_usuario | id_usuario (ON DELETE CASCADE) | `007_perfil.sql` |
+| USUARIO_PREFERENCIAS | Avisos por correo y medio de pago preferido | id_usuario | id_usuario (ON DELETE CASCADE) | `007_perfil.sql` |
 
 ## Reglas e invariantes (del diccionario)
 
 - **USUARIO.correo** y **USUARIO.numero_documento** son únicos. `rol ∈ {Cliente, Personal, Administrador}` (Personal desde migración 003).
   `autoriza_datos` debe ser `true` para crear la cuenta (Ley 1581 de 2012).
   `contrasena_hash` guarda solo el hash bcrypt. `estado ∈ {Activo, Inactivo}`.
+  Migración 006: `correo_verificado` (controla el login), `correo_verificado_en` (cuándo se
+  demostró el buzón; nulo = nunca) y `google_sub` (único, opcional).
 - **PERSONAL.cargo ∈ {Médico veterinario, Auxiliar, Estilista, Entrenador, Cuidador}**.
   `tarjeta_profesional` obligatoria cuando el cargo es *Médico veterinario*.
   `estado ∈ {Disponible, Inactivo}`. `id_usuario` (FK opcional y única → USUARIO, migración

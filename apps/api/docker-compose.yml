@@ -19,5 +19,14 @@ services:
       timeout: 5s
       retries: 5
 
+  # Buzón de pruebas: recibe el correo y no lo reenvía a nadie. Web en http://localhost:8025.
+  #   docker compose up -d mailpit   y en .env: SMTP_HOST=localhost  SMTP_PORT=1025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: petcare360-mailpit
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
 volumes:
   petcare_pgdata:

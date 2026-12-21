@@ -14,7 +14,8 @@
     "db:reset": "node scripts/migrate.js --reset && node scripts/seed.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "admin:create": "node scripts/create-admin.js"
+    "admin:create": "node scripts/create-admin.js",
+    "mail:preview": "node scripts/mail-preview.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -22,8 +23,10 @@
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "express-rate-limit": "^8.7.6",
+    "google-auth-library": "^11.4.1",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.10",
     "pg": "^8.12.0",
     "zod": "^4.6.7"
   },

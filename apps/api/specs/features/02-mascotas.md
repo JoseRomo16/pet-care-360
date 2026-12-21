@@ -8,7 +8,7 @@ MASCOTA (FK id_usuario → USUARIO).
 
 ## Endpoints
 `POST /mascotas`, `GET /mascotas`, `GET /mascotas/:id`, `PATCH /mascotas/:id`,
-`DELETE /mascotas/:id`.
+`DELETE /mascotas/:id`, `GET /mascotas/:id/historial`.
 
 ## Reglas
 - `id_usuario` se toma del token, **no** del body (un cliente no registra mascotas
@@ -19,6 +19,22 @@ MASCOTA (FK id_usuario → USUARIO).
   (no 403, para no revelar existencia).
 - `DELETE` es baja lógica: `estado = Inactiva`; no borra el histórico.
 - `estado` inicia en `Activa`; `fecha_registro` la pone el servidor.
+
+## Historial de salud — GET /mascotas/:id/historial
+- Lectura: el Cliente dueño, el Administrador y el Personal que tenga al menos una cita
+  con la mascota. Cualquier otro caso (o mascota inexistente) → 404. Las demás rutas de
+  `/mascotas` siguen siendo solo de Cliente.
+- `tratamientos`: todos los de las citas de la mascota, del más reciente al más antiguo,
+  con `fecha` (de la cita), `servicio`, `categoria`, `profesional` y datos clínicos.
+- `pesos`: `{ fecha, peso_kg }` ascendente, de los tratamientos con `peso_kg`.
+- `vacunas`: tratamientos cuyo `tipo_tratamiento` o servicio contiene "vacun"; solo la
+  última aplicación por nombre (`tipo_tratamiento`, o `medicamentos` si el tipo no dice
+  "vacuna"). `estado` (hoy en America/Bogota): sin `proximo_control` → `Sin refuerzo`;
+  `< hoy` → `Vencida`; `≤ hoy + 30 días` → `Por vencer`; si no `Al día`.
+  Forma exacta: `api-contract.md`.
+- El seed de demostración da a Firulais (id 1) tres atenciones pasadas: antirrábica
+  (refuerzo en 20 días → Por vencer), múltiple (refuerzo hace 10 días → Vencida) y una
+  consulta; pesos 11.8 → 12.1 → 12.5.
 
 ## Escenarios de aceptación
 
@@ -38,3 +54,7 @@ MASCOTA (FK id_usuario → USUARIO).
 
 **Validación**
 - `especie` fuera del dominio → 400 `VALIDATION_ERROR`.
+
+**Historial**
+- El dueño de Firulais ve sus vacunas `Vencida` y `Por vencer` y la curva 11.8 → 12.1 → 12.5.
+- Otro cliente o un profesional que nunca atendió a la mascota → 404.

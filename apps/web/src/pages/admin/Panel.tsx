@@ -7,6 +7,8 @@ import type { Cita, EstadoCita } from '../../lib/types'
 import { AlertaError, Boton, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { FichaCita } from '../../components/DetalleCita'
+import { AtajosTeclado } from '../../components/AtajosTeclado'
+import { useAtajosTabla } from '../../lib/useAtajosTabla'
 
 const ESTADOS: EstadoCita[] = ['Programada', 'Confirmada', 'Realizada', 'Cancelada', 'No atendida']
 
@@ -67,7 +69,7 @@ export default function Panel() {
 
   return (
     <div className="pc-pantalla">
-      <Encabezado titulo="Panel" sub={`Operación de ${fechaLarga(hoy)}.`} />
+      <Encabezado titulo="Panel" sub={`Operación de ${fechaLarga(hoy)}.`} acciones={<AtajosTeclado />} />
       <Consulta q={citas}>
         {(cs) => {
           const deHoy = cs.filter((c) => c.fecha === hoy).sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
@@ -125,10 +127,12 @@ export default function Panel() {
 /**
  * Tabla densa de citas. En pantallas estrechas las columnas secundarias se ocultan
  * y su contenido baja como segunda línea de la celda principal. Toda la fila lleva al detalle.
+ * Con teclado: j/k recorren las filas y Enter u o abren la activa (useAtajosTabla).
  */
 function TablaCitas({ citas, conFecha = true, etiqueta, alta }: {
   citas: Cita[]; conFecha?: boolean; etiqueta: string; alta?: boolean
 }) {
+  const nav = useAtajosTabla(citas.length, citas.map((c) => c.id_cita).join(','))
   return (
     <div className={`pc-tabla-envoltura${alta ? ' pc-tabla-envoltura--alta' : ''}`}>
       <table className="pc-tabla pc-tabla--compacta pc-citas">
@@ -145,8 +149,8 @@ function TablaCitas({ citas, conFecha = true, etiqueta, alta }: {
           </tr>
         </thead>
         <tbody>
-          {citas.map((c) => (
-            <tr key={c.id_cita}>
+          {citas.map((c, i) => (
+            <tr key={c.id_cita} {...nav.fila(i)}>
               {conFecha && (
                 <td className="pc-citas__fecha">
                   {fechaTabla(c.fecha)}
@@ -155,7 +159,7 @@ function TablaCitas({ citas, conFecha = true, etiqueta, alta }: {
               )}
               <td className={`pc-citas__hora${conFecha ? ' pc-col-amplia' : ''}`}>{hora(c.hora_inicio)}</td>
               <td className="pc-citas__servicio">
-                <Link className="pc-tabla__enlace" to={`/admin/citas/${c.id_cita}`}>{c.servicio}</Link>
+                <Link className="pc-tabla__enlace" to={`/admin/citas/${c.id_cita}`} {...nav.foco(i)}>{c.servicio}</Link>
                 <span className="pc-tabla__secundario pc-solo-estrecho">{c.mascota} con {c.personal}</span>
                 <span className="pc-citas__chip pc-solo-estrecho"><ChipEstado estado={c.estado} /></span>
               </td>
@@ -184,7 +188,8 @@ export function CitasAdmin() {
 
   return (
     <div className="pc-pantalla">
-      <Encabezado titulo="Citas" sub="Todas las visitas agendadas, ordenadas de la fecha más reciente a la más antigua." />
+      <Encabezado titulo="Citas" sub="Todas las visitas agendadas, ordenadas de la fecha más reciente a la más antigua."
+        acciones={<AtajosTeclado />} />
       <details className="pc-filtros" open={abiertos} onToggle={(e) => setAbiertos(e.currentTarget.open)}>
         <summary className="pc-filtros__resumen">
           <SlidersHorizontal size={16} aria-hidden="true" />Filtrar{activos > 0 && <span className="pc-filtros__cuenta">{activos} {activos === 1 ? 'activo' : 'activos'}</span>}
@@ -229,7 +234,7 @@ export function DetalleCitaAdmin() {
   const volver = { to: '/admin/citas', texto: 'Volver a citas' }
   return (
     <div className="pc-pantalla">
-      <Encabezado titulo={q.data?.servicio ?? 'Cita'} volver={volver} />
+      <Encabezado titulo={q.data?.servicio ?? 'Cita'} volver={volver} acciones={<AtajosTeclado />} />
       <Consulta q={q} volver={volver}>
         {(c) => {
           const abierta = c.estado === 'Programada' || c.estado === 'Confirmada'

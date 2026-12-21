@@ -68,4 +68,17 @@ export const env = {
   corsOrigins: (process.env.CORS_ORIGIN ?? '*').split(',').map((s) => s.trim()).filter(Boolean),
   // Cabecera que el proxy usa para indicar el esquema original (HTTPS).
   trustProxy: process.env.TRUST_PROXY ?? (isProd ? '1' : 'false'),
+  // «Continuar con Google»: sin ID de cliente, la función queda desactivada.
+  googleClientId: process.env.GOOGLE_CLIENT_ID ?? '',
+  // URL pública de la web: base de los enlaces que van en los correos.
+  appUrl: (process.env.APP_URL || (isProd ? '' : 'http://localhost:5173')).replace(/\/+$/, ''),
+  // Correo saliente (SMTP). Sin SMTP_HOST, en desarrollo se escribe en apps/api/.mail-outbox/.
+  smtp: {
+    host: process.env.SMTP_HOST ?? '',
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : Number(process.env.SMTP_PORT) === 465,
+    user: process.env.SMTP_USER ?? '',
+    pass: process.env.SMTP_PASS ?? '',
+  },
+  mailFrom: process.env.MAIL_FROM || 'PetCare 360° <no-responder@petcare360.local>',
 };

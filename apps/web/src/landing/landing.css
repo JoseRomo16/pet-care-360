@@ -1,0 +1,106 @@
+/* Portada pública. Solo tokens. Se carga en su propio chunk (App.tsx, lazy). */
+html:has(.lp) { scroll-behavior: smooth; }
+.lp { background: var(--pc-color-bg); overflow-x: clip; }
+.lp main:focus { outline: none; }
+.lp h1, .lp h2, .lp h3 { font-family: var(--pc-font-heading); letter-spacing: -0.02em; }
+.lp h2 { font-weight: 800; font-size: clamp(2rem, 4.6vw, 3.25rem); line-height: 1.04; }
+.lp h3 { font-weight: 700; font-size: 1.375rem; line-height: 1.25; }
+.lp p { margin: 0; }
+.lp-ancho { width: min(100% - 40px, 1160px); margin-inline: auto; }
+.lp [id] { scroll-margin-top: 16px; }
+
+.lp-barra, .lp-heroe { background: var(--pc-mango); color: var(--pc-ink); }
+.lp-barra__fila { display: flex; align-items: center; justify-content: space-between; gap: var(--pc-space-4); min-height: 76px; }
+.lp-marca { display: inline-flex; align-items: center; gap: var(--pc-space-2); min-height: 44px; font: 800 1.25rem/1 var(--pc-font-heading); color: inherit; text-decoration: none; white-space: nowrap; }
+.lp-marca svg { color: var(--pc-pino); }
+.lp-nav { display: none; gap: var(--pc-space-6); }
+.lp-nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pc-ink); font-weight: 600; text-decoration-color: transparent; text-decoration-thickness: 2px; transition: text-decoration-color var(--pc-dur-base) var(--pc-ease); }
+.lp-nav a:hover { text-decoration-color: currentColor; }
+.lp-barra__acciones { display: flex; gap: var(--pc-space-2); }
+.lp-solo-ancho { display: none; }
+@media (min-width: 900px) { .lp-nav { display: flex; } .lp-solo-ancho { display: inline-flex; } }
+
+/* Botones de píldora de la portada */
+.lp-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 22px; border: 2px solid transparent; border-radius: var(--pc-radius-pill); font: var(--pc-text-button); font-size: 1rem; text-align: center; text-decoration: none; transition: transform var(--pc-dur-fast) var(--pc-ease), background-color var(--pc-dur-fast) var(--pc-ease); }
+.lp-btn:hover { transform: translateY(-2px); }
+.lp-btn:active { transform: translateY(0) scale(.98); }
+.lp-btn--accion { background: var(--pc-bugambilia); color: var(--pc-color-on-primary); }
+.lp-btn--accion:hover { background: var(--pc-bugambilia-deep); }
+.lp-btn--pino { background: var(--pc-pino); color: var(--pc-color-on-chrome); }
+.lp-btn--mango { background: var(--pc-mango); color: var(--pc-ink); }
+.lp-btn--linea { border-color: var(--pc-ink); color: var(--pc-ink); }
+.lp-btn--linea:hover { background: var(--pc-mango-50); }
+.lp-btn--clara { border-color: var(--pc-color-on-primary); color: var(--pc-color-on-primary); }
+.lp-btn--clara:hover { background: var(--pc-bugambilia-deep); }
+.lp-acciones { display: flex; flex-wrap: wrap; gap: var(--pc-space-3); }
+.lp-barra .lp-btn { min-height: 44px; }
+.lp :is(.lp-barra, .lp-heroe, .lp-mango) :focus-visible { outline-color: var(--pc-pino); }
+.lp :is(.lp-pino, .lp-cierre, .lp-pie) :focus-visible { outline-color: var(--pc-color-on-primary); }
+
+/* Héroe: texto y la «puerta» (foto en arco) apoyada en el borde inferior. */
+.lp-heroe__fila { display: grid; gap: var(--pc-space-6); padding-top: var(--pc-space-5); }
+.lp-heroe h1 { font-weight: 800; font-size: clamp(2.75rem, 8vw, 5.75rem); line-height: .96; letter-spacing: -0.035em; color: var(--pc-ink); }
+.lp-heroe__texto { display: grid; gap: var(--pc-space-5); align-content: center; justify-items: start; animation: lp-entra .6s var(--pc-ease) both; }
+.lp-heroe p { max-width: 42ch; font-size: 1.125rem; line-height: 1.6; }
+.lp-puerta { justify-self: center; align-self: end; width: min(100%, 460px); padding: 12px 12px 0; background: var(--pc-pino); border-radius: 999px 999px 0 0; animation: lp-entra .6s .1s var(--pc-ease) both; }
+.lp-puerta img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 999px 999px 0 0; }
+@keyframes lp-entra { from { opacity: 0; transform: translateY(18px); } }
+@media (min-width: 900px) {
+  .lp-heroe__fila { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--pc-space-8); }
+  .lp-heroe__texto { padding-block: var(--pc-space-8); }
+}
+
+.lp-seccion { padding-block: clamp(56px, 8vw, 112px); }
+
+.lp-servicios { display: grid; gap: var(--pc-space-8); }
+.lp-lista { list-style: none; margin: var(--pc-space-6) 0 0; padding: 0; }
+.lp-lista li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pc-space-4); padding-block: var(--pc-space-5); border-top: 2px solid var(--pc-color-border); }
+.lp-lista p { margin-top: var(--pc-space-1); color: var(--pc-color-text-muted); }
+.lp-precio { flex: none; font: 800 1.375rem/1.2 var(--pc-font-heading); color: var(--pc-bugambilia); font-variant-numeric: tabular-nums; }
+.lp-fotos { display: grid; gap: var(--pc-space-4); align-content: start; }
+.lp-fotos img, .lp-cierre img { display: block; width: 100%; height: auto; object-fit: cover; border-radius: var(--pc-radius-xl); }
+.lp-fotos img.lp-fotos__alta { aspect-ratio: 4 / 4.4; border-radius: 999px 999px var(--pc-radius-xl) var(--pc-radius-xl); }
+@media (min-width: 900px) { .lp-servicios { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 80px; } }
+
+.lp-pino { background: var(--pc-pino); color: var(--pc-color-on-chrome); }
+.lp-pino h2, .lp-pino h3 { color: var(--pc-color-on-chrome); }
+.lp-pasos { list-style: none; margin: var(--pc-space-8) 0 0; padding: 0; display: grid; gap: var(--pc-space-7); }
+.lp-pasos li { display: grid; gap: var(--pc-space-3); align-content: start; }
+.lp-pasos p { color: var(--pc-color-on-chrome-muted); max-width: 34ch; line-height: 1.6; }
+.lp-pasos__num { display: grid; place-items: center; width: 64px; height: 76px; border-radius: 999px 999px var(--pc-radius-sm) var(--pc-radius-sm); background: var(--pc-mango); color: var(--pc-ink); font: 800 1.75rem/1 var(--pc-font-heading); }
+@media (min-width: 800px) { .lp-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.lp-historial { display: grid; gap: var(--pc-space-7); align-items: center; }
+.lp-historial p { margin-top: var(--pc-space-5); max-width: 46ch; font-size: 1.125rem; line-height: 1.65; color: var(--pc-color-text-secondary); }
+.lp-ficha { margin: 0; padding: var(--pc-space-5); background: var(--pc-color-bg-elevated); border: 2px solid var(--pc-pino); border-radius: var(--pc-radius-xl); }
+.lp-ficha figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--pc-space-2); padding-bottom: var(--pc-space-4); }
+.lp-ficha figcaption strong { font: 800 1.75rem/1 var(--pc-font-heading); }
+.lp-ficha figcaption span { font: var(--pc-text-label); color: var(--pc-color-text-muted); }
+.lp-ficha dl { margin: 0; }
+.lp-ficha dl div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--pc-space-3); padding-block: var(--pc-space-3); border-top: 1px solid var(--pc-color-border); }
+.lp-ficha dt { color: var(--pc-color-text-muted); }
+.lp-ficha dd { margin: 0; font-weight: 600; }
+@media (min-width: 900px) { .lp-historial { grid-template-columns: 1fr 1fr; gap: 80px; } }
+
+.lp-mango { background: var(--pc-mango); color: var(--pc-ink); }
+.lp-planes { display: grid; gap: var(--pc-space-5); margin-top: var(--pc-space-7); }
+.lp-plan { display: flex; flex-direction: column; gap: var(--pc-space-4); padding: var(--pc-space-6); background: var(--pc-color-bg-elevated); border-radius: var(--pc-radius-xl); }
+.lp-plan__precio strong { font: 800 clamp(2.25rem, 5vw, 3rem)/1 var(--pc-font-heading); font-variant-numeric: tabular-nums; }
+.lp-plan ul { list-style: none; margin: 0; padding: 0; }
+.lp-plan li { padding-block: var(--pc-space-2); border-top: 1px solid var(--pc-color-border); }
+.lp-plan .lp-btn { margin-top: auto; }
+@media (min-width: 800px) { .lp-planes { grid-template-columns: 5fr 7fr; } }
+
+.lp-cierre { background: var(--pc-bugambilia); color: var(--pc-color-on-primary); }
+.lp-cierre h2 { color: var(--pc-color-on-primary); }
+.lp-cierre p { margin: var(--pc-space-4) 0 var(--pc-space-6); font-size: 1.125rem; }
+.lp-cierre__fila { display: grid; gap: var(--pc-space-6); align-items: center; }
+@media (min-width: 900px) { .lp-cierre__fila { grid-template-columns: 1fr 1fr; gap: 80px; } }
+
+.lp-pie { background: var(--pc-pino); color: var(--pc-color-on-chrome-muted); padding-block: var(--pc-space-8); font: var(--pc-text-body-sm); }
+.lp-pie .lp-ancho { display: grid; gap: var(--pc-space-3); }
+.lp-pie .lp-marca { color: var(--pc-color-on-chrome); }
+.lp-pie .lp-marca svg { color: var(--pc-mango); }
+.lp-pie a { color: var(--pc-mango); }
+/* Isotipo sobre casa clara: huellas en pino. */
+.lp-pie .lp-marca svg g { fill: var(--pc-pino); }

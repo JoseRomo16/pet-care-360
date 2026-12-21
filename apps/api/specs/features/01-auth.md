@@ -10,7 +10,8 @@ USUARIO (ver data-model). El rol por defecto en registro es `Cliente`.
 ## Endpoints
 `POST /auth/register`, `POST /auth/login`, `GET /auth/me`,
 `POST /auth/forgot-password`, `POST /auth/reset-password` (ver sección
-*Recuperación de contraseña*).
+*Recuperación de contraseña*), `POST /auth/activar`, `POST /auth/reenviar-activacion`,
+`POST /auth/google`, `POST /auth/google/registro`.
 
 ## Reglas
 - La contraseña se guarda solo como hash bcrypt; nunca se devuelve.
@@ -24,7 +25,8 @@ USUARIO (ver data-model). El rol por defecto en registro es `Cliente`.
 **CP-01 — Registro con autorización (feliz)**
 - Dado un correo no registrado y `autoriza_datos = true`
 - Cuando `POST /auth/register` con datos válidos
-- Entonces 201, devuelve el usuario (sin `contrasena_hash`) y un `token`.
+- Entonces 201, devuelve el usuario (sin `contrasena_hash`), `requiere_activacion: true`,
+  **sin** token de sesión, y envía el correo de activación.
 
 **Registro sin consentimiento**
 - Dado `autoriza_datos = false`
@@ -80,9 +82,9 @@ PASSWORD_RESET (tabla técnica, migración `002_password_reset.sql`; ver data-mo
   al menos una letra y un número) y se guarda como hash bcrypt.
 - Token inexistente, usado o vencido → 422 `TOKEN_INVALIDO` (mismo código para los
   tres casos).
-- En producción el token se entrega por correo (canal fuera de v0.1) y **nunca** en la
-  respuesta HTTP. Fuera de producción se devuelve como `token_dev` para poder probar
-  sin servicio de correo.
+- El token se entrega por correo; en producción **nunca** va en la respuesta HTTP. Fuera
+  de producción se devuelve además como `token_dev` para probar sin buzón.
+- Restablecer la contraseña demuestra el control del buzón: activa la cuenta si faltaba.
 - Ambos endpoints usan el límite estricto de autenticación (10 peticiones / 15 min por
   IP → 429 `DEMASIADAS_PETICIONES`).
 - Se registran eventos de seguridad (`reset_solicitado`, `reset_invalido`,
@@ -107,3 +109,49 @@ PASSWORD_RESET (tabla técnica, migración `002_password_reset.sql`; ver data-mo
 **Token inválido**
 - Cuando `POST /auth/reset-password` con un token que no existe
 - Entonces 422 `TOKEN_INVALIDO`.
+
+---
+
+## Activación por correo
+
+- El registro público con contraseña crea la cuenta con `correo_verificado = false`. Las
+  cuentas anteriores, las del seed, las creadas por el administrador y las de Google nacen
+  o quedan verificadas.
+- Token aleatorio de 32 bytes, solo se guarda su SHA-256 (`ACTIVACION_CUENTA`), vence en
+  **24 horas**, un solo uso; emitir uno nuevo anula los anteriores.
+- `POST /auth/activar { token }` → 200; inválido, usado o vencido → 422 `TOKEN_INVALIDO`.
+  No entrega sesión. Al activar se envía el correo de bienvenida.
+- La web activa con un clic explícito (los analizadores de correo que abren enlaces no
+  consumen el token).
+- Login sin activar: 403 `CUENTA_NO_ACTIVADA`, **solo** con la contraseña correcta.
+- `POST /auth/reenviar-activacion { correo }` → 200 uniforme. Límite: 5 / 15 min por IP y
+  un correo por minuto por cuenta.
+- El login y la recuperación comparan el correo sin distinguir mayúsculas.
+
+## Continuar con Google
+
+- La web usa Google Identity Services; la API verifica el ID token (firma, audiencia
+  `GOOGLE_CLIENT_ID`, emisor, vigencia y `email_verified`). Sin `GOOGLE_CLIENT_ID`: 503
+  `GOOGLE_NO_CONFIGURADO` y la web oculta el botón.
+- `POST /auth/google { credential }`: cuenta existente → `{ usuario, token }`; si no →
+  `{ requiere_registro: true, perfil }`.
+- `POST /auth/google/registro`: `credential` + documento, nombres, teléfono, dirección,
+  ciudad y `autoriza_datos = true` → 201 con sesión; envía la bienvenida. El correo sale
+  del token, nunca del cuerpo.
+- Vinculación con una cuenta existente del mismo correo:
+  - solo si Google administra el buzón (`@gmail.com` o Workspace); si no → 409;
+  - cuenta **sin activar**: se trata como registro nuevo y sus datos y contraseña se
+    reemplazan (evita el pre-registro por un tercero);
+  - cuenta de Cliente que nunca demostró el buzón (anterior a la activación): se vincula y
+    **se anula su contraseña** (`contrasena_anulada: true`);
+  - cuenta ya comprobada, Personal o Administrador: se vincula y conserva la contraseña.
+- Las cuentas creadas con Google no tienen contraseña; pueden crear una con «¿Olvidaste tu
+  contraseña?».
+
+## Correos
+
+Plantillas (HTML + texto, variables escapadas) en `src/mail/plantillas.js`: activación,
+bienvenida y restablecimiento. SMTP por variables de entorno; en desarrollo sin SMTP se
+escriben en `.mail-outbox/`. En producción, sin `SMTP_HOST` y `APP_URL` el registro
+responde 503 `CORREO_NO_CONFIGURADO`. Vista previa: `npm run mail:preview`.
+

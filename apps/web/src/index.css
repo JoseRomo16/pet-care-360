@@ -6,7 +6,7 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   color-scheme: light;
-  scrollbar-color: var(--pc-gray-300) transparent;
+  scrollbar-color: var(--pc-sand-300) transparent;
   scrollbar-width: thin;
 }
 
@@ -30,14 +30,14 @@ button, input, select, textarea { font: inherit; font-feature-settings: inherit;
 
 a { color: var(--pc-color-link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
-::selection { background: var(--pc-blue-100); color: var(--pc-color-text); }
+::selection { background: var(--pc-bugambilia-100); color: var(--pc-color-text); }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--pc-gray-300); border-radius: var(--pc-radius-pill); border: 2px solid transparent; background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background-color: var(--pc-gray-400); }
+::-webkit-scrollbar-thumb { background: var(--pc-sand-300); border-radius: var(--pc-radius-pill); border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--pc-slate-400); }
 
-/* Foco siempre visible: 2 px azul con 2 px de separación. Nunca quitar. */
+/* Foco siempre visible: 2 px azul petróleo con 2 px de separación. Nunca quitar. */
 :focus-visible {
   outline: 2px solid var(--pc-color-focus);
   outline-offset: 2px;

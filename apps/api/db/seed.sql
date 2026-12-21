@@ -64,4 +64,53 @@ INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES
 INSERT INTO mascota (id_usuario, nombre, especie, raza, sexo, fecha_nacimiento, peso_kg, esterilizado)
 VALUES (2,'Firulais','Canino','Criollo','M','2021-05-10', 12.5, TRUE);
 
+-- Historial de salud demo de Firulais (id_mascota 1) ----------
+-- Citas pasadas Realizadas con su tratamiento. Fechas relativas a "hoy" en Bogotá para
+-- que el estado de las vacunas sea siempre el mismo: antirrábica "Por vencer" (refuerzo
+-- en 20 días), múltiple "Vencida" (refuerzo hace 10 días). Curva de peso 11.8 → 12.1 → 12.5.
+-- Sin id fijos: se puede aplicar sola sobre una base con datos (ver bloque BEGIN…END).
+-- BEGIN historial-firulais
+WITH c AS (
+  INSERT INTO cita (id_mascota, id_servicio, id_personal, fecha, hora_inicio, hora_fin,
+                    direccion_atencion, estado)
+  VALUES (1, 2, 1, (now() AT TIME ZONE 'America/Bogota')::date - 345, '09:00', '09:20',
+          'Cll 20 #30-40', 'Realizada')
+  RETURNING id_cita
+)
+INSERT INTO tratamiento (id_cita, tipo_tratamiento, descripcion, medicamentos, dosis,
+                         recomendaciones, proximo_control, peso_kg)
+SELECT id_cita, 'Vacuna antirrábica', 'Aplicación de vacuna antirrábica anual. Sin reacciones.',
+       'Rabisin', '1 ml subcutánea', 'Reposo 24 h; vigilar el sitio de aplicación.',
+       (now() AT TIME ZONE 'America/Bogota')::date + 20, 11.8
+  FROM c;
+
+WITH c AS (
+  INSERT INTO cita (id_mascota, id_servicio, id_personal, fecha, hora_inicio, hora_fin,
+                    direccion_atencion, estado)
+  VALUES (1, 2, 1, (now() AT TIME ZONE 'America/Bogota')::date - 180, '09:00', '09:20',
+          'Cll 20 #30-40', 'Realizada')
+  RETURNING id_cita
+)
+INSERT INTO tratamiento (id_cita, tipo_tratamiento, descripcion, medicamentos, dosis,
+                         recomendaciones, proximo_control, peso_kg)
+SELECT id_cita, 'Vacuna múltiple', 'Refuerzo de vacuna múltiple (moquillo, parvovirus, hepatitis, leptospira).',
+       'Nobivac DHPPi+L', '1 ml subcutánea', 'Programar el siguiente refuerzo a tiempo.',
+       (now() AT TIME ZONE 'America/Bogota')::date - 10, 12.1
+  FROM c;
+
+WITH c AS (
+  INSERT INTO cita (id_mascota, id_servicio, id_personal, fecha, hora_inicio, hora_fin,
+                    direccion_atencion, estado)
+  VALUES (1, 1, 1, (now() AT TIME ZONE 'America/Bogota')::date - 30, '10:00', '10:40',
+          'Cll 20 #30-40', 'Realizada')
+  RETURNING id_cita
+)
+INSERT INTO tratamiento (id_cita, tipo_tratamiento, descripcion, medicamentos, dosis,
+                         recomendaciones, peso_kg)
+SELECT id_cita, 'Consulta de control', 'Chequeo general: buen estado de salud, piel y oídos sanos.',
+       'Desparasitante oral (praziquantel + pirantel)', '1 tableta', 'Mantener la dieta y paseos diarios.',
+       12.5
+  FROM c;
+-- END historial-firulais
+
 COMMIT;

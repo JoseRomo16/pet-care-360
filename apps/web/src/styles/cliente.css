@@ -34,10 +34,11 @@
 
   /* Tarjeta de la visita: qué y cuándo a la izquierda, la acción a su lado; quién y dónde en dos columnas. */
   .pc-inicio__visita .pc-visita { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--pc-space-6); }
-  .pc-inicio__visita .pc-visita__cabeza { grid-column: 1 / -1; }
-  .pc-inicio__visita :is(.pc-visita__titulo, .pc-visita__cuando) { grid-column: 1; }
-  .pc-inicio__visita .pc-visita__ver { grid-column: 2; grid-row: 2 / span 2; align-self: center; margin-top: 0; }
+  .pc-inicio__visita :is(.pc-visita__cabeza, .pc-visita__cuando) { grid-column: 1; }
+  .pc-inicio__visita .pc-visita__ver { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin-top: 0; }
   .pc-inicio__visita .pc-visita__meta { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--pc-space-6); }
+  /* En camino: el profesional ya está en el aviso; la dirección queda sola a todo el ancho. */
+  .pc-inicio__visita .pc-visita--en-camino .pc-visita__meta { grid-template-columns: minmax(0, 1fr); }
 
   /* Accesos: filas compactas en una sola tarjeta con filetes, no losas vacías. */
   .pc-inicio__lateral .pc-accesos {
@@ -67,6 +68,26 @@
   .pc-inicio__lateral .pc-acceso__texto { font: var(--pc-text-body-sm); font-weight: 600; }
 }
 
+/* Próxima visita del Cliente: el bloque mango de la pantalla, con huellas en la esquina (data: URI,
+ * permitido por img-src). Tinta sobre mango 8.94:1; apoyo 5.57:1. */
+.pc-inicio__visita .pc-visita {
+  background-color: var(--pc-mango);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 120'%3E%3Cg fill='%23FFC654'%3E%3Cg transform='translate(118 34) rotate(18)'%3E%3Cellipse cx='0' cy='8' rx='13' ry='11'/%3E%3Ccircle cx='-15' cy='-8' r='5.5'/%3E%3Ccircle cx='-5.5' cy='-16' r='5.5'/%3E%3Ccircle cx='5.5' cy='-16' r='5.5'/%3E%3Ccircle cx='15' cy='-8' r='5.5'/%3E%3C/g%3E%3Cg transform='translate(76 86) rotate(-12) scale(.72)'%3E%3Cellipse cx='0' cy='8' rx='13' ry='11'/%3E%3Ccircle cx='-15' cy='-8' r='5.5'/%3E%3Ccircle cx='-5.5' cy='-16' r='5.5'/%3E%3Ccircle cx='5.5' cy='-16' r='5.5'/%3E%3Ccircle cx='15' cy='-8' r='5.5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right -18px bottom 64px;
+  background-size: 128px auto;
+  box-shadow: var(--pc-shadow-card);
+}
+.pc-inicio__visita .pc-visita:hover { box-shadow: var(--pc-shadow-raised); }
+.pc-inicio__visita .pc-visita__linea > svg { color: var(--pc-ink); }
+.pc-inicio__visita .pc-visita :is(.pc-visita__cuando, .pc-visita__detalle, .pc-visita__detalle strong) { color: var(--pc-ink); }
+.pc-inicio__visita .pc-visita > .pc-chip, .pc-inicio__visita .pc-visita__cabeza > .pc-chip { background: var(--pc-color-bg-elevated); }
+.pc-inicio__visita .pc-visita__titulo { font: var(--pc-text-h2); }
+.pc-inicio__visita .pc-visita__cabeza > .pc-chip { margin-top: 4px; }
+.pc-inicio__visita .pc-visita__meta { border-top-color: rgba(18, 35, 30, .2); color: var(--pc-ink); }
+@media (min-width: 600px) { .pc-inicio__visita .pc-visita { padding: var(--pc-space-5); } }
+@media (min-width: 1024px) { .pc-inicio__visita .pc-visita { background-position: right -14px bottom -22px; background-size: 140px auto; } }
+
 /* Próxima visita de cada mascota, dentro de su fila */
 .pc-mascota-proxima {
   display: flex;
@@ -75,7 +96,7 @@
   margin-top: var(--pc-space-2);
   padding: 6px var(--pc-space-3);
   border-radius: var(--pc-radius-sm);
-  background: var(--pc-color-bg-subtle);
+  background: var(--pc-color-primary-tint);
   font: var(--pc-text-label);
   font-weight: 400;
   color: var(--pc-color-text-secondary);
@@ -84,7 +105,7 @@
 .pc-mascota-proxima svg { flex: none; margin-top: 2px; color: var(--pc-color-primary); }
 .pc-mascota-proxima strong { color: var(--pc-color-primary-tint-text); font-weight: 600; }
 .pc-mascota-proxima .pc-numerico { white-space: nowrap; }
-.pc-mascota-proxima--sin { color: var(--pc-color-text-muted); }
+.pc-mascota-proxima--sin { color: var(--pc-color-text-muted); background: var(--pc-color-bg-muted); }
 
 /* Fila final «Registrar otra mascota» */
 .pc-fila-agregar { min-height: 56px; }
@@ -109,13 +130,12 @@
   justify-items: center;
   padding: 2px 0;
   border-radius: var(--pc-radius-md);
-  background: var(--pc-color-bg-subtle);
-  border: 1px solid var(--pc-color-border);
+  background: var(--pc-color-primary-tint);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .pc-cita-fecha__sem, .pc-cita-fecha__mes { font: var(--pc-text-caption); color: var(--pc-color-text-muted); white-space: nowrap; }
-.pc-cita-fecha__sem { font-weight: 600; color: var(--pc-color-text-secondary); }
+.pc-cita-fecha__sem { font-weight: 600; color: var(--pc-color-primary-tint-text); }
 .pc-cita-fecha__dia { font: var(--pc-text-title); font-weight: 700; color: var(--pc-color-text); }
 
 /* ── Perfil de la mascota ───────────────────────────────────────────────── */
@@ -187,7 +207,7 @@
 .pc-planes { display: grid; gap: var(--pc-space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); align-items: stretch; }
 .pc-plan { gap: var(--pc-space-3); border: 2px solid transparent; }
 @media (min-width: 600px) { .pc-plan { padding: var(--pc-space-5); } }
-/* Recomendado: borde azul completo (no anillo interior ni barra lateral). */
+/* Recomendado: borde coral completo (no anillo interior ni barra lateral). */
 .pc-plan--recomendado { border-color: var(--pc-color-primary); }
 .pc-plan__cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--pc-space-2); flex-wrap: wrap; min-height: 28px; }
 .pc-plan__nombre { font: var(--pc-text-title); }
@@ -234,3 +254,9 @@
 /* Fichas de valores cortos: etiqueta y valor en la misma línea también bajo 400 px. */
 .pc-datos-en-linea .pc-datos__fila { flex-direction: row; align-items: baseline; }
 .pc-datos-en-linea .pc-datos--filas dd { text-align: right; }
+
+/* Sin visitas programadas: el mismo bloque mango de la próxima visita, para que Inicio no quede apagado. */
+.pc-inicio__visita .pc-vacio { background: var(--pc-mango); }
+.pc-inicio__visita .pc-vacio :is(.pc-vacio__titulo, .pc-vacio__texto) { color: var(--pc-ink); }
+.pc-inicio__visita .pc-vacio__icono { background: var(--pc-color-bg-elevated); }
+.pc-inicio__visita .pc-vacio :focus-visible { outline-color: var(--pc-pino); }

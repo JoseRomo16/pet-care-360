@@ -34,7 +34,8 @@ async function main() {
     `INSERT INTO usuario (tipo_documento, numero_documento, nombres, apellidos, correo, telefono,
                           direccion, ciudad, contrasena_hash, rol, autoriza_datos)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'Administrador',TRUE)
-     ON CONFLICT (correo) DO UPDATE SET rol = 'Administrador', contrasena_hash = EXCLUDED.contrasena_hash
+     ON CONFLICT (correo) DO UPDATE SET rol = 'Administrador', contrasena_hash = EXCLUDED.contrasena_hash,
+       correo_verificado = TRUE, google_sub = NULL
      RETURNING id_usuario, correo, rol`,
     [a.ADMIN_TIPO_DOCUMENTO, a.ADMIN_NUMERO_DOCUMENTO, a.ADMIN_NOMBRES, a.ADMIN_APELLIDOS,
      a.ADMIN_CORREO, a.ADMIN_TELEFONO, a.ADMIN_DIRECCION, a.ADMIN_CIUDAD, hash],

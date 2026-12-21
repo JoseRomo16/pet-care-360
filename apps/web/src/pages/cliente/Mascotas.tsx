@@ -1,19 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, CalendarDays, CalendarPlus, ChevronRight, ClipboardList, Pencil, PawPrint, Plus } from 'lucide-react'
-import { useCitas, useDarDeBajaMascota, useGuardarMascota, useMascota, useMascotas, type MascotaEntrada } from '../../lib/queries'
+import { ArrowLeft, CalendarDays, CalendarPlus, ChevronRight, Pencil, PawPrint, Plus } from 'lucide-react'
+import { useCitas, useDarDeBajaMascota, useHistorialMascota, useGuardarMascota, useMascota, useMascotas, type MascotaEntrada } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
-import { edad, fechaCorta, hora } from '../../lib/format'
-import type { Cita, Mascota } from '../../lib/types'
+import { edad, fechaCorta } from '../../lib/format'
+import type { Mascota } from '../../lib/types'
 import {
-  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Datos, Dialogo, Encabezado, EventoTiempo,
-  LineaTiempo, Seccion, Selector, Vacio,
+  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Datos, Dialogo, Encabezado, Seccion, Selector, Vacio,
 } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { proximas } from '../../lib/citas'
 import { FilaCitaCliente } from './Citas'
+import { LineaTratamientos, TarjetaPeso, TarjetaVacunas } from './Salud'
 
 const ESPECIE: Record<Mascota['especie'], string> = { Canino: 'Perro', Felino: 'Gato', Otro: 'Otra especie' }
 
@@ -54,10 +54,6 @@ export function ListaMascotas() {
   )
 }
 
-const TONO_HISTORIAL: Record<Cita['estado'], 'exito' | 'aviso' | 'peligro' | 'neutro'> = {
-  Realizada: 'exito', 'No atendida': 'aviso', Cancelada: 'peligro', Programada: 'neutro', Confirmada: 'neutro',
-}
-
 /** Cabecera del perfil: avatar de la especie junto al nombre, como una ficha de salud. */
 function CabeceraMascota({ m }: { m: Mascota }) {
   useEffect(() => { document.title = `${m.nombre} · PetCare 360°` }, [m.nombre])
@@ -81,6 +77,7 @@ export function DetalleMascota() {
   const id = Number(useParams().id)
   const q = useMascota(id)
   const citas = useCitas({ id_mascota: id })
+  const historial = useHistorialMascota(id)
   const [bajaAbierta, setBajaAbierta] = useState(false)
   const baja = useDarDeBajaMascota()
   const navegar = useNavigate()
@@ -138,33 +135,19 @@ export function DetalleMascota() {
               </div>
 
               <div className="pc-mascota-cuerpo__historial">
-                <Seccion titulo="Historial de salud">
-                  <Consulta q={citas} filas={2}>
-                    {(cs) => {
-                      const ids = new Set(proximas(cs).map((c) => c.id_cita))
-                      const hist = cs.filter((c) => !ids.has(c.id_cita))
-                        .sort((a, b) => (b.fecha + b.hora_inicio).localeCompare(a.fecha + a.hora_inicio))
-                      if (hist.length === 0) {
-                        return <Vacio icono={ClipboardList} nivel="h3" titulo="Sin historial todavía"
-                          texto={`Aquí verás las visitas realizadas de ${m.nombre} y sus tratamientos.`} />
-                      }
-                      return (
-                        <div className="pc-tarjeta">
-                          <LineaTiempo etiqueta={`Historial de ${m.nombre}`}>
-                            {hist.map((c) => (
-                              <EventoTiempo key={c.id_cita} fecha={c.fecha} tono={TONO_HISTORIAL[c.estado]}
-                                titulo={<Link className="pc-historial__enlace" to={`/cliente/citas/${c.id_cita}`}>{c.servicio}</Link>}
-                                detalle={`Con ${c.personal}`}
-                                meta={<span className="pc-numerico">{hora(c.hora_inicio)}</span>}>
-                                {c.estado !== 'Realizada' && <ChipEstado estado={c.estado} />}
-                              </EventoTiempo>
-                            ))}
-                          </LineaTiempo>
-                        </div>
-                      )
-                    }}
-                  </Consulta>
-                </Seccion>
+                <Consulta q={historial} filas={3}>
+                  {(h) => (
+                    <div className="pc-salud-secciones">
+                      <div className="pc-salud-par">
+                        <Seccion titulo="Vacunas"><TarjetaVacunas vacunas={h.vacunas} nombre={m.nombre} /></Seccion>
+                        <Seccion titulo="Peso"><TarjetaPeso pesos={h.pesos} nombre={m.nombre} respaldo={m.peso_kg} /></Seccion>
+                      </div>
+                      <Seccion titulo="Tratamientos">
+                        <LineaTratamientos tratamientos={h.tratamientos} nombre={m.nombre} enlace={(idCita) => `/cliente/citas/${idCita}`} />
+                      </Seccion>
+                    </div>
+                  )}
+                </Consulta>
               </div>
             </div>
 

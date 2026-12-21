@@ -11,7 +11,7 @@ import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { FichaCita } from '../../components/DetalleCita'
 import { Estrellas, EstrellasFijas } from '../../components/Estrellas'
-import { proximas } from '../../lib/citas'
+import { estadoVisible, proximas } from '../../lib/citas'
 
 /** Rótulo del día en la columna de fecha: «hoy», «mañana» o el día de la semana abreviado. */
 function rotuloDia(iso: string) {
@@ -41,10 +41,10 @@ export function FilaCitaCliente({ cita, conMascota = true }: { cita: Cita; conMa
             {conMascota && <span><IconoEspecie especie={cita.especie} size={15} />{cita.mascota}</span>}
             <span>{cita.personal}</span>
           </span>
-          <span className="pc-fila__estado"><ChipEstado estado={cita.estado} /></span>
+          <span className="pc-fila__estado"><ChipEstado estado={estadoVisible(cita)} /></span>
         </span>
         <span className="pc-fila__fin">
-          <span className="pc-fila__estado-lateral"><ChipEstado estado={cita.estado} /></span>
+          <span className="pc-fila__estado-lateral"><ChipEstado estado={estadoVisible(cita)} /></span>
           <ChevronRight size={18} aria-hidden="true" />
         </span>
       </Link>
@@ -112,7 +112,7 @@ function Calificar({ id }: { id: number }) {
 
 export function DetalleCitaCliente() {
   const id = Number(useParams().id)
-  const q = useCita(id)
+  const q = useCita(id, { vivo: true })
   const cancelar = useCambiarEstadoCita(id)
   const [confirmando, setConfirmando] = useState(false)
   const avisar = useAviso()

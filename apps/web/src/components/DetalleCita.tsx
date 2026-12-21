@@ -4,6 +4,8 @@ import type { CitaDetalle } from '../lib/types'
 import { fechaCorta, fechaLarga, hora } from '../lib/format'
 import { ChipEstado, ProgresoCita, Seccion } from './ui'
 import { IconoEspecie } from './Filas'
+import { EstadoEnCamino } from './Visita'
+import { estadoVisible } from '../lib/citas'
 
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
@@ -22,9 +24,14 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
             <div className="pc-tarjeta__titulo">{cita.mascota.nombre}</div>
             <div className="pc-tarjeta__meta">{cita.mascota.raza ?? cita.mascota.especie}</div>
           </div>
-          <ChipEstado estado={cita.estado} />
+          <ChipEstado estado={estadoVisible(cita)} />
         </div>
-        <ProgresoCita estado={cita.estado} />
+        <ProgresoCita estado={cita.estado} enCamino={!!cita.en_camino_desde} />
+        {/* El aviso «en camino» es para quien espera en casa; el profesional lo gestiona en su panel. */}
+        {!cita.cliente && cita.estado === 'Confirmada' && cita.en_camino_desde && cita.llegada_estimada && (
+          <EstadoEnCamino profesional={cita.personal.nombre} desde={cita.en_camino_desde} llegada={cita.llegada_estimada}
+            fecha={cita.fecha} horaInicio={cita.hora_inicio} />
+        )}
         <hr className="pc-separador" />
         <dl className="pc-datos">
           <dt><Clock size={16} role="img" aria-label="Cuándo" /></dt>

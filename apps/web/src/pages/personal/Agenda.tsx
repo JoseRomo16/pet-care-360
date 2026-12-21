@@ -1,16 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { CalendarCheck, CheckCircle2, ChevronRight, ClipboardPlus, Clock, MapPin, Navigation, UserX } from 'lucide-react'
+import { CalendarCheck, Car, CheckCircle2, ChevronRight, ClipboardPlus, Clock, MapPin, Navigation, RefreshCw, UserX } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
-import { useCambiarEstadoCita, useCita, useCitas, useRegistrarTratamiento } from '../../lib/queries'
-import { diaDelMes, diaSemanaCorto, fechaCorta, fechaLarga, hora, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias } from '../../lib/format'
+import {
+  useCambiarEstadoCita, useCita, useCitas, useEnCamino, useHistorialMascota, useRegistrarTratamiento,
+} from '../../lib/queries'
+import {
+  diaDelMes, diaSemanaCorto, fechaCorta, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias,
+} from '../../lib/format'
 import { ApiError, erroresPorCampo } from '../../lib/api'
+import { estadoVisible } from '../../lib/citas'
 import type { Cita, CitaDetalle } from '../../lib/types'
-import { AlertaError, AreaTexto, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Vacio } from '../../components/ui'
+import type { NuevoTratamiento } from '../../lib/queries'
+import { AlertaError, AreaTexto, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { FichaCita } from '../../components/DetalleCita'
+import { SaludCompacta } from '../cliente/Salud'
+import '../../styles/salud.css'
 
 /** Búsqueda en Google Maps (la cita no trae ciudad: se acota a Colombia), igual que en la ficha. */
 const urlMapa = (direccion: string) =>
@@ -18,13 +26,91 @@ const urlMapa = (direccion: string) =>
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
-/** Acciones a una mano de la siguiente visita: llegar y, si falta, confirmar. El resto se hace en la visita. */
+const MINUTOS_ETA = [10, 15, 20, 30, 45] as const
+
+/** Solo una visita confirmada de hoy admite el aviso «en camino» (regla de la API). */
+const puedeAvisarCamino = (c: Pick<Cita, 'estado' | 'fecha'>) => c.estado === 'Confirmada' && c.fecha === hoyISO()
+
+/**
+ * «Voy en camino»: el profesional elige en cuánto llega (control segmentado) y confirma; el cliente
+ * lo ve en vivo. Después muestra la hora estimada y permite actualizarla.
+ */
+function EnCaminoAccion({ cita, mascota, secundario = false }: {
+  cita: Pick<Cita, 'id_cita' | 'estado' | 'fecha' | 'llegada_estimada'>; mascota: string
+  /** En el panel de atención el botón cede el protagonismo a «Marcar realizada». */
+  secundario?: boolean
+}) {
+  const enCamino = useEnCamino(cita.id_cita)
+  const avisar = useAviso()
+  const [eligiendo, setEligiendo] = useState(false)
+  const [minutos, setMinutos] = useState<number>(15)
+  if (!puedeAvisarCamino(cita)) return null
+  const llegada = cita.llegada_estimada
+
+  function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    enCamino.mutate(minutos, {
+      onSuccess: (c) => {
+        setEligiendo(false)
+        avisar(c.llegada_estimada ? `Avisamos que llegas hacia las ${horaDeInstante(c.llegada_estimada)}` : 'Aviso enviado')
+      },
+    })
+  }
+
+  if (eligiendo) {
+    return (
+      <form className="pc-eta" onSubmit={enviar}>
+        <AlertaError error={enCamino.error} titulo="No se pudo enviar el aviso" />
+        <fieldset className="pc-eta__grupo">
+          <legend className="pc-eta__pregunta">¿En cuánto llegas a la casa de {mascota}?</legend>
+          <div className="pc-eta__opciones">
+            {MINUTOS_ETA.map((m) => (
+              <label key={m} className="pc-eta__opcion">
+                <input type="radio" name="minutos" value={m} checked={minutos === m} onChange={() => setMinutos(m)} />
+                <span><span className="pc-numerico">{m}</span> min</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="pc-eta__botones">
+          <Boton type="submit" icono={Car} cargando={enCamino.isPending}>{llegada ? 'Actualizar aviso' : 'Enviar aviso'}</Boton>
+          <Boton variante="secondary" onClick={() => { setEligiendo(false); enCamino.reset() }}>Cancelar</Boton>
+        </div>
+      </form>
+    )
+  }
+
+  if (llegada) {
+    return (
+      <div className="pc-eta pc-eta--enviado">
+        <p className="pc-eta__estado" role="status">
+          <Car size={18} aria-hidden="true" />
+          <span>En camino, llegas hacia las <strong className="pc-numerico">{horaDeInstante(llegada)}</strong></span>
+        </p>
+        <Boton variante="secondary" pequeno icono={RefreshCw} onClick={() => setEligiendo(true)}>
+          Actualizar hora<span className="pc-sr"> de llegada a la visita de {mascota}</span>
+        </Boton>
+      </div>
+    )
+  }
+
+  return (
+    <Boton icono={Car} variante={secundario ? 'secondary' : 'primary'} className="pc-eta__iniciar" onClick={() => setEligiendo(true)}>
+      Voy en camino<span className="pc-sr"> a la visita de {mascota}</span>
+    </Boton>
+  )
+}
+
+/** Acciones a una mano de la siguiente visita: avisar que va en camino, llegar y, si falta, confirmar. */
 function AccionesSiguiente({ cita }: { cita: Cita }) {
   const estado = useCambiarEstadoCita(cita.id_cita)
   const avisar = useAviso()
+  // Mientras no haya avisado, «Voy en camino» es la acción principal; «Atender» pasa a secundaria.
+  const avisoPendiente = puedeAvisarCamino(cita) && !cita.llegada_estimada
   return (
     <div className="pc-ruta__acciones">
       <AlertaError error={estado.error} titulo="No se pudo confirmar" />
+      <EnCaminoAccion cita={cita} mascota={cita.mascota} />
       <div className="pc-ruta__botones">
         {cita.direccion_atencion && (
           <a className="pc-btn pc-btn--secondary" href={urlMapa(cita.direccion_atencion)} target="_blank" rel="noopener noreferrer">
@@ -37,7 +123,7 @@ function AccionesSiguiente({ cita }: { cita: Cita }) {
             Confirmar<span className="pc-sr"> la visita de {cita.mascota}</span>
           </Boton>
         ) : (
-          <BotonEnlace to={`/personal/citas/${cita.id_cita}`} icono={CheckCircle2}>Atender</BotonEnlace>
+          <BotonEnlace to={`/personal/citas/${cita.id_cita}`} icono={CheckCircle2} variante={avisoPendiente ? 'secondary' : 'primary'}>Atender</BotonEnlace>
         )}
       </div>
     </div>
@@ -61,10 +147,10 @@ function Parada({ cita, siguiente }: { cita: Cita; siguiente: boolean }) {
             <span><Clock size={15} aria-hidden="true" />Hasta {hora(cita.hora_fin)}</span>
             <span><MapPin size={15} aria-hidden="true" />{cita.direccion_atencion}</span>
           </span>
-          <span className="pc-fila__estado"><ChipEstado estado={cita.estado} /></span>
+          <span className="pc-fila__estado"><ChipEstado estado={estadoVisible(cita)} /></span>
         </span>
         <span className="pc-fila__fin">
-          <span className="pc-fila__estado-lateral"><ChipEstado estado={cita.estado} /></span>
+          <span className="pc-fila__estado-lateral"><ChipEstado estado={estadoVisible(cita)} /></span>
           <ChevronRight size={20} aria-hidden="true" />
         </span>
       </Link>
@@ -133,13 +219,32 @@ export default function Agenda() {
   )
 }
 
+/** Valida el peso como la API: > 0, ≤ 200 y hasta 2 decimales. Devuelve el número o un mensaje. */
+function leerPeso(texto?: string): { valor?: number; error?: string } {
+  if (!texto) return {}
+  const limpio = texto.replace(',', '.')
+  if (!/^\d+(\.\d{1,2})?$/.test(limpio)) return { error: 'Escribe el peso en kilos, con hasta dos decimales (ej.: 12,5).' }
+  const valor = Number(limpio)
+  if (valor <= 0 || valor > 200) return { error: 'El peso debe ser mayor que 0 y de máximo 200 kg.' }
+  return { valor }
+}
+
 function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => void }) {
   const registrar = useRegistrarTratamiento(cita.id_cita)
   const avisar = useAviso()
   const campos = erroresPorCampo(registrar.error)
+  const [errorPeso, setErrorPeso] = useState<string>()
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    registrar.mutate(datosDeFormulario(e.currentTarget) as never, { onSuccess: () => { avisar('Tratamiento registrado'); onListo() } })
+    const { peso_kg: pesoTexto, ...resto } = datosDeFormulario(e.currentTarget)
+    const peso = leerPeso(pesoTexto)
+    setErrorPeso(peso.error)
+    if (peso.error) {
+      e.currentTarget.querySelector<HTMLInputElement>('[name="peso_kg"]')?.focus()
+      return
+    }
+    registrar.mutate({ ...(resto as unknown as NuevoTratamiento), peso_kg: peso.valor },
+      { onSuccess: () => { avisar('Tratamiento registrado'); onListo() } })
   }
   return (
     <form className="pc-form" onSubmit={enviar}>
@@ -151,9 +256,25 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
         <Campo label="Dosis" name="dosis" opcional maxLength={100} />
       </div>
       <AreaTexto label="Recomendaciones para el propietario" name="recomendaciones" opcional maxLength={2000} />
-      <Campo label="Próximo control" name="proximo_control" type="date" opcional min={hoyISO()} error={campos.proximo_control} />
+      <div className="pc-form__fila">
+        <Campo label="Peso (kg)" name="peso_kg" type="number" step="0.01" min="0.01" max="200" inputMode="decimal" opcional
+          ayuda="Ej.: 12,5" error={errorPeso ?? campos.peso_kg} onInput={() => errorPeso && setErrorPeso(undefined)} />
+        <Campo label="Próximo control" name="proximo_control" type="date" opcional min={hoyISO()} error={campos.proximo_control} />
+      </div>
       <Boton type="submit" bloque cargando={registrar.isPending}>Guardar tratamiento</Boton>
     </form>
+  )
+}
+
+/** Lo que el profesional necesita saber de la mascota al llegar: peso y vacunas. */
+function SaludEnVisita({ cita }: { cita: CitaDetalle }) {
+  const q = useHistorialMascota(cita.id_mascota)
+  if (q.isPending || q.error || !q.data) return null
+  if (q.data.vacunas.length === 0 && q.data.pesos.length === 0 && q.data.tratamientos.length === 0) return null
+  return (
+    <Seccion titulo={`Salud de ${cita.mascota.nombre}`}>
+      <SaludCompacta historial={q.data} nombre={cita.mascota.nombre} />
+    </Seccion>
   )
 }
 
@@ -180,6 +301,7 @@ export function AtencionCita() {
             <div className="pc-detalle pc-detalle--atencion">
               <div className="pc-detalle__principal">
                 <FichaCita cita={c} />
+                <SaludEnVisita cita={c} />
               </div>
               <aside className={`pc-detalle__lateral pc-atencion${conAcciones ? ' pc-atencion--fija' : ''}`} aria-labelledby="atencion-titulo">
                 <div className="pc-tarjeta pc-atencion__tarjeta">
@@ -194,6 +316,7 @@ export function AtencionCita() {
                   )}
                   {c.estado === 'Confirmada' && (
                     <>
+                      <EnCaminoAccion cita={c} mascota={c.mascota.nombre} secundario />
                       {antesDeLaFecha && (
                         <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada a partir del día de la visita ({fechaCorta(c.fecha)}).</p>
                       )}

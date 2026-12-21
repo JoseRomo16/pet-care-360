@@ -25,6 +25,15 @@ export const tratamientoSchema = z.object({
   dosis: z.string().max(100).optional(),
   recomendaciones: z.string().max(2000).optional(),
   proximo_control: z.string().date().optional(),
+  // Peso medido en la atención; también actualiza mascota.peso_kg.
+  peso_kg: z.number().positive().max(200)
+    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9, 'Máximo 2 decimales')
+    .optional(),
+}).strict();
+
+// El profesional declara que va en camino y en cuántos minutos estima llegar.
+export const enCaminoSchema = z.object({
+  minutos: z.number().int().min(5).max(120),
 }).strict();
 
 export const calificacionSchema = z.object({

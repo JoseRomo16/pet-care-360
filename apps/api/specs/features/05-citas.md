@@ -10,7 +10,7 @@ TRATAMIENTO (FK id_cita), CALIFICACION (FK id_cita UQ, id_usuario).
 
 ## Endpoints
 `POST /citas`, `GET /citas`, `GET /citas/:id`, `PATCH /citas/:id/estado`,
-`POST /citas/:id/tratamiento`, `POST /citas/:id/calificacion`.
+`POST /citas/:id/en-camino`, `POST /citas/:id/tratamiento`, `POST /citas/:id/calificacion`.
 
 ## Reglas de programación (POST /citas)
 - La mascota debe pertenecer al cliente autenticado.
@@ -39,10 +39,27 @@ Transiciones válidas (ver api-contract). Quién puede:
 - **Personal:** citas donde es el `id_personal` asignado (su agenda).
 - **Administrador:** todas. Filtros opcionales `?estado=&fecha=`.
 
+## En camino con llegada estimada — POST /citas/:id/en-camino
+Sin GPS: el profesional declara cuántos minutos estima tardar.
+- Solo rol Personal y solo el profesional asignado (otro profesional → 404, Cliente y
+  Administrador → 403).
+- Body `{ minutos }`, entero 5..120 (zod) → si no, 400 `VALIDATION_ERROR`.
+- La cita debe estar `Confirmada` → si no, 422 `ESTADO_INVALIDO`.
+- `cita.fecha` debe ser hoy en America/Bogota → si no, 422 `FECHA_NO_ES_HOY`.
+- Fija `en_camino_desde = now()` y `llegada_estimada = now() + minutos`. Llamarlo de
+  nuevo actualiza ambos (nueva estimación). Responde la cita como `GET /citas/:id`.
+- `GET /citas` y `GET /citas/:id` incluyen `en_camino_desde` y `llegada_estimada`
+  (ISO-8601 o `null`) para todo rol que ya lee la cita (el cliente, en las suyas).
+- Al pasar la cita a `Realizada`, `No atendida` o `Cancelada` ambos campos se ponen en
+  `null`: el aviso solo tiene sentido mientras la cita sigue Confirmada.
+
 ## Tratamiento (RF-08) — POST /citas/:id/tratamiento
 - Solo el Personal asignado (o Admin). Acceso del Personal: ver `06-personal.md`.
 - La cita debe estar `Realizada` → si no, 422 `ESTADO_INVALIDO`.
 - Crea TRATAMIENTO con tipo, descripción y datos clínicos opcionales.
+- `peso_kg` opcional (número > 0, ≤ 200, máx. 2 decimales): queda en el tratamiento y,
+  en la misma transacción, actualiza `MASCOTA.peso_kg` (peso actual). Alimenta la curva
+  de peso de `GET /mascotas/:id/historial` (ver `02-mascotas.md`).
 
 ## Calificación (RF-12) — POST /citas/:id/calificacion
 - Solo el Cliente dueño de la mascota de la cita.
@@ -64,6 +81,12 @@ Transiciones válidas (ver api-contract). Quién puede:
 
 **CP-06 — Registrar tratamiento:** cita `Realizada` + personal asignado → 201 y el
 tratamiento queda ligado a la cita; si la cita no está `Realizada` → 422.
+
+**En camino:** profesional asignado, cita Confirmada de hoy, `minutos: 15` → 200 con
+`llegada_estimada = en_camino_desde + 15 min`; repetir con 40 actualiza. Cita Programada →
+422 `ESTADO_INVALIDO`; cita de otro día → 422 `FECHA_NO_ES_HOY`.
+
+**Peso:** tratamiento con `peso_kg` → `MASCOTA.peso_kg` queda con ese valor.
 
 **CP-07 — Calificar atención:** cita `Realizada` del cliente → 201; segundo intento
 sobre la misma cita → 422 `YA_CALIFICADA`.

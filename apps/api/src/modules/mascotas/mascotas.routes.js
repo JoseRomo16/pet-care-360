@@ -6,8 +6,15 @@ import { crearMascotaSchema, actualizarMascotaSchema, idParamSchema } from './ma
 
 const router = Router();
 
-// Todas requieren un Cliente autenticado.
-router.use(requireAuth, requireRole('Cliente'));
+router.use(requireAuth);
+
+// Historial de salud: lo leen el dueño, el Administrador y el Personal que haya atendido
+// (o tenga agendada) a la mascota. El service aplica ese alcance; ajena → 404.
+router.get('/:id/historial', requireRole('Cliente', 'Personal', 'Administrador'),
+  validate(idParamSchema, 'params'), controller.historial);
+
+// El resto requiere un Cliente autenticado.
+router.use(requireRole('Cliente'));
 
 router.post('/', validate(crearMascotaSchema), controller.crear);
 router.get('/', controller.listar);

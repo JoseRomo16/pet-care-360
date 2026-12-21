@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { ArrowLeft, Banknote, Building2, CalendarPlus, Check, CheckCircle2, CreditCard, Receipt, Star, Wallet, type LucideIcon } from 'lucide-react'
 import { useContratarPlan, useMascotas, usePlan, usePlanes, useSuscripciones } from '../../lib/queries'
+import { usePerfil } from '../../lib/perfil'
 import { dinero, fechaCorta } from '../../lib/format'
 import type { Contratacion, MedioPago, Plan } from '../../lib/types'
 import { Alerta, AlertaError, Avatar, Boton, BotonEnlace, Chip, ChipEstado, Datos, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
@@ -156,7 +157,9 @@ export function DetallePlan() {
   const contratar = useContratarPlan()
   const avisar = useAviso()
   const [idElegida, setIdElegida] = useState<number>()
-  const [medio, setMedio] = useState<MedioPago>('Tarjeta')
+  const [medioElegido, setMedio] = useState<MedioPago>()
+  const preferido = usePerfil().data?.preferencias.medio_pago_preferido
+  const medio: MedioPago = medioElegido ?? preferido ?? 'Tarjeta'
   // Con una sola mascota activa queda seleccionada.
   const idMascota = idElegida ?? (mascotas.data?.length === 1 ? mascotas.data[0].id_mascota : undefined)
 
