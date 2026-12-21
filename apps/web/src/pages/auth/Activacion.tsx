@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { MailCheck, Send } from 'lucide-react'
 import { ApiError, apiFetch } from '../../lib/api'
-import { Alerta, AlertaError, Boton, BotonEnlace } from '../../components/ui'
+import { Alerta, AlertaError, Boton, BotonEnlace, Campo } from '../../components/ui'
 import { AuthMarco } from './AuthMarco'
 
 /** Pide un enlace nuevo. La respuesta es la misma exista o no la cuenta. */
@@ -70,12 +70,14 @@ export default function Activar() {
   const [error, setError] = useState<unknown>(null)
   const [enviando, setEnviando] = useState(false)
   const [hecho, setHecho] = useState(false)
+  const [contrasena, setContrasena] = useState('')
 
-  async function activar() {
+  async function activar(e: FormEvent) {
+    e.preventDefault()
     setEnviando(true)
     setError(null)
     try {
-      await apiFetch('POST', '/auth/activar', { body: { token }, anonimo: true })
+      await apiFetch('POST', '/auth/activar', { body: { token, contrasena }, anonimo: true })
       setHecho(true)
     } catch (err) {
       setError(err)
@@ -95,9 +97,13 @@ export default function Activar() {
         <>
           {token ? (
             <>
-              <p className="pc-texto pc-muted">Confirma que este correo es tuyo para empezar a usar PetCare 360°.</p>
-              <AlertaError error={error} />
-              <Boton bloque cargando={enviando} onClick={activar}>Activar mi cuenta</Boton>
+              <form onSubmit={activar} className="pc-form" noValidate>
+                <p className="pc-texto pc-muted">Confirma que este correo es tuyo escribiendo la contraseña con la que te registraste.</p>
+                <AlertaError error={error} />
+                <Campo label="Contraseña" type="password" autoComplete="current-password" required
+                  value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
+                <Boton type="submit" bloque cargando={enviando} disabled={!contrasena}>Activar mi cuenta</Boton>
+              </form>
             </>
           ) : <AlertaError error={SIN_TOKEN} />}
           <p className="pc-auth__pie">¿Ya la activaste o el enlace venció? <Link className="pc-auth__enlace" to="/acceso">Inicia sesión</Link></p>

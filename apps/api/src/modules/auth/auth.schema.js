@@ -29,8 +29,11 @@ export const googleSchema = z.object({ credential }).strict();
 
 export const googleRegistroSchema = z.object({ credential, ...datosPropietario }).strict();
 
+// La contraseña del registro acompaña al token: un clic en el enlace no basta, así quien
+// registró el correo de otra persona con una clave suya no puede activar la cuenta por ella.
 export const activarSchema = z.object({
   token: z.string().min(20).max(200),
+  contrasena: z.string().min(1).max(72),
 }).strict();
 
 export const reenviarActivacionSchema = z.object({

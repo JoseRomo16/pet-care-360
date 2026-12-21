@@ -22,7 +22,7 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 | POST | `/auth/forgot-password` | — | RF-02 | `{ correo }` → 200 `{ mensaje }` siempre (no revela si existe). Emite token de un solo uso (30 min). Fuera de producción incluye `token_dev`. |
 | POST | `/auth/reset-password` | — | RF-02 | `{ token, contrasena }` → 200 `{ mensaje }`. Token inexistente/usado/vencido → 422 `TOKEN_INVALIDO`. |
 
-| POST | `/auth/activar` | — | RF-01 | `{ token }` → 200 `{ mensaje }`; inválido/usado/vencido → 422 `TOKEN_INVALIDO`. |
+| POST | `/auth/activar` | — | RF-01 | `{ token, contrasena }` → 200 `{ mensaje }`; inválido/usado/vencido o contraseña distinta a la del registro → 422 `TOKEN_INVALIDO` (con clave errada el enlace no se consume). |
 | POST | `/auth/reenviar-activacion` | — | RF-01 | `{ correo }` → 200 `{ mensaje }` siempre. 5 / 15 min por IP. |
 | POST | `/auth/google` | — | RF-02 | `{ credential }` → `{ usuario, token }` o `{ requiere_registro, perfil }`. 401 `GOOGLE_TOKEN_INVALIDO`, 409, 503 `GOOGLE_NO_CONFIGURADO`. |
 | POST | `/auth/google/registro` | — | RF-01 | `{ credential, tipo_documento, numero_documento, nombres, apellidos, telefono, direccion, ciudad, autoriza_datos }` → 201 `{ usuario, token }`. |

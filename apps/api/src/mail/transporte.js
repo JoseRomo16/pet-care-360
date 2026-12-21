@@ -19,6 +19,8 @@ function transporte() {
     host,
     port,
     secure,
+    // En producción nunca se degrada a texto plano: sin STARTTLS el envío falla (en local, Mailpit no lo ofrece).
+    requireTLS: env.isProd && !secure,
     auth: user ? { user, pass } : undefined,
     // Serverless: se espera el envío antes de responder, así que no puede colgarse.
     connectionTimeout: 8000,

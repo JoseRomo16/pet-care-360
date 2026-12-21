@@ -98,7 +98,7 @@ export async function register(data) {
 }
 
 /** Consume el token de activación (un solo uso) y marca el correo como verificado. */
-export async function activar(token) {
+export async function activar(token, contrasena) {
   const usuario = await withTransaction(async (client) => {
     const r = await client.query(
       `SELECT id_usuario, usado, expira_en FROM activacion_cuenta WHERE token_hash = $1 FOR UPDATE`,
@@ -108,6 +108,13 @@ export async function activar(token) {
     if (!a || a.usado || new Date(a.expira_en) < new Date()) {
       logSecurityEvent('activacion_invalida', { motivo: !a ? 'inexistente' : a.usado ? 'usado' : 'vencido' });
       throw AppError.negocio('TOKEN_INVALIDO', 'El enlace de activación no es válido o ha expirado');
+    }
+    // Pre-secuestro: quien conoce la clave de la cuenta es quien la registró. Si no coincide,
+    // no se activa ni se consume el enlace (el dueño legítimo puede reintentar).
+    const c = await client.query('SELECT contrasena_hash FROM usuario WHERE id_usuario = $1', [a.id_usuario]);
+    if (!c.rows[0] || !(await verifyPassword(contrasena, c.rows[0].contrasena_hash))) {
+      logSecurityEvent('activacion_invalida', { motivo: 'clave_incorrecta', idUsuario: a.id_usuario });
+      throw AppError.negocio('TOKEN_INVALIDO', 'El enlace o la contraseña no son correctos');
     }
     await client.query('UPDATE activacion_cuenta SET usado = TRUE WHERE id_usuario = $1', [a.id_usuario]);
     const u = await client.query(

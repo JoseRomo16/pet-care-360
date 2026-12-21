@@ -67,19 +67,31 @@ describe('Activación por correo', () => {
     const correo = `ok_${unico()}@demo.co`;
     const { body } = await registrar(correo);
     enviadosEnPruebas.length = 0;
-    expect((await post('/activar', { token: body.token_dev })).status).toBe(200);
+    expect((await post('/activar', { token: body.token_dev, contrasena: 'Secreta123' })).status).toBe(200);
     expect(enviadosEnPruebas[0].subject).toContain('Bienvenido');
     expect((await login(correo)).status).toBe(200);
-    const otra = await post('/activar', { token: body.token_dev });
+    const otra = await post('/activar', { token: body.token_dev, contrasena: 'Secreta123' });
     expect(otra.status).toBe(422);
     expect(otra.body.error.code).toBe('TOKEN_INVALIDO');
+  });
+
+  it('exige la contraseña del registro: con otra no activa y el enlace sigue sirviendo', async () => {
+    const correo = `pw_${unico()}@demo.co`;
+    const { body } = await registrar(correo);
+    const mala = await post('/activar', { token: body.token_dev, contrasena: 'Otra12345' });
+    expect(mala.status).toBe(422);
+    expect(mala.body.error.code).toBe('TOKEN_INVALIDO');
+    expect((await post('/activar', { token: body.token_dev })).status).toBe(400);
+    expect((await login(correo)).status).toBe(403);
+    expect((await post('/activar', { token: body.token_dev, contrasena: 'Secreta123' })).status).toBe(200);
+    expect((await login(correo)).status).toBe(200);
   });
 
   it('rechaza un enlace vencido', async () => {
     const { body } = await registrar(`venc_${unico()}@demo.co`);
     await query("UPDATE activacion_cuenta SET expira_en = now() - interval '1 minute' WHERE id_usuario = $1",
       [body.usuario.id_usuario]);
-    expect((await post('/activar', { token: body.token_dev })).status).toBe(422);
+    expect((await post('/activar', { token: body.token_dev, contrasena: 'Secreta123' })).status).toBe(422);
   });
 
   it('reenvía con respuesta uniforme y anula el enlace anterior', async () => {
@@ -92,8 +104,8 @@ describe('Activación por correo', () => {
     expect(no.body.mensaje).toBe(si.body.mensaje);
     expect(no.body.token_dev).toBeUndefined();
     expect(activada.body.token_dev).toBeUndefined();
-    expect((await post('/activar', { token: body.token_dev })).status).toBe(422);
-    expect((await post('/activar', { token: si.body.token_dev })).status).toBe(200);
+    expect((await post('/activar', { token: body.token_dev, contrasena: 'Secreta123' })).status).toBe(422);
+    expect((await post('/activar', { token: si.body.token_dev, contrasena: 'Secreta123' })).status).toBe(200);
   });
 
   it('restablecer la contraseña también activa la cuenta (recupera un correo usurpado)', async () => {
@@ -145,7 +157,7 @@ describe('Continuar con Google', () => {
   it('vincula una cuenta activada por correo y conserva su contraseña', async () => {
     const correo = `v_${unico()}@gmail.com`;
     const { token_dev: token } = (await registrar(correo)).body;
-    await post('/activar', { token });
+    await post('/activar', { token, contrasena: 'Secreta123' });
     const r = await post('/google', { credential: credencial({ email: correo }) });
     expect(r.body.token).toBeTruthy();
     expect(r.body.contrasena_anulada).toBeUndefined();
@@ -161,7 +173,7 @@ describe('Continuar con Google', () => {
     expect(r.status).toBe(201);
     expect(r.body.usuario.direccion).toBe('De la víctima');
     expect((await login(correo)).status).toBe(401);
-    expect((await post('/activar', { token: atacante.body.token_dev })).status).toBe(422);
+    expect((await post('/activar', { token: atacante.body.token_dev, contrasena: 'Secreta123' })).status).toBe(422);
   });
 
   it('cuenta antigua sin buzón comprobado: se vincula y se anula su contraseña', async () => {

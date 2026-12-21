@@ -25,7 +25,7 @@ export async function register(req, res, next) {
 
 export async function activar(req, res, next) {
   try {
-    await service.activar(req.body.token);
+    await service.activar(req.body.token, req.body.contrasena);
     res.status(200).json({ mensaje: 'Cuenta activada. Ya puedes iniciar sesión.' });
   } catch (err) { next(err); }
 }
