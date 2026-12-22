@@ -85,8 +85,16 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 ### Suscripciones — `/suscripciones`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| POST | `/suscripciones` | Cliente(dueño) | RF-05, RF-11 | Contrata un plan para una mascota propia: crea SUSCRIPCION + PAGO en una transacción. `fecha_fin` calculada. |
-| GET | `/suscripciones` | Cliente | RF-05 | Suscripciones de las mascotas del usuario. |
+| GET | `/suscripciones` | Cliente | RF-05 | Suscripciones de las mascotas del usuario (incluye `Pendiente` mientras se confirma el pago). |
+
+### Pagos — `/pagos`
+| Método | Ruta | Auth | RF | Descripción |
+|-------|------|------|----|-------------|
+| POST | `/pagos/checkout` | Cliente(dueño) | RF-05, RF-11 | Crea SUSCRIPCION y PAGO `Pendiente` (referencia única, atómico) y devuelve `{ pago, checkout }`. Doble envío: reutiliza el pago pendiente vigente. |
+| GET | `/pagos` | Cliente | RF-11 | Historial de pagos/recibos propios. |
+| GET | `/pagos/:referencia[?id=<tx>]` | Cliente(dueño) | RF-11 | Estado del pago. Con `id` (retorno de Wompi) se contrasta con la API de Wompi. |
+| POST | `/pagos/:referencia/simular` | Cliente(dueño) | — | Solo con `PAGOS_PROVEEDOR=simulada` fuera de producción; en otro caso 404. |
+| POST | `/pagos/webhook/wompi` | Público (checksum) | RF-11 | Eventos `transaction.updated`. 200 si válido; 401 con firma inválida. |
 
 ### Citas — `/citas`
 | Método | Ruta | Auth | RF | Descripción |

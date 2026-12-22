@@ -1,0 +1,68 @@
+/* Legal y consentimientos: páginas /privacidad y /terminos, enlaces, casillas y pantalla de reaceptación.
+   Solo variables de tokens.css (el tema oscuro las redefine). */
+
+.pc-legal { min-height: 100dvh; display: flex; flex-direction: column; background: var(--pc-color-bg); color: var(--pc-color-text); font: var(--pc-text-body); }
+.pc-legal__barra {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--pc-space-3);
+  padding: var(--pc-space-3) var(--pc-space-4); background: var(--pc-color-chrome); color: var(--pc-color-on-chrome);
+}
+.pc-legal__marca { display: inline-flex; align-items: center; gap: var(--pc-space-2); color: inherit; text-decoration: none; font: var(--pc-text-title); letter-spacing: .02em; }
+.pc-legal__volver { display: inline-flex; align-items: center; gap: var(--pc-space-1); min-height: 44px; color: inherit; font: var(--pc-text-body-sm); font-weight: 600; text-decoration: none; }
+.pc-legal__volver:hover { text-decoration: underline; }
+.pc-legal__cuerpo { width: 100%; max-width: 760px; margin: 0 auto; padding: var(--pc-space-6) var(--pc-space-4) var(--pc-space-8); outline: none; }
+.pc-legal__titulo { margin: 0; font: var(--pc-text-h1); }
+.pc-legal__version { margin: var(--pc-space-2) 0 0; font: var(--pc-text-label); color: var(--pc-color-text-secondary); }
+.pc-legal__resumen { margin: var(--pc-space-4) 0 0; font: var(--pc-text-body); color: var(--pc-color-text-secondary); }
+.pc-legal__indice {
+  margin: var(--pc-space-5) 0 var(--pc-space-6); padding: var(--pc-space-4);
+  border: 1px solid var(--pc-color-border); border-radius: var(--pc-radius-md); background: var(--pc-color-bg-subtle);
+}
+.pc-legal__indice-titulo { margin: 0 0 var(--pc-space-2); font: var(--pc-text-title); }
+.pc-legal__indice ol { margin: 0; padding-left: var(--pc-space-5); display: grid; gap: var(--pc-space-1); }
+.pc-legal__indice a { display: inline-block; padding: var(--pc-space-1) 0; }
+.pc-legal a { color: var(--pc-color-link); }
+.pc-legal__texto section { scroll-margin-top: var(--pc-space-4); margin-bottom: var(--pc-space-6); }
+.pc-legal__texto h2 { margin: 0 0 var(--pc-space-3); font: var(--pc-text-h2); }
+.pc-legal__texto p, .pc-legal__texto li { font: var(--pc-text-body); line-height: 1.65; }
+.pc-legal__texto p { margin: 0 0 var(--pc-space-3); }
+.pc-legal__texto ul, .pc-legal__texto ol { margin: 0 0 var(--pc-space-3); padding-left: var(--pc-space-5); display: grid; gap: var(--pc-space-2); }
+.pc-legal__pendiente {
+  padding: 0 var(--pc-space-1); border-radius: var(--pc-radius-sm); font-weight: 600;
+  background: var(--pc-color-warning-bg); color: var(--pc-color-warning); outline: 1px dashed var(--pc-color-warning-dot);
+}
+.pc-legal__otro { margin: var(--pc-space-6) 0 0; font: var(--pc-text-body); font-weight: 600; }
+.pc-legal__pie {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--pc-space-3) var(--pc-space-5);
+  padding: var(--pc-space-5) var(--pc-space-4); border-top: 1px solid var(--pc-color-border);
+  font: var(--pc-text-body-sm); color: var(--pc-color-text-secondary);
+}
+
+/* Enlaces reutilizables (pies de pantalla y formularios) */
+.pc-legal-enlaces { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--pc-space-1) var(--pc-space-3); font: var(--pc-text-body-sm); }
+.pc-legal-enlaces a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pc-color-link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pc-legal-enlaces a:hover { text-decoration-thickness: 2px; }
+.pc-legal-enlaces--pie { margin-top: var(--pc-space-3); }
+
+/* Casillas de consentimiento */
+.pc-consentimientos { display: grid; gap: var(--pc-space-3); }
+.pc-consentimientos .pc-campo { margin: 0; }
+.pc-check__texto a { color: var(--pc-color-link); font-weight: 600; text-underline-offset: 2px; }
+.pc-check__nota { display: block; margin-top: var(--pc-space-1); font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+
+/* Pantalla bloqueante de reaceptación */
+.pc-reacepta { min-height: 100dvh; display: grid; place-items: center; padding: var(--pc-space-4); background: var(--pc-color-bg); }
+.pc-reacepta__tarjeta {
+  width: 100%; max-width: 480px; display: grid; gap: var(--pc-space-4); padding: var(--pc-space-5);
+  border: 1px solid var(--pc-color-border); border-radius: var(--pc-radius-lg); background: var(--pc-color-bg-elevated); box-shadow: var(--pc-shadow-card);
+}
+.pc-reacepta__titulo { margin: 0; font: var(--pc-text-h2); }
+.pc-reacepta__texto { margin: 0; font: var(--pc-text-body); color: var(--pc-color-text-secondary); }
+
+/* Consentimientos en el perfil */
+.pc-consent-fila { display: grid; gap: var(--pc-space-1); padding: var(--pc-space-3) 0; border-top: 1px solid var(--pc-color-border); }
+.pc-consent-fila:first-of-type { border-top: 0; padding-top: 0; }
+.pc-consent-fila__cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pc-space-2); }
+.pc-consent-fila__nombre { font: var(--pc-text-body); font-weight: 600; }
+.pc-consent-fila__detalle { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+.pc-legal-enlaces--inicio { justify-content: flex-start; margin-top: var(--pc-space-3); }
+.pc-legal .pc-legal__barra a { color: var(--pc-color-on-chrome); }

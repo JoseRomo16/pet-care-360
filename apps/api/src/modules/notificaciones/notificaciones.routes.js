@@ -1,0 +1,39 @@
+// Endpoint interno para el planificador (GitHub Actions u otro cron). No es parte de la API
+// pública: se protege con un secreto compartido y queda apagado (404) si CRON_SECRET no existe.
+import { Router } from 'express';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { env } from '../../config/env.js';
+import { logSecurityEvent } from '../../utils/logger.js';
+import { procesarRecordatorios } from './notificaciones.service.js';
+
+const router = Router();
+
+const huella = (v) => createHash('sha256').update(String(v)).digest();
+
+/** Compara en tiempo constante (se comparan huellas SHA-256, de igual longitud). */
+export function secretoValido(recibido) {
+  if (!env.cronSecret || !recibido) return false;
+  return timingSafeEqual(huella(recibido), huella(env.cronSecret));
+}
+
+// Acepta `X-Cron-Secret: <secreto>` o `Authorization: Bearer <secreto>` (formato de Vercel Cron).
+function secretoDe(req) {
+  const h = req.get('authorization') ?? '';
+  return req.get('x-cron-secret') || (h.startsWith('Bearer ') ? h.slice(7) : '');
+}
+
+router.post('/recordatorios', async (req, res, next) => {
+  if (!env.cronSecret) return next(); // apagado: se comporta como una ruta inexistente (404)
+  if (!secretoValido(secretoDe(req))) {
+    logSecurityEvent('cron_no_autorizado', { ip: req.ip });
+    return res.status(401).json({ error: { code: 'NO_AUTENTICADO', message: 'Secreto inválido' } });
+  }
+  try {
+    const limite = Number(req.body?.limite ?? req.query.limite) || undefined;
+    res.json(await procesarRecordatorios({ limite }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;

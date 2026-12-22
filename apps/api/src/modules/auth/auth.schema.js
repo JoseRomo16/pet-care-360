@@ -14,6 +14,7 @@ const datosPropietario = {
   direccion: z.string().min(1).max(150),
   ciudad: z.string().min(1).max(60),
   autoriza_datos: z.boolean(),
+  acepta_terminos: z.boolean(),
 };
 
 export const registerSchema = z.object({

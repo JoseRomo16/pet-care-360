@@ -9,6 +9,7 @@ import { Accesos, Avatar, BotonEnlace, Cargando, Consulta, Encabezado, Seccion, 
 import { Visita } from '../../components/Visita'
 import { IconoEspecie } from '../../components/Filas'
 import { FilaCitaCliente } from './Citas'
+import { SugerenciaInstalar } from '../../components/InstalarApp'
 
 /** Próxima visita: los datos de la lista se muestran de inmediato; el oficio del profesional llega con el detalle. */
 function ProximaVisita({ cita }: { cita: Cita }) {
@@ -124,6 +125,7 @@ export default function Inicio() {
           </div>
         )}
       </div>
+      <SugerenciaInstalar />
     </div>
   )
 }

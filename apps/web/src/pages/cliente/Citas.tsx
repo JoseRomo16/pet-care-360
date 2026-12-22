@@ -119,7 +119,7 @@ export function DetalleCitaCliente() {
 
   return (
     <div className="pc-pantalla">
-      <Consulta q={q} volver={{ to: '/cliente/citas', texto: 'Volver a mis citas' }}>
+      <Consulta q={q} tituloError="Detalle de la cita" volver={{ to: '/cliente/citas', texto: 'Volver a mis citas' }}>
         {(c) => {
           const cancelable = (c.estado === 'Programada' || c.estado === 'Confirmada') && c.fecha >= hoyISO()
           return (

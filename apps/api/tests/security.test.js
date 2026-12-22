@@ -17,7 +17,7 @@ describe('Seguridad', () => {
     const r = await request(app).post('/api/v1/auth/register').send({
       tipo_documento: 'CC', numero_documento: '770001', nombres: 'X', apellidos: 'Y',
       correo: `extra_${Date.now()}@demo.co`, telefono: '3001234567', direccion: 'z',
-      ciudad: 'Pasto', contrasena: 'Secreta123', autoriza_datos: true,
+      ciudad: 'Pasto', contrasena: 'Secreta123', autoriza_datos: true, acepta_terminos: true,
       rol: 'Administrador', // <- intento de escalar privilegios
     });
     expect(r.status).toBe(400);

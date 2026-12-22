@@ -1,5 +1,5 @@
-import { AlertCircle } from 'lucide-react'
 import { Campo, Selector } from '../../components/ui'
+import { CasillaDatos, CasillaTerminos, SIN_AUTORIZACION, SIN_TERMINOS } from '../../components/Consentimientos'
 import { celular, longitud, requerido, type Regla } from './validacion'
 
 /** Datos del propietario que piden el registro normal y el de Google. */
@@ -12,7 +12,11 @@ export const REGLAS_PROPIETARIO: Record<string, Regla> = {
   ciudad: requerido('Escribe tu ciudad.'),
 }
 
-export const SIN_CONSENTIMIENTO = 'Necesitamos tu autorización para crear la cuenta.'
+/** Errores locales de las casillas obligatorias (misma forma que los de la API). */
+export const sinConsentimiento = (terminos: boolean, datos: boolean) => ({
+  acepta_terminos: terminos ? undefined : SIN_TERMINOS,
+  autoriza_datos: datos ? undefined : SIN_AUTORIZACION,
+})
 
 export function CamposIdentidad({ errores, nombres, apellidos }: {
   errores: Record<string, string>; nombres?: string; apellidos?: string
@@ -46,22 +50,17 @@ export function CamposContacto({ errores }: { errores: Record<string, string> })
   )
 }
 
-export function Consentimiento({ marcado, onCambio, error }: {
-  marcado: boolean; onCambio: (v: boolean) => void; error?: string
+/** Casillas de consentimiento del registro: separadas, sin marcar y con enlaces a los textos. */
+export function Consentimientos({ terminos, datos, onTerminos, onDatos, errores }: {
+  terminos: boolean; datos: boolean; onTerminos: (v: boolean) => void; onDatos: (v: boolean) => void; errores: Record<string, string>
 }) {
   return (
-    <div className="pc-campo">
-      <label className="pc-check">
-        <input type="checkbox" name="autoriza_datos" checked={marcado} onChange={(e) => onCambio(e.target.checked)}
-          aria-invalid={!!error || undefined} aria-describedby={error ? 'consentimiento-e' : undefined} />
-        <span className="pc-check__texto">
-          Autorizo el tratamiento de mis datos personales según la Ley 1581 de 2012, para gestionar mis
-          mascotas, citas y pagos en PetCare 360°.
-        </span>
-      </label>
-      {error && (
-        <p className="pc-campo__error" id="consentimiento-e"><AlertCircle size={16} aria-hidden="true" />{error}</p>
-      )}
+    <div className="pc-consentimientos">
+      <CasillaTerminos marcado={terminos} onCambio={onTerminos} error={errores.acepta_terminos} />
+      <CasillaDatos marcado={datos} onCambio={onDatos} error={errores.autoriza_datos} />
+      <p className="pc-campo__ayuda">
+        La autorización para los datos de salud de tu mascota te la pediremos cuando registres tu primera mascota.
+      </p>
     </div>
   )
 }

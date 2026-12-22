@@ -10,11 +10,22 @@ import './styles/cliente.css'
 import './styles/operacion.css'
 import './styles/personal.css'
 import './styles/acceso.css'
+import './styles/pagos.css'
+import './styles/tema.css'
+import './styles/a11y.css'
+import './styles/movil.css'
 import App from './App'
 import { AuthProvider } from './lib/auth'
+import { TemaProvider } from './lib/tema-provider'
 import { AvisoProvider } from './components/ui'
 import { ApiError } from './lib/api'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { EstadoPwa } from './components/EstadoPwa'
+import { iniciarPwa } from './lib/pwa'
+import { iniciarTeclado } from './lib/teclado'
+
+iniciarPwa()
+iniciarTeclado()
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,15 +40,18 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
+     <TemaProvider>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <AuthProvider>
             <AvisoProvider>
               <App />
+              <EstadoPwa />
             </AvisoProvider>
           </AuthProvider>
         </BrowserRouter>
       </QueryClientProvider>
+     </TemaProvider>
     </ErrorBoundary>
   </StrictMode>,
 )

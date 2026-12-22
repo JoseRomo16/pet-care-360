@@ -55,3 +55,6 @@ a { color: var(--pc-color-link); text-underline-offset: 3px; text-decoration-thi
 /* Encabezados y contenedores que reciben el foco por código (tabIndex=-1) para anunciar un cambio:
    no son controles, así que no dibujan anillo. Los controles conservan su :focus-visible. */
 [tabindex="-1"]:focus { outline: none; }
+
+/* Marco mientras baja el chunk de una ruta: ocupa la pantalla con el fondo de la app (sin salto de diseño). */
+.pc-ruta-cargando { min-height: 100dvh; background: var(--pc-color-bg); }

@@ -6,7 +6,7 @@ import { AlertaError, Boton, Campo } from '../../components/ui'
 import { ApiError, erroresPorCampo } from '../../lib/api'
 import { AuthMarco } from './AuthMarco'
 import { ContinuarConGoogle } from './ContinuarConGoogle'
-import { ReenviarActivacion } from './Activacion'
+import { ReenviarActivacion } from './ReenviarActivacion'
 import { correo, requerido, validar } from './validacion'
 
 export default function Acceso() {

@@ -1,0 +1,18 @@
+import { Route, Routes } from 'react-router'
+import Agenda, { AtencionCita } from '../pages/personal/Agenda'
+import Perfil from '../pages/Perfil'
+import { Protegida, Raiz } from './comun'
+
+/** Rutas de `/personal/*` en su propio chunk. */
+export default function AreaPersonal() {
+  return (
+    <Routes>
+      <Route element={<Protegida rol="Personal" />}>
+        <Route index element={<Agenda />} />
+        <Route path="citas/:id" element={<AtencionCita />} />
+        <Route path="perfil" element={<Perfil />} />
+      </Route>
+      <Route path="*" element={<Raiz />} />
+    </Routes>
+  )
+}

@@ -341,8 +341,8 @@
 .pc-btn--tonal:hover:not(:disabled) { background: var(--pc-sand-200); border-color: transparent; }
 .pc-btn--ghost { background: transparent; color: var(--pc-color-link); padding-inline: var(--pc-space-3); }
 .pc-btn--ghost:hover:not(:disabled) { background: var(--pc-color-primary-tint); color: var(--pc-color-primary-hover); }
-.pc-btn--peligro { background: var(--pc-color-bg-elevated); color: var(--pc-color-danger); border-color: #F0C4BC; }
-.pc-btn--peligro:hover:not(:disabled) { background: var(--pc-color-danger-bg); border-color: #E39A8E; }
+.pc-btn--peligro { background: var(--pc-color-bg-elevated); color: var(--pc-color-danger); border-color: var(--pc-color-peligro-borde); }
+.pc-btn--peligro:hover:not(:disabled) { background: var(--pc-color-danger-bg); border-color: var(--pc-color-peligro-borde-hover); }
 .pc-btn--destructive { background: var(--pc-color-danger); color: var(--pc-color-on-primary); }
 .pc-btn--destructive:hover:not(:disabled) { background: var(--pc-red-800); }
 /* Deshabilitado: gris explícito (no solo opacidad). Cargando conserva su color y muestra el giro. */
@@ -733,11 +733,11 @@ a.pc-fila:active, button.pc-fila:active { background: var(--pc-color-bg-muted); 
   place-items: center;
   border-radius: var(--pc-radius-md);
   background: var(--pc-bugambilia);
-  color: var(--pc-color-on-primary);
+  color: var(--pc-color-on-fixed);
 }
 .pc-acceso__icono svg { width: 20px; height: 20px; }
 /* Cada acceso con su propio color lleno: bugambilia, turquesa, mango, pino. */
-.pc-accesos > li:nth-child(4n+2) .pc-acceso__icono { background: var(--pc-turquesa-action); color: var(--pc-color-on-primary); }
+.pc-accesos > li:nth-child(4n+2) .pc-acceso__icono { background: var(--pc-turquesa-action); color: var(--pc-color-on-fixed); }
 .pc-accesos > li:nth-child(4n+3) .pc-acceso__icono { background: var(--pc-mango); color: var(--pc-ink); }
 .pc-accesos > li:nth-child(4n+4) .pc-acceso__icono { background: var(--pc-pino); color: var(--pc-mango); }
 .pc-acceso__texto { font: var(--pc-text-label); font-weight: 600; }
@@ -824,9 +824,9 @@ li.pc-progreso__paso + li.pc-progreso__paso::before {
   padding-bottom: var(--pc-space-5);
 }
 .pc-timeline__item:last-child { padding-bottom: 0; }
-.pc-timeline__item--exito { --pc-tl-dot: var(--pc-color-success-dot); --pc-tl-ring: #C8E8D5; }
-.pc-timeline__item--aviso { --pc-tl-dot: var(--pc-color-warning-dot); --pc-tl-ring: #F8E2B0; }
-.pc-timeline__item--peligro { --pc-tl-dot: var(--pc-color-danger-dot); --pc-tl-ring: #F5D0CA; }
+.pc-timeline__item--exito { --pc-tl-dot: var(--pc-color-success-dot); --pc-tl-ring: var(--pc-ring-exito); }
+.pc-timeline__item--aviso { --pc-tl-dot: var(--pc-color-warning-dot); --pc-tl-ring: var(--pc-ring-aviso); }
+.pc-timeline__item--peligro { --pc-tl-dot: var(--pc-color-danger-dot); --pc-tl-ring: var(--pc-ring-peligro); }
 .pc-timeline__item--neutro { --pc-tl-dot: var(--pc-color-neutral-dot); --pc-tl-ring: var(--pc-sand-200); }
 .pc-timeline__fecha { display: grid; justify-items: end; align-content: start; font-variant-numeric: tabular-nums; }
 .pc-timeline__dia { font: var(--pc-text-title); color: var(--pc-color-text); }
@@ -1243,7 +1243,7 @@ li.pc-progreso__paso + li.pc-progreso__paso::before {
   background: var(--pc-color-bg-elevated);
 }
 .pc-auth__tarjeta { width: 100%; max-width: 420px; margin: 0 auto; display: grid; gap: var(--pc-space-5); animation: pc-fundido var(--pc-dur-base) var(--pc-ease) both; }
-.pc-auth__titulo { font: var(--pc-text-h1); letter-spacing: var(--pc-tracking-h1); color: var(--pc-pino); }
+.pc-auth__titulo { font: var(--pc-text-h1); letter-spacing: var(--pc-tracking-h1); color: var(--pc-color-text); }
 .pc-auth .pc-form { max-width: none; }
 .pc-auth__pie {
   margin: 0;

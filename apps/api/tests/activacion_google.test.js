@@ -31,7 +31,7 @@ let seq = 0;
 const unico = () => `${Date.now()}${(seq += 1)}`.slice(-10);
 const datos = (extra = {}) => ({
   tipo_documento: 'CC', numero_documento: unico(), nombres: 'Ana', apellidos: 'Ruiz',
-  telefono: '3001234567', direccion: 'Calle 1', ciudad: 'Pasto', autoriza_datos: true, ...extra,
+  telefono: '3001234567', direccion: 'Calle 1', ciudad: 'Pasto', autoriza_datos: true, acepta_terminos: true, ...extra,
 });
 const registrar = (correo, extra) => post('/register', datos({ correo, contrasena: 'Secreta123', ...extra }));
 const credencial = (extra = {}) => Buffer.from(JSON.stringify({

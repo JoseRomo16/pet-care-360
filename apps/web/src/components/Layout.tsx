@@ -7,6 +7,7 @@ import type { Rol } from '../lib/types'
 import { nombreCorto } from '../lib/format'
 import { Isotipo } from './ui'
 import { AvatarUsuario } from './AvatarUsuario'
+import { BotonTema } from './BotonTema'
 
 interface ItemNav { to: string; texto: string; icono: LucideIcon; exacto?: boolean; /** Otras rutas que también marcan el destino como actual. */ incluye?: string }
 
@@ -52,9 +53,12 @@ export function Layout({ rol }: { rol: Rol }) {
         <NavLink to={inicioDeRol(rol)} end className="pc-topbar__marca" aria-label="PetCare 360°, ir al inicio">
           <span className="pc-topbar__isotipo"><Isotipo size={24} /></span>PETCARE 360°
         </NavLink>
-        <button type="button" className="pc-icon-btn" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión">
-          <LogOut size={20} aria-hidden="true" />
-        </button>
+        <div className="pc-topbar__acciones">
+          <BotonTema className="pc-icon-btn" />
+          <button type="button" className="pc-icon-btn" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión">
+            <LogOut size={20} aria-hidden="true" />
+          </button>
+        </div>
       </header>
       <aside className="pc-lateral">
         <NavLink to={inicioDeRol(rol)} end className="pc-lateral__marca" aria-label="PetCare 360°, ir al inicio">
@@ -78,6 +82,7 @@ export function Layout({ rol }: { rol: Rol }) {
               <span className="pc-lateral__rol">{NOMBRE_ROL[rol]}</span>
             </span>
           </div>
+          <BotonTema conTexto className="pc-lateral__salir" />
           <button type="button" className="pc-lateral__salir" onClick={cerrarSesion}>
             <LogOut size={18} aria-hidden="true" />Cerrar sesión
           </button>

@@ -1,7 +1,8 @@
 /*
  * Tokens de PETCARE 360°, identidad «La puerta de colores»: la visita llega a tu puerta.
  * Verde pino (estructura), mango (energía, bloques grandes), bugambilia (acción del Cliente),
- * turquesa (Personal), papel mantequilla de lienzo. Tema claro único (teléfono a la luz del día).
+ * turquesa (Personal), papel mantequilla de lienzo. Tema claro por defecto; el oscuro (html[data-tema='oscuro'], al final)
+ * redefine neutros, estado y acentos de rol: superficies pino/tinta profundas, texto crema, mango como relleno.
  * Los componentes consumen los SEMÁNTICOS (--pc-color-*, --pc-text-*, --pc-radius-*, --pc-shadow-*).
  * Contrastes verificados (WCAG 2.2 AA) junto a cada valor.
  *
@@ -97,6 +98,12 @@
   --pc-color-primary: var(--pc-bugambilia);
   --pc-color-primary-hover: var(--pc-bugambilia-deep);
   --pc-color-on-primary: #FFFFFF;
+  --pc-color-on-fixed: #FFFFFF;                   /* texto sobre rellenos de marca que no cambian con el tema */
+  --pc-color-peligro-borde: #F0C4BC;
+  --pc-color-peligro-borde-hover: #E39A8E;
+  --pc-ring-exito: #C8E8D5;
+  --pc-ring-aviso: #F8E2B0;
+  --pc-ring-peligro: #F5D0CA;
   --pc-color-primary-tint: var(--pc-bugambilia-50);
   --pc-color-primary-tint-strong: var(--pc-bugambilia-100);
   --pc-color-primary-tint-text: var(--pc-bugambilia-deep);
@@ -222,4 +229,110 @@
   --pc-color-chrome-accent: var(--pc-mango);
   --pc-color-chrome-active: var(--pc-mango);
   --pc-color-on-chrome-active: var(--pc-pino-deep);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * TEMA OSCURO · html[data-tema='oscuro'] (lo fija lib/tema.ts / public/tema-init.js)
+ * Pino-tinta profundo, texto crema. Elevación = superficie más clara + filete, no sombra.
+ * El mango sigue siendo relleno/acento (bloques, estrellas, activo del Administrador), nunca texto pequeño.
+ * Contrastes (WCAG 2.2 AA) verificados con scripts/contraste-tema.mjs: texto ≥ 4.5:1, UI ≥ 3:1.
+ * Lienzo #0D1A16 · superficie #15261F · texto #F5EEDD (15.2:1 lienzo, 13.5:1 superficie).
+ * ═══════════════════════════════════════════════════════════════════════════ */
+:root[data-tema='oscuro'] {
+  color-scheme: dark;
+
+  /* Neutros (mismos nombres que el claro: los componentes que usan primitivos se adaptan solos) */
+  --pc-canvas: #0D1A16;
+  --pc-surface: #15261F;
+  --pc-sand-50: #1A2E27;
+  --pc-sand-100: #203830;
+  --pc-sand-200: #2B463D;
+  --pc-sand-300: #3D5E52;
+  --pc-slate-400: #7F9E92;
+  --pc-slate-500: #93AFA4;
+  --pc-slate-600: #B0C6BD;
+  --pc-slate-700: #CDDDD6;
+  --pc-sky-50: #173029;
+  --pc-sky-100: #24453B;
+
+  /* Acentos para fondo oscuro */
+  --pc-bugambilia-50: #3A1626;
+  --pc-bugambilia-100: #55223A;
+  --pc-bugambilia-deep: #FFB3CE;
+  --pc-turquesa-50: #0F3A33;
+  --pc-turquesa-100: #17524A;
+  --pc-turquesa-deep: #8FEBD6;
+  --pc-mango-50: #3A2C0E;
+  --pc-mango-text: #FFCB6B;
+
+  /* Estado: tinte oscuro / texto claro / punto vivo */
+  --pc-green-50: #123626;
+  --pc-green-600: #3CC283;
+  --pc-green-700: #6FDDA2;
+  --pc-amber-50: #3A2C0E;
+  --pc-amber-600: #F0B03A;
+  --pc-amber-700: #FFCB6B;
+  --pc-red-50: #3E1D19;
+  --pc-red-600: #F26B57;
+  --pc-red-700: #FF9A8A;
+  --pc-red-800: #FFB3A6;
+
+  --pc-color-bg-cool: var(--pc-sky-50);
+  --pc-color-text: #F5EEDD;
+  --pc-color-border: var(--pc-sand-200);
+
+  /* Acción por defecto (Cliente): bugambilia clara con texto oscuro */
+  --pc-color-primary: #FF8FB5;
+  --pc-color-primary-hover: #FFB0CB;
+  --pc-color-on-primary: #2E0716;
+  --pc-color-primary-tint: var(--pc-bugambilia-50);
+  --pc-color-primary-tint-strong: var(--pc-bugambilia-100);
+  --pc-color-primary-tint-text: #FFB3CE;
+  --pc-color-peligro-borde: #6B2F28;
+  --pc-color-peligro-borde-hover: #A04A3E;
+  --pc-ring-exito: #1E5A3E;
+  --pc-ring-aviso: #5C4713;
+  --pc-ring-peligro: #6B2F28;
+  --pc-color-link: #6FE0C6;
+  --pc-color-focus: #6FE0C6;
+  --pc-color-avatar-bg: var(--pc-sky-100);
+  --pc-color-avatar-text: #E3F3EC;
+  --pc-color-scrim: rgba(3, 10, 8, .72);
+  --pc-color-toast: #24453B;
+  --pc-color-toast-icon: #8FD6B4;
+
+  --pc-color-chrome: #0F2B24;
+  --pc-color-chrome-raised: #1B4137;
+
+  --pc-color-info-bg: #12333B;
+  --pc-color-info: #7FD3E4;
+  --pc-color-info-dot: #38B6CF;
+  --pc-color-neutral-bg: #22352F;
+  --pc-color-neutral: #B9CCC4;
+
+  --pc-pet-perro: #FF9DBD;
+  --pc-pet-gato: #6FE0C6;
+
+  /* Sombras: más suaves y neutras; la elevación la da el filete + la superficie más clara */
+  --pc-shadow-card: 0 0 0 1px rgba(255, 255, 255, .04), 0 6px 20px rgba(0, 0, 0, .35);
+  --pc-shadow-raised: 0 0 0 1px rgba(255, 255, 255, .06), 0 14px 34px rgba(0, 0, 0, .5);
+  --pc-shadow-bar: 0 -1px 0 var(--pc-sand-200);
+}
+:root[data-tema='oscuro'] .pc-app[data-rol='Personal'] {
+  --pc-color-primary: #4FD1B5;
+  --pc-color-primary-hover: #7FE3CD;
+  --pc-color-on-primary: #04231D;
+  --pc-color-primary-tint: var(--pc-turquesa-50);
+  --pc-color-primary-tint-strong: var(--pc-turquesa-100);
+  --pc-color-primary-tint-text: #8FEBD6;
+}
+:root[data-tema='oscuro'] .pc-app[data-rol='Administrador'] {
+  --pc-color-primary: #FFB01F;
+  --pc-color-primary-hover: #FFC24D;
+  --pc-color-on-primary: #12231E;
+  --pc-color-primary-tint: #3A2C0E;
+  --pc-color-primary-tint-strong: #51400F;
+  --pc-color-primary-tint-text: #FFD27A;
+  --pc-color-chrome: #0A211C;
+  --pc-color-chrome-raised: #16372F;
 }

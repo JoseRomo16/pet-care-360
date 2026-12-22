@@ -6,3 +6,7 @@ perro-nariz.webp   "Close dog nose", rawpixel      https://www.rawpixel.com/imag
 gato-sofa.webp     "Cat Cute", Sabri Tuzcu         https://stocksnap.io/photo/cat-cute-KKYDNLT7LH
 perro-bano.webp    "Animal Dog", Matt Bango        https://stocksnap.io/photo/animal-dog-ZO5GDP2QY1
 perro-espera.webp  "Puppy Animal", Andrew Branch   https://stocksnap.io/photo/puppy-animal-51XVVO87JP
+
+Variantes *-480.webp: reducciones propias (480 px de ancho) de las fotos anteriores, para srcset.
+public/og-petcare360.jpg (1200x630): imagen original de PetCare 360° compuesta con la fuente
+Bricolage Grotesque (SIL OFL), el isotipo propio y la foto CC0 «Close dog nose» (rawpixel).

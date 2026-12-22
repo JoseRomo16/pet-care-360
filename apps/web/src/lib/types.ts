@@ -137,15 +137,10 @@ export interface Suscripcion {
   plan: string
   fecha_inicio: string
   fecha_fin: string
-  estado: 'Activa' | 'Vencida' | 'Cancelada'
+  estado: 'Pendiente' | 'Activa' | 'Vencida' | 'Cancelada'
 }
 
 export type MedioPago = 'Tarjeta' | 'PSE' | 'Efectivo' | 'Otro'
-
-export interface Contratacion {
-  suscripcion: Omit<Suscripcion, 'mascota' | 'plan'>
-  pago: { id_pago: number; valor: string; medio_pago: MedioPago; estado: string; fecha_pago: string }
-}
 
 export type Cargo = 'Médico veterinario' | 'Auxiliar' | 'Estilista' | 'Entrenador' | 'Cuidador'
 

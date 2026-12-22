@@ -9,6 +9,9 @@ import { AlertaError, Boton, Campo, Consulta, Encabezado, Seccion } from '../com
 import { datosDeFormulario } from '../lib/forms'
 import { useAviso } from '../components/aviso-context'
 import { FotoPerfil } from '../components/FotoPerfil'
+import { ConsentimientosPerfil } from '../components/Consentimientos'
+import { BotonTema } from '../components/BotonTema'
+import { InstalarApp } from '../components/InstalarApp'
 import { Contrasena, FichaProfesional, PreferenciasRol, Privacidad } from '../components/AjustesPerfil'
 import type { Usuario } from '../lib/types'
 import '../styles/perfil.css'
@@ -31,12 +34,12 @@ function DatosContacto({ u }: { u: Usuario }) {
       <form className="pc-card pc-form" onSubmit={enviar}>
         <AlertaError error={actualizar.error} titulo="No se pudo guardar" />
         <div className="pc-form__fila">
-          <Campo label="Nombres" name="nombres" defaultValue={u.nombres} maxLength={60} error={campos.nombres} />
-          <Campo label="Apellidos" name="apellidos" defaultValue={u.apellidos} maxLength={60} error={campos.apellidos} />
+          <Campo label="Nombres" name="nombres" autoComplete="given-name" defaultValue={u.nombres} maxLength={60} error={campos.nombres} />
+          <Campo label="Apellidos" name="apellidos" autoComplete="family-name" defaultValue={u.apellidos} maxLength={60} error={campos.apellidos} />
         </div>
-        <Campo label="Celular" name="telefono" type="tel" defaultValue={u.telefono} minLength={7} maxLength={15} error={campos.telefono} />
-        <Campo label="Dirección" name="direccion" defaultValue={u.direccion} maxLength={150} error={campos.direccion} />
-        <Campo label="Ciudad" name="ciudad" defaultValue={u.ciudad} maxLength={60} error={campos.ciudad} />
+        <Campo label="Celular" name="telefono" type="tel" autoComplete="tel" defaultValue={u.telefono} minLength={7} maxLength={15} error={campos.telefono} />
+        <Campo label="Dirección" name="direccion" autoComplete="street-address" defaultValue={u.direccion} maxLength={150} error={campos.direccion} />
+        <Campo label="Ciudad" name="ciudad" autoComplete="address-level2" defaultValue={u.ciudad} maxLength={60} error={campos.ciudad} />
         <p className="pc-campo__ayuda">El correo y el documento no se pueden cambiar desde la app.</p>
         <Boton type="submit" bloque cargando={actualizar.isPending}>Guardar cambios</Boton>
       </form>
@@ -75,6 +78,14 @@ export default function Perfil() {
               <div className="pc-perfil__columna">
                 {perfil.data?.ficha && <FichaProfesional ficha={perfil.data.ficha} />}
                 {perfil.data && <PreferenciasRol preferencias={perfil.data.preferencias} />}
+                <Seccion titulo="Apariencia">
+                  <div className="pc-card pc-apariencia">
+                    <p className="pc-perfil__detalle">Elige el tema de la app. «Sistema» sigue el ajuste de tu dispositivo.</p>
+                    <BotonTema variante="segmentado" />
+                  </div>
+                </Seccion>
+                <InstalarApp />
+                <ConsentimientosPerfil />
                 <Privacidad usuario={u} />
               </div>
             </div>

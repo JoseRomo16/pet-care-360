@@ -6,6 +6,7 @@ import type { MedioPago, Usuario } from '../lib/types'
 import { fechaCorta } from '../lib/format'
 import { Alerta, AlertaError, Boton, Campo, Datos, Seccion, Selector } from './ui'
 import { useAviso } from './aviso-context'
+import { EnlacesLegales } from './EnlacesLegales'
 
 export function Contrasena({ correo, usaGoogle }: { correo: string; usaGoogle: boolean }) {
   const cambiar = useCambiarContrasena()
@@ -105,7 +106,7 @@ export function PreferenciasRol({ preferencias }: { preferencias: Preferencias }
               </label>
             ))}
             <p className="pc-campo__ayuda">
-              Estos avisos todavía no se envían: guardamos tu elección para cuando estén activos.
+              Te los enviamos por correo según lo que elijas aquí; puedes cambiarlo cuando quieras.
               Los correos sobre tu cuenta (activación y recuperación) no se pueden desactivar.
             </p>
           </div>
@@ -153,10 +154,11 @@ export function Privacidad({ usuario }: { usuario: Usuario }) {
       <div className="pc-card">
         <p className="pc-texto">
           Autorizaste el tratamiento de tus datos personales (Ley 1581 de 2012) al crear tu cuenta
-          el {fechaCorta(usuario.fecha_registro)}. Puedes descargar una copia de lo que guardamos sobre ti.
+          el {fechaCorta(usuario.fecha_registro)}. Puedes descargar una copia de lo que guardamos sobre ti, con el historial de tus autorizaciones.
         </p>
         <AlertaError error={descargar.error} titulo="No se pudo generar la copia" />
         <Boton variante="secondary" icono={Download} cargando={descargar.isPending} onClick={bajar}>Descargar mis datos</Boton>
+        <EnlacesLegales className="pc-legal-enlaces--inicio" />
       </div>
     </Seccion>
   )

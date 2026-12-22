@@ -31,6 +31,9 @@ if (isProd) {
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL es obligatoria en producción');
   }
+  if (process.env.CRON_SECRET && process.env.CRON_SECRET.length < 32) {
+    throw new Error('CRON_SECRET debe tener al menos 32 caracteres en producción');
+  }
   if (process.env.DATABASE_SSL === 'disable') {
     throw new Error('DATABASE_SSL=disable no está permitido en producción');
   }
@@ -50,6 +53,21 @@ if (process.env.DATABASE_CA_CERT) {
 }
 if (dbSsl && !dbCaCert) {
   throw new Error('Con SSL activo se requiere DATABASE_CA_CERT o DATABASE_CA_CERT_FILE (certificado CA del proveedor)');
+}
+
+// Pagos. «simulada» solo existe fuera de producción; en producción se exige Wompi completo.
+const pagosProveedor = (process.env.PAGOS_PROVEEDOR || (isProd ? '' : 'simulada')).toLowerCase();
+if (!['simulada', 'wompi'].includes(pagosProveedor)) {
+  throw new Error('PAGOS_PROVEEDOR debe ser "simulada" (solo desarrollo) o "wompi"');
+}
+if (isProd && pagosProveedor !== 'wompi') {
+  throw new Error('En producción PAGOS_PROVEEDOR debe ser "wompi" (el proveedor simulado está deshabilitado)');
+}
+if (pagosProveedor === 'wompi') {
+  for (const k of ['WOMPI_PUBLIC_KEY', 'WOMPI_PRIVATE_KEY', 'WOMPI_EVENTS_SECRET', 'WOMPI_INTEGRITY_SECRET']) {
+    if (!process.env[k]) throw new Error(`Con PAGOS_PROVEEDOR=wompi falta la variable ${k}`);
+  }
+  if (isProd && !process.env.APP_URL) throw new Error('APP_URL es obligatoria en producción para el retorno de Wompi');
 }
 
 export const env = {
@@ -80,5 +98,18 @@ export const env = {
     user: process.env.SMTP_USER ?? '',
     pass: process.env.SMTP_PASS ?? '',
   },
+  pagos: {
+    proveedor: pagosProveedor,
+    wompi: {
+      publicKey: process.env.WOMPI_PUBLIC_KEY ?? '',
+      privateKey: process.env.WOMPI_PRIVATE_KEY ?? '',
+      eventsSecret: process.env.WOMPI_EVENTS_SECRET ?? '',
+      integritySecret: process.env.WOMPI_INTEGRITY_SECRET ?? '',
+      // Minutos de vigencia del enlace de pago (después, el pago queda «Rechazado» por expiración).
+      expiraMin: Number(process.env.PAGOS_EXPIRA_MIN || 60),
+    },
+  },
+  // Secreto del planificador de recordatorios (POST /api/v1/internal/recordatorios). Vacío = apagado.
+  cronSecret: process.env.CRON_SECRET ?? '',
   mailFrom: process.env.MAIL_FROM || 'PetCare 360° <no-responder@petcare360.local>',
 };

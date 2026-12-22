@@ -1,0 +1,68 @@
+/* Selector de apariencia (BotonTema) y ajustes puntuales del tema oscuro. Solo tokens. */
+
+/* ── Botón de ciclo ────────────────────────────────────────────────────── */
+.pc-boton-tema { position: relative; cursor: pointer; } /* variante de ícono: comparte .pc-icon-btn */
+.pc-topbar .pc-boton-tema { color: var(--pc-color-on-chrome-muted); }
+.pc-topbar .pc-boton-tema:hover { background: var(--pc-color-chrome-raised); color: var(--pc-color-on-chrome); }
+.pc-topbar__acciones { display: flex; align-items: center; gap: var(--pc-space-1); }
+
+/* Con texto (barra lateral): reutiliza .pc-lateral__salir; solo el ícono lleva el acento. */
+.pc-boton-tema--texto { width: 100%; text-align: left; }
+.pc-boton-tema--texto svg { flex: none; width: 18px; height: 18px; color: var(--pc-color-chrome-accent); }
+
+/* En el marco de acceso: esquina superior derecha, sobre la franja de marca (móvil) o el panel (escritorio). */
+.pc-auth { position: relative; }
+.pc-auth__tema {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--pc-space-3) + env(safe-area-inset-top));
+  right: var(--pc-space-3);
+  color: var(--pc-color-on-chrome);
+  background: rgba(255, 255, 255, .08);
+}
+.pc-auth__tema:hover { background: rgba(255, 255, 255, .18); color: #FFFFFF; }
+.pc-auth__tema:focus-visible { outline-color: var(--pc-turquesa-on-dark); }
+@media (min-width: 1024px) {
+  .pc-auth__tema { top: var(--pc-space-5); right: var(--pc-space-5); color: var(--pc-color-text-secondary); background: var(--pc-color-bg-elevated); border: 1px solid var(--pc-color-border-control); }
+  .pc-auth__tema:hover { background: var(--pc-color-bg-muted); color: var(--pc-color-text); }
+  .pc-auth__tema:focus-visible { outline-color: var(--pc-color-focus); }
+}
+
+/* ── Segmentado (Perfil › Apariencia) ──────────────────────────────────── */
+.pc-apariencia { display: grid; gap: var(--pc-space-3); }
+.pc-tema-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--pc-space-1); padding: var(--pc-space-1); border-radius: var(--pc-radius-md); background: var(--pc-color-bg-muted); }
+.pc-tema-seg__op {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--pc-space-2);
+  min-height: var(--pc-touch-min); padding: 0 var(--pc-space-2);
+  border: 1px solid transparent; border-radius: var(--pc-radius-sm);
+  background: transparent; color: var(--pc-color-text-secondary);
+  font: var(--pc-text-body-sm); font-weight: 600; cursor: pointer;
+  transition: background-color var(--pc-dur-fast) var(--pc-ease), color var(--pc-dur-fast) var(--pc-ease);
+}
+.pc-tema-seg__op:hover { color: var(--pc-color-text); }
+.pc-tema-seg__op[aria-pressed='true'] { background: var(--pc-color-bg-elevated); color: var(--pc-color-primary-tint-text); border-color: var(--pc-color-border-control); }
+.pc-tema-seg__op:focus-visible { outline-offset: 0; }
+@media (max-width: 359.98px) { .pc-tema-seg__op svg { display: none; } }
+
+/* ── Tema oscuro: ajustes que los tokens no cubren ─────────────────────── */
+:root[data-tema='oscuro'] {
+  /* Destructivo: relleno claro con texto oscuro (el rojo 700 del claro sería texto claro sobre claro). */
+  --pc-destructivo-fondo: #FF9A8A;
+  --pc-destructivo-texto: #2B0A06;
+}
+:root[data-tema='oscuro'] .pc-btn--destructive { background: var(--pc-destructivo-fondo); color: var(--pc-destructivo-texto); }
+:root[data-tema='oscuro'] .pc-btn--destructive:hover:not(:disabled) { background: #FFB3A6; }
+:root[data-tema='oscuro'] .pc-tabs__tab[aria-selected='true'] { box-shadow: 0 0 0 1px var(--pc-sand-300); }
+:root[data-tema='oscuro'] .pc-card,
+:root[data-tema='oscuro'] .pc-tarjeta { border-color: var(--pc-color-border); }
+
+/* Bloque mango de «próxima visita»: sigue siendo mango con tinta oscura (relleno de marca), así que
+   dentro del bloque el texto vuelve a la tinta aunque el tema sea oscuro. */
+:root[data-tema='oscuro'] .pc-inicio__visita :is(.pc-visita, .pc-vacio) {
+  --pc-color-text: var(--pc-ink);
+  --pc-color-text-secondary: var(--pc-ink);
+  --pc-color-text-muted: #3B3A1C;
+  --pc-color-primary: var(--pc-pino);
+  --pc-color-primary-hover: var(--pc-pino-deep);
+  --pc-color-on-primary: #FFFFFF;
+}

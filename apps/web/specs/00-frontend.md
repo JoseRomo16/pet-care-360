@@ -33,7 +33,8 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 | `/recuperar`, `/restablecer` | todos | 05 | `POST /auth/forgot-password`, `/reset-password` |
 | `/cliente` | Cliente | 06 Inicio | `GET /citas`, `GET /mascotas` |
 | `/cliente/mascotas`, `/nueva`, `/:id`, `/:id/editar` | Cliente | 07, 11 | `/mascotas`, `GET /citas?id_mascota` |
-| `/cliente/planes`, `/:id` | Cliente | 08, 09 | `GET /planes`, `POST /suscripciones` |
+| `/cliente/planes`, `/:id` | Cliente | 08, 09 | `GET /planes`, `POST /pagos/checkout`, `GET /pagos` |
+| `/cliente/pagos/:referencia` | Cliente | Resultado | `GET /pagos/:ref` (sondeo mientras Pendiente) |
 | `/cliente/citas`, `/:id` | Cliente | 11, 12 | `GET /citas`, `GET /citas/:id`, calificar, cancelar |
 | `/cliente/agendar` | Cliente | 10, 15 | `GET /servicios`, `GET /citas/disponibilidad`, `POST /citas` |
 | `/{rol}/perfil` | todos | 13 | `GET/PATCH /auth/me`, `/perfil/*` (foto, contraseña, preferencias, datos) |
@@ -49,8 +50,10 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 - **Agendar (CU-02):** mascota → servicio → día (próximos 14 días) → hora libre → dirección
   (precargada con la del perfil) → «Confirmar cita». El profesional lo asigna el sistema y
   se muestra antes de confirmar. Horarios ocupados se ven tachados y no son seleccionables.
-- **Contratar plan (CU-01):** plan → mascota → medio de pago → «Pagar y activar» →
-  comprobante (referencia, valor, vigencia). Pago simulado: se indica en pantalla.
+- **Contratar plan (CU-01):** plan → mascota → medio de pago → «Pagar» → pasarela
+  (Wompi: redirección a su checkout; simulada en desarrollo: botones aprobar/rechazar) → `/cliente/pagos/:ref`:
+  Pendiente (sondeo cada 4 s, aviso PSE), Aprobado (comprobante), Rechazado/vencido (reintentar). La web
+  nunca da por aprobado un pago por el retorno: lo confirma la API. Historial de pagos en Planes.
 - **Cancelar (CU-06):** solo Programada/Confirmada, con confirmación explícita.
 - **Calificar (CU-07):** solo Realizada y una vez; 1–5 estrellas accesibles por teclado.
 - **Atención (Personal, CU-03):** Confirmar → «Marcar como realizada» → formulario de
@@ -71,3 +74,9 @@ prioridad) y pasarela de pago real: no tienen backend todavía.
   enlace de prueba). Login sin activar ofrece reenviar.
 - Estilos en `styles/acceso.css`.
 
+
+## Legal y consentimientos
+Ver `apps/api/specs/features/09-legal-consentimientos.md`. Rutas públicas `/privacidad` y `/terminos`; casillas separadas y sin
+marcar en el registro (términos + datos) y en la primera mascota (datos de salud); pantalla bloqueante de reaceptación por rol;
+«Mis autorizaciones» en el perfil. Estilos en `styles/legal.css` (solo variables de tokens). Los datos de la empresa se
+completan únicamente en `src/legal/responsable.ts`.

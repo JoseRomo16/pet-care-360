@@ -3,7 +3,9 @@ import { env } from '../config/env.js';
 import { logSecurityEvent } from '../utils/logger.js';
 
 // En pruebas los límites se relajan para no interferir con la suite.
-const isTest = env.nodeEnv === 'test';
+// Las pruebas E2E en navegador (apps/web/e2e) comparten una sola IP y harían saltar los límites:
+// E2E_SIN_LIMITES=1 los relaja, pero JAMÁS en producción (ahí se ignora la variable).
+const isTest = env.nodeEnv === 'test' || (!env.isProd && process.env.E2E_SIN_LIMITES === '1');
 
 function onLimit(req, _res, _next, options) {
   logSecurityEvent('rate_limit', { ip: req.ip, ruta: req.originalUrl, limite: options.max });

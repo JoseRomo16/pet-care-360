@@ -6,7 +6,7 @@ import { AlertaError, Boton, Campo } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { AuthMarco } from './AuthMarco'
 import { RevisaTuCorreo } from './Activacion'
-import { CamposContacto, CamposIdentidad, Consentimiento, REGLAS_PROPIETARIO, SIN_CONSENTIMIENTO } from './CamposPropietario'
+import { CamposContacto, CamposIdentidad, Consentimientos, REGLAS_PROPIETARIO, sinConsentimiento } from './CamposPropietario'
 import { ContinuarConGoogle } from './ContinuarConGoogle'
 import { contrasenaNueva, correo, validar } from './validacion'
 
@@ -16,6 +16,7 @@ export default function Registro() {
   const { usuario } = useAuth()
   const [error, setError] = useState<unknown>(null)
   const [enviando, setEnviando] = useState(false)
+  const [terminos, setTerminos] = useState(false)
   const [consiente, setConsiente] = useState(false)
   const [registrado, setRegistrado] = useState<Registrado | null>(null)
   if (usuario) return <Navigate to={inicioDeRol(usuario.rol)} replace />
@@ -27,12 +28,12 @@ export default function Registro() {
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const local = validar(e.currentTarget, { ...REGLAS_PROPIETARIO, correo, contrasena: contrasenaNueva },
-      { autoriza_datos: consiente ? undefined : SIN_CONSENTIMIENTO })
+      sinConsentimiento(terminos, consiente))
     setError(local)
     if (local) return
     setEnviando(true)
     try {
-      const body = { ...datosDeFormulario(e.currentTarget), autoriza_datos: consiente }
+      const body = { ...datosDeFormulario(e.currentTarget), autoriza_datos: consiente, acepta_terminos: terminos }
       setRegistrado(await apiFetch<Registrado>('POST', '/auth/register', { body, anonimo: true }))
     } catch (err) {
       setError(err)
@@ -51,7 +52,7 @@ export default function Registro() {
         <CamposContacto errores={campos} />
         <Campo label="Contraseña" name="contrasena" type="password" autoComplete="new-password" minLength={8} maxLength={72}
           ayuda="Mínimo 8 caracteres, con al menos una letra y un número." error={campos.contrasena} />
-        <Consentimiento marcado={consiente} onCambio={setConsiente} error={campos.autoriza_datos} />
+        <Consentimientos terminos={terminos} datos={consiente} onTerminos={setTerminos} onDatos={setConsiente} errores={campos} />
         <Boton type="submit" bloque cargando={enviando}>Crear cuenta</Boton>
       </form>
       <p className="pc-auth__pie">¿Ya tienes cuenta? <Link className="pc-auth__enlace" to="/acceso">Inicia sesión</Link></p>

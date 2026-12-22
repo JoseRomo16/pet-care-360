@@ -192,8 +192,10 @@ export default function Agenda() {
       <Encabezado titulo="Agenda" sub={`${nombre ? `Hola, ${nombre}. ` : ''}Tus visitas de ${fechaLarga(fecha)}.`} />
       <div ref={tira} className="pc-dias" role="group" aria-label="Día de la agenda">
         {dias.map((d) => (
-          <button key={d} type="button" className="pc-dia" aria-pressed={fecha === d} aria-label={fechaLarga(d)} onClick={() => setFecha(d)}>
+          <button key={d} type="button" className="pc-dia" aria-pressed={fecha === d} onClick={() => setFecha(d)}>
+            {/* El nombre accesible empieza por el texto visible (WCAG 2.5.3) y añade la fecha completa. */}
             <span>{d === hoy ? 'Hoy' : diaSemanaCorto(d)}</span><strong>{diaDelMes(d)}</strong><span>{mesCorto(d)}</span>
+            {d !== hoy && <span className="pc-sr">, {fechaLarga(d)}</span>}
           </button>
         ))}
       </div>

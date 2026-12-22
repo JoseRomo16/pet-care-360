@@ -13,6 +13,8 @@ import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { proximas } from '../../lib/citas'
 import { FilaCitaCliente } from './Citas'
+import { CasillaMascota, SIN_AUTORIZACION_MASCOTA } from '../../components/Consentimientos'
+import { useConsentimientos, useOtorgarConsentimientos } from '../../lib/consentimientos'
 import { LineaTratamientos, TarjetaPeso, TarjetaVacunas } from './Salud'
 
 const ESPECIE: Record<Mascota['especie'], string> = { Canino: 'Perro', Felino: 'Gato', Otro: 'Otra especie' }
@@ -85,7 +87,7 @@ export function DetalleMascota() {
 
   return (
     <div className="pc-pantalla">
-      <Consulta q={q} volver={{ to: '/cliente/mascotas', texto: 'Volver a mis mascotas' }}>
+      <Consulta q={q} tituloError="Mascota" volver={{ to: '/cliente/mascotas', texto: 'Volver a mis mascotas' }}>
         {(m) => (
           <>
             <CabeceraMascota m={m} />
@@ -172,11 +174,29 @@ function FormMascota({ inicial, id }: { inicial?: Mascota; id?: number }) {
   const guardar = useGuardarMascota(id)
   const navegar = useNavigate()
   const avisar = useAviso()
+  const consentimientos = useConsentimientos(!id)
+  const otorgar = useOtorgarConsentimientos()
+  const [autoriza, setAutoriza] = useState(false)
+  const [sinAutorizar, setSinAutorizar] = useState<string>()
+  // La autorización de datos de salud se pide al registrar la primera mascota (no en el registro de la cuenta).
+  const pideAutorizacion = !id && !consentimientos.data?.consentimientos.find((c) => c.tipo === 'datos_mascota')?.vigente
   const campos = erroresPorCampo(guardar.error)
 
-  function enviar(e: FormEvent<HTMLFormElement>) {
+  async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const d = datosDeFormulario(e.currentTarget)
+    // e.currentTarget vale null tras un await: se guarda el formulario antes de otorgar la autorización.
+    const formulario = e.currentTarget
+    if (pideAutorizacion) {
+      if (!autoriza) {
+        setSinAutorizar(SIN_AUTORIZACION_MASCOTA)
+        // El foco va a la casilla: el lector de pantalla lee su etiqueta y el error enlazado (aria-describedby).
+        requestAnimationFrame(() => formulario.querySelector<HTMLElement>('input[name="autoriza_datos_mascota"]')?.focus())
+        return
+      }
+      setSinAutorizar(undefined)
+      try { await otorgar.mutateAsync({ tipos: ['datos_mascota'], origen: 'mascota' }) } catch { return }
+    }
+    const d = datosDeFormulario(formulario)
     const body: MascotaEntrada = {
       nombre: d.nombre, especie: d.especie as Mascota['especie'], sexo: d.sexo as Mascota['sexo'],
       raza: d.raza, color: d.color, fecha_nacimiento: d.fecha_nacimiento, condiciones_medicas: d.condiciones_medicas,
@@ -192,7 +212,7 @@ function FormMascota({ inicial, id }: { inicial?: Mascota; id?: number }) {
 
   return (
     <form className="pc-form" onSubmit={enviar}>
-      <AlertaError error={guardar.error} titulo="No se pudo guardar" />
+      <AlertaError error={otorgar.error ?? guardar.error} titulo="No se pudo guardar" />
       <Campo label="Nombre" name="nombre" defaultValue={inicial?.nombre} maxLength={40} error={campos.nombre} />
       <Selector label="Especie" name="especie" defaultValue={inicial?.especie ?? 'Canino'}>
         <option value="Canino">Perro</option><option value="Felino">Gato</option><option value="Otro">Otra</option>
@@ -210,8 +230,9 @@ function FormMascota({ inicial, id }: { inicial?: Mascota; id?: number }) {
       </Selector>
       <AreaTexto label="Condiciones médicas" name="condiciones_medicas" opcional maxLength={1000}
         ayuda="Alergias, enfermedades o cuidados especiales que deba conocer el profesional." defaultValue={inicial?.condiciones_medicas ?? ''} />
+      {pideAutorizacion && <CasillaMascota marcado={autoriza} onCambio={setAutoriza} error={sinAutorizar} />}
       <div className="pc-barra-accion">
-        <Boton type="submit" bloque cargando={guardar.isPending}>{id ? 'Guardar cambios' : 'Registrar mascota'}</Boton>
+        <Boton type="submit" bloque cargando={guardar.isPending || otorgar.isPending}>{id ? 'Guardar cambios' : 'Registrar mascota'}</Boton>
       </div>
     </form>
   )
