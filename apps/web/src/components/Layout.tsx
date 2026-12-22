@@ -5,7 +5,8 @@ import {
 import { inicioDeRol, useAuth } from '../lib/auth-context'
 import type { Rol } from '../lib/types'
 import { nombreCorto } from '../lib/format'
-import { Avatar, Isotipo } from './ui'
+import { Isotipo } from './ui'
+import { AvatarUsuario } from './AvatarUsuario'
 
 interface ItemNav { to: string; texto: string; icono: LucideIcon; exacto?: boolean; /** Otras rutas que también marcan el destino como actual. */ incluye?: string }
 
@@ -71,7 +72,7 @@ export function Layout({ rol }: { rol: Rol }) {
         </nav>
         <div className="pc-lateral__usuario">
           <div className="pc-lateral__persona">
-            <Avatar nombre={`${nombreCorto(usuario.nombres)} ${usuario.apellidos}`} tamano="sm" />
+            <AvatarUsuario tamano="sm" />
             <span>
               <span className="pc-lateral__nombre">{nombreCorto(usuario.nombres)}</span>
               <span className="pc-lateral__rol">{NOMBRE_ROL[rol]}</span>

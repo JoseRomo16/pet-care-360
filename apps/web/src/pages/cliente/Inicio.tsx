@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../../lib/auth-context'
 import { useCita, useCitas, useMascotas } from '../../lib/queries'
 import { edad, fechaFila, hora, nombreCorto } from '../../lib/format'
-import { proximas } from '../../lib/citas'
+import { estadoVisible, proximas } from '../../lib/citas'
 import type { Cita, Mascota } from '../../lib/types'
 import { Accesos, Avatar, BotonEnlace, Cargando, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { Visita } from '../../components/Visita'
@@ -12,11 +12,16 @@ import { FilaCitaCliente } from './Citas'
 
 /** Próxima visita: los datos de la lista se muestran de inmediato; el oficio del profesional llega con el detalle. */
 function ProximaVisita({ cita }: { cita: Cita }) {
-  const detalle = useCita(cita.id_cita)
+  // Con la visita confirmada y de hoy, el detalle se refresca cada minuto para traer el aviso «en camino».
+  const detalle = useCita(cita.id_cita, { vivo: true })
+  const c = detalle.data ?? cita
+  const enCamino = c.estado === 'Confirmada' && c.en_camino_desde && c.llegada_estimada
+    ? { profesional: cita.personal, desde: c.en_camino_desde, llegada: c.llegada_estimada }
+    : undefined
   return (
     <Visita to={`/cliente/citas/${cita.id_cita}`} fecha={cita.fecha} horaInicio={cita.hora_inicio}
       titulo={`${cita.servicio} para ${cita.mascota}`} detalle={`Te atiende ${cita.personal}`}
-      direccion={cita.direccion_atencion} estado={cita.estado} accion="Ver detalles"
+      direccion={cita.direccion_atencion} estado={estadoVisible(c)} accion="Ver detalles" enCamino={enCamino}
       profesional={{ nombre: cita.personal, oficio: detalle.data?.personal.cargo }} />
   )
 }
@@ -71,14 +76,16 @@ export default function Inicio() {
           izquierda; accesos y mascotas en la columna lateral. */}
       <div className="pc-inicio">
         <div className="pc-inicio__visita">
-          {citas.isPending ? <Cargando filas={2} etiqueta="Cargando tu próxima visita" /> : primera ? (
-            <ProximaVisita cita={primera} />
-          ) : (
-            // Sin mascotas, la acción útil es registrarla (más abajo); aquí no se duplica.
-            <Vacio icono={CalendarDays} titulo="No tienes visitas programadas"
-              texto="Agenda una consulta, vacuna o baño y el profesional irá hasta tu casa."
-              accion={sinMascotas ? undefined : <BotonEnlace to="/cliente/agendar" icono={CalendarPlus}>Programar cita</BotonEnlace>} />
-          )}
+          <Seccion titulo="Próxima visita">
+            {citas.isPending ? <Cargando filas={2} etiqueta="Cargando tu próxima visita" /> : primera ? (
+              <ProximaVisita cita={primera} />
+            ) : (
+              // Sin mascotas, la acción útil es registrarla (más abajo); aquí no se duplica.
+              <Vacio icono={CalendarDays} nivel="h3" titulo="No tienes visitas programadas"
+                texto="Agenda una consulta, vacuna o baño y el profesional irá hasta tu casa."
+                accion={sinMascotas ? undefined : <BotonEnlace to="/cliente/agendar" icono={CalendarPlus}>Programar cita</BotonEnlace>} />
+            )}
+          </Seccion>
         </div>
 
         <div className="pc-inicio__lateral">

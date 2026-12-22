@@ -41,7 +41,15 @@ export async function registrarCliente(overrides = {}) {
     ...overrides,
   };
   const r = await request(app).post('/api/v1/auth/register').send(body);
-  return { res: r, token: r.body.token, usuario: r.body.usuario };
+  // El registro deja la cuenta sin activar: se activa con el enlace y se inicia sesión.
+  let token;
+  if (r.body.token_dev) {
+    await request(app).post('/api/v1/auth/activar').send({ token: r.body.token_dev, contrasena: body.contrasena });
+    const login = await request(app).post('/api/v1/auth/login')
+      .send({ correo: body.correo, contrasena: body.contrasena });
+    token = login.body.token;
+  }
+  return { res: r, token, usuario: r.body.usuario };
 }
 
 /**

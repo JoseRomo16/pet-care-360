@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { Cat, ChevronRight, Dog, PawPrint } from 'lucide-react'
+import { estadoVisible } from '../lib/citas'
 import type { Cita, Especie } from '../lib/types'
 import { fechaFila, horaPartes } from '../lib/format'
 import { ChipEstado } from './ui'
@@ -28,10 +29,10 @@ export function FilaCita({ cita, to, conFecha = true, conMascota = true, mostrar
             {conFecha && <span>{fechaFila(cita.fecha)}</span>}
             <span>{mostrar === 'personal' ? cita.personal : cita.direccion_atencion}</span>
           </span>
-          <span className="pc-fila__estado"><ChipEstado estado={cita.estado} /></span>
+          <span className="pc-fila__estado"><ChipEstado estado={estadoVisible(cita)} /></span>
         </span>
         <span className="pc-fila__fin">
-          <span className="pc-fila__estado-lateral"><ChipEstado estado={cita.estado} /></span>
+          <span className="pc-fila__estado-lateral"><ChipEstado estado={estadoVisible(cita)} /></span>
           <ChevronRight size={18} aria-hidden="true" />
         </span>
       </Link>

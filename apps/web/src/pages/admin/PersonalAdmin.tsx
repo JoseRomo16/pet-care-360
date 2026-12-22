@@ -7,6 +7,8 @@ import { AlertaError, Avatar, Boton, Campo, ChipEstado, Consulta, Encabezado, Se
 import { EditarFila, PanelEdicion } from './Catalogo'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
+import { AtajosTeclado } from '../../components/AtajosTeclado'
+import { useAtajosTabla } from '../../lib/useAtajosTabla'
 
 const CARGOS: Cargo[] = ['Médico veterinario', 'Auxiliar', 'Estilista', 'Entrenador', 'Cuidador']
 
@@ -96,11 +98,13 @@ export default function PersonalAdmin() {
   const [edicion, setEdicion] = useState<{ p?: Personal } | null>(null)
   const filtro = busqueda.trim().toLowerCase()
   const cerrar = () => setEdicion(null)
+  const coincide = (p: Personal) => `${p.nombres} ${p.apellidos} ${p.cargo}`.toLowerCase().includes(filtro)
+  const nav = useAtajosTabla(q.data?.filter(coincide).length ?? 0, filtro)
 
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Personal" sub="Quién atiende las visitas. Inactivo deja de recibir citas y no puede iniciar sesión."
-        acciones={<Boton icono={UserPlus} onClick={() => setEdicion({})}>Nuevo profesional</Boton>} />
+        acciones={<><AtajosTeclado /><Boton icono={UserPlus} onClick={() => setEdicion({})}>Nuevo profesional</Boton></>} />
       <div className={`pc-gestion${edicion ? ' pc-gestion--editando' : ''}`}>
         <div className="pc-gestion__principal">
           <div className="pc-buscador">
@@ -111,7 +115,7 @@ export default function PersonalAdmin() {
           </div>
           <Consulta q={q}>
             {(ps) => {
-              const lista = ps.filter((p) => `${p.nombres} ${p.apellidos} ${p.cargo}`.toLowerCase().includes(filtro))
+              const lista = ps.filter(coincide)
               if (lista.length === 0) return <Vacio icono={Users} titulo={ps.length ? 'Nadie coincide con la búsqueda' : 'Aún no hay profesionales'} />
               return (
                 <div className="pc-tabla-envoltura">
@@ -129,8 +133,8 @@ export default function PersonalAdmin() {
                       </tr>
                     </thead>
                     <tbody>
-                      {lista.map((p) => (
-                        <tr key={p.id_personal} aria-current={edicion?.p?.id_personal === p.id_personal ? 'true' : undefined}>
+                      {lista.map((p, i) => (
+                        <tr key={p.id_personal} {...nav.fila(i)} aria-current={edicion?.p?.id_personal === p.id_personal ? 'true' : undefined}>
                           <td>
                             <span className="pc-persona">
                               <Avatar nombre={`${p.nombres} ${p.apellidos}`} tamano="sm" />
@@ -146,7 +150,7 @@ export default function PersonalAdmin() {
                           <td className="pc-col-amplia pc-numerico">{p.telefono}</td>
                           <td className="pc-col-amplia">{p.tiene_cuenta ? 'Con acceso' : <span className="pc-muted">Sin cuenta</span>}</td>
                           <td><ChipEstado estado={p.estado} /></td>
-                          <td className="pc-tabla__accion"><EditarFila nombre={`a ${p.nombres} ${p.apellidos}`} onClick={() => setEdicion({ p })} /></td>
+                          <td className="pc-tabla__accion"><EditarFila nombre={`a ${p.nombres} ${p.apellidos}`} onClick={() => setEdicion({ p })} {...nav.foco(i)} /></td>
                         </tr>
                       ))}
                     </tbody>

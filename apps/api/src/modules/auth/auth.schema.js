@@ -5,17 +5,39 @@ const contrasena = z.string().min(8).max(72)
   .regex(/[A-Za-z]/, 'Debe contener al menos una letra')
   .regex(/[0-9]/, 'Debe contener al menos un número');
 
-export const registerSchema = z.object({
+const datosPropietario = {
   tipo_documento: z.enum(['CC', 'CE', 'TI', 'PAS']),
   numero_documento: z.string().min(5).max(20),
   nombres: z.string().min(1).max(60),
   apellidos: z.string().min(1).max(60),
-  correo: z.string().email().max(100),
   telefono: z.string().min(7).max(15),
   direccion: z.string().min(1).max(150),
   ciudad: z.string().min(1).max(60),
-  contrasena,
   autoriza_datos: z.boolean(),
+};
+
+export const registerSchema = z.object({
+  ...datosPropietario,
+  correo: z.string().email().max(100),
+  contrasena,
+}).strict();
+
+// ID token de Google (JWT). El correo sale del token, nunca del cuerpo.
+const credential = z.string().min(20).max(4096);
+
+export const googleSchema = z.object({ credential }).strict();
+
+export const googleRegistroSchema = z.object({ credential, ...datosPropietario }).strict();
+
+// La contraseña del registro acompaña al token: un clic en el enlace no basta, así quien
+// registró el correo de otra persona con una clave suya no puede activar la cuenta por ella.
+export const activarSchema = z.object({
+  token: z.string().min(20).max(200),
+  contrasena: z.string().min(1).max(72),
+}).strict();
+
+export const reenviarActivacionSchema = z.object({
+  correo: z.string().email().max(100),
 }).strict();
 
 export const loginSchema = z.object({

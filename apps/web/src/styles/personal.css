@@ -30,7 +30,7 @@
 
 /* Siguiente visita: fondo teñido completo + etiqueta llena; nunca anillo ni barra lateral. */
 .pc-ruta__parada--siguiente { background: var(--pc-color-primary-tint); }
-.pc-ruta__parada--siguiente a.pc-ruta__enlace:hover { background: var(--pc-blue-100); }
+.pc-ruta__parada--siguiente a.pc-ruta__enlace:hover { background: var(--pc-color-primary-tint-strong); }
 .pc-ruta__parada--siguiente .pc-ruta__meta { color: var(--pc-color-text-secondary); }
 .pc-ruta__parada--siguiente .pc-ruta__meta svg { color: var(--pc-color-primary-tint-text); }
 /* El chip azul se perdería sobre el tinte azul: pasa a blanco con su texto azul. */

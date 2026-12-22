@@ -112,3 +112,30 @@ export function horaPartes(hhmm: string): { valor: string; sufijo: string } {
   const [valor, ...resto] = hora(hhmm).split(' ')
   return { valor, sufijo: resto.join(' ') }
 }
+
+const fmtHoraBogota = new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** Instante ISO-8601 → hora local de Bogotá, «9:15 a. m.». */
+export function horaDeInstante(iso: string): string {
+  return hora(fmtHoraBogota.format(new Date(iso)))
+}
+
+const numKg = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 })
+
+/** 12.5 → «12,5 kg». */
+export function pesoKg(kg: number): string {
+  return `${numKg.format(kg)} kg`
+}
+
+/** Diferencia con signo explícito: «+0,4 kg», «−0,2 kg», «0 kg». */
+export function difKg(dif: number): string {
+  const r = Math.round(dif * 100) / 100
+  if (r === 0) return '0 kg'
+  return `${r > 0 ? '+' : '\u2212'}${numKg.format(Math.abs(r))} kg`
+}
+
+/** «11 nov», con el año si no es el actual («31 dic 2025»). */
+export function fechaDiaMes(iso: string): string {
+  const base = `${diaDelMes(iso)} ${mesCorto(iso)}`
+  return iso.slice(0, 4) === hoyISO().slice(0, 4) ? base : `${base} ${iso.slice(0, 4)}`
+}

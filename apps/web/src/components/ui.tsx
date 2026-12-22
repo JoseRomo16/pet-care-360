@@ -6,7 +6,7 @@ import {
 } from 'react'
 import { Link } from 'react-router'
 import {
-  AlertCircle, ArrowLeft, Check, CheckCircle2, Info, RotateCw, SearchX, TriangleAlert, X, type LucideIcon,
+  AlertCircle, ArrowLeft, Car, Check, CheckCircle2, Info, RotateCw, SearchX, TriangleAlert, X, type LucideIcon,
 } from 'lucide-react'
 import { ApiError, erroresPorCampo, mensajeDeError } from '../lib/api'
 import type { EstadoCita } from '../lib/types'
@@ -190,7 +190,9 @@ export function Chip({ tono, icono: Icono, children }: { tono?: TonoChip; icono?
   )
 }
 
+/** Chip de estado. «En camino» (estado derivado, ver `estadoVisible`) lleva su ícono, igual que el paso del progreso. */
 export function ChipEstado({ estado }: { estado: string }) {
+  if (estado === 'En camino') return <Chip tono="info" icono={Car}>En camino</Chip>
   return <Chip tono={tonoDeEstado(estado)}>{estado}</Chip>
 }
 
@@ -199,13 +201,14 @@ export function ChipEstado({ estado }: { estado: string }) {
  * Avatar circular. Con `nombre`: iniciales en tinte azul (personas). Con `icono` o `children`:
  * círculo neutro (mascotas). Decorativo: el nombre siempre está escrito al lado.
  */
-export function Avatar({ nombre, icono: Icono, tamano = 'md', children }: {
-  nombre?: string; icono?: LucideIcon; tamano?: 'sm' | 'md' | 'lg'; children?: ReactNode
+export function Avatar({ nombre, src, icono: Icono, tamano = 'md', children }: {
+  nombre?: string; /** Foto; sin ella se muestran las iniciales. */ src?: string | null
+  icono?: LucideIcon; tamano?: 'sm' | 'md' | 'lg' | 'xl'; children?: ReactNode
 }) {
-  const clases = ['pc-avatar', nombre && 'pc-avatar--persona', tamano !== 'md' && `pc-avatar--${tamano}`].filter(Boolean).join(' ')
+  const clases = ['pc-avatar', nombre && 'pc-avatar--persona', tamano !== 'md' && `pc-avatar--${tamano}`, src && 'pc-avatar--img'].filter(Boolean).join(' ')
   return (
     <span className={clases} aria-hidden="true">
-      {nombre ? iniciales(nombre) : Icono ? <Icono size={tamano === 'lg' ? 28 : 22} /> : children}
+      {src ? <img src={src} alt="" /> : nombre ? iniciales(nombre) : Icono ? <Icono size={tamano === 'lg' ? 28 : 22} /> : children}
     </span>
   )
 }
@@ -217,14 +220,20 @@ const PASOS_CITA: EstadoCita[] = ['Programada', 'Confirmada', 'Realizada']
  * Pasos Programada → Confirmada → Realizada. Cancelada y No atendida son finales alternos:
  * se muestran tras «Programada» (no se afirma una confirmación que quizá no ocurrió).
  */
-export function ProgresoCita({ estado }: { estado: EstadoCita }) {
+export function ProgresoCita({ estado, enCamino = false }: {
+  estado: EstadoCita
+  /** El profesional avisó que va en camino: se intercala el paso «En camino» antes de «Realizada». */
+  enCamino?: boolean
+}) {
   const terminal = estado === 'Cancelada' || estado === 'No atendida'
+  const conCamino = enCamino && estado === 'Confirmada'
+  const lista: string[] = conCamino ? ['Programada', 'Confirmada', 'En camino', 'Realizada'] : PASOS_CITA
+  const actual = conCamino ? 2 : lista.indexOf(estado)
   const pasos: { texto: string; estado: 'hecho' | 'actual' | 'pendiente' | 'cancelado' | 'alerta' }[] = terminal
     ? [{ texto: 'Programada', estado: 'hecho' }, { texto: estado, estado: estado === 'Cancelada' ? 'cancelado' : 'alerta' }]
-    : PASOS_CITA.map((p, i) => {
-      const actual = PASOS_CITA.indexOf(estado)
-      return { texto: p, estado: i < actual || estado === 'Realizada' ? 'hecho' : i === actual ? 'actual' : 'pendiente' }
-    })
+    : lista.map((p, i) => (
+      { texto: p, estado: i < actual || estado === 'Realizada' ? 'hecho' : i === actual ? 'actual' : 'pendiente' }
+    ))
   return (
     <ol className="pc-progreso" aria-label="Estado de la cita">
       {pasos.map((p, i) => (

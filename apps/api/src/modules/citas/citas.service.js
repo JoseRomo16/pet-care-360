@@ -16,7 +16,7 @@ function exigirFechaFutura(fecha, horaInicio) {
   }
 }
 
-const CITA_COLS = 'id_cita, id_mascota, id_servicio, id_personal, id_suscripcion, id_ruta, fecha, hora_inicio, hora_fin, direccion_atencion, orden_en_ruta, estado, observaciones, fecha_creacion';
+const CITA_COLS = 'id_cita, id_mascota, id_servicio, id_personal, id_suscripcion, id_ruta, fecha, hora_inicio, hora_fin, direccion_atencion, orden_en_ruta, estado, observaciones, fecha_creacion, en_camino_desde, llegada_estimada';
 
 // Prefija cada columna con un alias de tabla (para JOINs sin ambigüedad).
 const qualify = (cols, alias) => cols.split(',').map((c) => `${alias}.${c.trim()}`).join(', ');
@@ -220,11 +220,37 @@ export async function cambiarEstado(user, idCita, nuevoEstado) {
     throw AppError.negocio('FECHA_NO_ALCANZADA',
       'Solo puedes marcar la cita como realizada el día de la cita o después');
   }
+  // Al cerrar la cita (Realizada, No atendida, Cancelada) el aviso "en camino" deja de
+  // tener sentido: se limpia para que ningún cliente vea una llegada estimada obsoleta.
   const r = await query(
-    `UPDATE cita SET estado = $1 WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
-    [nuevoEstado, idCita],
+    `UPDATE cita SET estado = $1,
+            en_camino_desde  = CASE WHEN $3 THEN NULL ELSE en_camino_desde  END,
+            llegada_estimada = CASE WHEN $3 THEN NULL ELSE llegada_estimada END
+      WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
+    [nuevoEstado, idCita, nuevoEstado !== 'Confirmada'],
   );
   return r.rows[0];
+}
+
+/**
+ * El profesional asignado avisa que va en camino: fija en_camino_desde = ahora y
+ * llegada_estimada = ahora + minutos. Repetirlo actualiza la estimación.
+ * Solo citas Confirmadas y del día de hoy (zona del negocio).
+ */
+export async function enCamino(user, idCita, minutos) {
+  const cita = await obtener(user, idCita); // valida que la cita sea suya (si no, 404)
+  if (cita.estado !== 'Confirmada') {
+    throw AppError.negocio('ESTADO_INVALIDO', 'Solo puedes avisar que vas en camino a una cita Confirmada');
+  }
+  if (String(cita.fecha) !== ahoraNegocio().fecha) {
+    throw AppError.negocio('FECHA_NO_ES_HOY', 'Solo puedes avisar que vas en camino el día de la cita');
+  }
+  await query(
+    `UPDATE cita SET en_camino_desde = now(), llegada_estimada = now() + make_interval(mins => $2)
+      WHERE id_cita = $1`,
+    [idCita, minutos],
+  );
+  return obtener(user, idCita);
 }
 
 /** Registra el tratamiento de una cita Realizada (Personal asignado o Administrador). */
@@ -233,14 +259,23 @@ export async function registrarTratamiento(user, idCita, data) {
   if (cita.estado !== 'Realizada') {
     throw AppError.negocio('ESTADO_INVALIDO', 'Solo se registra tratamiento en citas Realizadas');
   }
-  const r = await query(
-    `INSERT INTO tratamiento
-       (id_cita, tipo_tratamiento, descripcion, medicamentos, dosis, recomendaciones, proximo_control)
-     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-    [idCita, data.tipo_tratamiento, data.descripcion, data.medicamentos ?? null,
-     data.dosis ?? null, data.recomendaciones ?? null, data.proximo_control ?? null],
-  );
-  return r.rows[0];
+  // El peso medido en la atención también pasa a ser el peso actual de la mascota.
+  return withTransaction(async (client) => {
+    const r = await client.query(
+      `INSERT INTO tratamiento
+         (id_cita, tipo_tratamiento, descripcion, medicamentos, dosis, recomendaciones,
+          proximo_control, peso_kg)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [idCita, data.tipo_tratamiento, data.descripcion, data.medicamentos ?? null,
+       data.dosis ?? null, data.recomendaciones ?? null, data.proximo_control ?? null,
+       data.peso_kg ?? null],
+    );
+    if (data.peso_kg != null) {
+      await client.query('UPDATE mascota SET peso_kg = $1 WHERE id_mascota = $2',
+        [data.peso_kg, cita.id_mascota]);
+    }
+    return r.rows[0];
+  });
 }
 
 /** Califica una cita Realizada (solo el Cliente dueño, una sola vez). */

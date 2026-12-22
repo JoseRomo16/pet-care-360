@@ -28,6 +28,8 @@ v0.1 el Administrador hacía estas acciones en su nombre; esta feature lo corrig
 | `GET /citas/:id` | Sí, si la cita le está asignada; si no → 404 (no se revela que existe). |
 | `PATCH /citas/:id/estado` | Sí, en citas asignadas: `Programada→Confirmada`, `Programada→Cancelada`, `Confirmada→Realizada`, `Confirmada→No atendida`, `Confirmada→Cancelada`. |
 | `POST /citas/:id/tratamiento` | Sí, en citas asignadas y `Realizada`. |
+| `POST /citas/:id/en-camino` | Sí, solo en citas asignadas, `Confirmada` y de hoy (exclusivo del Personal). |
+| `GET /mascotas/:id/historial` | Sí, si tiene al menos una cita con la mascota; si no → 404. |
 | `GET /planes`, `/servicios` | Sí (lectura del catálogo). |
 | `POST /citas`, `/citas/:id/calificacion`, `/mascotas`, `/suscripciones` | No → 403. |
 | Escritura de catálogo | No → 403. |

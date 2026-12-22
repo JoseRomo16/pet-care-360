@@ -1,10 +1,12 @@
 import { createContext, useContext } from 'react'
+import type { Sesion } from './session'
 import type { Rol, Usuario } from './types'
 
 export interface Auth {
   usuario: Usuario | null
   iniciarSesion: (correo: string, contrasena: string) => Promise<Usuario>
-  registrarse: (datos: Record<string, unknown>) => Promise<Usuario>
+  /** Guarda una sesión ya emitida por la API (p. ej. «Continuar con Google»). */
+  abrirSesion: (s: Sesion) => Usuario
   cerrarSesion: () => void
   actualizarUsuario: (u: Usuario) => void
 }

@@ -1,0 +1,14 @@
+/* Acceso: «Continuar con Google» y activación de cuenta. Solo variables de tokens.css. */
+.pc-google { display: grid; gap: var(--pc-space-3); }
+.pc-google__boton { display: flex; justify-content: center; min-height: var(--pc-touch-min); width: 100%; color-scheme: light; }
+.pc-google__separador {
+  display: flex; align-items: center; gap: var(--pc-space-3); margin: 0;
+  font: var(--pc-text-body-sm); color: var(--pc-color-text-muted);
+}
+.pc-google__separador::before,
+.pc-google__separador::after { content: ''; flex: 1; height: 1px; background: var(--pc-color-border); }
+.pc-reenvio { display: grid; gap: var(--pc-space-3); }
+.pc-reenvio__icono {
+  display: grid; place-items: center; width: 64px; height: 64px; justify-self: center;
+  border-radius: var(--pc-radius-pill); background: var(--pc-color-primary-tint); color: var(--pc-color-primary-tint-text);
+}

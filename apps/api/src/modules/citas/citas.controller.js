@@ -20,6 +20,11 @@ export async function cambiarEstado(req, res, next) {
   catch (e) { next(e); }
 }
 
+export async function enCamino(req, res, next) {
+  try { res.json(await service.enCamino(req.user, req.params.id, req.body.minutos)); }
+  catch (e) { next(e); }
+}
+
 export async function registrarTratamiento(req, res, next) {
   try { res.status(201).json(await service.registrarTratamiento(req.user, req.params.id, req.body)); }
   catch (e) { next(e); }

@@ -81,6 +81,10 @@ export interface Cita {
   especie: Especie
   servicio: string
   personal: string
+  /** Instante (ISO-8601) en que el profesional avisó que va en camino; null si no ha avisado. */
+  en_camino_desde: string | null
+  /** Llegada estimada (ISO-8601); se limpia al cerrar la cita. */
+  llegada_estimada: string | null
 }
 
 export interface Tratamiento {
@@ -157,4 +161,40 @@ export interface Personal {
   zona_cobertura: string | null
   estado: 'Disponible' | 'Inactivo'
   tiene_cuenta: boolean
+}
+
+// ── Historial de salud (GET /mascotas/:id/historial) ─────────────────────
+export interface TratamientoHistorial {
+  id_tratamiento: number
+  id_cita: number
+  fecha: string
+  servicio: string
+  categoria: string
+  profesional: string
+  tipo_tratamiento: string
+  descripcion: string
+  medicamentos: string | null
+  dosis: string | null
+  recomendaciones: string | null
+  proximo_control: string | null
+  peso_kg: number | null
+}
+
+export type EstadoVacuna = 'Vencida' | 'Por vencer' | 'Al día' | 'Sin refuerzo'
+
+export interface VacunaHistorial {
+  id_tratamiento: number
+  nombre: string
+  aplicada: string
+  proxima: string | null
+  estado: EstadoVacuna
+}
+
+export interface HistorialMascota {
+  /** Del más reciente al más antiguo. */
+  tratamientos: TratamientoHistorial[]
+  /** Ascendente por fecha; solo tratamientos con peso. */
+  pesos: { fecha: string; peso_kg: number }[]
+  /** Vencida, Por vencer, Al día, Sin refuerzo. */
+  vacunas: VacunaHistorial[]
 }

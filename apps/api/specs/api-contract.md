@@ -16,16 +16,31 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 ### Auth — `/auth`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| POST | `/auth/register` | — | RF-01 | Crea USUARIO (rol Cliente). Exige `autoriza_datos=true`. Devuelve usuario + token. |
-| POST | `/auth/login` | — | RF-02 | Credenciales → `{ usuario, token }`. |
+| POST | `/auth/register` | — | RF-01 | Crea USUARIO (rol Cliente) sin activar. Exige `autoriza_datos=true`. 201 `{ usuario, requiere_activacion, correo_enviado, mensaje }`, sin token de sesión; envía correo de activación (`token_dev` fuera de producción). |
+| POST | `/auth/login` | — | RF-02 | Credenciales → `{ usuario, token }`. Sin activar (clave correcta) → 403 `CUENTA_NO_ACTIVADA`. |
 | GET | `/auth/me` | JWT | RF-02 | Perfil del usuario autenticado. |
 | POST | `/auth/forgot-password` | — | RF-02 | `{ correo }` → 200 `{ mensaje }` siempre (no revela si existe). Emite token de un solo uso (30 min). Fuera de producción incluye `token_dev`. |
 | POST | `/auth/reset-password` | — | RF-02 | `{ token, contrasena }` → 200 `{ mensaje }`. Token inexistente/usado/vencido → 422 `TOKEN_INVALIDO`. |
 
+| POST | `/auth/activar` | — | RF-01 | `{ token, contrasena }` → 200 `{ mensaje }`; inválido/usado/vencido o contraseña distinta a la del registro → 422 `TOKEN_INVALIDO` (con clave errada el enlace no se consume). |
+| POST | `/auth/reenviar-activacion` | — | RF-01 | `{ correo }` → 200 `{ mensaje }` siempre. 5 / 15 min por IP. |
+| POST | `/auth/google` | — | RF-02 | `{ credential }` → `{ usuario, token }` o `{ requiere_registro, perfil }`. 401 `GOOGLE_TOKEN_INVALIDO`, 409, 503 `GOOGLE_NO_CONFIGURADO`. |
+| POST | `/auth/google/registro` | — | RF-01 | `{ credential, tipo_documento, numero_documento, nombres, apellidos, telefono, direccion, ciudad, autoriza_datos }` → 201 `{ usuario, token }`. |
 | PATCH | `/auth/me` | JWT | RF-02 | Edita `nombres`, `apellidos`, `telefono`, `direccion`, `ciudad` (spec 07 §5). |
 
-`register`, `login`, `forgot-password` y `reset-password` tienen límite estricto
+`register`, `login`, `forgot-password`, `reset-password`, `activar` y `google*` tienen límite estricto
 (10 peticiones / 15 min por IP). Spec: `features/01-auth.md`.
+
+### Perfil — `/perfil` (JWT, cualquier rol, solo el propio) · `features/08-perfil.md`
+| Método | Ruta | Descripción |
+|-------|------|-------------|
+| GET | `/perfil` | `{ usa_google, preferencias, ficha }` (`ficha` solo Personal). |
+| GET | `/perfil/foto` | `{ foto: "data:image/…;base64,…" \| null }`. |
+| POST | `/perfil/foto` | `{ imagen }` (base64, JPEG/WebP, ≤60 KB) → `{ foto }`. |
+| DELETE | `/perfil/foto` | 204. |
+| PATCH | `/perfil/preferencias` | Las del rol; ajena → 403. |
+| POST | `/perfil/contrasena` | `{ actual, nueva }` → 204; actual errónea → 422 `CONTRASENA_INCORRECTA`. Límite estricto. |
+| GET | `/perfil/mis-datos` | Copia JSON de los datos propios. |
 
 ### Mascotas — `/mascotas`
 | Método | Ruta | Auth | RF | Descripción |
@@ -35,6 +50,26 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 | GET | `/mascotas/:id` | Cliente(dueño) | RF-03 | Detalle de una mascota propia. |
 | PATCH | `/mascotas/:id` | Cliente(dueño) | RF-03 | Actualiza datos de la mascota. |
 | DELETE | `/mascotas/:id` | Cliente(dueño) | RF-03 | Baja lógica (estado=Inactiva). |
+| GET | `/mascotas/:id/historial` | Cliente(dueño)/Personal(con cita con la mascota)/Admin | RF-08 | Historial de salud: `tratamientos`, `pesos`, `vacunas` (ver abajo). Sin acceso o inexistente → 404. |
+
+**`GET /mascotas/:id/historial`** →
+```json
+{
+  "tratamientos": [{ "id_tratamiento", "id_cita", "fecha": "YYYY-MM-DD", "servicio", "categoria",
+                     "profesional", "tipo_tratamiento", "descripcion", "medicamentos", "dosis",
+                     "recomendaciones", "proximo_control": "YYYY-MM-DD|null", "peso_kg": 12.5 }],
+  "pesos":   [{ "fecha": "YYYY-MM-DD", "peso_kg": 12.5 }],
+  "vacunas": [{ "id_tratamiento", "nombre", "aplicada": "YYYY-MM-DD", "proxima": "YYYY-MM-DD|null",
+                "estado": "Vencida|Por vencer|Al día|Sin refuerzo" }]
+}
+```
+`tratamientos` va del más reciente al más antiguo (`fecha` = fecha de la cita); `pesos`,
+ascendente (solo tratamientos con `peso_kg`, entregado como número). Es vacuna el
+tratamiento cuyo `tipo_tratamiento` o servicio contiene "vacun" (sin distinguir
+mayúsculas); `nombre` = `tipo_tratamiento` si lo contiene, si no `medicamentos`. Se
+conserva solo la última aplicación por nombre. `estado` respecto a hoy (America/Bogota):
+sin `proximo_control` → `Sin refuerzo`; anterior a hoy → `Vencida`; entre hoy y hoy+30
+días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al día, Sin refuerzo.
 
 ### Catálogo — `/planes`, `/servicios`
 | Método | Ruta | Auth | RF | Descripción |
@@ -58,8 +93,8 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 |-------|------|------|----|-------------|
 | GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 | `?id_servicio&fecha` → horarios 08:00–18:00 (paso 30 min) con profesional asignado (spec 07 §1). |
 | POST | `/citas` | Cliente(dueño) | RF-06 | Programa una cita (estado Programada). Valida solapamiento del personal y `requiere_veterinario`. |
-| GET | `/citas` | según rol | RF-07 | Cliente: sus citas. Personal: su agenda (se ignora `id_personal` ajeno). Admin: todas. Filtros `?estado&fecha&id_personal&id_mascota`. Incluye `mascota`, `especie`, `servicio`, `personal`. |
-| GET | `/citas/:id` | dueño/personal asignado/admin | RF-07 | Detalle con `mascota`, `servicio`, `personal`, tratamiento y calificación; Personal/Admin reciben además `cliente` (contacto). Cita ajena → 404. |
+| GET | `/citas` | según rol | RF-07 | Cliente: sus citas. Personal: su agenda (se ignora `id_personal` ajeno). Admin: todas. Filtros `?estado&fecha&id_personal&id_mascota`. Incluye `mascota`, `especie`, `servicio`, `personal`, `en_camino_desde`, `llegada_estimada`. |
+| GET | `/citas/:id` | dueño/personal asignado/admin | RF-07 | Detalle con `mascota`, `servicio`, `personal`, tratamiento y calificación, `en_camino_desde` y `llegada_estimada` (ISO-8601 o `null`); Personal/Admin reciben además `cliente` (contacto). Cita ajena → 404. |
 
 ### Personal — `/personal` (Administrador)
 | Método | Ruta | Auth | RF | Descripción |
@@ -70,7 +105,8 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 
 \* Numeración del documento maestro (RF-05 = personal responsable). Spec: `features/07-soporte-frontend.md`.
 | PATCH | `/citas/:id/estado` | personal asignado/admin/dueño | RF-07 | Cambia estado según transiciones válidas para el rol. |
-| POST | `/citas/:id/tratamiento` | Personal(asignado)/Admin | RF-08 | Registra TRATAMIENTO; requiere cita Realizada. |
+| POST | `/citas/:id/en-camino` | Personal(asignado) | RF-07 | `{ minutos: 5..120 }` (entero). Fija `en_camino_desde = ahora`, `llegada_estimada = ahora + minutos`; repetirlo actualiza la estimación. Cita Confirmada y de hoy (America/Bogota). Devuelve la cita con la forma de `GET /citas/:id`. Cliente/Admin → 403; cita de otro profesional → 404. |
+| POST | `/citas/:id/tratamiento` | Personal(asignado)/Admin | RF-08 | Registra TRATAMIENTO; requiere cita Realizada. `peso_kg` opcional (>0, ≤200, 2 decimales): en la misma transacción actualiza `mascota.peso_kg`. |
 | POST | `/citas/:id/calificacion` | Cliente(dueño) | RF-12 | Califica (1..5) una cita Realizada; única por cita. |
 
 ## Transiciones de estado de CITA
@@ -85,6 +121,8 @@ Cliente dueño: solo `→ Cancelada` (desde Programada o Confirmada). Personal a
 Administrador: el resto. Transiciones no listadas devuelven 422 `ESTADO_INVALIDO`.
 `→ Realizada` solo se permite el día de la cita o después (zona America/Bogota); antes
 devuelve 422 `FECHA_NO_ALCANZADA`.
+Al pasar a `Realizada`, `No atendida` o `Cancelada` se limpian `en_camino_desde` y
+`llegada_estimada` (el aviso "en camino" solo vive mientras la cita está Confirmada).
 Permisos del rol Personal: `features/06-personal.md`.
 
 ## Códigos de error
@@ -99,9 +137,14 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `NO_ENCONTRADO` | 404 | Recurso inexistente o ajeno (no se revela que existe). |
 | `CONFLICTO` | 409 | Unicidad violada (p. ej. correo o documento duplicado). |
 | `CONSENTIMIENTO_REQUERIDO` | 422 | Registro con `autoriza_datos != true`. |
-| `TOKEN_INVALIDO` | 422 | Token de recuperación inexistente, usado o vencido. |
-| `ESTADO_INVALIDO` | 422 | Transición de cita no permitida o acción sobre cita en estado incorrecto. |
+| `TOKEN_INVALIDO` | 422 | Token de recuperación o activación inexistente, usado o vencido. |
+| `CUENTA_NO_ACTIVADA` | 403 | Login correcto en una cuenta sin activar. |
+| `GOOGLE_TOKEN_INVALIDO` | 401 | ID token de Google no válido. |
+| `GOOGLE_NO_CONFIGURADO` | 503 | Falta `GOOGLE_CLIENT_ID`. |
+| `CORREO_NO_CONFIGURADO` | 503 | Producción sin SMTP/`APP_URL`. |
+| `ESTADO_INVALIDO` | 422 | Transición de cita no permitida o acción sobre cita en estado incorrecto (p. ej. "en camino" sin estar Confirmada). |
 | `FECHA_NO_ALCANZADA` | 422 | Se intentó marcar Realizada una cita cuya fecha aún no llega. |
+| `FECHA_NO_ES_HOY` | 422 | Se avisó "en camino" para una cita que no es de hoy (America/Bogota). |
 | `CITA_SOLAPADA` | 422 | El personal ya tiene una cita en ese horario. |
 | `REQUIERE_VETERINARIO` | 422 | Servicio que exige médico veterinario asignado a otro cargo. |
 | `REQUIERE_ESTILISTA` | 422 | Servicio de categoría Estética asignado a quien no es estilista. |

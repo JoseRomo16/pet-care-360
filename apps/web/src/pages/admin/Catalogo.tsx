@@ -9,6 +9,8 @@ import {
 } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
+import { AtajosTeclado } from '../../components/AtajosTeclado'
+import { useAtajosTabla } from '../../lib/useAtajosTabla'
 
 /**
  * Panel lateral de edición (sin modal): en escritorio acompaña a la tabla, en móvil aparece encima.
@@ -37,9 +39,9 @@ export function PanelEdicion({ titulo, onCerrar, children }: { titulo: string; o
 }
 
 /** Botón de editar en la fila: texto corto visible, nombre completo para lectores de pantalla. */
-export function EditarFila({ nombre, onClick }: { nombre: string; onClick: () => void }) {
+export function EditarFila({ nombre, onClick, tabIndex }: { nombre: string; onClick: () => void; tabIndex?: number }) {
   return (
-    <Boton variante="ghost" pequeno icono={Pencil} className="pc-editar" onClick={onClick}>
+    <Boton variante="ghost" pequeno icono={Pencil} className="pc-editar" onClick={onClick} tabIndex={tabIndex}>
       <span className="pc-editar__texto">Editar</span><span className="pc-sr"> {nombre}</span>
     </Boton>
   )
@@ -143,6 +145,8 @@ export default function Catalogo() {
   const planes = usePlanes(true)
   const servicios = useServicios(true)
   const cerrar = () => setEdicion(null)
+  // Una tabla visible a la vez: la navegación por teclado sigue a la pestaña activa.
+  const nav = useAtajosTabla((tab === 'planes' ? planes.data : servicios.data)?.length ?? 0, tab)
 
   const tituloEdicion = edicion?.tipo === 'plan'
     ? (edicion.p ? `Editar ${edicion.p.nombre}` : 'Nuevo plan')
@@ -151,8 +155,11 @@ export default function Catalogo() {
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Catálogo" sub="Lo que ven los clientes al contratar y agendar. Lo inactivo deja de ofrecerse."
-        acciones={<Boton icono={Plus} onClick={() => setEdicion(tab === 'planes' ? { tipo: 'plan' } : { tipo: 'servicio' })}>
-          {tab === 'planes' ? 'Nuevo plan' : 'Nuevo servicio'}</Boton>} />
+        acciones={<>
+          <AtajosTeclado />
+          <Boton icono={Plus} onClick={() => setEdicion(tab === 'planes' ? { tipo: 'plan' } : { tipo: 'servicio' })}>
+            {tab === 'planes' ? 'Nuevo plan' : 'Nuevo servicio'}</Boton>
+        </>} />
       <div className={`pc-gestion${edicion ? ' pc-gestion--editando' : ''}`}>
         <div className="pc-gestion__principal">
           <Pestanas etiqueta="Catálogo" valor={tab} onCambiar={setTab}
@@ -174,8 +181,8 @@ export default function Catalogo() {
                         </tr>
                       </thead>
                       <tbody>
-                        {ps.map((p) => (
-                          <tr key={p.id_plan} aria-current={edicion?.tipo === 'plan' && edicion.p?.id_plan === p.id_plan ? 'true' : undefined}>
+                        {ps.map((p, i) => (
+                          <tr key={p.id_plan} {...nav.fila(i)} aria-current={edicion?.tipo === 'plan' && edicion.p?.id_plan === p.id_plan ? 'true' : undefined}>
                             <td className="pc-catalogo__nombre">
                               {p.nombre}
                               <span className="pc-tabla__secundario pc-solo-estrecho">Por {p.vigencia_dias} días</span>
@@ -190,7 +197,7 @@ export default function Catalogo() {
                               ) : <span className="pc-muted">Sin servicios incluidos</span>}
                             </td>
                             <td><ChipEstado estado={p.estado} /></td>
-                            <td className="pc-tabla__accion"><EditarFila nombre={p.nombre} onClick={() => setEdicion({ tipo: 'plan', p })} /></td>
+                            <td className="pc-tabla__accion"><EditarFila nombre={p.nombre} onClick={() => setEdicion({ tipo: 'plan', p })} {...nav.foco(i)} /></td>
                           </tr>
                         ))}
                       </tbody>
@@ -216,8 +223,8 @@ export default function Catalogo() {
                         </tr>
                       </thead>
                       <tbody>
-                        {ss.map((s) => (
-                          <tr key={s.id_servicio} aria-current={edicion?.tipo === 'servicio' && edicion.s?.id_servicio === s.id_servicio ? 'true' : undefined}>
+                        {ss.map((s, i) => (
+                          <tr key={s.id_servicio} {...nav.fila(i)} aria-current={edicion?.tipo === 'servicio' && edicion.s?.id_servicio === s.id_servicio ? 'true' : undefined}>
                             <td className="pc-catalogo__nombre">
                               {s.nombre}
                               <span className="pc-tabla__secundario pc-solo-estrecho">{s.categoria}, {s.duracion_min} min</span>
@@ -227,7 +234,7 @@ export default function Catalogo() {
                             <td className="pc-tabla__num">{dinero(s.precio_base)}</td>
                             <td className="pc-col-amplia">{s.requiere_veterinario ? 'Veterinario' : 'Cualquiera'}</td>
                             <td><ChipEstado estado={s.estado} /></td>
-                            <td className="pc-tabla__accion"><EditarFila nombre={s.nombre} onClick={() => setEdicion({ tipo: 'servicio', s })} /></td>
+                            <td className="pc-tabla__accion"><EditarFila nombre={s.nombre} onClick={() => setEdicion({ tipo: 'servicio', s })} {...nav.foco(i)} /></td>
                           </tr>
                         ))}
                       </tbody>
