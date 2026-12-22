@@ -1,0 +1,148 @@
+// Plantillas de los avisos opcionales (citas, "en camino", controles y vacunas, agenda).
+// Usan la misma estructura y los mismos colores (MARCA) que plantillas.js. Todos incluyen el
+// enlace para gestionar preferencias, porque el destinatario puede desactivarlos en su perfil.
+import { componer } from './plantillas.js';
+
+const ZONA = 'America/Bogota';
+
+/** 'YYYY-MM-DD' → «martes, 22 de diciembre de 2026». Es una fecha de calendario: sin zona. */
+export function fechaLarga(fecha) {
+  const [a, m, d] = String(fecha).slice(0, 10).split('-').map(Number);
+  const t = new Intl.DateTimeFormat('es-CO', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).format(new Date(Date.UTC(a, m - 1, d)));
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** 'HH:MM[:SS]' → «9:30 a. m.» */
+export function horaCorta(hhmm) {
+  const [h, m] = String(hhmm).split(':').map(Number);
+  const sufijo = h < 12 ? 'a. m.' : 'p. m.';
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${sufijo}`;
+}
+
+/** Instante → hora local de Bogotá «9:30 a. m.». */
+export function horaBogota(instante) {
+  return new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: ZONA })
+    .format(instante).replace(/[\u00a0\u202f]/g, ' ');
+}
+
+const detallesCita = ({ mascota, servicio, fecha, hora, direccion, profesional }) => [
+  ['Mascota', mascota],
+  ['Servicio', servicio],
+  ['Fecha', fechaLarga(fecha)],
+  ['Hora', horaCorta(hora)],
+  ...(direccion ? [['Dirección', direccion]] : []),
+  ...(profesional ? [['Profesional', profesional]] : []),
+];
+
+/** Cliente: la cita quedó programada. */
+export function citaProgramada({ nombres, url, gestion, ...cita }) {
+  return componer({
+    asunto: `Cita programada: ${cita.servicio} para ${cita.mascota}`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}.`,
+    titulo: 'Tu cita está programada',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: ['Agendamos la visita a domicilio. Estos son los datos:'],
+    detalles: detallesCita(cita),
+    boton: { texto: 'Ver mi cita', url },
+    gestion,
+  });
+}
+
+/** Cliente: recordatorio 24 h o 2 h antes. */
+export function recordatorioCita({ nombres, cuando, url, gestion, ...cita }) {
+  const anticipo = cuando === '2h' ? 'en unas 2 horas' : 'mañana';
+  return componer({
+    asunto: `Recordatorio: ${cita.servicio} de ${cita.mascota} ${anticipo}`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}.`,
+    titulo: cuando === '2h' ? 'Tu visita es en unas horas' : 'Tu visita es mañana',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [
+      `Te recordamos la visita a domicilio de ${cita.mascota}. Asegúrate de que alguien pueda recibir al profesional.`,
+    ],
+    detalles: detallesCita(cita),
+    boton: { texto: 'Ver mi cita', url },
+    gestion,
+  });
+}
+
+/** Cliente: el profesional salió hacia la dirección. */
+export function enCamino({ nombres, profesional, cargo, llegada, direccion, mascota, servicio, url, gestion }) {
+  const primer = String(profesional).split(' ')[0];
+  return componer({
+    asunto: `${primer} va en camino a tu casa`,
+    previo: `Llegada estimada: ${llegada}.`,
+    titulo: 'Tu profesional va en camino',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [
+      `${primer} (${String(cargo).toLowerCase()}) salió hacia tu dirección para atender a ${mascota}.`,
+    ],
+    detalles: [
+      ['Llegada estimada', llegada],
+      ['Servicio', servicio],
+      ['Dirección', direccion],
+    ],
+    boton: { texto: 'Ver mi cita', url },
+    nota: 'La hora es una estimación del profesional; puede variar por el tráfico.',
+    gestion,
+  });
+}
+
+/** Cliente: cita cancelada (por el profesional o la administración). */
+export function citaCancelada({ nombres, url, gestion, ...cita }) {
+  return componer({
+    asunto: `Cita cancelada: ${cita.servicio} de ${cita.mascota}`,
+    previo: `Se canceló la visita del ${fechaLarga(cita.fecha)}.`,
+    titulo: 'Tu cita fue cancelada',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: ['La siguiente visita se canceló. Puedes agendar otra cuando quieras.'],
+    detalles: detallesCita({ ...cita, profesional: null }),
+    boton: { texto: 'Agendar de nuevo', url },
+    gestion,
+  });
+}
+
+/** Cliente: se acerca el próximo control o refuerzo de vacuna. */
+export function recordatorioSalud({ nombres, mascota, esVacuna, nombre, fecha, dias, url, gestion }) {
+  const cuando = dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`;
+  const que = esVacuna ? `el refuerzo de ${nombre}` : `el próximo control (${nombre})`;
+  return componer({
+    asunto: `${esVacuna ? 'Vacuna' : 'Control'} de ${mascota}: ${cuando}`,
+    previo: `${esVacuna ? 'Refuerzo de vacuna' : 'Control de salud'} para ${mascota}: ${fechaLarga(fecha)}.`,
+    titulo: esVacuna ? 'Se acerca un refuerzo de vacuna' : 'Se acerca un control de salud',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [`A ${mascota} le corresponde ${que} ${cuando}. Agenda la visita a domicilio para mantener su salud al día.`],
+    detalles: [['Mascota', mascota], [esVacuna ? 'Vacuna' : 'Control', nombre], ['Fecha indicada', fechaLarga(fecha)]],
+    boton: { texto: 'Agendar visita', url },
+    gestion,
+  });
+}
+
+/** Personal: nueva cita asignada. */
+export function agendaNueva({ nombres, url, gestion, ...cita }) {
+  return componer({
+    asunto: `Nueva cita asignada: ${cita.servicio} (${fechaLarga(cita.fecha)})`,
+    previo: `${cita.mascota}, ${horaCorta(cita.hora)}.`,
+    titulo: 'Tienes una cita nueva',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: ['Se agregó una visita a tu agenda.'],
+    detalles: detallesCita({ ...cita, profesional: null }),
+    boton: { texto: 'Ver en mi agenda', url },
+    gestion,
+  });
+}
+
+/** Personal: una cita de su agenda se canceló. */
+export function agendaCancelada({ nombres, url, gestion, ...cita }) {
+  return componer({
+    asunto: `Cita cancelada en tu agenda: ${cita.servicio} (${fechaLarga(cita.fecha)})`,
+    previo: `${cita.mascota}, ${horaCorta(cita.hora)}.`,
+    titulo: 'Se canceló una cita de tu agenda',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: ['Esta visita ya no se realizará; el horario queda libre.'],
+    detalles: detallesCita({ ...cita, profesional: null }),
+    boton: { texto: 'Ver mi agenda', url },
+    gestion,
+  });
+}

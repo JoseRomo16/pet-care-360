@@ -1,11 +1,14 @@
 import { query } from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
 import { ahoraNegocio } from '../../utils/tiempo.js';
+import { exigir as exigirConsentimiento } from '../consentimientos/consentimientos.service.js';
 
 const COLS = `id_mascota, id_usuario, nombre, especie, raza, sexo, fecha_nacimiento,
   peso_kg, color, esterilizado, condiciones_medicas, fecha_registro, estado`;
 
 export async function crear(idUsuario, data) {
+  await exigirConsentimiento(idUsuario, 'datos_mascota',
+    'Autoriza el tratamiento de los datos de salud de tu mascota para poder registrarla.');
   const result = await query(
     `INSERT INTO mascota
        (id_usuario, nombre, especie, raza, sexo, fecha_nacimiento, peso_kg, color,

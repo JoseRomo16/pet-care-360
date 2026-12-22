@@ -1,0 +1,10 @@
+/* Correcciones de accesibilidad de la auditoría (specs/accesibilidad.md). Va al final de la cascada. */
+
+/* El texto solo para lector de pantalla dentro de la tira de días se posiciona respecto al botón: sin esto, en una tira con
+   desplazamiento horizontal queda fuera del viewport y la página gana scroll horizontal. */
+.pc-dia { position: relative; }
+
+/* Objetivos táctiles ≥ 44 px (criterio del proyecto; WCAG 2.2 exige 24 px). */
+.pc-tabs__tab { min-height: var(--pc-touch-min); }
+.pc-legal__marca { min-height: var(--pc-touch-min); }
+.pc-legal__indice a { display: inline-flex; align-items: center; min-height: var(--pc-touch-min); }

@@ -71,6 +71,8 @@ New Project → importa `pet-care-360` → **Root Directory `apps/api`**, Framew
 | `CORS_ORIGIN` | `https://<petcare-web>.vercel.app` (lista separada por comas; nunca `*`) |
 | `TRUST_PROXY` | `1` |
 | `DB_POOL_MAX` | `3` (opcional) |
+| `CRON_SECRET` | `openssl rand -hex 32` (≥ 32 caracteres). Habilita `POST /api/v1/internal/recordatorios`; sin él, el endpoint no existe (404) |
+| `APP_URL`, `SMTP_*`, `MAIL_FROM` | necesarias para que los avisos salgan (ver `.env.example`) |
 
 Comprobación: `https://<petcare-api>.vercel.app/api/v1/health` → `{"status":"ok"}`.
 
@@ -93,9 +95,50 @@ Settings → Secrets and variables → Actions:
 |---|---|
 | `SUPABASE_KEEPALIVE_URL` | `postgresql://petcare_keepalive.<ref>:<clave>@aws-0-<region>.pooler.supabase.com:5432/postgres` |
 | `SUPABASE_CA_CERT` | contenido PEM del certificado |
+| `API_URL` | `https://<petcare-api>.vercel.app/api/v1` (sin barra final): lo usa el workflow *Recordatorios* |
+| `CRON_SECRET` | el mismo valor que `CRON_SECRET` en la API |
 
 Ejecuta *Supabase keep-alive* a mano una vez (Actions → Run workflow) para validarlo.
 GitHub pausa los cron tras 60 días sin commits: reactívalo si ocurre.
+
+**Recordatorios** (`.github/workflows/recordatorios.yml`, cada 30 min + manual): llama a la API para enviar recordatorios de citas (24 h y 2 h antes), controles y vacunas (7 días, 1 día y el mismo día). Es gratis, pero **el cron de GitHub no es exacto**: puede retrasarse minutos (hasta ~1 h en picos) o saltarse un disparo; las ventanas de la API lo toleran y el proceso es idempotente (tabla `notificacion_enviada`), así que repetir o retrasar no duplica correos. Los avisos de salud solo salen entre 7 a. m. y 8 p. m. (Bogotá). Prueba manual: Actions → *Recordatorios* → Run workflow. Local: `npm run recordatorios` en `apps/api`.
+
+## 5. Pagos con Wompi (Colombia)
+
+**Costos (sin cifras verificadas):** crear la cuenta y usar el *sandbox* no cuesta. En producción Wompi
+cobra una comisión **por transacción aprobada** (no vi una mensualidad en su documentación, pero las tarifas y
+condiciones las fija Wompi: consúltalas en su sitio/comercial antes de cobrar de verdad). La integración usa
+únicamente `fetch` nativo: sin dependencias de pago.
+
+El proveedor se elige con `PAGOS_PROVEEDOR`. **En producción debe ser `wompi`** (con `simulada` la API no arranca).
+
+### 5.1 Qué hacer en el Dashboard de Wompi (sandbox)
+1. Crea la cuenta en https://comercios.wompi.co y entra en modo **Sandbox/Pruebas**.
+2. *Desarrolladores → Llaves*: copia la llave pública `pub_test_…` y la privada `prv_test_…`.
+3. *Desarrolladores → Secretos para integración técnica*: copia el **secreto de eventos** (`test_events_…`) y el
+   **secreto de integridad** (`test_integrity_…`).
+4. *Desarrolladores → Seguimiento de transacciones → URL de eventos* (una para sandbox y otra para producción):
+   `https://<tu-api>/api/v1/pagos/webhook/wompi`.
+5. En Vercel (proyecto `petcare-api`) define: `PAGOS_PROVEEDOR=wompi`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`,
+   `WOMPI_EVENTS_SECRET`, `WOMPI_INTEGRITY_SECRET`, y `APP_URL` (URL de la web: Wompi redirige a
+   `<APP_URL>/cliente/pagos/<referencia>`). Aplica la migración `008` (`npm run db:migrate`).
+
+### 5.2 Qué probar en sandbox (datos de prueba de Wompi)
+- Tarjeta `4242 4242 4242 4242` → aprobada; `4111 1111 1111 1111` → rechazada (cualquier fecha futura y CVC de 3 dígitos).
+- Nequi `3991111111` aprobado, `3992222222` rechazado. PSE: «Banco que aprueba» / «Banco que rechaza».
+- Verifica: (a) aprobado → plan «Activa» y recibo en *Planes → Historial*; (b) rechazado → plan no se activa;
+  (c) cerrar la pestaña tras pagar y volver: el estado se actualiza por webhook; (d) PSE pendiente muestra
+  «Estamos confirmando tu pago»; (e) repetir el webhook desde el panel de Wompi no duplica nada.
+
+### 5.3 Probar el webhook en local
+Wompi no puede llamar a `localhost`. Las pruebas automáticas (`apps/api/tests/pagos.test.js`) usan eventos
+firmados calculados con la misma fórmula. Para una prueba real con el sandbox, expón la API con un túnel gratuito
+(p. ej. `cloudflared tunnel --url http://localhost:3000` o `ngrok http 3000`), pon `<url-del-túnel>/api/v1/pagos/webhook/wompi`
+como URL de eventos de sandbox y `APP_URL=http://localhost:5173`.
+
+### 5.4 Paso a producción
+Completa la validación de comercio en Wompi, cambia a llaves `pub_prod_`/`prv_prod_`/`prod_events_`/`prod_integrity_`,
+configura la URL de eventos de producción y repite una compra de bajo valor.
 
 ## Límites conocidos del plan gratuito
 
@@ -103,4 +146,4 @@ GitHub pausa los cron tras 60 días sin commits: reactívalo si ocurre.
   parcial). Mejora futura: almacén compartido.
 - Supabase Free: 500 MB, sin backups descargables (haz `pg_dump` periódico por el pooler de sesión).
 - Vercel Hobby es para uso no comercial; si el proyecto se comercializa, requiere plan Pro.
-- No hay envío de correos aún: `forgot-password` no entrega el enlace en producción.
+- Correo: los avisos y enlaces de cuenta requieren SMTP (p. ej. Brevo/Resend gratis); sin él, no salen.

@@ -30,9 +30,18 @@ const FUENTE = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Ari
  * Arma el correo completo a partir de textos SIN escapar.
  * @returns {{ asunto: string, html: string, texto: string }}
  */
-function componer({ asunto, previo, titulo, saludo, parrafos, boton, nota }) {
+export function componer({ asunto, previo, titulo, saludo, parrafos, boton, nota, detalles, gestion }) {
   const p = (t, color = MARCA.texto, tam = 16) =>
     `<p style="margin:0 0 16px;font-size:${tam}px;line-height:1.55;color:${color};">${escapar(t)}</p>`;
+
+  // Datos clave (cita, mascota, hora…) en una tabla de dos columnas; opcional.
+  const bloqueDetalles = detalles?.length ? `
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;border:1px solid ${MARCA.filete};border-radius:12px;">
+          ${detalles.map(([k, v]) => `<tr><td style="padding:10px 14px;font-size:14px;color:${MARCA.textoSuave};border-bottom:1px solid ${MARCA.filete};">${escapar(k)}</td><td style="padding:10px 14px;font-size:15px;font-weight:600;color:${MARCA.texto};border-bottom:1px solid ${MARCA.filete};">${escapar(v)}</td></tr>`).join('')}
+        </table>` : '';
+
+  // Enlace para gestionar las preferencias de aviso (solo en correos opcionales).
+  const bloqueGestion = gestion ? `<br><a href="${escapar(gestion)}" style="color:${MARCA.enlace};">Gestionar mis preferencias de aviso</a>` : '';
 
   const bloqueBoton = boton ? `
           <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;">
@@ -66,11 +75,11 @@ function componer({ asunto, previo, titulo, saludo, parrafos, boton, nota }) {
       <tr><td class="cuerpo" bgcolor="${MARCA.superficie}" style="padding:32px;border:1px solid ${MARCA.filete};border-top:0;border-radius:0 0 16px 16px;">
         <h1 style="margin:0 0 20px;font-size:24px;line-height:1.3;color:${MARCA.titulo};">${escapar(titulo)}</h1>
         ${p(saludo)}
-        ${parrafos.map((t) => p(t)).join('\n        ')}${bloqueBoton}
+        ${parrafos.map((t) => p(t)).join('\n        ')}${bloqueDetalles}${bloqueBoton}
         ${nota ? `<p style="margin:0;padding-top:16px;border-top:1px solid ${MARCA.filete};font-size:13px;line-height:1.5;color:${MARCA.textoSuave};">${escapar(nota)}</p>` : ''}
       </td></tr>
       <tr><td align="center" style="padding:20px 16px;font-size:12px;line-height:1.5;color:${MARCA.textoSuave};">
-        ${escapar(NOMBRE)} · El cuidado de tu mascota llega a tu puerta.<br>Este es un mensaje automático; no respondas a este correo.
+        ${escapar(NOMBRE)} · El cuidado de tu mascota llega a tu puerta.<br>Este es un mensaje automático; no respondas a este correo.${bloqueGestion}
       </td></tr>
     </table>
   </td></tr>
@@ -81,9 +90,11 @@ function componer({ asunto, previo, titulo, saludo, parrafos, boton, nota }) {
 
   const texto = [
     titulo, '', saludo, '', ...parrafos.flatMap((t) => [t, '']),
+    ...(detalles?.length ? [...detalles.map(([k, v]) => `${k}: ${v}`), ''] : []),
     ...(boton ? [`${boton.texto}: ${boton.url}`, ''] : []),
     ...(nota ? [nota, ''] : []),
     '--', `${NOMBRE}. Este es un mensaje automático; no respondas a este correo.`,
+    ...(gestion ? [`Gestionar mis preferencias de aviso: ${gestion}`] : []),
   ].join('\n');
 
   return { asunto, html, texto };

@@ -1,0 +1,100 @@
+/* PWA y móvil: instalación, avisos de conexión/versión y ajustes táctiles. Solo variables de tokens.css. */
+
+/* ── Avisos fijos (sin conexión / versión nueva) ───────────────────────── */
+.pc-pwa-barra {
+  position: fixed;
+  left: 0; right: 0;
+  bottom: calc(var(--pc-space-4) + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: grid;
+  justify-items: center;
+  gap: var(--pc-space-2);
+  padding: 0 var(--pc-space-4);
+  pointer-events: none;
+}
+body:has(.pc-app) .pc-pwa-barra { bottom: calc(var(--pc-tabbar-h) + var(--pc-space-4) + env(safe-area-inset-bottom)); }
+.pc-pwa-aviso {
+  pointer-events: auto;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--pc-space-2);
+  max-width: 34rem;
+  padding: var(--pc-space-3) var(--pc-space-4);
+  border-radius: var(--pc-radius-md);
+  background: var(--pc-color-toast);
+  color: #FFFFFF;
+  box-shadow: var(--pc-shadow-raised);
+  font: var(--pc-text-body-sm);
+  font-weight: 500;
+}
+.pc-pwa-aviso svg { flex: none; color: var(--pc-color-toast-icon); }
+.pc-pwa-aviso span { flex: 1 1 12rem; min-width: 0; }
+.pc-pwa-aviso__btn {
+  min-height: var(--pc-touch-min); padding: 0 var(--pc-space-4);
+  border: 0; border-radius: var(--pc-radius-sm);
+  background: #FFFFFF; color: var(--pc-pino); font: var(--pc-text-button); cursor: pointer;
+}
+.pc-pwa-aviso__btn--suave { background: transparent; color: #FFFFFF; text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 1024px) {
+  body:has(.pc-app) .pc-pwa-barra { bottom: var(--pc-space-5); left: var(--pc-sidebar-w); }
+}
+
+/* ── Instalar la app ───────────────────────────────────────────────────── */
+.pc-instalar { display: grid; gap: var(--pc-space-3); justify-items: start; }
+.pc-instalar p { margin: 0; }
+.pc-instalar__pasos { margin: 0; padding-left: var(--pc-space-5); display: grid; gap: var(--pc-space-2); font: var(--pc-text-body-sm); color: var(--pc-color-text-secondary); }
+.pc-instalar__icono { vertical-align: -3px; color: var(--pc-color-primary); }
+.pc-sugerencia {
+  display: flex; align-items: center; gap: var(--pc-space-3);
+  padding: var(--pc-space-2) var(--pc-space-2) var(--pc-space-2) var(--pc-space-4);
+  border: 1px solid var(--pc-color-border);
+  border-radius: var(--pc-radius-md);
+  background: var(--pc-color-bg-subtle);
+  color: var(--pc-color-text-secondary);
+  font: var(--pc-text-body-sm);
+}
+.pc-sugerencia svg { flex: none; color: var(--pc-color-primary); }
+.pc-sugerencia span { flex: 1; min-width: 0; }
+.pc-sugerencia .pc-icon-btn { flex: none; }
+
+/* ── Táctil ────────────────────────────────────────────────────────────── */
+html { -webkit-tap-highlight-color: transparent; }
+a, button, [role="button"], summary, label, select, input[type="checkbox"], input[type="radio"] { touch-action: manipulation; }
+
+/* Al enfocar un campo, el navegador lo lleva a la vista; estos márgenes evitan que quede bajo la barra inferior. */
+html { scroll-padding-bottom: calc(var(--pc-tabbar-h) + var(--pc-space-6)); scroll-padding-top: var(--pc-space-4); }
+
+/* App instalada: el «tirar para recargar» de Android recarga la página y borraría un formulario a medias.
+   Los datos ya se refrescan solos al volver a la app. */
+@media (display-mode: standalone) { html, body { overscroll-behavior-y: contain; } }
+
+/* Con el teclado abierto la barra de pestañas solo estorba (iOS y Android la dejan flotando sobre el contenido). */
+html.pc-teclado .pc-nav { display: none; }
+html.pc-teclado .pc-main { padding-bottom: var(--pc-space-6); }
+
+/* Zonas seguras en horizontal (muesca a izquierda/derecha): barra superior, pestañas y contenido. */
+@media (max-width: 1023.98px) {
+  .pc-topbar {
+    padding-left: max(var(--pc-gutter), env(safe-area-inset-left));
+    padding-right: max(calc(var(--pc-gutter) - var(--pc-space-2)), env(safe-area-inset-right));
+  }
+  .pc-nav { padding-left: max(var(--pc-space-2), env(safe-area-inset-left)); padding-right: max(var(--pc-space-2), env(safe-area-inset-right)); }
+  .pc-main {
+    padding-left: max(var(--pc-gutter), env(safe-area-inset-left));
+    padding-right: max(var(--pc-gutter), env(safe-area-inset-right));
+  }
+}
+
+/* Objetivos táctiles de 44 px (los controles compactos del escritorio se conservan con puntero fino). */
+@media (pointer: coarse) {
+  .pc-btn--sm { min-height: var(--pc-touch-min); }
+  .pc-topbar__marca { min-height: var(--pc-touch-min); }
+  .pc-auth__enlace, .pc-volver, .pc-enlace-seccion { display: inline-flex; align-items: center; min-height: var(--pc-touch-min); }
+  .lp .lp-tema, .lp-hamburguesa { flex: none; min-width: var(--pc-touch-min); min-height: var(--pc-touch-min); }
+}
+
+/* Teléfono en horizontal: poca altura. Barra superior y pestañas más bajas (ícono y texto en una fila) para dejar sitio al contenido. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
+  :root { --pc-topbar-h: 48px; --pc-tabbar-h: 52px; }
+  .pc-nav__item { flex-direction: row; gap: var(--pc-space-2); }
+  .pc-nav__icono { width: 32px; height: 32px; }
+  .pc-nav__icono svg { width: 22px; height: 22px; }
+}

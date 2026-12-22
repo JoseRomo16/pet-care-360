@@ -151,5 +151,7 @@ export async function misDatos(id) {
         ORDER BY g.id_pago`,
     ),
     calificaciones: await filas('SELECT * FROM calificacion WHERE id_usuario = $1 ORDER BY id_calificacion'),
+    consentimientos: await filas(
+      'SELECT tipo, version, aceptado, origen, fecha FROM consentimiento WHERE id_usuario = $1 ORDER BY id_consentimiento'),
   };
 }

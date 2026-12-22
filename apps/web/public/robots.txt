@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /cliente/
+Disallow: /personal/
+Disallow: /admin/
+Disallow: /activar
+Disallow: /restablecer
+
+# Reemplazar el dominio por el definitivo (ver apps/web/src/landing/contacto.ts)
+Sitemap: https://petcare360.example/sitemap.xml

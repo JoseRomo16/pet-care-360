@@ -1,0 +1,7 @@
+/* Pagos: estados del retorno de la pasarela e historial. Solo variables de tokens.css. */
+.pc-comprobante__icono--aviso { background: var(--pc-color-warning-bg); color: var(--pc-color-warning); }
+.pc-comprobante__icono--error { background: var(--pc-color-danger-bg); color: var(--pc-color-danger); }
+.pc-pago-seguro { display: flex; align-items: flex-start; gap: var(--pc-space-2); margin-top: var(--pc-space-3); }
+.pc-pago-seguro > svg { flex: none; margin-top: 2px; }
+.pc-pago-fila { text-decoration: none; color: inherit; }
+.pc-pago-fila:focus-visible { outline: 2px solid var(--pc-color-focus, currentColor); outline-offset: 2px; }

@@ -402,15 +402,24 @@ export function ErrorCarga({ error, reintentar, volver }: { error: unknown; rein
 }
 
 /** Resuelve los tres estados de una consulta y entrega los datos al render. */
-export function Consulta<T>({ q, filas, volver, children }: {
+export function Consulta<T>({ q, filas, volver, tituloError, children }: {
   q: { data?: T; isPending: boolean; error: unknown; refetch: () => unknown }
   filas?: number
   /** Salida ofrecida si el recurso no existe (404) o el error no admite reintento. */
   volver?: Volver
+  /** Para pantallas cuyo título (h1) viene de los datos: si la consulta falla se muestra este título para que la pantalla no quede sin encabezado. */
+  tituloError?: string
   children: (data: T) => ReactNode
 }) {
   if (q.isPending) return <Cargando filas={filas} />
-  if (q.error || q.data === undefined) return <ErrorCarga error={q.error} reintentar={() => void q.refetch()} volver={volver} />
+  if (q.error || q.data === undefined) {
+    return (
+      <>
+        {tituloError && <Encabezado titulo={tituloError} />}
+        <ErrorCarga error={q.error} reintentar={() => void q.refetch()} volver={volver} />
+      </>
+    )
+  }
   return <>{children(q.data)}</>
 }
 

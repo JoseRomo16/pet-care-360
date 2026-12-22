@@ -8,36 +8,32 @@ suscripción y registra el pago de forma atómica.
 SUSCRIPCION (FK id_mascota, id_plan) y PAGO (FK id_suscripcion).
 
 ## Endpoints
-`POST /suscripciones`, `GET /suscripciones`.
+`POST /pagos/checkout`, `GET /pagos`, `GET /pagos/:referencia`, `POST /pagos/webhook/wompi`,
+`POST /pagos/:referencia/simular` (solo desarrollo), `GET /suscripciones`.
+(`POST /suscripciones` se retiró: una suscripción ya no se activa sin confirmación de la pasarela.)
+
+## Arquitectura de pagos (migración 008)
+Capa agnóstica `src/modules/pagos/` con adaptadores en `pasarelas/`: `simulada` (solo
+`NODE_ENV != production`; en producción el arranque falla si `PAGOS_PROVEEDOR` no es `wompi`) y `wompi`.
 
 ## Reglas
-- La mascota debe pertenecer al cliente autenticado → si no, 404.
-- El plan debe estar `Activo` → si no, 422.
-- `fecha_inicio = hoy`; `fecha_fin = fecha_inicio + PLAN.vigencia_dias`.
-- `SUSCRIPCION.estado = Activa`.
-- El `PAGO` se crea con `valor = PLAN.precio`, `medio_pago` del body
-  (`Tarjeta|PSE|Efectivo|Otro`) y `estado = Aprobado` (simulado; la pasarela real
-  es fuera de alcance). `id_cita` queda nulo.
-- **Atomicidad:** suscripción y pago se insertan en la **misma transacción**; si
-  algo falla, no queda ninguno de los dos.
-- `GET /suscripciones` devuelve las suscripciones de las mascotas del usuario.
+- Checkout: la mascota debe ser del cliente (404) y el plan `Activo` (422).
+- Se crean en una transacción SUSCRIPCION `Pendiente` y PAGO `Pendiente` con `referencia` única
+  (`PC-<16 hex>`), `valor = PLAN.precio`, `expira_en` (60 min por defecto). Respuesta: parámetros de
+  checkout (llave pública, referencia, monto en centavos, COP, firma de integridad SHA256 calculada en el servidor).
+- **Solo la pasarela aprueba.** El retorno del navegador nunca activa nada: el webhook (o la consulta
+  servidor-a-servidor a Wompi con la llave privada) llama a un único camino `aplicarResultado`:
+  firma/checksum verificado en tiempo constante, evento idempotente (`pago_evento` único por checksum),
+  referencia y monto/moneda deben coincidir, estados finales no retroceden (excepción: pago vencido
+  localmente que la pasarela aprobó después).
+- `APPROVED` → PAGO `Aprobado`, SUSCRIPCION `Activa` (`fecha_inicio` = hoy, `fecha_fin` = + vigencia).
+  `DECLINED|VOIDED|ERROR` → PAGO `Rechazado`, SUSCRIPCION `Cancelada`. `PENDING` (p. ej. PSE) → sigue `Pendiente`.
+- Enlace vencido sin transacción en curso → `Rechazado` con `estado_pasarela = EXPIRED`.
+- Doble envío: mismo cliente, mascota y plan con pago pendiente vigente → se devuelve el mismo pago.
 
 ## Escenarios de aceptación
-
-**CP-04 — Contratar plan + pago (feliz)**
-- Dado un cliente con una mascota registrada y un plan activo
-- Cuando `POST /suscripciones` con `id_mascota`, `id_plan`, `medio_pago`
-- Entonces 201, se crea una SUSCRIPCION Activa con `fecha_fin` correcta y un PAGO
-  Aprobado por el precio del plan, ambos en una transacción.
-
-**Mascota ajena**
-- Cuando el `id_mascota` no es del cliente
-- Entonces 404 `NO_ENCONTRADO` y no se crea nada.
-
-**Plan inactivo**
-- Cuando el plan está `Inactivo`
-- Entonces 422 y no se crea nada.
-
-**Fallo de pago no deja suscripción huérfana**
-- Dado un fallo al insertar el PAGO
-- Entonces se revierte la SUSCRIPCION (rollback); el cliente no queda suscrito.
+- **CP-04** checkout → pago/suscripción Pendientes → confirmación → Aprobado/Activa con `fecha_fin` correcta.
+- Mascota ajena → 404; plan inactivo → 422; nada se crea.
+- Webhook con firma inválida → 401 y sin cambios; repetido → idempotente; monto distinto → no aprueba.
+- Pago `PENDING` no se vence por tiempo; luego `DECLINED` lo rechaza y cancela la suscripción.
+- Un cliente no ve pagos ajenos (404).

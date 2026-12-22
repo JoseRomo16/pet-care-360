@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import type {
-  Cita, CitaDetalle, Contratacion, Disponibilidad, EstadoCita, Mascota, MedioPago,
+  Cita, CitaDetalle, Disponibilidad, EstadoCita, Mascota,
   HistorialMascota, Personal, Plan, Servicio, Suscripcion, Usuario,
 } from './types'
 import { hoyISO } from './format'
@@ -226,15 +226,6 @@ export function useGuardarServicio(id?: number) {
 // ── Suscripciones ───────────────────────────────────────────────────────
 export const useSuscripciones = () =>
   useQuery({ queryKey: claves.suscripciones, queryFn: ({ signal }) => apiFetch<Suscripcion[]>('GET', '/suscripciones', { signal }) })
-
-export function useContratarPlan() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: { id_mascota: number; id_plan: number; medio_pago: MedioPago }) =>
-      apiFetch<Contratacion>('POST', '/suscripciones', { body }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: claves.suscripciones }),
-  })
-}
 
 // ── Personal (Administrador) ────────────────────────────────────────────
 export const usePersonal = () =>

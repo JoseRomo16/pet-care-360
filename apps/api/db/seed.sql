@@ -113,4 +113,11 @@ SELECT id_cita, 'Consulta de control', 'Chequeo general: buen estado de salud, p
   FROM c;
 -- END historial-firulais
 
+-- Consentimientos de las cuentas demo (versión vigente de src/modules/consentimientos/versiones.js):
+-- sin ellos, cada ingreso de demostración mostraría la pantalla de reaceptación.
+INSERT INTO consentimiento (id_usuario, tipo, version, aceptado, origen)
+SELECT u.id_usuario, t.tipo, '2026-12-21', TRUE, 'registro'
+  FROM usuario u CROSS JOIN (VALUES ('terminos'),('datos_personales'),('datos_mascota')) AS t(tipo)
+ WHERE u.correo IN ('admin@petcare360.co','cliente@demo.co','carlos.vet@vetsur.co','diana.estetica@vetsur.co');
+
 COMMIT;

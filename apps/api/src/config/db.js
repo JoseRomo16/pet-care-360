@@ -38,7 +38,7 @@ export const pool = new Pool({
   connectionString: sinParametrosSsl(env.databaseUrl),
   ssl: sslConfig(),
   max: env.dbPoolMax,
-  idleTimeoutMillis: 10_000,
+  idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS) || 10_000, // las pruebas E2E lo suben: reabrir conexiones en Docker/Windows a veces tarda segundos
   connectionTimeoutMillis: 10_000,
 });
 

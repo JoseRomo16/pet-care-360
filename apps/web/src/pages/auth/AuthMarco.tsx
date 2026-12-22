@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 import { CalendarDays, ClipboardList, House, type LucideIcon } from 'lucide-react'
 import { Isotipo } from '../../components/ui'
+import { EnlacesLegales } from '../../components/EnlacesLegales'
+import { BotonTema } from '../../components/BotonTema'
 
 const PUNTOS: { icono: LucideIcon; titulo: string; texto: string }[] = [
   { icono: House, titulo: 'Visitas a domicilio', texto: 'Consultas, vacunas, baño y peluquería en la dirección que elijas.' },
@@ -61,7 +63,7 @@ export function AuthMarco({ titulo, compacto, children }: { titulo: string; comp
   useEffect(() => { document.title = `${titulo} · PetCare 360°` }, [titulo])
   return (
     <div className={`pc-auth${compacto ? ' pc-auth--compacto' : ''}`}>
-      <div className="pc-auth__portada">
+      <aside className="pc-auth__portada" aria-label="PetCare 360°">
         <div className="pc-auth__marca"><Isotipo size={32} />PETCARE 360°</div>
         <p className="pc-auth__lema">El cuidado de tu mascota llega a tu puerta.</p>
         <p className="pc-auth__bajada">Consultas, vacunas, baño y peluquería a domicilio, con veterinarios y estilistas del equipo.</p>
@@ -74,11 +76,13 @@ export function AuthMarco({ titulo, compacto, children }: { titulo: string; comp
             </li>
           ))}
         </ul>
-      </div>
+      </aside>
+      <BotonTema className="pc-icon-btn pc-auth__tema" />
       <main className="pc-auth__panel">
         <div className="pc-auth__tarjeta">
           <h1 className="pc-auth__titulo">{titulo}</h1>
           {children}
+          <EnlacesLegales className="pc-legal-enlaces--pie" />
         </div>
       </main>
     </div>

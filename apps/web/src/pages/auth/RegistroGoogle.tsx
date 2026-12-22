@@ -6,7 +6,7 @@ import type { Sesion } from '../../lib/session'
 import { AlertaError, Boton } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { AuthMarco } from './AuthMarco'
-import { CamposContacto, CamposIdentidad, Consentimiento, REGLAS_PROPIETARIO, SIN_CONSENTIMIENTO } from './CamposPropietario'
+import { CamposContacto, CamposIdentidad, Consentimientos, REGLAS_PROPIETARIO, sinConsentimiento } from './CamposPropietario'
 import type { PerfilGoogle } from './ContinuarConGoogle'
 import { validar } from './validacion'
 
@@ -16,6 +16,7 @@ export default function RegistroGoogle() {
   const google = useLocation().state as { credential: string; perfil: PerfilGoogle } | null
   const [error, setError] = useState<unknown>(null)
   const [enviando, setEnviando] = useState(false)
+  const [terminos, setTerminos] = useState(false)
   const [consiente, setConsiente] = useState(false)
   if (usuario) return <Navigate to={inicioDeRol(usuario.rol)} replace />
   if (!google) return <Navigate to="/registro" replace />
@@ -23,12 +24,12 @@ export default function RegistroGoogle() {
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const local = validar(e.currentTarget, REGLAS_PROPIETARIO, { autoriza_datos: consiente ? undefined : SIN_CONSENTIMIENTO })
+    const local = validar(e.currentTarget, REGLAS_PROPIETARIO, sinConsentimiento(terminos, consiente))
     setError(local)
     if (local) return
     setEnviando(true)
     try {
-      const body = { ...datosDeFormulario(e.currentTarget), autoriza_datos: consiente, credential: google!.credential }
+      const body = { ...datosDeFormulario(e.currentTarget), autoriza_datos: consiente, acepta_terminos: terminos, credential: google!.credential }
       abrirSesion(await apiFetch<Sesion>('POST', '/auth/google/registro', { body, anonimo: true }))
     } catch (err) {
       setError(err)
@@ -43,7 +44,7 @@ export default function RegistroGoogle() {
         <AlertaError error={error} titulo="Revisa los datos" />
         <CamposIdentidad errores={campos} nombres={google.perfil.nombres} apellidos={google.perfil.apellidos} />
         <CamposContacto errores={campos} />
-        <Consentimiento marcado={consiente} onCambio={setConsiente} error={campos.autoriza_datos} />
+        <Consentimientos terminos={terminos} datos={consiente} onTerminos={setTerminos} onDatos={setConsiente} errores={campos} />
         <Boton type="submit" bloque cargando={enviando}>Crear cuenta</Boton>
       </form>
       <p className="pc-auth__pie"><Link className="pc-auth__enlace" to="/registro">Usar otro método</Link></p>

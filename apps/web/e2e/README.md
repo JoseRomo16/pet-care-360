@@ -1,0 +1,44 @@
+# Pruebas E2E en navegador (Playwright)
+
+Cubren los flujos críticos con un navegador real y **correo real** (Mailpit):
+
+| Archivo | Flujo |
+|---|---|
+| `registro.spec.ts` | Registro con consentimientos obligatorios, activación por el enlace del correo, acceso bloqueado antes de activar, enlace de un solo uso |
+| `sesion.spec.ts` | Entrar/salir por rol (admin, cliente, 2 personal), contraseña incorrecta, re-aceptación de documentos legales |
+| `cliente.spec.ts` | Autorización de salud en la primera mascota, agendar cita de punta a punta, pago de un plan con la pasarela simulada hasta «Plan activado» |
+| `personal.spec.ts` | El personal avisa «voy en camino»: lo ve el cliente y llega el correo |
+| `tema.spec.ts` | Modo oscuro: botón, persistencia tras recargar y preferencia del sistema |
+| `publicas.spec.ts` | Portada, `/privacidad`, `/terminos` y redirección a `/acceso` de las rutas protegidas |
+
+Proyectos: `chromium` (escritorio, todo) y `movil` (Pixel 7 emulado, solo `registro` y `cliente`).
+
+## Requisitos
+
+- Node 22 y `npm ci` en `apps/web` (instala también `pg`, usado para preparar datos).
+- **Docker** con PostgreSQL en `localhost:5432` (usuario/clave `petcare`, el contenedor `petcare360-db` del `docker-compose` de la API) y **Mailpit** (`docker compose up -d mailpit` en `apps/api`: SMTP `localhost:1025`, API/UI `http://localhost:8025`).
+- Chromium: `npm run e2e:install` (una vez).
+
+## Ejecutar
+
+```bash
+npm run e2e                                  # todo (2 workers)
+npm run e2e -- --project=chromium e2e/tema.spec.ts
+npm run e2e:ui                               # modo interactivo
+npx playwright show-report                   # último informe HTML
+```
+
+## Aislamiento (no toca desarrollo)
+
+Playwright levanta su propia pila y la apaga al terminar (si ya está corriendo en local, la reutiliza):
+
+- Base **`petcare360_e2e`**: `global-setup.ts` la crea si falta, y en cada ejecución migra desde cero y siembra (`migrate --reset` + `seed`, protegidos por el guard de «solo base local»). Nunca usa `petcare360`.
+- API en **:3100** (`NODE_ENV=development`, pagos `simulada`, SMTP a Mailpit, `CORS_ORIGIN`/`APP_URL` = web E2E) y la web (build de producción + `vite preview`, en `dist-e2e/`) en **:5273**. No interfiere con :3000 / :5173.
+- `E2E_SIN_LIMITES=1` relaja los límites de peticiones de la API **solo fuera de producción** (en producción se ignora). Sin él, el límite de 10 inicios de sesión/15 min haría fallar la suite.
+- Cada prueba usa correos y documentos únicos (`@e2e.test`), así que corren en paralelo sin pisarse. Los correos se leen de Mailpit por su API REST; no se usa el `token_dev`.
+
+Variables opcionales: `E2E_DB_BASE_URL` (por defecto `postgres://petcare:petcare@127.0.0.1:5432`), `E2E_DATABASE_URL`, `MAILPIT_URL`, `MAILPIT_SMTP_PORT`.
+
+## Depurar fallos
+
+Al fallar se guardan captura y *trace* en `test-results/` (`npx playwright show-trace <trace.zip>`). En CI el informe HTML se sube como artefacto `playwright-report`.

@@ -1,6 +1,7 @@
 import { query, withTransaction } from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
 import { ahoraNegocio, aMinutos, aHHMM } from '../../utils/tiempo.js';
+import * as avisos from '../notificaciones/notificaciones.service.js';
 
 // Jornada de atención a domicilio (spec 07): 08:00–18:00 en pasos de 30 min.
 const JORNADA_INICIO = 8 * 60;
@@ -123,6 +124,7 @@ export async function programar(idUsuario, data) {
      data.fecha, data.hora_inicio, horaFin,
      data.direccion_atencion ?? direccionUsuario, data.observaciones ?? null],
   );
+  await avisos.citaProgramada(r.rows[0].id_cita); // nunca lanza: el correo no rompe el agendamiento
   return r.rows[0];
 }
 
@@ -229,6 +231,7 @@ export async function cambiarEstado(user, idCita, nuevoEstado) {
       WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
     [nuevoEstado, idCita, nuevoEstado !== 'Confirmada'],
   );
+  if (nuevoEstado === 'Cancelada') await avisos.citaCancelada(idCita, user.rol);
   return r.rows[0];
 }
 
@@ -250,6 +253,7 @@ export async function enCamino(user, idCita, minutos) {
       WHERE id_cita = $1`,
     [idCita, minutos],
   );
+  await avisos.citaEnCamino(idCita); // una sola vez por cita; repetir solo actualiza la estimación
   return obtener(user, idCita);
 }
 

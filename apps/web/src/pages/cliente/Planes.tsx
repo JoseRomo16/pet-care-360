@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
-import { ArrowLeft, Banknote, Building2, CalendarPlus, Check, CheckCircle2, CreditCard, Receipt, Star, Wallet, type LucideIcon } from 'lucide-react'
-import { useContratarPlan, useMascotas, usePlan, usePlanes, useSuscripciones } from '../../lib/queries'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Building2, Check, CreditCard, Receipt, ShieldCheck, Star, Wallet, type LucideIcon } from 'lucide-react'
+import { useMascotas, usePlan, usePlanes, useSuscripciones } from '../../lib/queries'
+import { irACheckout, useIniciarPago, usePagos } from '../../lib/pagos'
 import { usePerfil } from '../../lib/perfil'
 import { dinero, fechaCorta } from '../../lib/format'
-import type { Contratacion, MedioPago, Plan } from '../../lib/types'
-import { Alerta, AlertaError, Avatar, Boton, BotonEnlace, Chip, ChipEstado, Datos, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
-import { useAviso } from '../../components/aviso-context'
+import type { MedioPago, Plan } from '../../lib/types'
+import { AlertaError, Avatar, Boton, BotonEnlace, Chip, ChipEstado, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { IconoEspecie } from '../../components/Filas'
 
 function Incluye({ plan }: { plan: Plan }) {
@@ -61,10 +61,10 @@ export function ListaPlanes() {
     <div className="pc-pantalla">
       <Encabezado titulo="Planes de bienestar" sub="Paga una vez y usa los servicios incluidos durante la vigencia." />
       <Consulta q={subs} filas={1}>
-        {(ss) => ss.length > 0 && (
+        {(ss) => ss.filter((s) => s.estado !== 'Cancelada').length > 0 && (
           <Seccion titulo="Tus planes">
             <ul className="pc-lista">
-              {ss.map((s) => (
+              {ss.filter((s) => s.estado !== 'Cancelada').map((s) => (
                 <li key={s.id_suscripcion} className="pc-fila">
                   <span className="pc-fila__cuerpo">
                     <span className="pc-fila__titulo">{s.plan} para {s.mascota}</span>
@@ -108,69 +108,75 @@ export function ListaPlanes() {
           }}
         </Consulta>
       </Seccion>
+      <HistorialPagos />
     </div>
   )
 }
 
+/** Recibos: historial de pagos del cliente con acceso al comprobante. */
+function HistorialPagos() {
+  const pagos = usePagos()
+  return (
+    <Consulta q={pagos} filas={1}>
+      {(ps) => ps.length > 0 && (
+        <Seccion titulo="Historial de pagos">
+          <ul className="pc-lista">
+            {ps.map((p) => (
+              <li key={p.referencia}>
+                <Link to={`/cliente/pagos/${p.referencia}`} className="pc-fila pc-pago-fila">
+                  <span className="pc-fila__cuerpo">
+                    <span className="pc-fila__titulo">{p.plan} · {p.mascota}</span>
+                    <span className="pc-fila__meta">
+                      <span className="pc-numerico">{dinero(p.valor)}</span>
+                      <span>{fechaCorta(p.fecha_actualizacion)}</span>
+                      <span className="pc-numerico">{p.referencia}</span>
+                    </span>
+                  </span>
+                  <ChipEstado estado={p.estado} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Seccion>
+      )}
+    </Consulta>
+  )
+}
+
+// El medio definitivo se elige en la página segura de la pasarela; aquí es solo una preferencia.
 const MEDIOS: { valor: MedioPago; texto: string; icono: LucideIcon }[] = [
   { valor: 'Tarjeta', texto: 'Tarjeta débito o crédito', icono: CreditCard },
   { valor: 'PSE', texto: 'PSE (transferencia bancaria)', icono: Building2 },
-  { valor: 'Efectivo', texto: 'Efectivo', icono: Banknote },
-  { valor: 'Otro', texto: 'Otro medio', icono: Wallet },
+  { valor: 'Otro', texto: 'Nequi u otro medio', icono: Wallet },
 ]
 
-function Comprobante({ c, plan, mascota }: { c: Contratacion; plan: Plan; mascota: string }) {
-  useEffect(() => { document.title = 'Plan activado · PetCare 360°' }, [])
-  return (
-    <div className="pc-pantalla">
-      <div className="pc-comprobante">
-        <div className="pc-comprobante__icono">
-          <CheckCircle2 size={28} aria-hidden="true" />
-        </div>
-        <h1 className="pc-comprobante__titulo">Plan activado</h1>
-        <p className="pc-texto pc-muted">{plan.nombre} ya cubre a {mascota}.</p>
-      </div>
-      <Seccion titulo="Comprobante de pago">
-        <div className="pc-tarjeta pc-datos-en-linea pc-comprobante__datos">
-          <Datos items={[
-            { etiqueta: 'Referencia', valor: `PC-${String(c.pago.id_pago).padStart(6, '0')}` },
-            { etiqueta: 'Valor', valor: <strong>{dinero(c.pago.valor)}</strong> },
-            { etiqueta: 'Medio', valor: c.pago.medio_pago },
-            { etiqueta: 'Estado', valor: <ChipEstado estado={c.pago.estado} /> },
-            { etiqueta: 'Vigencia', valor: `${fechaCorta(c.suscripcion.fecha_inicio)} a ${fechaCorta(c.suscripcion.fecha_fin)}` },
-          ]} />
-        </div>
-      </Seccion>
-      <div className="pc-acciones">
-        <BotonEnlace to="/cliente/agendar" icono={CalendarPlus}>Programar una cita</BotonEnlace>
-        <BotonEnlace to="/cliente/planes" variante="secondary" icono={ArrowLeft}>Volver a planes</BotonEnlace>
-      </div>
-    </div>
-  )
-}
-
-/** Contratación (CU-01): mascota, medio de pago, pagar y activar, comprobante. */
+/** Contratación (CU-01): mascota, medio de pago y paso a la pasarela. El plan se activa al confirmarse el pago. */
 export function DetallePlan() {
   const id = Number(useParams().id)
   const plan = usePlan(id)
   const mascotas = useMascotas()
-  const contratar = useContratarPlan()
-  const avisar = useAviso()
+  const contratar = useIniciarPago()
+  const navegar = useNavigate()
   const [idElegida, setIdElegida] = useState<number>()
   const [medioElegido, setMedio] = useState<MedioPago>()
   const preferido = usePerfil().data?.preferencias.medio_pago_preferido
-  const medio: MedioPago = medioElegido ?? preferido ?? 'Tarjeta'
+  const medio: MedioPago = medioElegido ?? (MEDIOS.some((m) => m.valor === preferido) ? preferido : undefined) ?? 'Tarjeta'
   // Con una sola mascota activa queda seleccionada.
   const idMascota = idElegida ?? (mascotas.data?.length === 1 ? mascotas.data[0].id_mascota : undefined)
 
-  if (contratar.data && plan.data) {
-    const nombre = mascotas.data?.find((m) => m.id_mascota === idMascota)?.nombre ?? 'tu mascota'
-    return <Comprobante c={contratar.data} plan={plan.data} mascota={nombre} />
+  const pagar = (idPlan: number) => {
+    if (!idMascota) return
+    contratar.mutate({ id_mascota: idMascota, id_plan: idPlan, medio_pago: medio }, {
+      onSuccess: ({ pago, checkout }) => {
+        // Pasarela real: se sale a su página segura. Simulada (solo desarrollo): pantalla de resultado.
+        if (!irACheckout(checkout)) navegar(`/cliente/pagos/${pago.referencia}`)
+      },
+    })
   }
 
   return (
     <div className="pc-pantalla">
-      <Consulta q={plan} volver={{ to: '/cliente/planes', texto: 'Volver a planes' }}>
+      <Consulta q={plan} tituloError="Plan de bienestar" volver={{ to: '/cliente/planes', texto: 'Volver a planes' }}>
         {(p) => (
           <>
             <Encabezado titulo={p.nombre} volver={{ to: '/cliente/planes', texto: 'Planes' }} sub={p.descripcion} />
@@ -204,15 +210,14 @@ export function DetallePlan() {
                       </button>
                     ))}
                   </div>
-                  <Alerta>Pago de demostración: no se realiza ningún cobro real.</Alerta>
+                  <p className="pc-texto pc-muted pc-pago-seguro">
+                    <ShieldCheck size={18} aria-hidden="true" /> Pagas en la página segura de la pasarela de pagos; PetCare 360° no guarda datos de tu tarjeta.
+                  </p>
                 </Seccion>
-                <AlertaError error={contratar.error} titulo="No se pudo contratar" />
+                <AlertaError error={contratar.error} titulo="No se pudo iniciar el pago" />
                 <div className="pc-barra-accion">
-                  <Boton bloque disabled={!idMascota} cargando={contratar.isPending}
-                    onClick={() => idMascota && contratar.mutate({ id_mascota: idMascota, id_plan: id, medio_pago: medio }, {
-                      onSuccess: () => avisar('Plan activado'),
-                    })}>
-                    Pagar {dinero(p.precio)} y activar
+                  <Boton bloque disabled={!idMascota || contratar.isSuccess} cargando={contratar.isPending} onClick={() => pagar(id)}>
+                    Pagar {dinero(p.precio)}
                   </Boton>
                 </div>
               </div>

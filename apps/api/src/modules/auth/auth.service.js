@@ -8,6 +8,7 @@ import { env } from '../../config/env.js';
 import { correoDisponible, enviarCorreo } from '../../mail/transporte.js';
 import * as plantillas from '../../mail/plantillas.js';
 import { verificarCredencial } from './google.js';
+import { otorgar as registrarConsentimientos } from '../consentimientos/consentimientos.service.js';
 
 const RESET_TTL_MIN = 30; // minutos de validez del enlace de recuperación
 const ACTIVACION_TTL_H = 24;
@@ -25,6 +26,10 @@ function exigirConsentimiento(data) {
   if (data.autoriza_datos !== true) {
     throw AppError.negocio('CONSENTIMIENTO_REQUERIDO',
       'Debe autorizar el tratamiento de datos personales (Ley 1581 de 2012)');
+  }
+  if (data.acepta_terminos !== true) {
+    throw AppError.negocio('CONSENTIMIENTO_REQUERIDO',
+      'Debe aceptar los Términos y Condiciones y haber leído la Política de Tratamiento de Datos');
   }
 }
 
@@ -93,6 +98,7 @@ export async function register(data) {
      data.correo, data.telefono, data.direccion, data.ciudad, hash, data.autoriza_datos],
   );
   const usuario = result.rows[0];
+  await registrarConsentimientos(usuario.id_usuario, ['terminos', 'datos_personales'], 'registro');
   const { token, enviado } = await enviarActivacion(usuario);
   return { usuario, correoEnviado: enviado, tokenDev: tokenDeDesarrollo(token) };
 }
@@ -257,6 +263,7 @@ export async function registrarConGoogle({ credential, ...data }) {
     );
   const usuario = result.rows[0];
   if (!usuario) throw AppError.conflicto('La cuenta cambió mientras completabas tus datos. Inténtalo de nuevo.');
+  await registrarConsentimientos(usuario.id_usuario, ['terminos', 'datos_personales'], 'google');
   if (existente) {
     await query('UPDATE activacion_cuenta SET usado = TRUE WHERE id_usuario = $1', [usuario.id_usuario]);
     await query('UPDATE password_reset SET usado = TRUE WHERE id_usuario = $1', [usuario.id_usuario]);

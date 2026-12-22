@@ -11,9 +11,12 @@ import authRoutes from './modules/auth/auth.routes.js';
 import mascotasRoutes from './modules/mascotas/mascotas.routes.js';
 import catalogoRoutes from './modules/catalogo/catalogo.routes.js';
 import suscripcionesRoutes from './modules/suscripciones/suscripciones.routes.js';
+import pagosRoutes from './modules/pagos/pagos.routes.js';
 import citasRoutes from './modules/citas/citas.routes.js';
 import personalRoutes from './modules/personal/personal.routes.js';
 import perfilRoutes from './modules/perfil/perfil.routes.js';
+import notificacionesRoutes from './modules/notificaciones/notificaciones.routes.js';
+import consentimientosRoutes from './modules/consentimientos/consentimientos.routes.js';
 
 // Política CORS: lista blanca de orígenes. "*" solo se permite fuera de producción.
 function corsOptions() {
@@ -62,9 +65,12 @@ export function createApp() {
   app.use('/api/v1/mascotas', mascotasRoutes);
   app.use('/api/v1', catalogoRoutes);
   app.use('/api/v1/suscripciones', suscripcionesRoutes);
+  app.use('/api/v1/pagos', pagosRoutes);
   app.use('/api/v1/citas', citasRoutes);
   app.use('/api/v1/personal', personalRoutes);
   app.use('/api/v1/perfil', perfilRoutes);
+  app.use('/api/v1/internal', notificacionesRoutes); // planificador (CRON_SECRET)
+  app.use('/api/v1/consentimientos', consentimientosRoutes);
 
   app.use(notFound);
   app.use(errorHandler);
