@@ -34,7 +34,7 @@ export default function Registro() {
     if (local) return
     setEnviando(true)
     try {
-      const body = { ...datosDeFormulario(e.currentTarget), autoriza_datos: consiente, acepta_terminos: terminos }
+      const body = { ...datosDeFormulario(e.currentTarget), autoriza_datos: consiente, acepta_terminos: terminos, declara_mayor_edad: mayor }
       setRegistrado(await apiFetch<Registrado>('POST', '/auth/register', { body, anonimo: true }))
     } catch (err) {
       setError(err)
