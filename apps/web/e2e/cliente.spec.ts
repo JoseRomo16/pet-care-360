@@ -65,7 +65,8 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
     await expect(dialogo.getByText(/Nuevo horario:/)).toBeVisible()
     await dialogo.getByRole('button', { name: 'Confirmar nuevo horario' }).click()
     await expect(dialogo).toBeHidden()
-    await expect(page.getByText('Cita reprogramada')).toBeVisible()
+    // El aviso aparece en el toast y en la región viva de lectores de pantalla: basta con el primero.
+    await expect(page.getByText('Cita reprogramada').first()).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: servicio })).toBeVisible()
   })
 })
