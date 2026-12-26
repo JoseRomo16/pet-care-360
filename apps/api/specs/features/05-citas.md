@@ -10,7 +10,7 @@ TRATAMIENTO (FK id_cita), CALIFICACION (FK id_cita UQ, id_usuario).
 
 ## Endpoints
 `POST /citas`, `GET /citas`, `GET /citas/:id`, `PATCH /citas/:id/estado`,
-`POST /citas/:id/en-camino`, `POST /citas/:id/tratamiento`, `POST /citas/:id/calificacion`.
+`PATCH /citas/:id/reprogramar`, `POST /citas/:id/en-camino`, `POST /citas/:id/tratamiento`, `POST /citas/:id/calificacion`.
 
 ## Reglas de programación (POST /citas)
 - La mascota debe pertenecer al cliente autenticado.
@@ -33,6 +33,25 @@ Transiciones válidas (ver api-contract). Quién puede:
 - Personal asignado / Admin: `Programada→Confirmada`, `Confirmada→Realizada`,
   `Confirmada→No atendida`.
 - Cualquier otra transición → 422 `ESTADO_INVALIDO`.
+
+## Reprogramar — PATCH /citas/:id/reprogramar
+Body `{ fecha: 'YYYY-MM-DD', hora: 'HH:MM' }` (estricto). Roles: Cliente (solo citas de sus
+mascotas; ajena → 404) y Administrador; Personal → 403.
+- Solo citas `Programada` o `Confirmada` → si no, 422 `CITA_NO_REPROGRAMABLE`.
+- Si faltan menos de `CITA_REPROGRAMAR_ANTELACION_MIN` minutos (defecto 120) para el inicio
+  actual → 422 `REPROGRAMACION_TARDIA`.
+- El nuevo inicio debe ser posterior a ahora (422 `FECHA_INVALIDA`), distinto del actual
+  (422 `HORARIO_SIN_CAMBIOS`) y caer en la jornada 08:00–18:00 en pasos de 30 min, terminando
+  antes del cierre (422 `HORARIO_FUERA_DE_JORNADA`). Servicio inactivo → 422 `SERVICIO_INACTIVO`.
+- Se conservan mascota, servicio, dirección y suscripción. Profesional: el mismo si está libre
+  en el nuevo horario; si no, el elegible libre con menos citas ese día (como `disponibilidad`);
+  ninguno libre → 422 `HORARIO_NO_DISPONIBLE`. La propia cita no cuenta como ocupación.
+- `Confirmada` vuelve a `Programada` (hay que reconfirmar). `en_camino_desde` y
+  `llegada_estimada` pasan a `null`. Responde la cita (forma de `POST /citas`).
+- Concurrencia: transacción con `pg_advisory_xact_lock` por fecha (el mismo bloqueo que usa
+  `POST /citas`) y `SELECT … FOR UPDATE` de la cita.
+- Avisos y deduplicación: ver `09-notificaciones.md`.
+- No se valida que la misma mascota tenga dos citas simultáneas (tampoco `POST /citas`).
 
 ## Lectura (GET /citas)
 - **Cliente:** solo citas de sus mascotas.

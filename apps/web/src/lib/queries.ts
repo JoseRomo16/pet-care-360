@@ -18,7 +18,7 @@ export const claves = {
   plan: (id: number) => ['plan', id] as const,
   servicios: (todos = false) => ['servicios', todos] as const,
   suscripciones: ['suscripciones'] as const,
-  disponibilidad: (idServicio: number, fecha: string) => ['disponibilidad', idServicio, fecha] as const,
+  disponibilidad: (idServicio: number, fecha: string, excluirCita = 0) => ['disponibilidad', idServicio, fecha, excluirCita] as const,
   personal: ['personal'] as const,
 }
 
@@ -100,10 +100,11 @@ export const useCita = (id: number, { vivo = false }: { vivo?: boolean } = {}) =
     refetchInterval: vivo ? (q) => (citaEnVivo(q.state.data) ? 60_000 : false) : undefined,
   })
 
-export const useDisponibilidad = (idServicio?: number, fecha?: string) =>
+/** `excluirCita`: al reprogramar, esa cita no cuenta como ocupada. */
+export const useDisponibilidad = (idServicio?: number, fecha?: string, excluirCita?: number) =>
   useQuery({
-    queryKey: claves.disponibilidad(idServicio ?? 0, fecha ?? ''),
-    queryFn: ({ signal }) => apiFetch<Disponibilidad>('GET', `/citas/disponibilidad${qs({ id_servicio: idServicio, fecha })}`, { signal }),
+    queryKey: claves.disponibilidad(idServicio ?? 0, fecha ?? '', excluirCita ?? 0),
+    queryFn: ({ signal }) => apiFetch<Disponibilidad>('GET', `/citas/disponibilidad${qs({ id_servicio: idServicio, fecha, excluir_cita: excluirCita })}`, { signal }),
     enabled: !!idServicio && !!fecha,
     staleTime: 0,
   })
@@ -132,6 +133,14 @@ export function useProgramarCita() {
   return useMutation({
     mutationFn: (body: NuevaCita) => apiFetch<Cita>('POST', '/citas', { body }),
     onSuccess: () => invalidar(),
+  })
+}
+
+export function useReprogramarCita(id: number) {
+  const invalidar = useInvalidarCitas()
+  return useMutation({
+    mutationFn: (body: { fecha: string; hora: string }) => apiFetch<Cita>('PATCH', `/citas/${id}/reprogramar`, { body }),
+    onSuccess: () => invalidar(id),
   })
 }
 

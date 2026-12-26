@@ -14,6 +14,11 @@ export const programarSchema = z.object({
   observaciones: z.string().max(255).optional(),
 }).strict();
 
+export const reprogramarSchema = z.object({
+  fecha: z.string().date(),
+  hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Formato HH:MM'),
+}).strict();
+
 export const cambiarEstadoSchema = z.object({
   estado: z.enum(['Confirmada', 'Realizada', 'Cancelada', 'No atendida']),
 }).strict();
@@ -51,4 +56,6 @@ export const listarQuerySchema = z.object({
 export const disponibilidadQuerySchema = z.object({
   id_servicio: z.coerce.number().int().positive(),
   fecha: z.string().date(),
+  // Al reprogramar, la propia cita no ocupa horario (permite moverla a un tramo contiguo).
+  excluir_cita: z.coerce.number().int().positive().optional(),
 }).strict();

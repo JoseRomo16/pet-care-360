@@ -3,7 +3,7 @@ import * as controller from './citas.controller.js';
 import { validate } from '../../middleware/validate.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import {
-  idParamSchema, programarSchema, cambiarEstadoSchema,
+  idParamSchema, programarSchema, reprogramarSchema, cambiarEstadoSchema,
   tratamientoSchema, calificacionSchema, enCaminoSchema, listarQuerySchema, disponibilidadQuerySchema,
 } from './citas.schema.js';
 
@@ -22,6 +22,10 @@ router.post('/:id/calificacion', requireRole('Cliente'),
 // Personal asignado o Administrador (acciones operativas)
 router.post('/:id/tratamiento', requireRole('Personal', 'Administrador'),
   validate(idParamSchema, 'params'), validate(tratamientoSchema), controller.registrarTratamiento);
+
+// Cliente (dueño) o Administrador: mover una cita Programada/Confirmada a otro horario.
+router.patch('/:id/reprogramar', requireRole('Cliente', 'Administrador'),
+  validate(idParamSchema, 'params'), validate(reprogramarSchema), controller.reprogramar);
 
 // Solo el profesional asignado avisa que va en camino (ETA declarada, sin GPS).
 router.post('/:id/en-camino', requireRole('Personal'),

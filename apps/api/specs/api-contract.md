@@ -99,7 +99,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 ### Citas — `/citas`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 | `?id_servicio&fecha` → horarios 08:00–18:00 (paso 30 min) con profesional asignado (spec 07 §1). |
+| GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 | `?id_servicio&fecha[&excluir_cita]` (la cita excluida no ocupa horario; sirve para reprogramar) → horarios 08:00–18:00 (paso 30 min) con profesional asignado (spec 07 §1). |
 | POST | `/citas` | Cliente(dueño) | RF-06 | Programa una cita (estado Programada). Valida solapamiento del personal y `requiere_veterinario`. |
 | GET | `/citas` | según rol | RF-07 | Cliente: sus citas. Personal: su agenda (se ignora `id_personal` ajeno). Admin: todas. Filtros `?estado&fecha&id_personal&id_mascota`. Incluye `mascota`, `especie`, `servicio`, `personal`, `en_camino_desde`, `llegada_estimada`. |
 | GET | `/citas/:id` | dueño/personal asignado/admin | RF-07 | Detalle con `mascota`, `servicio`, `personal`, tratamiento y calificación, `en_camino_desde` y `llegada_estimada` (ISO-8601 o `null`); Personal/Admin reciben además `cliente` (contacto). Cita ajena → 404. |
@@ -113,6 +113,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 
 \* Numeración del documento maestro (RF-05 = personal responsable). Spec: `features/07-soporte-frontend.md`.
 | PATCH | `/citas/:id/estado` | personal asignado/admin/dueño | RF-07 | Cambia estado según transiciones válidas para el rol. |
+| PATCH | `/citas/:id/reprogramar` | dueño/Admin | RF-07 | `{ fecha, hora }`. Cita Programada/Confirmada con ≥ 2 h de antelación (`CITA_REPROGRAMAR_ANTELACION_MIN`); Confirmada → Programada. Errores 422: `CITA_NO_REPROGRAMABLE`, `REPROGRAMACION_TARDIA`, `FECHA_INVALIDA`, `HORARIO_SIN_CAMBIOS`, `HORARIO_FUERA_DE_JORNADA`, `HORARIO_NO_DISPONIBLE`. Cliente ajeno → 404; Personal → 403. Devuelve la cita. |
 | POST | `/citas/:id/en-camino` | Personal(asignado) | RF-07 | `{ minutos: 5..120 }` (entero). Fija `en_camino_desde = ahora`, `llegada_estimada = ahora + minutos`; repetirlo actualiza la estimación. Cita Confirmada y de hoy (America/Bogota). Devuelve la cita con la forma de `GET /citas/:id`. Cliente/Admin → 403; cita de otro profesional → 404. |
 | POST | `/citas/:id/tratamiento` | Personal(asignado)/Admin | RF-08 | Registra TRATAMIENTO; requiere cita Realizada. `peso_kg` opcional (>0, ≤200, 2 decimales): en la misma transacción actualiza `mascota.peso_kg`. |
 | POST | `/citas/:id/calificacion` | Cliente(dueño) | RF-12 | Califica (1..5) una cita Realizada; única por cita. |

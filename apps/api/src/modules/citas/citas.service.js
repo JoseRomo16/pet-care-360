@@ -1,4 +1,5 @@
 import { query, withTransaction } from '../../config/db.js';
+import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { ahoraNegocio, aMinutos, aHHMM } from '../../utils/tiempo.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
@@ -8,6 +9,8 @@ const JORNADA_INICIO = 8 * 60;
 const JORNADA_FIN = 18 * 60;
 const PASO_MIN = 30;
 const ESTADOS_LIBERAN = "('Cancelada','No atendida')";
+// Una cita no se reprograma cuando faltan menos de estos minutos para su inicio (env: CITA_REPROGRAMAR_ANTELACION_MIN).
+export const ANTELACION_REPROGRAMAR_MIN = env.citaReprogramarAntelacionMin;
 
 /** Rechaza fechas pasadas y, para hoy, horas ya iniciadas (zona del negocio). */
 function exigirFechaFutura(fecha, horaInicio) {
@@ -105,27 +108,140 @@ export async function programar(idUsuario, data) {
 
   const horaFin = data.hora_fin ?? sumarMinutos(data.hora_inicio, servicio.duracion_min);
 
-  // Solapamiento del personal en la misma fecha.
-  const overlap = await query(
-    `SELECT 1 FROM cita
-      WHERE id_personal = $1 AND fecha = $2 AND estado NOT IN ('Cancelada','No atendida')
-        AND hora_inicio < $4::time AND hora_fin > $3::time`,
-    [data.id_personal, data.fecha, data.hora_inicio, horaFin],
-  );
-  if (overlap.rowCount > 0) throw AppError.negocio('CITA_SOLAPADA', 'El personal ya tiene una cita en ese horario');
+  // Solapamiento + inserción bajo el mismo bloqueo de agenda que `reprogramar`: dos peticiones
+  // simultáneas no pueden tomar el mismo horario.
+  const fila = await withTransaction(async (client) => {
+    await bloquearAgendaDelDia(client, data.fecha);
+    const overlap = await client.query(
+      `SELECT 1 FROM cita
+        WHERE id_personal = $1 AND fecha = $2 AND estado NOT IN ('Cancelada','No atendida')
+          AND hora_inicio < $4::time AND hora_fin > $3::time`,
+      [data.id_personal, data.fecha, data.hora_inicio, horaFin],
+    );
+    if (overlap.rowCount > 0) throw AppError.negocio('CITA_SOLAPADA', 'El personal ya tiene una cita en ese horario');
+    const r = await client.query(
+      `INSERT INTO cita
+         (id_mascota, id_servicio, id_personal, id_suscripcion, fecha, hora_inicio, hora_fin,
+          direccion_atencion, observaciones, estado)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'Programada')
+       RETURNING ${CITA_COLS}`,
+      [data.id_mascota, data.id_servicio, data.id_personal, data.id_suscripcion ?? null,
+       data.fecha, data.hora_inicio, horaFin,
+       data.direccion_atencion ?? direccionUsuario, data.observaciones ?? null],
+    );
+    return r.rows[0];
+  });
+  await avisos.citaProgramada(fila.id_cita); // nunca lanza: el correo no rompe el agendamiento
+  return fila;
+}
 
-  const r = await query(
-    `INSERT INTO cita
-       (id_mascota, id_servicio, id_personal, id_suscripcion, fecha, hora_inicio, hora_fin,
-        direccion_atencion, observaciones, estado)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'Programada')
-     RETURNING ${CITA_COLS}`,
-    [data.id_mascota, data.id_servicio, data.id_personal, data.id_suscripcion ?? null,
-     data.fecha, data.hora_inicio, horaFin,
-     data.direccion_atencion ?? direccionUsuario, data.observaciones ?? null],
-  );
-  await avisos.citaProgramada(r.rows[0].id_cita); // nunca lanza: el correo no rompe el agendamiento
-  return r.rows[0];
+/** Bloquea (hasta el fin de la transacción) la agenda de una fecha: serializa quienes toman horarios ese día. */
+const bloquearAgendaDelDia = (client, fecha) =>
+  client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`agenda:${fecha}`]);
+
+/** La hora debe caer en la cuadrícula de la jornada (08:00–18:00, pasos de 30 min) y terminar antes del cierre. */
+function exigirDentroDeJornada(horaInicio, duracionMin) {
+  const ini = aMinutos(horaInicio);
+  if (ini < JORNADA_INICIO || ini % PASO_MIN !== 0 || ini + duracionMin > JORNADA_FIN) {
+    throw AppError.negocio('HORARIO_FUERA_DE_JORNADA',
+      `El horario debe estar entre las 8:00 a. m. y las 6:00 p. m., en pasos de ${PASO_MIN} minutos, y terminar antes del cierre`);
+  }
+}
+
+/** Minutos que faltan para el inicio de una cita (fecha 'YYYY-MM-DD' + hora), en la zona del negocio. */
+function minutosHastaInicio(fecha, horaInicio) {
+  const ahora = ahoraNegocio();
+  const dias = (Date.parse(`${fecha}T00:00:00Z`) - Date.parse(`${ahora.fecha}T00:00:00Z`)) / 86400000;
+  return dias * 1440 + aMinutos(horaInicio) - ahora.minutos;
+}
+
+/**
+ * Elige al profesional para un horario: el actual si sigue libre; si no, el elegible libre con
+ * menos citas ese día (empate: menor id_personal), igual que `disponibilidad`. null si no hay.
+ */
+async function profesionalParaHorario(client, { servicio, fecha, ini, fin, idCita, idPersonalActual }) {
+  const elegibles = (await client.query(
+    `SELECT id_personal FROM personal
+      WHERE estado = 'Disponible' AND ($1::text IS NULL OR cargo = $1) ORDER BY id_personal`,
+    [cargoRequerido(servicio)],
+  )).rows.map((p) => p.id_personal);
+  const ocupadas = (await client.query(
+    `SELECT id_personal, hora_inicio, hora_fin FROM cita
+      WHERE fecha = $1 AND id_cita <> $2 AND estado NOT IN ${ESTADOS_LIBERAN}`,
+    [fecha, idCita],
+  )).rows.map((c) => ({ ...c, ini: aMinutos(c.hora_inicio), fin: aMinutos(c.hora_fin) }));
+  const libres = elegibles.filter((id) => !ocupadas.some((c) => c.id_personal === id && c.ini < fin && c.fin > ini));
+  if (libres.length === 0) return null;
+  if (libres.includes(idPersonalActual)) return idPersonalActual;
+  const carga = (id) => ocupadas.filter((c) => c.id_personal === id).length;
+  return libres.reduce((a, b) => (carga(b) < carga(a) ? b : a));
+}
+
+/**
+ * Reprograma una cita Programada o Confirmada a otra fecha/hora (Cliente dueño o Administrador).
+ * Conserva servicio y mascota; el profesional se conserva si está libre en el nuevo horario y,
+ * si no, se reasigna con el criterio de `disponibilidad`. Una cita Confirmada vuelve a Programada
+ * para que se reconfirme. Nota: no se valida (ni aquí ni en `programar`) que la misma mascota
+ * tenga dos citas simultáneas.
+ */
+export async function reprogramar(user, idCita, { fecha, hora }) {
+  const cita = await obtener(user, idCita); // valida acceso: un cliente ajeno recibe 404
+  if (!['Programada', 'Confirmada'].includes(cita.estado)) {
+    throw AppError.negocio('CITA_NO_REPROGRAMABLE', `Una cita ${cita.estado.toLowerCase()} no se puede reprogramar`);
+  }
+  const fechaActual = String(cita.fecha).slice(0, 10);
+  const horaActual = String(cita.hora_inicio).slice(0, 5);
+  if (minutosHastaInicio(fechaActual, horaActual) < ANTELACION_REPROGRAMAR_MIN) {
+    throw AppError.negocio('REPROGRAMACION_TARDIA',
+      `Una cita solo se reprograma con al menos ${ANTELACION_REPROGRAMAR_MIN / 60} horas de anticipación`);
+  }
+  exigirFechaFutura(fecha, hora);
+  if (fecha === fechaActual && hora === horaActual) {
+    throw AppError.negocio('HORARIO_SIN_CAMBIOS', 'Elige un horario distinto al actual');
+  }
+
+  const s = await query('SELECT duracion_min, requiere_veterinario, categoria, estado FROM servicio WHERE id_servicio = $1',
+    [cita.id_servicio]);
+  const servicio = s.rows[0];
+  if (servicio.estado !== 'Activo') throw AppError.negocio('SERVICIO_INACTIVO', 'El servicio no está disponible');
+  exigirDentroDeJornada(hora, servicio.duracion_min);
+  const horaFin = sumarMinutos(hora, servicio.duracion_min);
+
+  const nueva = await withTransaction(async (client) => {
+    await bloquearAgendaDelDia(client, fecha);
+    // Relee la cita bloqueándola: otra petición pudo cancelarla o moverla mientras tanto.
+    const vigente = (await client.query(
+      'SELECT estado, fecha, hora_inicio, id_personal FROM cita WHERE id_cita = $1 FOR UPDATE', [idCita])).rows[0];
+    if (!['Programada', 'Confirmada'].includes(vigente.estado)) {
+      throw AppError.negocio('CITA_NO_REPROGRAMABLE', `Una cita ${vigente.estado.toLowerCase()} no se puede reprogramar`);
+    }
+    const idPersonal = await profesionalParaHorario(client, {
+      servicio, fecha, ini: aMinutos(hora), fin: aMinutos(horaFin), idCita, idPersonalActual: vigente.id_personal,
+    });
+    if (idPersonal == null) {
+      throw AppError.negocio('HORARIO_NO_DISPONIBLE', 'Ese horario ya no está disponible. Elige otro');
+    }
+    // "En camino" y los avisos de la fecha anterior dejan de valer: los recordatorios y el aviso
+    // "en camino" del nuevo horario deben poder enviarse de nuevo.
+    await client.query(
+      `DELETE FROM notificacion_enviada WHERE id_entidad = $1
+        AND tipo IN ('cita_recordatorio_24h','cita_recordatorio_2h','cita_en_camino','cita_en_camino_personal',
+                     'cita_reprogramada','cita_reprogramada_personal','cita_reprogramada_liberada')`,
+      [idCita],
+    );
+    const r = await client.query(
+      `UPDATE cita SET fecha = $2, hora_inicio = $3, hora_fin = $4, id_personal = $5, estado = 'Programada',
+              en_camino_desde = NULL, llegada_estimada = NULL
+        WHERE id_cita = $1 RETURNING ${CITA_COLS}`,
+      [idCita, fecha, hora, horaFin, idPersonal],
+    );
+    return { fila: r.rows[0], personalAnterior: vigente.id_personal === idPersonal ? null : vigente.id_personal };
+  });
+
+  await avisos.citaReprogramada(idCita, user.rol, {
+    fecha: fechaActual, hora: horaActual, idPersonalAnterior: nueva.personalAnterior,
+  }); // nunca lanza
+  return nueva.fila;
 }
 
 /** Lista según rol: Cliente ve las suyas; Personal, su agenda; Administrador, todas. */
@@ -308,7 +424,7 @@ export async function calificar(user, idCita, data) {
  * Horarios de un día para un servicio (spec 07 §1). Asigna en cada horario libre al
  * profesional elegible con menos citas ese día (empate: menor id_personal).
  */
-export async function disponibilidad({ id_servicio, fecha }) {
+export async function disponibilidad({ id_servicio, fecha, excluir_cita: excluirCita = 0 }) {
   exigirFechaFutura(fecha);
 
   const s = await query(
@@ -328,8 +444,8 @@ export async function disponibilidad({ id_servicio, fecha }) {
 
   const ocupadas = (await query(
     `SELECT id_personal, hora_inicio, hora_fin FROM cita
-      WHERE fecha = $1 AND estado NOT IN ${ESTADOS_LIBERAN}`,
-    [fecha],
+      WHERE fecha = $1 AND id_cita <> $2 AND estado NOT IN ${ESTADOS_LIBERAN}`,
+    [fecha, excluirCita],
   )).rows.map((c) => ({ ...c, ini: aMinutos(c.hora_inicio), fin: aMinutos(c.hora_fin) }));
 
   const carga = new Map(elegibles.map((p) => [p.id_personal, 0]));

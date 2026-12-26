@@ -82,13 +82,13 @@ const gestionPersonal = () => enlace('/personal/perfil');
 const nombreCompleto = (c) => `${c.p_nombres} ${c.p_apellidos}`.trim();
 
 /** Aviso al cliente (si quiere recibirlos) y, opcionalmente, al profesional (si tiene cuenta y quiere). */
-async function avisarCita(idCita, { tipo, ocurrencia = '1', cliente, personal }) {
+async function avisarCita(idCita, { tipo, ocurrencia = '1', cliente, personal, ignorarPreferenciaCliente = false }) {
   try {
     const r = await query(SQL_CITA, [idCita]);
     const c = r.rows[0];
     if (!c) return;
     const hechos = [];
-    if (cliente && c.u_activo && c.u_quiere) {
+    if (cliente && c.u_activo && (c.u_quiere || ignorarPreferenciaCliente)) {
       hechos.push(enviarUnaVez({
         idUsuario: c.u_id, correo: c.u_correo, tipo, idEntidad: idCita, ocurrencia,
         compone: () => cliente(c),
@@ -129,6 +129,49 @@ export const citaCancelada = (idCita, rol) => avisarCita(idCita, {
     nombres: c.p_nombres, ...datosCita(c), url: enlace('/personal'), gestion: gestionPersonal(),
   }),
 });
+
+/**
+ * Cita reprogramada (Cliente o Administrador). Avisa a la otra parte: si reprograma el cliente,
+ * al profesional; si el administrador, a ambos. Un cambio de horario hecho por el equipo es
+ * transaccional (cambia cuándo llega alguien a la casa), así que al cliente le llega aunque haya
+ * desactivado los recordatorios de cita. Si el profesional cambió, el anterior recibe el aviso de
+ * que su horario quedó libre. `previo` = { fecha, hora, idPersonalAnterior }.
+ */
+export async function citaReprogramada(idCita, rol, previo) {
+  const anterior = { fecha: previo.fecha, hora: previo.hora };
+  const ocurrencia = 'nuevo';
+  await avisarCita(idCita, {
+    tipo: 'cita_reprogramada', ocurrencia,
+    ignorarPreferenciaCliente: true,
+    cliente: rol === 'Cliente' ? null : (c) => plantillas.citaReprogramada({
+      nombres: c.u_nombres, ...datosCita(c), anterior, profesional: nombreCompleto(c),
+      url: enlace(`/cliente/citas/${c.id_cita}`), gestion: gestionCliente(),
+    }),
+    personal: (c) => plantillas.agendaReprogramada({
+      nombres: c.p_nombres, ...datosCita(c), anterior,
+      url: enlace(`/personal/citas/${c.id_cita}`), gestion: gestionPersonal(),
+    }),
+  });
+  if (!previo.idPersonalAnterior) return;
+  try {
+    const r = await query(
+      `SELECT p.nombres, p.correo, p.id_usuario, COALESCE(pp.correo_agenda, TRUE) AS quiere
+         FROM personal p LEFT JOIN usuario_preferencias pp ON pp.id_usuario = p.id_usuario
+        WHERE p.id_personal = $1`, [previo.idPersonalAnterior]);
+    const p = r.rows[0];
+    const c = (await query(SQL_CITA, [idCita])).rows[0];
+    if (!p?.id_usuario || !p.quiere || !c) return;
+    await enviarUnaVez({
+      idUsuario: p.id_usuario, correo: p.correo, tipo: 'cita_reprogramada_liberada', idEntidad: idCita, ocurrencia,
+      compone: () => plantillas.agendaCancelada({
+        nombres: p.nombres, ...datosCita({ ...c, fecha: previo.fecha, hora: previo.hora }),
+        url: enlace('/personal'), gestion: gestionPersonal(),
+      }),
+    });
+  } catch (err) {
+    logSecurityEvent('notificacion_fallida', { tipo: 'cita_reprogramada_liberada', idEntidad: idCita, error: err.code ?? err.message });
+  }
+}
 
 /** El profesional marcó "en camino": una sola vez por cita (repetir solo actualiza la estimación). */
 export const citaEnCamino = (idCita) => avisarCita(idCita, {
