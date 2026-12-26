@@ -9,6 +9,7 @@ PLAN, SERVICIO, PLAN_SERVICIO (N:M con `cantidad_incluida`).
 
 ## Endpoints
 Lectura (cualquier autenticado): `GET /planes`, `GET /planes/:id`, `GET /servicios`.
+Pública (sin sesión): `GET /catalogo/publico` — servicios y planes `Activo` con sus precios (COP enteros), sin `estado` ni datos internos; `Cache-Control: public, max-age=300`. La usa la portada para mostrar precios reales.
 Gestión (solo Administrador): `POST/PATCH /planes`, `POST/PATCH /servicios`.
 
 ## Reglas
@@ -20,6 +21,11 @@ Gestión (solo Administrador): `POST/PATCH /planes`, `POST/PATCH /servicios`.
 - Solo Administrador escribe; un Cliente que intente POST/PATCH → 403 `SIN_PERMISO`.
 
 ## Escenarios de aceptación
+
+**Catálogo público**
+- Dado un visitante sin sesión
+- Cuando `GET /catalogo/publico`
+- Entonces 200 con `servicios`, `planes` (con sus servicios) y `actualizado_en`, solo registros activos.
 
 **Consulta de planes (cliente)**
 - Dado un cliente autenticado

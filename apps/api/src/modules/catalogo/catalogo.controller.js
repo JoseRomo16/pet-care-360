@@ -27,3 +27,11 @@ export async function crearServicio(req, res, next) {
 export async function actualizarServicio(req, res, next) {
   try { res.json(await service.actualizarServicio(req.params.id, req.body)); } catch (e) { next(e); }
 }
+
+// Público: sin datos personales, cacheable 5 min por el navegador/CDN.
+export async function catalogoPublico(_req, res, next) {
+  try {
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json(await service.catalogoPublico());
+  } catch (e) { next(e); }
+}

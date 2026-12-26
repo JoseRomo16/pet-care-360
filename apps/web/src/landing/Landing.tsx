@@ -12,26 +12,8 @@ import perroBano from './img/perro-bano.webp'
 import perroBano480 from './img/perro-bano-480.webp'
 import perroEspera from './img/perro-espera.webp'
 import perroEspera480 from './img/perro-espera-480.webp'
+import { useCatalogo } from './catalogo'
 import './landing.css'
-
-// Catálogo de ejemplo (apps/api/db/seed.sql). Decisión: se mantiene como copia estática en vez de
-// pedirlo a la API. La portada es pública y debe pintar sin red ni cold-start del backend (LCP),
-// el catálogo cambia rara vez, y un endpoint público solo para esto añade superficie sin ganancia
-// clara. Si cambian precios en el seed/catálogo real, actualizar aquí.
-const SERVICIOS = [
-  { nombre: 'Consulta general', texto: 'Valoración médica en tu casa.', min: 40, precio: '$ 60.000', quien: 'Médico veterinario' },
-  { nombre: 'Vacunación', texto: 'Aplicación de vacuna con carné.', min: 20, precio: '$ 45.000', quien: 'Médico veterinario' },
-  { nombre: 'Baño y peluquería', texto: 'Baño, secado y corte.', min: 60, precio: '$ 50.000', quien: 'Estilista' },
-  { nombre: 'Desparasitación', texto: 'Desparasitación interna y externa.', min: 20, precio: '$ 35.000', quien: 'Médico veterinario' },
-]
-
-const PLANES = [
-  { nombre: 'Plan Básico', precio: '$ 90.000', vigencia: '30 días', incluye: ['1 consulta general', '1 baño y peluquería'] },
-  {
-    nombre: 'Plan Integral', precio: '$ 240.000', vigencia: '90 días', destacado: true,
-    incluye: ['3 consultas generales', '2 vacunaciones', '3 baños y peluquería', '1 desparasitación'],
-  },
-]
 
 const PASOS = [
   { titulo: 'Crea tu cuenta', texto: 'Regístrate con tu correo y autoriza el tratamiento de tus datos.' },
@@ -76,6 +58,7 @@ export default function Landing() {
   const [menu, setMenu] = useState(false)
   const [scroll, setScroll] = useState(false)
   const botonMenu = useRef<HTMLButtonElement>(null)
+  const { catalogo, arrancando, guardadoEl } = useCatalogo()
 
   // Precarga de la imagen LCP (React hoistea el <link rel="preload"> al <head>).
   preload(perroNariz, {
@@ -179,8 +162,8 @@ export default function Landing() {
             <div className="lp-revela">
               <h2 id="lp-h-servicios">Lo que llega a tu casa</h2>
               <ul className="lp-lista">
-                {SERVICIOS.map((s) => (
-                  <li key={s.nombre}>
+                {catalogo.servicios.map((s) => (
+                  <li key={s.id}>
                     <div>
                       <h3>{s.nombre}</h3>
                       <p>{s.texto}</p>
@@ -191,6 +174,10 @@ export default function Landing() {
                 ))}
               </ul>
               <p className="lp-nota">Precios en pesos colombianos (COP).</p>
+              <p className="lp-nota" role="status">
+                {arrancando && 'El servicio está arrancando; la primera consulta puede tardar cerca de un minuto.'}
+                {!arrancando && guardadoEl && `Datos guardados el ${guardadoEl}.`}
+              </p>
             </div>
             <div className="lp-fotos lp-revela">
               <img className="lp-fotos__alta" src={perroBano} srcSet={`${perroBano480} 480w, ${perroBano} 800w`} sizes="(min-width: 900px) 440px, 90vw"
@@ -238,8 +225,8 @@ export default function Landing() {
           <div className="lp-ancho">
             <h2 id="lp-h-planes" className="lp-revela">Planes para no estar pendiente</h2>
             <div className="lp-planes">
-              {PLANES.map((p) => (
-                <article key={p.nombre} className={`lp-plan lp-revela${p.destacado ? ' lp-plan--destacado' : ''}`}>
+              {catalogo.planes.map((p) => (
+                <article key={p.id} className={`lp-plan lp-revela${p.destacado ? ' lp-plan--destacado' : ''}`}>
                   <h3>{p.nombre}</h3>
                   <p className="lp-plan__precio"><strong>{p.precio}</strong> por {p.vigencia}</p>
                   <ul>{p.incluye.map((x) => <li key={x}>{x}</li>)}</ul>

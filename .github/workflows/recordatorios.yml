@@ -1,18 +1,27 @@
 # Dispara el envío de recordatorios (citas, controles y vacunas) llamando a la API.
 #
 # Secretos del repositorio (Settings → Secrets and variables → Actions):
-#   API_URL      URL base de la API, sin barra final: https://<petcare-api>.vercel.app/api/v1
+#   API_URL      URL base de la API (Render), sin barra final: https://<petcare-api>.onrender.com/api/v1 (debe terminar en /api/v1)
 #   CRON_SECRET  el mismo valor que la variable CRON_SECRET de la API (>= 32 caracteres)
 #
 # Limitaciones de GitHub Actions: el cron NO es exacto. Los disparos pueden retrasarse de varios
 # minutos hasta ~1 hora en horas de alta carga, y alguno puede saltarse. Por eso las ventanas de
 # recordatorio de la API toleran retrasos (24 h: entre 24 h y 3 h antes; 2 h: entre 2 h y el
-# inicio). GitHub también desactiva los cron tras 60 días sin actividad en el repositorio.
+# inicio). GitHub también desactiva los workflows programados tras 60 días sin actividad en el
+# repositorio (hay que reactivarlos a mano en la pestaña Actions).
+#
+# Horario: el cron solo corre de 07:00 a 20:59 hora de Bogotá (UTC-5, sin horario de verano), es decir
+# 12:00-23:59 y 00:00-01:59 UTC. Así no se gastan horas gratuitas de Render despertando la API de
+# noche. No se pierde ningún aviso: la agenda atiende de 08:00 a 18:00, de modo que el recordatorio de
+# 2 h de una cita de las 08:00 (ventana 06:00-08:00) lo cubren los disparos de 07:00 y 07:30, y el de
+# 24 h (ventana de 24 h a 3 h antes) cae siempre dentro de la franja diurna. Los avisos de salud ya
+# estaban limitados por la API a 07:00-20:00. Si se ampliara la jornada de la agenda más allá de las
+# 07:00-21:00, hay que ampliar también este horario.
 name: Recordatorios
 
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '*/30 0,1,12-23 * * *'
   workflow_dispatch:
 
 permissions:

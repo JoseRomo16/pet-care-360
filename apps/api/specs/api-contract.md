@@ -71,9 +71,10 @@ conserva solo la última aplicación por nombre. `estado` respecto a hoy (Americ
 sin `proximo_control` → `Sin refuerzo`; anterior a hoy → `Vencida`; entre hoy y hoy+30
 días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al día, Sin refuerzo.
 
-### Catálogo — `/planes`, `/servicios`
+### Catálogo — `/planes`, `/servicios`, `/catalogo/publico`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
+| GET | `/catalogo/publico` | Pública | RF-04 | Servicios y planes **activos** para la portada, sin datos personales: `{servicios:[{id_servicio,nombre,categoria,descripcion,duracion_min,precio_base,requiere_veterinario}], planes:[{id_plan,nombre,descripcion,precio,vigencia_dias,servicios:[{id_servicio,nombre,cantidad_incluida}]}], actualizado_en}`. Precios en pesos COP enteros. Sujeta al rate limit global. `Cache-Control: public, max-age=300`. |
 | GET | `/planes` | JWT | RF-04 | Lista planes activos (incluye servicios del plan). Admin con `?todos=true`: también inactivos. |
 | GET | `/planes/:id` | JWT | RF-04 | Detalle de un plan con sus servicios. |
 | POST | `/planes` | Administrador | RF-10 | Crea un plan. |
