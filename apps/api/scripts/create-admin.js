@@ -14,7 +14,7 @@ const schema = z.object({
   ADMIN_CORREO: z.string().email().max(100),
   ADMIN_CONTRASENA: z.string().min(8).max(72).regex(/[A-Za-z]/).regex(/[0-9]/),
   ADMIN_NUMERO_DOCUMENTO: z.string().min(5).max(20),
-  ADMIN_TIPO_DOCUMENTO: z.enum(['CC', 'CE', 'TI', 'PAS']).default('CC'),
+  ADMIN_TIPO_DOCUMENTO: z.enum(['CC', 'CE', 'PAS']).default('CC'),
   ADMIN_NOMBRES: z.string().min(1).max(60),
   ADMIN_APELLIDOS: z.string().min(1).max(60),
   ADMIN_TELEFONO: z.string().min(7).max(15),

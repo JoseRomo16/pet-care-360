@@ -16,7 +16,7 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 ### Auth — `/auth`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| POST | `/auth/register` | — | RF-01 | Crea USUARIO (rol Cliente) sin activar. Exige `autoriza_datos=true`. 201 `{ usuario, requiere_activacion, correo_enviado, mensaje }`, sin token de sesión; envía correo de activación (`token_dev` fuera de producción). |
+| POST | `/auth/register` | — | RF-01 | Crea USUARIO (rol Cliente) sin activar. Exige `autoriza_datos=true` y `declara_mayor_edad=true` (400 si falta). `tipo_documento`: `CC`, `CE` o `PAS`. 201 `{ usuario, requiere_activacion, correo_enviado, mensaje }`, sin token de sesión; envía correo de activación (`token_dev` fuera de producción). |
 | POST | `/auth/login` | — | RF-02 | Credenciales → `{ usuario, token }`. Sin activar (clave correcta) → 403 `CUENTA_NO_ACTIVADA`. |
 | GET | `/auth/me` | JWT | RF-02 | Perfil del usuario autenticado. |
 | POST | `/auth/forgot-password` | — | RF-02 | `{ correo }` → 200 `{ mensaje }` siempre (no revela si existe). Emite token de un solo uso (30 min). Fuera de producción incluye `token_dev`. |
@@ -25,7 +25,7 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 | POST | `/auth/activar` | — | RF-01 | `{ token, contrasena }` → 200 `{ mensaje }`; inválido/usado/vencido o contraseña distinta a la del registro → 422 `TOKEN_INVALIDO` (con clave errada el enlace no se consume). |
 | POST | `/auth/reenviar-activacion` | — | RF-01 | `{ correo }` → 200 `{ mensaje }` siempre. 5 / 15 min por IP. |
 | POST | `/auth/google` | — | RF-02 | `{ credential }` → `{ usuario, token }` o `{ requiere_registro, perfil }`. 401 `GOOGLE_TOKEN_INVALIDO`, 409, 503 `GOOGLE_NO_CONFIGURADO`. |
-| POST | `/auth/google/registro` | — | RF-01 | `{ credential, tipo_documento, numero_documento, nombres, apellidos, telefono, direccion, ciudad, autoriza_datos }` → 201 `{ usuario, token }`. |
+| POST | `/auth/google/registro` | — | RF-01 | `{ credential, tipo_documento, numero_documento, nombres, apellidos, telefono, direccion, ciudad, autoriza_datos, acepta_terminos, declara_mayor_edad }` → 201 `{ usuario, token }`. |
 | PATCH | `/auth/me` | JWT | RF-02 | Edita `nombres`, `apellidos`, `telefono`, `direccion`, `ciudad` (spec 07 §5). |
 
 `register`, `login`, `forgot-password`, `reset-password`, `activar` y `google*` tienen límite estricto

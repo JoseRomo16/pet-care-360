@@ -19,7 +19,7 @@ export async function clienteActivo(p: Propietario): Promise<{ token: string; id
     body: {
       tipo_documento: 'CC', numero_documento: p.documento, nombres: p.nombres, apellidos: p.apellidos, correo: p.correo,
       telefono: p.celular, direccion: p.direccion, ciudad: p.ciudad, contrasena: p.contrasena,
-      autoriza_datos: true, acepta_terminos: true,
+      autoriza_datos: true, acepta_terminos: true, declara_mayor_edad: true,
     },
   })
   const enlace = await activacionDe(p.correo)

@@ -27,7 +27,7 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 | Ruta | Rol | Manual | API |
 |---|---|---|---|
 | `/acceso` | todos | 04 Acceso | `POST /auth/login` |
-| `/registro` | Cliente | 04 Registro | `POST /auth/register` (consentimiento Ley 1581 obligatorio) |
+| `/registro` | Cliente | 04 Registro | `POST /auth/register` (consentimiento Ley 1581 y «Declaro ser mayor de 18 años» obligatorios; documentos CC, CE, PAS) |
 | `/registro/google` | Cliente | 04 Registro | `POST /auth/google/registro` (paso «Completa tus datos») |
 | `/activar?token=` | Cliente | 04 Registro | `POST /auth/activar` (con clic explícito) |
 | `/recuperar`, `/restablecer` | todos | 05 | `POST /auth/forgot-password`, `/reset-password` |

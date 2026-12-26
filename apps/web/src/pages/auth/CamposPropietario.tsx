@@ -1,5 +1,5 @@
 import { Campo, Selector } from '../../components/ui'
-import { CasillaDatos, CasillaTerminos, SIN_AUTORIZACION, SIN_TERMINOS } from '../../components/Consentimientos'
+import { CasillaDatos, CasillaMayorEdad, CasillaTerminos, SIN_AUTORIZACION, SIN_MAYOR_EDAD, SIN_TERMINOS } from '../../components/Consentimientos'
 import { celular, longitud, requerido, type Regla } from './validacion'
 
 /** Datos del propietario que piden el registro normal y el de Google. */
@@ -13,7 +13,8 @@ export const REGLAS_PROPIETARIO: Record<string, Regla> = {
 }
 
 /** Errores locales de las casillas obligatorias (misma forma que los de la API). */
-export const sinConsentimiento = (terminos: boolean, datos: boolean) => ({
+export const sinConsentimiento = (terminos: boolean, datos: boolean, mayor: boolean) => ({
+  declara_mayor_edad: mayor ? undefined : SIN_MAYOR_EDAD,
   acepta_terminos: terminos ? undefined : SIN_TERMINOS,
   autoriza_datos: datos ? undefined : SIN_AUTORIZACION,
 })
@@ -31,7 +32,6 @@ export function CamposIdentidad({ errores, nombres, apellidos }: {
         <Selector label="Tipo de documento" name="tipo_documento" defaultValue="CC">
           <option value="CC">Cédula de ciudadanía</option>
           <option value="CE">Cédula de extranjería</option>
-          <option value="TI">Tarjeta de identidad</option>
           <option value="PAS">Pasaporte</option>
         </Selector>
         <Campo label="Número de documento" name="numero_documento" inputMode="numeric" minLength={5} maxLength={20} error={errores.numero_documento} />
@@ -51,11 +51,12 @@ export function CamposContacto({ errores }: { errores: Record<string, string> })
 }
 
 /** Casillas de consentimiento del registro: separadas, sin marcar y con enlaces a los textos. */
-export function Consentimientos({ terminos, datos, onTerminos, onDatos, errores }: {
-  terminos: boolean; datos: boolean; onTerminos: (v: boolean) => void; onDatos: (v: boolean) => void; errores: Record<string, string>
+export function Consentimientos({ terminos, datos, mayor, onTerminos, onDatos, onMayor, errores }: {
+  terminos: boolean; datos: boolean; mayor: boolean; onTerminos: (v: boolean) => void; onDatos: (v: boolean) => void; onMayor: (v: boolean) => void; errores: Record<string, string>
 }) {
   return (
     <div className="pc-consentimientos">
+      <CasillaMayorEdad marcado={mayor} onCambio={onMayor} error={errores.declara_mayor_edad} />
       <CasillaTerminos marcado={terminos} onCambio={onTerminos} error={errores.acepta_terminos} />
       <CasillaDatos marcado={datos} onCambio={onDatos} error={errores.autoriza_datos} />
       <p className="pc-campo__ayuda">

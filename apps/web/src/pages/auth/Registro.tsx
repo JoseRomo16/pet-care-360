@@ -18,6 +18,7 @@ export default function Registro() {
   const [enviando, setEnviando] = useState(false)
   const [terminos, setTerminos] = useState(false)
   const [consiente, setConsiente] = useState(false)
+  const [mayor, setMayor] = useState(false)
   const [registrado, setRegistrado] = useState<Registrado | null>(null)
   if (usuario) return <Navigate to={inicioDeRol(usuario.rol)} replace />
   if (registrado) {
@@ -28,7 +29,7 @@ export default function Registro() {
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const local = validar(e.currentTarget, { ...REGLAS_PROPIETARIO, correo, contrasena: contrasenaNueva },
-      sinConsentimiento(terminos, consiente))
+      sinConsentimiento(terminos, consiente, mayor))
     setError(local)
     if (local) return
     setEnviando(true)
@@ -52,7 +53,7 @@ export default function Registro() {
         <CamposContacto errores={campos} />
         <Campo label="Contraseña" name="contrasena" type="password" autoComplete="new-password" minLength={8} maxLength={72}
           ayuda="Mínimo 8 caracteres, con al menos una letra y un número." error={campos.contrasena} />
-        <Consentimientos terminos={terminos} datos={consiente} onTerminos={setTerminos} onDatos={setConsiente} errores={campos} />
+        <Consentimientos terminos={terminos} datos={consiente} mayor={mayor} onTerminos={setTerminos} onDatos={setConsiente} onMayor={setMayor} errores={campos} />
         <Boton type="submit" bloque cargando={enviando}>Crear cuenta</Boton>
       </form>
       <p className="pc-auth__pie">¿Ya tienes cuenta? <Link className="pc-auth__enlace" to="/acceso">Inicia sesión</Link></p>
