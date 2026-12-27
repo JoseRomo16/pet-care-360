@@ -148,7 +148,7 @@ export function ListaPlanes() {
       </Consulta>
       <div id="elige-un-plan" tabIndex={-1} />
       <Seccion titulo="Elige un plan">
-        <Consulta q={planes}>
+        <Consulta q={planes} esqueleto="tarjetas" filas={3}>
           {(ps) => {
             if (ps.length === 0) return <Vacio icono={Receipt} nivel="h3" titulo="No hay planes disponibles por ahora" />
             const recomendado = idRecomendado(ps)
@@ -262,7 +262,7 @@ export function DetallePlan() {
 
   return (
     <div className="pc-pantalla">
-      <Consulta q={plan} tituloError="Plan de bienestar" volver={{ to: '/cliente/planes', texto: 'Volver a planes' }}>
+      <Consulta q={plan} esqueleto="detalle" filas={5} tituloError="Plan de bienestar" volver={{ to: '/cliente/planes', texto: 'Volver a planes' }}>
         {(p) => (
           <>
             <Encabezado titulo={p.nombre} volver={{ to: '/cliente/planes', texto: 'Planes' }} sub={p.descripcion} />

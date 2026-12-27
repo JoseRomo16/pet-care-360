@@ -1,4 +1,4 @@
-import { AvisoContext } from './aviso-context'
+import { AvisoContext, type TipoAviso } from './aviso-context'
 import {
   useCallback, useEffect, useId, useRef, useState,
   type ButtonHTMLAttributes, type KeyboardEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes,
@@ -401,10 +401,38 @@ export function Seccion({ titulo, accion, children }: { titulo: string; accion?:
 }
 
 // ── Estados de carga / vacío / error ─────────────────────────────────────
-export function Cargando({ filas = 3, etiqueta = 'Cargando' }: { filas?: number; etiqueta?: string }) {
+/**
+ * Esqueleto de carga con la forma de lo que viene: `lista` (filas con avatar), `tarjetas` (cuadrícula),
+ * `tabla` (cabecera + filas) o `detalle` (título y párrafos). Una sola región `role="status"` con el nombre de la carga.
+ */
+export type VarianteEsqueleto = 'lista' | 'tarjetas' | 'tabla' | 'detalle'
+
+export function Cargando({ filas = 3, etiqueta = 'Cargando', variante = 'lista' }: { filas?: number; etiqueta?: string; variante?: VarianteEsqueleto }) {
+  const n = Array.from({ length: filas }, (_, i) => i)
+  if (variante === 'lista') {
+    return (
+      <div className="pc-esqueleto" role="status" aria-label={etiqueta}>
+        {n.map((i) => <div key={i} className="pc-esqueleto__bloque" />)}
+      </div>
+    )
+  }
   return (
-    <div className="pc-esqueleto" role="status" aria-label={etiqueta}>
-      {Array.from({ length: filas }, (_, i) => <div key={i} className="pc-esqueleto__bloque" />)}
+    <div className={`pc-esq pc-esq--${variante}`} role="status" aria-label={etiqueta}>
+      {variante === 'tarjetas' && n.map((i) => (
+        <div key={i} className="pc-esq__tarjeta"><span className="pc-esq__linea pc-esq__linea--titulo" /><span className="pc-esq__linea" /><span className="pc-esq__linea pc-esq__linea--corta" /></div>
+      ))}
+      {variante === 'tabla' && (
+        <div className="pc-esq__tabla">
+          <span className="pc-esq__cabeza" />
+          {n.map((i) => <div key={i} className="pc-esq__fila"><span className="pc-esq__linea pc-esq__linea--titulo" /><span className="pc-esq__linea pc-esq__linea--corta" /><span className="pc-esq__pastilla" /></div>)}
+        </div>
+      )}
+      {variante === 'detalle' && (
+        <div className="pc-esq__tarjeta">
+          <span className="pc-esq__linea pc-esq__linea--titulo" />
+          {n.map((i) => <span key={i} className={`pc-esq__linea${i % 3 === 2 ? ' pc-esq__linea--corta' : ''}`} />)}
+        </div>
+      )}
     </div>
   )
 }
@@ -456,16 +484,18 @@ export function ErrorCarga({ error, reintentar, volver }: { error: unknown; rein
 }
 
 /** Resuelve los tres estados de una consulta y entrega los datos al render. */
-export function Consulta<T>({ q, filas, volver, tituloError, children }: {
+export function Consulta<T>({ q, filas, esqueleto, volver, tituloError, children }: {
   q: { data?: T; isPending: boolean; error: unknown; refetch: () => unknown }
   filas?: number
+  /** Forma del esqueleto mientras carga (por defecto, lista). */
+  esqueleto?: VarianteEsqueleto
   /** Salida ofrecida si el recurso no existe (404) o el error no admite reintento. */
   volver?: Volver
   /** Para pantallas cuyo título (h1) viene de los datos: si la consulta falla se muestra este título para que la pantalla no quede sin encabezado. */
   tituloError?: string
   children: (data: T) => ReactNode
 }) {
-  if (q.isPending) return <Cargando filas={filas} />
+  if (q.isPending) return <Cargando filas={filas} variante={esqueleto} />
   if (q.error || q.data === undefined) {
     return (
       <>
@@ -554,24 +584,58 @@ export function Dialogo({ abierto, onCerrar, titulo, children }: {
   )
 }
 
-// ── Aviso flotante (confirmación de acciones) ────────────────────────────
+// ── Avisos flotantes (toasts) ────────────────────────────────────────────
+interface AvisoActivo { id: number; texto: string; tipo: TipoAviso }
+const MAX_AVISOS = 3
+const DURACION_AVISO: Record<TipoAviso, number> = { exito: 4000, info: 5000, error: 8000 }
+const ICONO_AVISO: Record<TipoAviso, LucideIcon> = { exito: CheckCircle2, info: Info, error: AlertCircle }
+
+/**
+ * Pila de avisos (máx. 3). Se cierran solos (más tiempo los errores), se pausan al pasar el puntero o
+ * enfocar, y llevan botón «Cerrar». La región es `aria-live`: lo que aparece se anuncia; los errores con prioridad.
+ */
 export function AvisoProvider({ children }: { children: ReactNode }) {
-  const [texto, setTexto] = useState<string | null>(null)
-  const timer = useRef<number | undefined>(undefined)
-  const avisar = useCallback((t: string) => {
-    window.clearTimeout(timer.current)
-    setTexto(t)
-    timer.current = window.setTimeout(() => setTexto(null), 3500)
+  const [avisos, setAvisos] = useState<AvisoActivo[]>([])
+  const temporizadores = useRef(new Map<number, number>())
+  const contador = useRef(0)
+
+  const quitar = useCallback((id: number) => {
+    window.clearTimeout(temporizadores.current.get(id))
+    temporizadores.current.delete(id)
+    setAvisos((a) => a.filter((x) => x.id !== id))
   }, [])
+  const programar = useCallback((id: number, tipo: TipoAviso) => {
+    window.clearTimeout(temporizadores.current.get(id))
+    temporizadores.current.set(id, window.setTimeout(() => quitar(id), DURACION_AVISO[tipo]))
+  }, [quitar])
+  const pausar = (id: number) => { window.clearTimeout(temporizadores.current.get(id)) }
+
+  const avisar = useCallback((texto: string, tipo: TipoAviso = 'exito') => {
+    const id = ++contador.current
+    setAvisos((a) => [...a.filter((x) => x.texto !== texto), { id, texto, tipo }].slice(-MAX_AVISOS))
+    programar(id, tipo)
+  }, [programar])
+  useEffect(() => () => { temporizadores.current.forEach((t) => window.clearTimeout(t)) }, [])
+
   return (
     <AvisoContext.Provider value={avisar}>
       {children}
-      <div aria-live="polite" className="pc-sr">{texto}</div>
-      {texto && (
-        <div className="pc-aviso" aria-hidden="true">
-          <CheckCircle2 size={18} />{texto}
-        </div>
-      )}
+      <div className="pc-avisos" aria-live="polite" aria-relevant="additions" role="region" aria-label="Notificaciones">
+        {avisos.map((a) => {
+          const Icono = ICONO_AVISO[a.tipo]
+          return (
+            <div key={a.id} className={`pc-aviso pc-aviso--${a.tipo}`} role={a.tipo === 'error' ? 'alert' : 'status'}
+              onMouseEnter={() => pausar(a.id)} onMouseLeave={() => programar(a.id, a.tipo)}
+              onFocus={() => pausar(a.id)} onBlur={() => programar(a.id, a.tipo)}>
+              <Icono size={18} aria-hidden="true" />
+              <span className="pc-aviso__texto">{a.texto}</span>
+              <button type="button" className="pc-aviso__cerrar" onClick={() => quitar(a.id)} aria-label="Cerrar aviso">
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+          )
+        })}
+      </div>
     </AvisoContext.Provider>
   )
 }

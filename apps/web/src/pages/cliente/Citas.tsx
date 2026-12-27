@@ -5,8 +5,9 @@ import { usePagos } from '../../lib/pagos'
 import { useCalificar, useCambiarEstadoCita, useCita, useCitas } from '../../lib/queries'
 import { diaDelMes, diaSemanaCorto, hoyISO, hora, mesCorto, sumarDias } from '../../lib/format'
 import type { Cita } from '../../lib/types'
+import { Confirmar } from '../../components/kit'
 import {
-  Alerta, AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, ChipEstado, Consulta, Datos, Dialogo, Encabezado, Pestanas, Seccion, Vacio,
+  Alerta, AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, ChipEstado, Consulta, Datos, Encabezado, Pestanas, Seccion, Vacio,
 } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
@@ -124,7 +125,7 @@ export function DetalleCitaCliente() {
 
   return (
     <div className="pc-pantalla">
-      <Consulta q={q} tituloError="Detalle de la cita" volver={{ to: '/cliente/citas', texto: 'Volver a mis citas' }}>
+      <Consulta q={q} esqueleto="detalle" filas={5} tituloError="Detalle de la cita" volver={{ to: '/cliente/citas', texto: 'Volver a mis citas' }}>
         {(c) => {
           const cancelable = (c.estado === 'Programada' || c.estado === 'Confirmada') && c.fecha >= hoyISO()
           const porPagar = c.estado === 'Pendiente de pago'
@@ -180,20 +181,15 @@ export function DetalleCitaCliente() {
                   )}
                 </aside>
               </div>
-              <Dialogo abierto={confirmando} onCerrar={() => setConfirmando(false)} titulo="¿Cancelar esta cita?">
-                <p className="pc-texto">El horario quedará libre para otra persona. Esta acción no se puede deshacer.</p>
-                {efecto && <p className="pc-texto" role="note"><strong>{efecto}</strong></p>}
-                <AlertaError error={cancelar.error} />
-                <div className="pc-dialogo__acciones">
-                  <Boton variante="secondary" onClick={() => setConfirmando(false)}>Conservar cita</Boton>
-                  <Boton variante="destructive" cargando={cancelar.isPending} onClick={() => cancelar.mutate('Cancelada', {
-                    onSuccess: (r) => {
-                      setConfirmando(false)
-                      avisar(r.plan_uso_devuelto ? 'Cita cancelada. Se te devolvió 1 uso de tu plan' : r.devolucion ? 'Cita cancelada. Registramos tu devolución' : 'Cita cancelada')
-                    },
-                  })}>Cancelar cita</Boton>
-                </div>
-              </Dialogo>
+              <Confirmar abierto={confirmando} onCerrar={() => setConfirmando(false)} titulo="¿Cancelar esta cita?"
+                texto="El horario quedará libre para otra persona. Esta acción no se puede deshacer." nota={efecto}
+                etiquetaConfirmar="Cancelar cita" etiquetaCancelar="Conservar cita" cargando={cancelar.isPending} error={cancelar.error}
+                onConfirmar={() => cancelar.mutate('Cancelada', {
+                  onSuccess: (r) => {
+                    setConfirmando(false)
+                    avisar(r.plan_uso_devuelto ? 'Cita cancelada. Se te devolvió 1 uso de tu plan' : r.devolucion ? 'Cita cancelada. Registramos tu devolución' : 'Cita cancelada')
+                  },
+                })} />
             </>
           )
         }}

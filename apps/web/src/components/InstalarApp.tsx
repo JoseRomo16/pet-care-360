@@ -3,6 +3,7 @@ import { Download, Share, SquarePlus, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { esIOS, estaInstalada, instalar, silenciarSugerencia, sugerenciaSilenciada, usePwa } from '../lib/pwa'
 import { Boton, Seccion } from './ui'
+import { BotonIcono } from './tooltip'
 
 /** Perfil › «Instalar la app». Oculto si ya se abre desde el ícono o si el navegador no permite instalar. */
 export function InstalarApp() {
@@ -49,9 +50,7 @@ export function SugerenciaInstalar() {
     <div className="pc-sugerencia">
       <Download size={18} aria-hidden="true" />
       <span>Instala la app para abrirla desde tu pantalla de inicio. <Link to="/cliente/perfil#instalar">Cómo</Link></span>
-      <button type="button" className="pc-icon-btn" aria-label="Ocultar sugerencia" onClick={() => { silenciarSugerencia(); setOculta(true) }}>
-        <X size={18} aria-hidden="true" />
-      </button>
+      <BotonIcono etiqueta="Ocultar sugerencia" icono={X} tamano={18} onClick={() => { silenciarSugerencia(); setOculta(true) }} />
     </div>
   )
 }

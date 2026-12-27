@@ -5,8 +5,9 @@ import { useCitas, useDarDeBajaMascota, useHistorialMascota, useGuardarMascota, 
 import { erroresPorCampo } from '../../lib/api'
 import { edad, fechaCorta } from '../../lib/format'
 import type { Mascota } from '../../lib/types'
+import { Confirmar } from '../../components/kit'
 import {
-  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Datos, Dialogo, Encabezado, Seccion, Selector, Vacio,
+  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Datos, Encabezado, Seccion, Selector, Vacio,
 } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
@@ -24,7 +25,7 @@ export function ListaMascotas() {
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Mis mascotas" acciones={<BotonEnlace to="/cliente/mascotas/nueva" icono={Plus}>Registrar mascota</BotonEnlace>} />
-      <Consulta q={q}>
+      <Consulta q={q} esqueleto="tarjetas" filas={3}>
         {(ms) => ms.length === 0 ? (
           <Vacio icono={PawPrint} titulo="Aún no has registrado mascotas"
             texto="Registra a tu perro, gato u otra mascota para agendar citas y ver su historial."
@@ -87,7 +88,7 @@ export function DetalleMascota() {
 
   return (
     <div className="pc-pantalla">
-      <Consulta q={q} tituloError="Mascota" volver={{ to: '/cliente/mascotas', texto: 'Volver a mis mascotas' }}>
+      <Consulta q={q} esqueleto="detalle" filas={5} tituloError="Mascota" volver={{ to: '/cliente/mascotas', texto: 'Volver a mis mascotas' }}>
         {(m) => (
           <>
             <CabeceraMascota m={m} />
@@ -153,16 +154,12 @@ export function DetalleMascota() {
               </div>
             </div>
 
-            <Dialogo abierto={bajaAbierta} onCerrar={() => setBajaAbierta(false)} titulo={`¿Dar de baja a ${m.nombre}?`}>
-              <p className="pc-texto">Ya no aparecerá para agendar citas. Su historial se conserva.</p>
-              <AlertaError error={baja.error} />
-              <div className="pc-dialogo__acciones">
-                <Boton variante="secondary" onClick={() => setBajaAbierta(false)}>Conservar</Boton>
-                <Boton variante="destructive" cargando={baja.isPending} onClick={() => baja.mutate(id, {
-                  onSuccess: () => { avisar(`${m.nombre} fue dado de baja`); navegar('/cliente/mascotas') },
-                })}>Dar de baja</Boton>
-              </div>
-            </Dialogo>
+            <Confirmar abierto={bajaAbierta} onCerrar={() => setBajaAbierta(false)} titulo={`¿Dar de baja a ${m.nombre}?`}
+              texto="Ya no aparecerá para agendar citas. Su historial se conserva."
+              etiquetaConfirmar="Dar de baja" etiquetaCancelar="Conservar" cargando={baja.isPending} error={baja.error}
+              onConfirmar={() => baja.mutate(id, {
+                onSuccess: () => { avisar(`${m.nombre} fue dado de baja`); navegar('/cliente/mascotas') },
+              })} />
           </>
         )}
       </Consulta>

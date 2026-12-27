@@ -1,6 +1,11 @@
 import { createContext, useContext } from 'react'
 
-export const AvisoContext = createContext<(texto: string) => void>(() => {})
+export type TipoAviso = 'exito' | 'error' | 'info'
 
-/** Muestra una confirmación breve («Cita programada») y la anuncia a lectores de pantalla. */
+export const AvisoContext = createContext<(texto: string, tipo?: TipoAviso) => void>(() => {})
+
+/**
+ * Muestra una confirmación breve («Cita programada») y la anuncia a lectores de pantalla.
+ * `tipo` 'error' la deja más tiempo y la anuncia con prioridad (`role="alert"`).
+ */
 export const useAviso = () => useContext(AvisoContext)

@@ -1,0 +1,143 @@
+/* Kit de interfaz interna: tooltip, menú de cuenta, esqueletos con forma, tablas con cabecera de fila.
+ * Solo tokens (modo oscuro incluido). Componentes en components/kit.tsx y components/MenuCuenta.tsx. */
+
+/* ── Tooltip ───────────────────────────────────────────────────────────── */
+.pc-tip { position: relative; display: inline-flex; }
+.pc-tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 60;
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 2 * var(--pc-space-4)));
+  padding: var(--pc-space-1) var(--pc-space-2);
+  border-radius: var(--pc-radius-sm);
+  background: var(--pc-color-toast);
+  color: #FFFFFF;
+  font: var(--pc-text-caption);
+  font-weight: 600;
+  box-shadow: var(--pc-shadow-raised);
+  animation: pc-fundido var(--pc-dur-fast) var(--pc-ease) both;
+}
+.pc-tooltip::before { content: ''; position: absolute; inset: -8px 0 100%; } /* puente: el puntero puede pasar a la pista */
+.pc-tooltip--fin { right: 0; }
+.pc-tooltip--inicio { left: 0; }
+.pc-tooltip--centro { left: 50%; translate: -50% 0; }
+
+/* ── Menú de cuenta ────────────────────────────────────────────────────── */
+.pc-cuenta { position: relative; display: inline-flex; }
+.pc-cuenta__boton {
+  flex: none;
+  width: var(--pc-touch-min);
+  height: var(--pc-touch-min);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.pc-cuenta__boton:hover, .pc-cuenta__boton[aria-expanded='true'] { background: var(--pc-color-chrome-raised); }
+.pc-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 15.5rem;
+  max-width: calc(100vw - 2 * var(--pc-space-4));
+  padding: var(--pc-space-2);
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-color-bg-elevated);
+  color: var(--pc-color-text);
+  box-shadow: var(--pc-shadow-raised);
+  outline: 1px solid var(--pc-color-border);
+  transform-origin: top right;
+  animation: pc-menu-entra var(--pc-dur-fast) var(--pc-ease) both;
+}
+@keyframes pc-menu-entra { from { opacity: 0; transform: scale(.96); } }
+.pc-menu__cabeza { display: grid; gap: 2px; padding: var(--pc-space-2) var(--pc-space-3); min-width: 0; }
+.pc-menu__nombre { font: var(--pc-text-body); font-weight: 700; overflow-wrap: anywhere; }
+.pc-menu__detalle { font: var(--pc-text-caption); color: var(--pc-color-text-muted); overflow-wrap: anywhere; }
+.pc-menu__grupo { padding: var(--pc-space-2) var(--pc-space-3) var(--pc-space-1); font: var(--pc-text-caption); font-weight: 700; color: var(--pc-color-text-muted); }
+.pc-menu__separador { height: 1px; margin: var(--pc-space-2) 0; background: var(--pc-color-border); }
+.pc-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--pc-space-3);
+  width: 100%;
+  min-height: var(--pc-touch-min);
+  padding: 0 var(--pc-space-3);
+  border: 0;
+  border-radius: var(--pc-radius-md);
+  background: transparent;
+  color: inherit;
+  font: var(--pc-text-body-sm);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pc-menu__item svg { flex: none; color: var(--pc-color-text-secondary); }
+.pc-menu__item:hover, .pc-menu__item:focus-visible { background: var(--pc-color-bg-muted); }
+.pc-menu__item:focus-visible { outline-offset: -2px; }
+.pc-menu__marca { margin-left: auto; display: inline-flex; color: var(--pc-color-primary); }
+.pc-menu__marca svg { color: inherit; }
+.pc-menu__item--salir { color: var(--pc-color-danger); }
+.pc-menu__item--salir svg { color: inherit; }
+
+/* ── Tablas: cabecera de fila con el aspecto de una celda ──────────────── */
+.pc-tabla tbody th.pc-tabla__cabfila {
+  position: static;
+  padding: var(--pc-space-3) var(--pc-space-4);
+  background: transparent;
+  border-bottom: 1px solid var(--pc-color-border);
+  color: var(--pc-color-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+}
+.pc-tabla--compacta tbody th.pc-tabla__cabfila { padding: var(--pc-space-2) var(--pc-space-3); }
+.pc-tabla tbody tr:last-child th.pc-tabla__cabfila { border-bottom: 0; }
+
+/* ── Esqueletos con forma (tarjetas, tabla, detalle) ───────────────────── */
+.pc-esq { display: grid; gap: var(--pc-space-3); }
+.pc-esq--tarjetas { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.pc-esq__tarjeta, .pc-esq__tabla {
+  display: grid;
+  gap: var(--pc-space-3);
+  padding: var(--pc-space-4);
+  background: var(--pc-color-bg-elevated);
+  border-radius: var(--pc-radius-lg);
+  box-shadow: var(--pc-shadow-card);
+}
+.pc-esq__tabla { padding: 0; gap: 0; overflow: hidden; }
+.pc-esq__cabeza { height: 36px; background: var(--pc-color-bg-cool); }
+.pc-esq__fila { display: grid; grid-template-columns: 1fr 5rem 5.5rem; align-items: center; gap: var(--pc-space-3); padding: var(--pc-space-3) var(--pc-space-4); border-top: 1px solid var(--pc-color-border); }
+.pc-esq__linea, .pc-esq__pastilla {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--pc-color-bg-muted);
+  animation: pc-latido 1.2s var(--pc-ease) infinite alternate;
+}
+.pc-esq__linea--titulo { height: 16px; width: 60%; }
+.pc-esq__linea--corta { width: 40%; }
+.pc-esq__pastilla { height: 24px; border-radius: var(--pc-radius-pill); }
+@media (prefers-reduced-motion: reduce) { .pc-esq__linea, .pc-esq__pastilla { animation: none; } }
+
+/* Destinos que solo van en la barra lateral (en móvil llegan por el menú de cuenta). */
+@media (min-width: 1024px) { .pc-nav__item--escritorio { display: flex; } }
+
+/* Barra inferior de administración: 5 destinos en móvil; la etiqueta más larga («Devoluciones») debe caber entera. */
+@media (max-width: 1023.98px) {
+  .pc-app[data-rol='Administrador'] .pc-nav__item { font-size: .6875rem; letter-spacing: -.005em; }
+}
+
+/* Filtro único sobre una lista: no se estira a todo el ancho en escritorio. */
+.pc-filtro-simple { max-width: 22rem; }
+
+/* Encabezado con varias acciones: en móvil ocupan su propia fila, repartidas a lo ancho. */
+@media (max-width: 559.98px) {
+  .pc-encabezado__acciones:has(> :nth-child(2)) { width: 100%; margin-left: 0; }
+  .pc-encabezado__acciones:has(> :nth-child(2)) > .pc-btn { flex: 1 1 auto; }
+}

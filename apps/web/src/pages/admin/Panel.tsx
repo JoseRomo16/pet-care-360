@@ -5,7 +5,8 @@ import { useCambiarEstadoCita, useCita, useCitas, usePersonal } from '../../lib/
 import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
 import { dinero, diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO } from '../../lib/format'
 import type { Cita, EstadoCita } from '../../lib/types'
-import { AlertaError, Boton, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
+import { CeldaFila, Confirmar, Tabla } from '../../components/kit'
+import { AlertaError, Boton, Campo, ChipEstado, Consulta, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { FichaCita } from '../../components/DetalleCita'
 import { ReprogramarCita } from '../../components/ReprogramarCita'
@@ -72,7 +73,7 @@ export default function Panel() {
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Panel" sub={`Operación de ${fechaLarga(hoy)}.`} acciones={<AtajosTeclado />} />
-      <Consulta q={citas}>
+      <Consulta q={citas} esqueleto="tabla" filas={4}>
         {(cs) => {
           const deHoy = cs.filter((c) => c.fecha === hoy).sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
           const porConfirmar = cs.filter((c) => c.estado === 'Programada' && c.fecha >= hoy).length
@@ -136,21 +137,16 @@ function TablaCitas({ citas, conFecha = true, etiqueta, alta }: {
 }) {
   const nav = useAtajosTabla(citas.length, citas.map((c) => c.id_cita).join(','))
   return (
-    <div className={`pc-tabla-envoltura${alta ? ' pc-tabla-envoltura--alta' : ''}`}>
-      <table className="pc-tabla pc-tabla--compacta pc-citas">
-        <caption className="pc-sr">{etiqueta}</caption>
-        <thead>
-          <tr>
-            {conFecha && <th scope="col">Fecha</th>}
-            <th scope="col" className={conFecha ? 'pc-col-amplia' : undefined}>Hora</th>
-            <th scope="col">Servicio</th>
-            <th scope="col" className="pc-col-amplia">Mascota</th>
-            {conFecha && <th scope="col" className="pc-col-amplia">Dirección</th>}
-            <th scope="col" className="pc-col-amplia">Profesional</th>
-            <th scope="col" className="pc-col-amplia">Estado</th>
-          </tr>
-        </thead>
-        <tbody>
+    <Tabla etiqueta={etiqueta} alta={alta} className="pc-citas" columnas={[
+      ...(conFecha ? [{ texto: 'Fecha' }] : []),
+      { texto: 'Hora', amplia: conFecha },
+      { texto: 'Servicio' },
+      { texto: 'Mascota', amplia: true },
+      ...(conFecha ? [{ texto: 'Dirección', amplia: true }] : []),
+      { texto: 'Profesional', amplia: true },
+      { texto: 'Estado', amplia: true },
+    ]}>
+
           {citas.map((c, i) => (
             <tr key={c.id_cita} {...nav.fila(i)}>
               {conFecha && (
@@ -160,20 +156,18 @@ function TablaCitas({ citas, conFecha = true, etiqueta, alta }: {
                 </td>
               )}
               <td className={`pc-citas__hora${conFecha ? ' pc-col-amplia' : ''}`}>{hora(c.hora_inicio)}</td>
-              <td className="pc-citas__servicio">
+              <CeldaFila className="pc-citas__servicio">
                 <Link className="pc-tabla__enlace" to={`/admin/citas/${c.id_cita}`} {...nav.foco(i)}>{c.servicio}</Link>
                 <span className="pc-tabla__secundario pc-solo-estrecho">{c.mascota} con {c.personal}</span>
                 <span className="pc-citas__chip pc-solo-estrecho"><ChipEstado estado={c.estado} /></span>
-              </td>
+              </CeldaFila>
               <td className="pc-col-amplia">{c.mascota}</td>
               {conFecha && <td className="pc-col-amplia pc-citas__direccion">{c.direccion_atencion}</td>}
               <td className="pc-col-amplia pc-citas__persona">{c.personal}</td>
               <td className="pc-col-amplia"><ChipEstado estado={c.estado} /></td>
             </tr>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </Tabla>
   )
 }
 
@@ -209,7 +203,7 @@ export function CitasAdmin() {
           {activos > 0 && <Boton variante="ghost" pequeno icono={X} onClick={limpiar}>Limpiar filtros</Boton>}
         </div>
       </details>
-      <Consulta q={q}>
+      <Consulta q={q} esqueleto="tabla" filas={5}>
         {(cs) => cs.length === 0 ? (
           activos > 0
             ? <Vacio icono={SearchX} titulo="No hay citas con estos filtros" texto="Prueba con otra fecha, estado o profesional."
@@ -237,7 +231,7 @@ export function DetalleCitaAdmin() {
   return (
     <div className="pc-pantalla">
       <Encabezado titulo={q.data?.servicio ?? 'Cita'} volver={volver} acciones={<AtajosTeclado />} />
-      <Consulta q={q} volver={volver}>
+      <Consulta q={q} volver={volver} esqueleto="detalle" filas={5}>
         {(c) => {
           const abierta = c.estado === 'Programada' || c.estado === 'Confirmada'
           return (
@@ -261,15 +255,10 @@ export function DetalleCitaAdmin() {
                 </div>
               </aside>
               {/* Confirmación destructiva: el diálogo protege el foco antes de liberar el horario. */}
-              <Dialogo abierto={cancelando} onCerrar={() => setCancelando(false)} titulo="¿Cancelar esta cita?">
-                <p className="pc-texto">Avisa al cliente: el horario quedará libre.</p>
-                {efectoDeCancelar(q.data!, 'equipo') && <p className="pc-texto"><strong>{efectoDeCancelar(q.data!, 'equipo')}</strong></p>}
-                <div className="pc-dialogo__acciones">
-                  <Boton variante="secondary" onClick={() => setCancelando(false)}>Conservar cita</Boton>
-                  <Boton variante="destructive" cargando={estado.isPending}
-                    onClick={() => estado.mutate('Cancelada', { onSuccess: () => { setCancelando(false); avisar('Cita cancelada') } })}>Cancelar cita</Boton>
-                </div>
-              </Dialogo>
+              <Confirmar abierto={cancelando} onCerrar={() => setCancelando(false)} titulo="¿Cancelar esta cita?"
+                texto="Avisa al cliente: el horario quedará libre." nota={efectoDeCancelar(q.data!, 'equipo')}
+                etiquetaConfirmar="Cancelar cita" etiquetaCancelar="Conservar cita" cargando={estado.isPending} error={estado.error}
+                onConfirmar={() => estado.mutate('Cancelada', { onSuccess: () => { setCancelando(false); avisar('Cita cancelada') } })} />
             </div>
           )
         }}

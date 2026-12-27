@@ -81,9 +81,11 @@ export default function Devoluciones() {
     <div className="pc-pantalla">
       <Encabezado titulo="Devoluciones"
         sub={r ? (r.pendientes === 0 ? 'No hay devoluciones pendientes.' : `${r.pendientes} por resolver, por un total de ${dinero(r.monto_pendiente)}.`) : 'Dinero por devolver de citas pagadas que se cancelaron.'} />
-      <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoDevolucion | '')}>
-        <option value="">Todas</option>{ESTADOS.map((e) => <option key={e}>{e}</option>)}
-      </Selector>
+      <div className="pc-filtro-simple">
+        <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoDevolucion | '')}>
+          <option value="">Todas</option>{ESTADOS.map((e) => <option key={e}>{e}</option>)}
+        </Selector>
+      </div>
       <Consulta q={q}>
         {(ds) => ds.length === 0 ? (
           <Vacio icono={Undo2} titulo="No hay devoluciones" texto="Cuando un cliente cancele una cita que pagó, aparecerá aquí." />

@@ -8,8 +8,9 @@ import { nombreCorto } from '../lib/format'
 import { Isotipo } from './ui'
 import { AvatarUsuario } from './AvatarUsuario'
 import { BotonTema } from './BotonTema'
+import { MenuCuenta } from './MenuCuenta'
 
-interface ItemNav { to: string; texto: string; icono: LucideIcon; exacto?: boolean; /** Otras rutas que también marcan el destino como actual. */ incluye?: string }
+interface ItemNav { to: string; texto: string; icono: LucideIcon; exacto?: boolean; /** No va en la barra inferior móvil (llega por el menú de cuenta): con 6 destinos las etiquetas no caben. */ soloEscritorio?: boolean; /** Otras rutas que también marcan el destino como actual. */ incluye?: string }
 
 // ≤ 5 destinos por rol (barra inferior móvil); el resto se alcanza desde el contenido.
 const NAV: Record<Rol, ItemNav[]> = {
@@ -30,7 +31,7 @@ const NAV: Record<Rol, ItemNav[]> = {
     { to: '/admin/catalogo', texto: 'Catálogo', icono: Tags },
     { to: '/admin/devoluciones', texto: 'Devoluciones', icono: Undo2 },
     { to: '/admin/personal', texto: 'Personal', icono: Users },
-    { to: '/admin/perfil', texto: 'Perfil', icono: UserRound },
+    { to: '/admin/perfil', texto: 'Perfil', icono: UserRound, soloEscritorio: true },
   ],
 }
 
@@ -55,10 +56,7 @@ export function Layout({ rol }: { rol: Rol }) {
           <span className="pc-topbar__isotipo"><Isotipo size={24} /></span>PETCARE 360°
         </NavLink>
         <div className="pc-topbar__acciones">
-          <BotonTema className="pc-icon-btn" />
-          <button type="button" className="pc-icon-btn" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión">
-            <LogOut size={20} aria-hidden="true" />
-          </button>
+          <MenuCuenta rol={rol} />
         </div>
       </header>
       <aside className="pc-lateral">
@@ -67,8 +65,9 @@ export function Layout({ rol }: { rol: Rol }) {
         </NavLink>
         <nav className="pc-nav" aria-label="Principal">
           <div className="pc-nav__grupo">
-            {NAV[rol].map(({ to, texto, icono: Icono, exacto, incluye }) => (
-              <NavLink key={to} to={to} end={exacto && !(incluye && ubicacion.pathname.startsWith(incluye))} className="pc-nav__item">
+            {NAV[rol].map(({ to, texto, icono: Icono, exacto, incluye, soloEscritorio }) => (
+              <NavLink key={to} to={to} end={exacto && !(incluye && ubicacion.pathname.startsWith(incluye))}
+                className={`pc-nav__item${soloEscritorio ? ' pc-nav__item--escritorio' : ''}`}>
                 <span className="pc-nav__icono"><Icono size={24} aria-hidden="true" /></span>
                 <span className="pc-nav__texto">{texto}</span>
               </NavLink>
