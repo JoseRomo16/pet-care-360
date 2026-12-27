@@ -1,9 +1,14 @@
 /* Kit de interfaz interna: tooltip, menú de cuenta, esqueletos con forma, tablas con cabecera de fila.
  * Solo tokens (modo oscuro incluido). Componentes en components/kit.tsx y components/MenuCuenta.tsx. */
 
-/* ── Tooltip (Base UI) ─────────────────────────────────────────────────── */
+/* ── Tooltip ───────────────────────────────────────────────────────────── */
+.pc-tip { position: relative; display: inline-flex; }
 .pc-tooltip {
-  max-width: 16rem;
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 60;
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 2 * var(--pc-space-4)));
   padding: var(--pc-space-1) var(--pc-space-2);
   border-radius: var(--pc-radius-sm);
   background: var(--pc-color-toast);
@@ -11,11 +16,15 @@
   font: var(--pc-text-caption);
   font-weight: 600;
   box-shadow: var(--pc-shadow-raised);
-  transition: opacity var(--pc-dur-fast) var(--pc-ease);
+  animation: pc-fundido var(--pc-dur-fast) var(--pc-ease) both;
 }
-.pc-tooltip[data-starting-style], .pc-tooltip[data-ending-style] { opacity: 0; }
+.pc-tooltip::before { content: ''; position: absolute; inset: -8px 0 100%; } /* puente: el puntero puede pasar a la pista */
+.pc-tooltip--fin { right: 0; }
+.pc-tooltip--inicio { left: 0; }
+.pc-tooltip--centro { left: 50%; translate: -50% 0; }
 
-/* ── Menú de cuenta (Base UI Menu) ─────────────────────────────────────── */
+/* ── Menú de cuenta ────────────────────────────────────────────────────── */
+.pc-cuenta { position: relative; display: inline-flex; }
 .pc-cuenta__boton {
   flex: none;
   width: var(--pc-touch-min);
@@ -28,9 +37,13 @@
   background: transparent;
   cursor: pointer;
 }
-.pc-cuenta__boton:hover, .pc-cuenta__boton[data-popup-open] { background: var(--pc-color-chrome-raised); }
+.pc-cuenta__boton:hover, .pc-cuenta__boton[aria-expanded='true'] { background: var(--pc-color-chrome-raised); }
 .pc-menu {
-  min-width: 15rem;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 15.5rem;
   max-width: calc(100vw - 2 * var(--pc-space-4));
   padding: var(--pc-space-2);
   border-radius: var(--pc-radius-lg);
@@ -38,10 +51,10 @@
   color: var(--pc-color-text);
   box-shadow: var(--pc-shadow-raised);
   outline: 1px solid var(--pc-color-border);
-  transform-origin: var(--transform-origin);
-  transition: opacity var(--pc-dur-fast) var(--pc-ease), transform var(--pc-dur-fast) var(--pc-ease);
+  transform-origin: top right;
+  animation: pc-menu-entra var(--pc-dur-fast) var(--pc-ease) both;
 }
-.pc-menu[data-starting-style], .pc-menu[data-ending-style] { opacity: 0; transform: scale(.96); }
+@keyframes pc-menu-entra { from { opacity: 0; transform: scale(.96); } }
 .pc-menu__cabeza { display: grid; gap: 2px; padding: var(--pc-space-2) var(--pc-space-3); min-width: 0; }
 .pc-menu__nombre { font: var(--pc-text-body); font-weight: 700; overflow-wrap: anywhere; }
 .pc-menu__detalle { font: var(--pc-text-caption); color: var(--pc-color-text-muted); overflow-wrap: anywhere; }
@@ -51,16 +64,21 @@
   display: flex;
   align-items: center;
   gap: var(--pc-space-3);
+  width: 100%;
   min-height: var(--pc-touch-min);
   padding: 0 var(--pc-space-3);
+  border: 0;
   border-radius: var(--pc-radius-md);
+  background: transparent;
+  color: inherit;
   font: var(--pc-text-body-sm);
   font-weight: 600;
+  text-align: left;
+  text-decoration: none;
   cursor: pointer;
-  user-select: none;
 }
 .pc-menu__item svg { flex: none; color: var(--pc-color-text-secondary); }
-.pc-menu__item:hover, .pc-menu__item[data-highlighted] { background: var(--pc-color-bg-muted); }
+.pc-menu__item:hover, .pc-menu__item:focus-visible { background: var(--pc-color-bg-muted); }
 .pc-menu__item:focus-visible { outline-offset: -2px; }
 .pc-menu__marca { margin-left: auto; display: inline-flex; color: var(--pc-color-primary); }
 .pc-menu__marca svg { color: inherit; }
@@ -114,4 +132,12 @@
 @media (max-width: 1023.98px) {
   .pc-app[data-rol='Administrador'] .pc-nav__item { font-size: .6875rem; letter-spacing: -.005em; }
 }
-a.pc-menu__item { color: inherit; text-decoration: none; }
+
+/* Filtro único sobre una lista: no se estira a todo el ancho en escritorio. */
+.pc-filtro-simple { max-width: 22rem; }
+
+/* Encabezado con varias acciones: en móvil ocupan su propia fila, repartidas a lo ancho. */
+@media (max-width: 559.98px) {
+  .pc-encabezado__acciones:has(> :nth-child(2)) { width: 100%; margin-left: 0; }
+  .pc-encabezado__acciones:has(> :nth-child(2)) > .pc-btn { flex: 1 1 auto; }
+}

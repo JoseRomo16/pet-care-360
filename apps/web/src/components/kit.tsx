@@ -1,46 +1,11 @@
-import { type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react'
-import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
-import type { LucideIcon } from 'lucide-react'
+import { type ReactNode } from 'react'
 import { AlertaError, Boton, Dialogo } from './ui'
 
 /*
- * Kit de interfaz interna (complementa ui.tsx). Primitivas con comportamiento complejo
- * (tooltip, menú) salen de Base UI (MIT, `@base-ui/react`), importadas por subruta para que
- * el empaquetado solo incluya lo usado. Ver docs/UI_SISTEMA.md.
+ * Kit de interfaz interna (complementa ui.tsx): confirmación y tabla de datos.
+ * Tooltip y BotonIcono (Base UI) viven aparte en tooltip.tsx para no arrastrar Base UI al arranque.
+ * Ver docs/UI_SISTEMA.md.
  */
-
-// ── Tooltip accesible ────────────────────────────────────────────────────
-/**
- * Pista al pasar el puntero o enfocar con teclado (Esc la cierra). No sustituye al nombre accesible:
- * el control ya debe llevar `aria-label` o texto; la pista solo ayuda a quien ve el ícono.
- */
-export function Tooltip({ texto, children }: { texto: string; children: ReactElement<Record<string, unknown>> }) {
-  return (
-    <BaseTooltip.Provider delay={400} closeDelay={80}>
-      <BaseTooltip.Root>
-        <BaseTooltip.Trigger render={children} />
-        <BaseTooltip.Portal>
-          <BaseTooltip.Positioner sideOffset={8} collisionPadding={8}>
-            <BaseTooltip.Popup className="pc-tooltip">{texto}</BaseTooltip.Popup>
-          </BaseTooltip.Positioner>
-        </BaseTooltip.Portal>
-      </BaseTooltip.Root>
-    </BaseTooltip.Provider>
-  )
-}
-
-/** Botón solo con ícono: nombre accesible obligatorio (`etiqueta`) y tooltip con el mismo texto. */
-export function BotonIcono({ etiqueta, icono: Icono, onClick, className = '', tamano = 20, ...rest }: {
-  etiqueta: string; icono: LucideIcon; onClick?: () => void; className?: string; tamano?: number
-} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'aria-label'>) {
-  return (
-    <Tooltip texto={etiqueta}>
-      <button type="button" className={`pc-icon-btn ${className}`.trim()} aria-label={etiqueta} onClick={onClick} {...rest}>
-        <Icono size={tamano} aria-hidden="true" />
-      </button>
-    </Tooltip>
-  )
-}
 
 // ── Confirmación ─────────────────────────────────────────────────────────
 /**

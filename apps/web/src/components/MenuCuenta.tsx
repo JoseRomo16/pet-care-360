@@ -1,6 +1,6 @@
-import { Menu } from '@base-ui/react/menu'
-import { Check, LogOut, Monitor, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
+import { Check, LogOut, Monitor, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { OPCIONES_TEMA, useTema, type PreferenciaTema } from '../lib/tema'
 import { inicioDeRol, useAuth } from '../lib/auth-context'
 import { nombreCorto } from '../lib/format'
@@ -11,53 +11,84 @@ const ICONO: Record<PreferenciaTema, LucideIcon> = { claro: Sun, oscuro: Moon, s
 const NOMBRE_ROL: Record<Rol, string> = { Cliente: 'Cliente', Personal: 'Equipo de atención', Administrador: 'Administración' }
 
 /**
- * Menú de cuenta de la barra superior (móvil): quién eres, apariencia y cerrar sesión en un solo lugar.
- * Base UI Menu: teclado completo (flechas, Inicio/Fin, escribir para saltar, Esc), foco devuelto al botón.
+ * Menú de cuenta de la barra superior (móvil): quién eres, tu perfil, apariencia y cerrar sesión.
+ * Patrón WAI-ARIA «menu button», sin dependencias (el menú siempre cuelga de la esquina de la barra, no necesita
+ * motor de posicionamiento): Enter/Espacio/↓ abre, ↑ ↓ Inicio Fin recorren, Esc cierra y devuelve el foco,
+ * Tab o un clic fuera lo cierran.
  */
 export function MenuCuenta({ rol }: { rol: Rol }) {
   const { usuario, cerrarSesion } = useAuth()
   const { preferencia, elegir } = useTema()
+  const [abierto, setAbierto] = useState(false)
+  const raiz = useRef<HTMLSpanElement>(null)
+  const boton = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const idMenu = useId()
+
+  const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
+  const cerrar = (devolverFoco = true) => { setAbierto(false); if (devolverFoco) boton.current?.focus() }
+
+  useEffect(() => { if (abierto) items()[0]?.focus() }, [abierto])
+  useEffect(() => {
+    if (!abierto) return
+    const fuera = (e: PointerEvent) => { if (!raiz.current?.contains(e.target as Node)) setAbierto(false) }
+    document.addEventListener('pointerdown', fuera)
+    return () => document.removeEventListener('pointerdown', fuera)
+  }, [abierto])
+
   if (!usuario) return null
+
+  const alTeclaMenu = (e: KeyboardEvent<HTMLDivElement>) => {
+    const lista = items()
+    const i = lista.indexOf(document.activeElement as HTMLElement)
+    const mover = (n: number) => { e.preventDefault(); lista[(n + lista.length) % lista.length]?.focus() }
+    if (e.key === 'ArrowDown') mover(i + 1)
+    else if (e.key === 'ArrowUp') mover(i - 1)
+    else if (e.key === 'Home') mover(0)
+    else if (e.key === 'End') mover(lista.length - 1)
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar() }
+    else if (e.key === 'Tab') cerrar(false)
+  }
+
   return (
-    <Menu.Root>
-      <Menu.Trigger className="pc-cuenta__boton" aria-label={`Menú de cuenta de ${nombreCorto(usuario.nombres)}`}>
+    <span className="pc-cuenta" ref={raiz}>
+      <button ref={boton} type="button" className="pc-cuenta__boton" aria-haspopup="menu" aria-expanded={abierto}
+        aria-controls={abierto ? idMenu : undefined} aria-label={`Menú de cuenta de ${nombreCorto(usuario.nombres)}`}
+        onClick={() => setAbierto((a) => !a)}
+        onKeyDown={(e) => { if (e.key === 'ArrowDown' && !abierto) { e.preventDefault(); setAbierto(true) } }}>
         <AvatarUsuario tamano="sm" />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner sideOffset={8} align="end" collisionPadding={8}>
-          <Menu.Popup className="pc-menu">
-            <div className="pc-menu__cabeza">
-              <span className="pc-menu__nombre">{usuario.nombres} {usuario.apellidos}</span>
-              <span className="pc-menu__detalle">{usuario.correo}</span>
-              <span className="pc-menu__detalle">{NOMBRE_ROL[rol]}</span>
-            </div>
-            <Menu.Separator className="pc-menu__separador" />
-            <Menu.LinkItem className="pc-menu__item" render={<Link to={`${inicioDeRol(rol)}/perfil`} />}>
-              <UserRound size={18} aria-hidden="true" /><span>Mi perfil</span>
-            </Menu.LinkItem>
-            <Menu.Separator className="pc-menu__separador" />
-            <Menu.Group>
-              <Menu.GroupLabel className="pc-menu__grupo">Apariencia</Menu.GroupLabel>
-              <Menu.RadioGroup value={preferencia} onValueChange={(v) => elegir(v as PreferenciaTema)}>
-                {OPCIONES_TEMA.map(({ valor, texto }) => {
-                  const Icono = ICONO[valor]
-                  return (
-                    <Menu.RadioItem key={valor} value={valor} closeOnClick={false} className="pc-menu__item">
-                      <Icono size={18} aria-hidden="true" />
-                      <span>{texto}</span>
-                      <Menu.RadioItemIndicator className="pc-menu__marca"><Check size={16} aria-hidden="true" /></Menu.RadioItemIndicator>
-                    </Menu.RadioItem>
-                  )
-                })}
-              </Menu.RadioGroup>
-            </Menu.Group>
-            <Menu.Separator className="pc-menu__separador" />
-            <Menu.Item className="pc-menu__item pc-menu__item--salir" onClick={cerrarSesion}>
-              <LogOut size={18} aria-hidden="true" /><span>Cerrar sesión</span>
-            </Menu.Item>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+      </button>
+      {abierto && (
+        <div ref={menu} id={idMenu} className="pc-menu" role="menu" aria-label="Cuenta" onKeyDown={alTeclaMenu}>
+          <div className="pc-menu__cabeza">
+            <span className="pc-menu__nombre">{usuario.nombres} {usuario.apellidos}</span>
+            <span className="pc-menu__detalle">{usuario.correo}</span>
+            <span className="pc-menu__detalle">{NOMBRE_ROL[rol]}</span>
+          </div>
+          <div className="pc-menu__separador" role="separator" />
+          <Link role="menuitem" className="pc-menu__item" to={`${inicioDeRol(rol)}/perfil`} onClick={() => cerrar(false)}>
+            <UserRound size={18} aria-hidden="true" /><span>Mi perfil</span>
+          </Link>
+          <div className="pc-menu__separador" role="separator" />
+          <div role="group" aria-labelledby={`${idMenu}-ap`}>
+            <div className="pc-menu__grupo" id={`${idMenu}-ap`}>Apariencia</div>
+            {OPCIONES_TEMA.map(({ valor, texto }) => {
+              const Icono = ICONO[valor]
+              const activo = preferencia === valor
+              return (
+                <button key={valor} type="button" role="menuitemradio" aria-checked={activo} className="pc-menu__item" onClick={() => elegir(valor)}>
+                  <Icono size={18} aria-hidden="true" /><span>{texto}</span>
+                  {activo && <span className="pc-menu__marca"><Check size={16} aria-hidden="true" /></span>}
+                </button>
+              )
+            })}
+          </div>
+          <div className="pc-menu__separador" role="separator" />
+          <button type="button" role="menuitem" className="pc-menu__item pc-menu__item--salir" onClick={cerrarSesion}>
+            <LogOut size={18} aria-hidden="true" /><span>Cerrar sesión</span>
+          </button>
+        </div>
+      )}
+    </span>
   )
 }

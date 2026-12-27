@@ -3,7 +3,7 @@ import { Download, Share, SquarePlus, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { esIOS, estaInstalada, instalar, silenciarSugerencia, sugerenciaSilenciada, usePwa } from '../lib/pwa'
 import { Boton, Seccion } from './ui'
-import { BotonIcono } from './kit'
+import { BotonIcono } from './tooltip'
 
 /** Perfil › «Instalar la app». Oculto si ya se abre desde el ícono o si el navegador no permite instalar. */
 export function InstalarApp() {

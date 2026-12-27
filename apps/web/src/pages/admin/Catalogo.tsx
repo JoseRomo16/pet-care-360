@@ -7,7 +7,8 @@ import type { Plan, Servicio } from '../../lib/types'
 import {
   AlertaError, AreaTexto, Boton, Campo, ChipEstado, Consulta, Encabezado, Pestanas, Selector, Vacio,
 } from '../../components/ui'
-import { BotonIcono, CeldaFila, Tabla } from '../../components/kit'
+import { CeldaFila, Tabla } from '../../components/kit'
+import { BotonIcono } from '../../components/tooltip'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
 import { AtajosTeclado } from '../../components/AtajosTeclado'
