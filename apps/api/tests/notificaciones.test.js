@@ -246,17 +246,17 @@ describe('Aviso del límite para cancelar (QA §6.3)', () => {
     const fecha = diaUnico();
     const e = await escenario({ fecha, hora: '11:00' });
     const conf = enviadosEnPruebas.find((m) => m.to === e.correo && m.subject.startsWith('Cita programada'));
-    expect(conf.text).toContain('cancelar o reprogramar desde la app hasta 9:00 a. m.'); // 11:00 − 2 h, leído de la configuración
+    expect(conf.text).toContain('cancelar o reprogramar desde la app hasta las 9:00 a. m. Después'); expect(conf.text).not.toContain('m..'); // 11:00 − 2 h, leído de la configuración
     expect(conf.text).toContain('Asegúrate de que alguien reciba al profesional');
     await envejecer(e.cita.id_cita);
     enviadosEnPruebas.length = 0;
     await procesarRecordatorios({ ahora: horas(bogota(fecha, '11:00'), -12) });
     const rec = enviadosEnPruebas.find((m) => m.to === e.correo);
-    expect(rec.text).toContain('hasta 9:00 a. m.');
+    expect(rec.text).toContain('hasta las 9:00 a. m.');
     env.citaCancelarAntelacionMin = 180;
     try {
       const e2 = await escenario({ fecha: diaUnico(), hora: '11:00' });
-      expect(enviadosEnPruebas.find((m) => m.to === e2.correo && m.subject.startsWith('Cita programada')).text).toContain('hasta 8:00 a. m.');
+      expect(enviadosEnPruebas.find((m) => m.to === e2.correo && m.subject.startsWith('Cita programada')).text).toContain('hasta las 8:00 a. m.');
     } finally { env.citaCancelarAntelacionMin = 120; }
   });
 
@@ -273,5 +273,19 @@ describe('Aviso del límite para cancelar (QA §6.3)', () => {
     };
     expect(await avisoDe(150)).toContain('casi no tendrás margen para cancelar');
     expect(await avisoDe(60 * 24)).not.toContain('casi no tendrás margen');
+  });
+});
+
+describe('Textos de los correos (QA ronda A)', () => {
+  it('no se contradicen: ningún aviso pide «responder a este correo» (el correo es automático)', async () => {
+    const { citaNoAtendida, citaProgramada } = await import('../src/mail/plantillas-notificaciones.js');
+    const base = { nombres: 'Ana', url: 'http://x/y', espera: 15, mascota: 'Rocky', servicio: 'Consulta', fecha: '2027-01-05', hora: '10:00' };
+    for (const motivo of ['Cliente ausente', 'Profesional no asistió']) {
+      expect(citaNoAtendida({ ...base, motivo, conPlan: false }).texto).not.toMatch(/responde a este correo/i);
+    }
+    const prog = citaProgramada({ ...base, limite: 'las 8:00 a. m.' });
+    expect(prog.texto).not.toMatch(/responde a este correo/i);
+    expect(prog.texto).not.toContain('m..');
+    expect(prog.html).not.toContain('m..');
   });
 });

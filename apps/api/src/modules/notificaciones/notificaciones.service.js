@@ -81,7 +81,7 @@ function limiteCancelacion(fecha, hora) {
   const limite = new Date(ms);
   const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(limite);
   const h = plantillas.horaBogota(limite);
-  return dia === fecha ? h : `el ${plantillas.fechaLarga(dia).toLowerCase()} a las ${h}`;
+  return dia === fecha ? `las ${h}` : `el ${plantillas.fechaLarga(dia).toLowerCase()} a las ${h}`;
 }
 /** Reservó con menos de una hora de margen sobre el límite para cancelar. */
 const pocoMargenParaCancelar = (c) =>

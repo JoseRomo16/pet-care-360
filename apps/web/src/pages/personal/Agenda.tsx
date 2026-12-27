@@ -442,7 +442,7 @@ export function AtencionCita() {
                           onClick={() => setAusente(true)}>No atendida</Boton>
                       </div>
                       {!puedeNoAtendida && c.no_atendida_desde && (
-                        <p id="ayuda-no-atendida" className="pc-atencion__texto">No atendida: disponible desde las <strong className="pc-numerico">{horaDeInstante(c.no_atendida_desde)}</strong>.</p>
+                        <p id="ayuda-no-atendida" className="pc-atencion__texto">No atendida: disponible desde las <strong className="pc-numerico">{horaDeInstante(c.no_atendida_desde)}</strong></p>
                       )}
                     </>
                   )}

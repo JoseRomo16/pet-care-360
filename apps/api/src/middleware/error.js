@@ -15,14 +15,22 @@ export function errorHandler(err, _req, res, _next) {
   // Violación de restricción única de PostgreSQL → 409.
   if (err.code === '23505') {
     return res.status(409).json({
-      error: { code: 'CONFLICTO', message: 'El registro ya existe', detalle: err.detail },
+      error: { code: 'CONFLICTO', message: 'El registro ya existe', ...(env.isProd ? {} : { detalle: err.detail }) },
     });
   }
   // Violación de CHECK (p. ej. consentimiento) → 422.
   if (err.code === '23514') {
     return res.status(422).json({
-      error: { code: 'REGLA_VIOLADA', message: 'La operación viola una regla del modelo', detalle: err.constraint },
+      error: { code: 'REGLA_VIOLADA', message: 'La operación viola una regla del modelo', ...(env.isProd ? {} : { detalle: err.constraint }) },
     });
+  }
+
+  // Cuerpo ilegible (JSON mal formado) o demasiado grande: es un error del cliente, no del servidor.
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: { code: 'JSON_INVALIDO', message: 'No se pudo leer lo enviado: el cuerpo no es un JSON válido' } });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: { code: 'CUERPO_GRANDE', message: 'Lo enviado es demasiado grande' } });
   }
 
   // Origen bloqueado por CORS.

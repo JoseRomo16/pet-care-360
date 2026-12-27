@@ -43,3 +43,36 @@ describe('Mensajes de validación en español, con el campo por su nombre legibl
     expect(JSON.stringify(extra.body)).not.toMatch(/Unrecognized|unrecognized/);
   });
 });
+
+// QA ronda A: entradas hostiles que acababan en 500 o en datos basura.
+describe('Entradas hostiles responden con un error del cliente, no con 500', () => {
+  it('JSON mal formado: 400 en español, sin el mensaje interno del analizador', async () => {
+    const r = await request(app).post('/api/v1/auth/login').set('Content-Type', 'application/json').send('{"correo": ');
+    expect(r.status).toBe(400);
+    expect(r.body.error.code).toBe('JSON_INVALIDO');
+    expect(JSON.stringify(r.body)).not.toMatch(/Unexpected|position/);
+  });
+
+  it('cuerpo de más de 100 kb: 413', async () => {
+    const r = await request(app).post('/api/v1/auth/login').set('Content-Type', 'application/json')
+      .send(JSON.stringify({ correo: 'a@b.co', contrasena: 'x'.repeat(200_000) }));
+    expect(r.status).toBe(413);
+  });
+
+  it('un id fuera del rango de enteros de PostgreSQL es 400 (antes 500)', async () => {
+    const { token } = await registrarCliente();
+    for (const ruta of ['/api/v1/citas/99999999999999', '/api/v1/mascotas/99999999999999']) {
+      const r = await request(app).get(ruta).set(auth(token));
+      expect(r.status).toBe(400);
+    }
+  });
+
+  it('el nombre de la mascota no puede ser solo espacios', async () => {
+    const { token } = await registrarCliente();
+    const r = await request(app).post('/api/v1/mascotas').set(auth(token)).send({ nombre: '   ', especie: 'Canino', sexo: 'M' });
+    expect(r.status).toBe(400);
+    const ok = await request(app).post('/api/v1/mascotas').set(auth(token)).send({ nombre: '  Toby  ', especie: 'Canino', sexo: 'M' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.nombre).toBe('Toby');
+  });
+});
