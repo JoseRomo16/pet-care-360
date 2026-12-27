@@ -22,6 +22,29 @@ function minutosHasta(fecha, hora) {
   return dias * 1440 + aMinutos(hora) - ahora.minutos;
 }
 
+/** ¿La visita ya empezó (fecha + hora de inicio, zona del negocio)? */
+export const yaInicio = ({ fecha, hora_inicio: hora }) => minutosHasta(fecha, hora) < 0;
+
+/** Devolución en la cola manual (idempotente por pago). */
+async function crearManual(client, pago, cita, idUsuario, motivo) {
+  const r = await client.query(
+    `INSERT INTO devolucion (id_pago, id_cita, monto, estado, metodo, motivo, id_solicita)
+     VALUES ($1,$2,$3,'Pendiente manual','manual',$4,$5) ON CONFLICT (id_pago) DO NOTHING
+     RETURNING id_devolucion, id_pago, id_cita, monto, estado, metodo`,
+    [pago.id_pago, cita.id_cita, pago.valor, motivo, idUsuario ?? null]);
+  return r.rows[0] ?? null;
+}
+
+/**
+ * Un pago de cita quedó aprobado pero la cita no se puede agendar (horario ya pasado u ocupado):
+ * el dinero nunca se pierde en silencio → devolución «Pendiente manual». Idempotente.
+ */
+export async function devolverPagoSinCita(client, idCita, motivo) {
+  const pago = await pagoAprobadoDeCita(client, idCita, true);
+  if (!pago || pago.estado !== 'Aprobado') return null;
+  return crearManual(client, pago, { id_cita: idCita }, null, motivo);
+}
+
 /** ¿Se devolvería el dinero si `rol` cancelara esta cita pagada ahora? (regla de negocio única). */
 export function correspondeDevolver(rol, { fecha, hora_inicio: hora }) {
   const faltan = minutosHasta(fecha, hora);
@@ -49,7 +72,14 @@ export async function pagoAprobadoDeCita(exec, idCita, forUpdate = false) {
 export async function solicitarEnTransaccion(client, cita, { rol, idUsuario, motivo }) {
   const pago = await pagoAprobadoDeCita(client, cita.id_cita, true);
   if (!pago || pago.estado !== 'Aprobado') return null;
-  if (!correspondeDevolver(rol, cita)) return null;
+  if (!correspondeDevolver(rol, cita)) {
+    // El equipo cancela una visita que ya empezó: nunca se devuelve en automático ni se pierde en silencio;
+    // queda en la cola manual para que el administrador decida (devolver o no) con la nota correspondiente.
+    if (rol !== 'Cliente' && yaInicio(cita)) {
+      return crearManual(client, pago, cita, idUsuario, 'Visita ya iniciada cancelada por el equipo: revisar si corresponde devolver');
+    }
+    return null;
+  }
   const metodo = metodoDe(pago);
   const r = await client.query(
     `INSERT INTO devolucion (id_pago, id_cita, monto, estado, metodo, motivo, id_solicita)

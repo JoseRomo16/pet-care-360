@@ -181,7 +181,10 @@ describe('Compra individual de una atención (checkout-cita)', () => {
     expect(await tardio(r2.body.pago.referencia, 'tardio-2')).toBe('aplicado');
     const e = await estadoCita(r2.body.cita.id_cita);
     expect(e.estado).toBe('Cancelada');
-    expect(e.observaciones).toMatch(/requiere devolución/);
+    expect(e.observaciones).toMatch(/devolución pendiente/);
+    const d = (await query('SELECT estado, metodo, monto FROM devolucion WHERE id_cita = $1', [r2.body.cita.id_cita])).rows;
+    expect(d).toHaveLength(1);
+    expect(d[0]).toMatchObject({ estado: 'Pendiente manual', metodo: 'manual' });
   });
 
   it('validaciones: mascota ajena 404, id_suscripcion no admitido, solo clientes', async () => {

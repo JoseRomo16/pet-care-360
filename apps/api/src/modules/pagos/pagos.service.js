@@ -12,6 +12,7 @@ import * as avisos from '../notificaciones/notificaciones.service.js';
 
 // Reservas por pagar que un mismo cliente puede mantener a la vez (evita acaparar horarios sin pagar).
 const MAX_RESERVAS_PENDIENTES = 3;
+const OBS_PAGO_TARDIO = 'Pago aprobado cuando el horario ya no estaba disponible: devolución pendiente';
 
 const COLS_PAGO = `p.id_pago, p.referencia, p.proveedor, p.valor, p.medio_pago, p.estado, p.estado_pasarela,
   p.id_transaccion, p.fecha_pago, p.fecha_actualizacion, p.expira_en, p.id_suscripcion, p.id_cita`;
@@ -99,11 +100,12 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
  * Devuelve un código de resultado: aplicado | duplicado | desconocido | monto_invalido | ya_final | sin_cambio.
  */
 export async function aplicarResultado(ev, proveedor) {
-  const despues = { citaProgramada: null, devolucionProcesada: null };
+  const despues = { citaProgramada: null, devolucionProcesada: null, devolucionSolicitada: null };
   const resultado = await aplicarEnTransaccion(ev, proveedor, despues);
   // Los avisos de la reserva salen solo cuando el pago se aprobó (y una sola vez: replays no llegan aquí).
   if (despues.citaProgramada) await avisos.citaProgramada(despues.citaProgramada); // nunca lanza
   if (despues.devolucionProcesada) await avisos.devolucionProcesada(despues.devolucionProcesada);
+  if (despues.devolucionSolicitada) await devoluciones.despuesDeSolicitar(despues.devolucionSolicitada); // nunca lanza
   return resultado;
 }
 
@@ -189,22 +191,28 @@ async function aplicarACita(client, idCita, estadoPago, despues) {
   if (!c) return;
   if (estadoPago === 'Aprobado') {
     if (c.estado === 'Pendiente de pago') {
-      await client.query(`UPDATE cita SET estado = 'Programada' WHERE id_cita = $1`, [idCita]);
-      despues.citaProgramada = idCita;
+      if (devoluciones.yaInicio(c)) {
+        // El pago llegó cuando el horario ya pasó: no se agenda; el dinero queda en la cola de devoluciones.
+        await client.query(`UPDATE cita SET estado = 'Cancelada', observaciones = $2 WHERE id_cita = $1`, [idCita, OBS_PAGO_TARDIO]);
+        despues.devolucionSolicitada = await devoluciones.devolverPagoSinCita(client, idCita, OBS_PAGO_TARDIO);
+      } else {
+        await client.query(`UPDATE cita SET estado = 'Programada' WHERE id_cita = $1`, [idCita]);
+        despues.citaProgramada = idCita;
+      }
     } else if (c.estado === 'Cancelada') {
       await bloquearAgendaDelDia(client, String(c.fecha).slice(0, 10));
       const ocupado = await client.query(
         `SELECT 1 FROM cita WHERE id_personal = $1 AND fecha = $2 AND id_cita <> $3
             AND estado NOT IN ('Cancelada','No atendida') AND hora_inicio < $5::time AND hora_fin > $4::time`,
         [c.id_personal, c.fecha, idCita, c.hora_inicio, c.hora_fin]);
-      if (ocupado.rowCount === 0 && String(c.fecha) >= ahoraNegocio().fecha) {
+      if (ocupado.rowCount === 0 && !devoluciones.yaInicio(c)) {
         await client.query(`UPDATE cita SET estado = 'Programada', observaciones = NULL WHERE id_cita = $1`, [idCita]);
         despues.citaProgramada = idCita;
       } else {
         await client.query(
-          `UPDATE cita SET observaciones = 'Pago aprobado después de liberar el horario: requiere devolución o reagendar' WHERE id_cita = $1`,
-          [idCita]);
-        console.warn(`[pagos] pago aprobado tardío sin horario disponible (cita ${idCita}): requiere devolución`);
+          `UPDATE cita SET observaciones = $2 WHERE id_cita = $1`, [idCita, OBS_PAGO_TARDIO]);
+        despues.devolucionSolicitada = await devoluciones.devolverPagoSinCita(client, idCita, OBS_PAGO_TARDIO);
+        console.warn(`[pagos] pago aprobado tardío sin horario disponible (cita ${idCita}): devolución pendiente`);
       }
     }
   } else if (estadoPago === 'Rechazado' && c.estado === 'Pendiente de pago') {

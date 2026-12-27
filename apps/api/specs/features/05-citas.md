@@ -36,7 +36,7 @@ Transiciones válidas (ver api-contract). Quién puede:
 - Personal asignado / Admin: `Programada→Confirmada`, `Confirmada→Realizada`,
   `Confirmada→No atendida`.
 - Cualquier otra transición → 422 `ESTADO_INVALIDO`. `Pendiente de pago` no admite transiciones manuales (la resuelve el pago o su vencimiento).
-- Una vez pasado el inicio de la cita (fecha+hora, America/Bogota) el Cliente ya no puede cancelarla (422 `CITA_YA_INICIADA`); si la cierra el equipo, **nunca** genera devolución de dinero.
+- Una vez pasado el inicio de la cita (fecha+hora, America/Bogota) el Cliente ya no puede cancelarla (422 `CITA_YA_INICIADA`); si la cancela el equipo, **nunca** hay devolución automática: se crea una devolución `Pendiente manual` (motivo «visita ya iniciada») para que el administrador decida.
 - Cancelar con plan devuelve la unidad; cancelar una cita pagada crea la devolución (ver 04). La respuesta de la cancelación añade `plan_uso_devuelto` y `devolucion`.
   Dos cancelaciones simultáneas: una responde 200 y la otra 422 (fila bloqueada, estado releído).
 

@@ -71,8 +71,8 @@ y reglas de horario que `POST /citas`) crea la cita `Pendiente de pago` (**retie
 `servicio.precio_base` con `id_cita` (el CHECK `pago_objeto_unico` exige suscripción XOR cita), `expira_en` = `PAGOS_EXPIRA_MIN`.
 Responde `{ pago, cita, checkout }`. Orden de bloqueos: reservas del usuario (`pg_advisory_xact_lock('reservas:<id>')`) → agenda del día → suscripción; el tope de 3 reservas no se salta con solicitudes simultáneas. Doble envío (misma mascota/servicio/profesional/fecha/hora) reutiliza el pago; máximo 3 reservas por pagar por cliente (409 `DEMASIADAS_RESERVAS_PENDIENTES`).
 - `aplicarResultado` (único camino de aprobación, idempotente): `Aprobado` → cita `Programada` y **solo entonces** salen los avisos de cita programada;
-  `Rechazado` → cita `Cancelada` («Pago rechazado: horario liberado»). Aprobación tardía tras vencer: se recupera el horario si sigue libre; si no,
-  la cita queda `Cancelada` con la nota «requiere devolución» (cola manual del administrador).
+  `Rechazado` → cita `Cancelada` («Pago rechazado: horario liberado»). Aprobación tardía (tras vencer, o con el horario ya iniciado): se recupera el horario si sigue libre y no ha empezado; si no,
+  la cita queda `Cancelada` («devolución pendiente») y se crea una devolución `Pendiente manual` por lo pagado (idempotente; el dinero nunca se pierde en silencio).
 - Liberación de reservas vencidas (`liberarReservasVencidas`): perezosa (disponibilidad, reservar, listar/consultar pagos y citas del cliente) y en el procesador
   de `POST /internal/recordatorios` (`reservasLiberadas`). Un pago con transacción en curso conserva el horario hasta resolverse.
 - Las citas `Pendiente de pago` no salen en la agenda del personal ni en el listado del administrador (salvo `?estado=Pendiente de pago`), ni generan

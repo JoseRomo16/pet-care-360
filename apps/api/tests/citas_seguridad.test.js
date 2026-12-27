@@ -2,6 +2,7 @@ import { describe, it, expect, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { app, registrarCliente, loginAdmin, agendar } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
+import { aplicarResultado } from '../src/modules/pagos/pagos.service.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { env } from '../src/config/env.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
@@ -42,7 +43,7 @@ describe('Cancelar una visita que ya empezó', () => {
     expect((await estado(c.token, p.body.id_cita, 'Cancelada')).body.error.code).toBe('CITA_YA_INICIADA');
   });
 
-  it('el administrador sí puede cerrarla, pero nunca genera devolución de dinero', async () => {
+  it('el administrador sí puede cerrarla: la devolución queda en la cola manual, nunca automática', async () => {
     const c = await cliente();
     const r = await checkout(c, { fecha: DIA(2), hora_inicio: '08:00' });
     await request(app).post(`/api/v1/pagos/${r.body.pago.referencia}/simular`).set(auth(c.token)).send({ resultado: 'aprobado' });
@@ -50,8 +51,34 @@ describe('Cancelar una visita que ya empezó', () => {
     const admin = await loginAdmin();
     const x = await estado(admin, r.body.cita.id_cita, 'Cancelada');
     expect(x.status).toBe(200);
-    expect(x.body.devolucion).toBeNull();
-    expect((await query('SELECT 1 FROM devolucion WHERE id_cita = $1', [r.body.cita.id_cita])).rowCount).toBe(0);
+    // Nunca automática ni silenciosa: queda en la cola manual para que el administrador decida.
+    expect(x.body.devolucion).toMatchObject({ estado: 'Pendiente manual', metodo: 'manual' });
+    const d = (await query('SELECT estado, metodo, monto, motivo FROM devolucion WHERE id_cita = $1', [r.body.cita.id_cita])).rows;
+    expect(d).toHaveLength(1);
+    expect(d[0].motivo).toMatch(/ya iniciada/);
+    expect((await estado(admin, r.body.cita.id_cita, 'Cancelada')).status).toBe(422); // idempotente: ya cancelada
+    expect((await query('SELECT 1 FROM devolucion WHERE id_cita = $1', [r.body.cita.id_cita])).rowCount).toBe(1);
+  });
+
+  it('un pago aprobado cuando el horario ya pasó NO agenda la cita y deja la devolución pendiente (idempotente)', async () => {
+    const c = await cliente();
+    const r = await checkout(c, { fecha: DIA(8), hora_inicio: '08:00' });
+    await iniciada(r.body.cita.id_cita); // el horario reservado ya empezó
+    const ev = (cs) => ({ referencia: r.body.pago.referencia, estado: 'Aprobado', estado_pasarela: 'APPROVED', id_transaccion: `tx-${cs}`,
+      monto_centavos: 6000000, moneda: 'COP', checksum: cs });
+    expect(await aplicarResultado(ev('tardio-pasado'), 'simulada')).toBe('aplicado');
+    const cita = (await query('SELECT estado, observaciones FROM cita WHERE id_cita = $1', [r.body.cita.id_cita])).rows[0];
+    expect(cita.estado).toBe('Cancelada');
+    expect(cita.observaciones).toMatch(/devolución pendiente/);
+    expect((await query('SELECT estado FROM pago WHERE referencia = $1', [r.body.pago.referencia])).rows[0].estado).toBe('Aprobado');
+    const d = (await query('SELECT estado, metodo, monto FROM devolucion WHERE id_cita = $1', [r.body.cita.id_cita])).rows;
+    expect(d).toHaveLength(1);
+    expect(d[0]).toMatchObject({ estado: 'Pendiente manual', metodo: 'manual' });
+    expect(Number(d[0].monto)).toBe(60000);
+    // Replay: sin duplicados
+    await aplicarResultado(ev('tardio-pasado'), 'simulada');
+    await aplicarResultado(ev('tardio-pasado-2'), 'simulada');
+    expect((await query('SELECT 1 FROM devolucion WHERE id_cita = $1', [r.body.cita.id_cita])).rowCount).toBe(1);
   });
 });
 
