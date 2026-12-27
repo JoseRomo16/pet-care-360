@@ -5,6 +5,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import {
   idParamSchema, programarSchema, reprogramarSchema, cambiarEstadoSchema,
   tratamientoSchema, calificacionSchema, enCaminoSchema, listarQuerySchema, disponibilidadQuerySchema,
+  corregirNoAtendidaSchema, extenderPlanSchema,
 } from './citas.schema.js';
 
 const router = Router();
@@ -13,6 +14,9 @@ router.use(requireAuth);
 // Horarios libres para agendar. Debe ir antes de '/:id' para no capturarse como id.
 router.get('/disponibilidad', requireRole('Cliente', 'Administrador'),
   validate(disponibilidadQuerySchema, 'query'), controller.disponibilidad);
+
+// Políticas de tiempo (cancelar, reprogramar, espera de «No atendida»): la web las muestra, no las repite.
+router.get('/politicas', controller.politicas);
 
 // Cliente (con su plan) o Administrador (sin cobro)
 router.post('/', requireRole('Cliente', 'Administrador'), validate(programarSchema), controller.programar);
@@ -26,6 +30,13 @@ router.post('/:id/tratamiento', requireRole('Personal', 'Administrador'),
 // Cliente (dueño) o Administrador: mover una cita Programada/Confirmada a otro horario.
 router.patch('/:id/reprogramar', requireRole('Cliente', 'Administrador'),
   validate(idParamSchema, 'params'), validate(reprogramarSchema), controller.reprogramar);
+
+// Solo el administrador: corregir el motivo de una visita «No atendida» o autorizar una excepción; ampliar la vigencia
+// de un plan cuando hay que devolver un uso y ya venció.
+router.patch('/:id/no-atendida', requireRole('Administrador'),
+  validate(idParamSchema, 'params'), validate(corregirNoAtendidaSchema), controller.corregirNoAtendida);
+router.patch('/:id/extender-plan', requireRole('Administrador'),
+  validate(idParamSchema, 'params'), validate(extenderPlanSchema), controller.extenderPlan);
 
 // Solo el profesional asignado avisa que va en camino (ETA declarada, sin GPS).
 router.post('/:id/en-camino', requireRole('Personal'),

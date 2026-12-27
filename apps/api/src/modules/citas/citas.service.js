@@ -2,7 +2,7 @@ import { query, withTransaction } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { ahoraNegocio, aMinutos, aHHMM, fechaLarga } from '../../utils/tiempo.js';
-import { usadosDeServicio } from '../suscripciones/uso.js';
+import { usadosDeServicio, sqlConsume, consumeUso } from '../suscripciones/uso.js';
 import { liberarReservasVencidas } from './retencion.js';
 import * as devoluciones from '../devoluciones/devoluciones.service.js';
 import { exigirDiaAtendible, motivoSinAtencion } from '../../utils/festivos.js';
@@ -24,7 +24,7 @@ function exigirFechaFutura(fecha, horaInicio) {
   }
 }
 
-const CITA_COLS = 'id_cita, id_mascota, id_servicio, id_personal, id_suscripcion, id_ruta, fecha, hora_inicio, hora_fin, direccion_atencion, orden_en_ruta, estado, observaciones, fecha_creacion, en_camino_desde, llegada_estimada';
+const CITA_COLS = 'id_cita, id_mascota, id_servicio, id_personal, id_suscripcion, id_ruta, fecha, hora_inicio, hora_fin, direccion_atencion, orden_en_ruta, estado, observaciones, fecha_creacion, en_camino_desde, llegada_estimada, motivo_no_atendida';
 
 // Prefija cada columna con un alias de tabla (para JOINs sin ambigüedad).
 const qualify = (cols, alias) => cols.split(',').map((c) => `${alias}.${c.trim()}`).join(', ');
@@ -159,8 +159,8 @@ async function exigirUsoDePlan(client, { idSuscripcion, idMascota, idServicio, f
   let usados = await usadosDeServicio(client, idSuscripcion, idServicio);
   if (idCitaActual != null) { // al mover una cita del plan, ella misma ya cuenta
     const propia = await client.query(
-      `SELECT 1 FROM cita WHERE id_cita = $1 AND id_suscripcion = $2 AND id_servicio = $3
-          AND estado NOT IN ('Cancelada','No atendida')`, [idCitaActual, idSuscripcion, idServicio]);
+      `SELECT 1 FROM cita c WHERE c.id_cita = $1 AND c.id_suscripcion = $2 AND c.id_servicio = $3
+          AND ${sqlConsume('c')}`, [idCitaActual, idSuscripcion, idServicio]);
     if (propia.rowCount > 0) usados -= 1;
   }
   if (usados >= inc.rows[0].n) {
@@ -239,6 +239,22 @@ function minutosHastaInicio(fecha, horaInicio) {
   const ahora = ahoraNegocio();
   const dias = (Date.parse(`${fecha}T00:00:00Z`) - Date.parse(`${ahora.fecha}T00:00:00Z`)) / 86400000;
   return dias * 1440 + aMinutos(horaInicio) - ahora.minutos;
+}
+
+// Colombia no tiene horario de verano: el desfase de Bogotá es fijo.
+const inicioMs = (fecha, hora) => Date.parse(`${String(fecha).slice(0, 10)}T${String(hora).slice(0, 5)}:00-05:00`);
+/** Instante (ms) → ISO con la zona de Bogotá: 2026-12-28T09:00:00-05:00. */
+const isoBogota = (ms) => `${new Date(ms - 5 * 3600000).toISOString().slice(0, 19)}-05:00`;
+const hhmmBogota = (ms) => new Date(ms - 5 * 3600000).toISOString().slice(11, 16);
+
+/** Políticas de tiempo que la web muestra (y nunca repite como números fijos). */
+export function politicas() {
+  return {
+    cancelar_antelacion_min: env.citaCancelarAntelacionMin,
+    reprogramar_antelacion_min: env.citaReprogramarAntelacionMin,
+    no_atendida_espera_min: env.citaNoAtendidaEsperaMin,
+    politica_no_atendida_activa: env.politicaNoAtendidaActiva,
+  };
 }
 
 /**
@@ -363,6 +379,8 @@ export async function listar(user, filtros = {}) {
   }
   if (filtros.estado) { cond.push(`c.estado = $${i++}`); params.push(filtros.estado); }
   if (filtros.fecha) { cond.push(`c.fecha = $${i++}`); params.push(filtros.fecha); }
+  if (filtros.desde) { cond.push(`c.fecha >= $${i++}`); params.push(filtros.desde); }
+  if (filtros.hasta) { cond.push(`c.fecha <= $${i++}`); params.push(filtros.hasta); }
   if (filtros.id_personal) { cond.push(`c.id_personal = $${i++}`); params.push(filtros.id_personal); }
   if (filtros.id_mascota) { cond.push(`c.id_mascota = $${i++}`); params.push(filtros.id_mascota); }
 
@@ -381,11 +399,40 @@ export async function listar(user, filtros = {}) {
   return r.rows;
 }
 
+/** 'HH:MM' → «9:15 a. m.» (para los mensajes de error). */
+function hora12(hhmm) {
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+}
+
+/**
+ * Cuándo se habilita cada acción según la política (la web solo lo muestra, nunca calcula la regla):
+ *  · realizable_desde: la hora de inicio (con la política apagada: el comienzo del día de la cita, como antes).
+ *  · no_atendida_desde: Personal, inicio + espera; Administrador, el inicio (puede saltarse la espera, con nota).
+ *  · cancelable_hasta / reprogramable_hasta: último instante en que el cliente puede cancelar / reprogramar.
+ */
+function ventanas(rol, cita) {
+  const ini = inicioMs(cita.fecha, cita.hora_inicio);
+  const activa = env.politicaNoAtendidaActiva;
+  const abierta = ['Programada', 'Confirmada'].includes(cita.estado);
+  const confirmada = cita.estado === 'Confirmada';
+  return {
+    cancelable_hasta: abierta ? isoBogota(ini - env.citaCancelarAntelacionMin * 60000) : null,
+    reprogramable_hasta: abierta ? isoBogota(ini - env.citaReprogramarAntelacionMin * 60000) : null,
+    realizable_desde: confirmada && rol !== 'Cliente'
+      ? isoBogota(activa ? ini : inicioMs(cita.fecha, '00:00')) : null,
+    no_atendida_desde: confirmada && rol !== 'Cliente' && activa
+      ? isoBogota(ini + (rol === 'Personal' ? env.citaNoAtendidaEsperaMin * 60000 : 0)) : null,
+  };
+}
+
 /** Trae una cita verificando acceso (Cliente dueño, Personal asignado o Administrador). */
 export async function obtener(user, idCita) {
   const r = await query(
     `SELECT c.*, m.id_usuario AS dueno,
             m.nombre AS m_nombre, m.especie AS m_especie, m.raza AS m_raza,
+            m.condiciones_medicas AS m_condiciones, m.sexo AS m_sexo, m.fecha_nacimiento AS m_nacimiento,
+            m.esterilizado AS m_esterilizado,
             s.nombre AS s_nombre, s.duracion_min AS s_duracion, s.categoria AS s_categoria,
             p.nombres || ' ' || p.apellidos AS p_nombre, p.cargo AS p_cargo,
             u.nombres AS u_nombres, u.apellidos AS u_apellidos, u.telefono AS u_telefono
@@ -409,15 +456,16 @@ export async function obtener(user, idCita) {
   const pagoCita = await devoluciones.pagoAprobadoDeCita({ query }, idCita);
   const devolucion = await devoluciones.deCita({ query }, idCita);
   const plan = cita.id_suscripcion
-    ? (await query(`SELECT pl.nombre FROM suscripcion s JOIN plan pl ON pl.id_plan = s.id_plan WHERE s.id_suscripcion = $1`,
+    ? (await query(`SELECT pl.nombre, s.fecha_fin, s.estado FROM suscripcion s JOIN plan pl ON pl.id_plan = s.id_plan WHERE s.id_suscripcion = $1`,
       [cita.id_suscripcion])).rows[0]
     : null;
   const trat = await query(`SELECT * FROM tratamiento WHERE id_cita = $1`, [idCita]);
   const cal = await query(`SELECT id_calificacion, puntaje, comentario, fecha FROM calificacion WHERE id_cita = $1`, [idCita]);
   const {
-    dueno, m_nombre, m_especie, m_raza, s_nombre, s_duracion, s_categoria, p_nombre, p_cargo,
-    u_nombres, u_apellidos, u_telefono, ...datos
+    dueno, m_nombre, m_especie, m_raza, m_condiciones, m_sexo, m_nacimiento, m_esterilizado,
+    s_nombre, s_duracion, s_categoria, p_nombre, p_cargo, u_nombres, u_apellidos, u_telefono, ...datos
   } = cita;
+  const v = ventanas(user.rol, cita);
   const detalle = {
     ...datos,
     mascota: { nombre: m_nombre, especie: m_especie, raza: m_raza },
@@ -425,36 +473,117 @@ export async function obtener(user, idCita) {
     categoria: s_categoria,
     duracion_min: s_duracion,
     personal: { nombre: p_nombre, cargo: p_cargo },
-    // Cómo se cubre la atención: con un plan (cada cita usa una unidad) o con un pago individual.
-    plan: plan ? { id_suscripcion: cita.id_suscripcion, nombre: plan.nombre } : null,
+    // Qué pasó con el uso del plan: 'incluido' (cuenta), 'descontado' (el cliente no estuvo) o 'devuelto'.
+    plan: plan ? {
+      id_suscripcion: cita.id_suscripcion, nombre: plan.nombre,
+      uso: consumeUso(cita) ? (cita.estado === 'No atendida' ? 'descontado' : 'incluido') : 'devuelto',
+    } : null,
     cobro: pagoCita ? {
       valor: pagoCita.valor, referencia: pagoCita.referencia, medio_pago: pagoCita.medio_pago,
       // Qué pasaría si el cliente cancelara ahora (la web lo anuncia antes de confirmar).
-      devolucion_si_cancela: devoluciones.correspondeDevolver('Cliente', cita) && pagoCita.estado === 'Aprobado',
+      devolucion_si_cancela: devoluciones.correspondeDevolver('Cliente', cita) && pagoCita.estado === 'Aprobado'
+        && minutosHastaInicio(String(cita.fecha).slice(0, 10), cita.hora_inicio) >= env.citaCancelarAntelacionMin,
       devolucion_metodo: devoluciones.metodoDe(pagoCita),
     } : null,
     devolucion,
     tratamiento: trat.rows[0] ?? null,
     calificacion: cal.rows[0] ?? null,
+    cancelable_hasta: v.cancelable_hasta,
+    reprogramable_hasta: v.reprogramable_hasta,
   };
-  // Solo quien atiende o administra recibe los datos de contacto del propietario.
   if (user.rol !== 'Cliente') {
+    // Solo quien atiende o administra recibe los datos de contacto del propietario...
     detalle.cliente = { nombres: u_nombres, apellidos: u_apellidos, telefono: u_telefono };
+    // ...y la información de SEGURIDAD de la mascota (alergias, condiciones), aunque el cliente haya retirado la
+    // autorización de datos de la mascota: quien entra a la casa debe saberla siempre.
+    Object.assign(detalle.mascota, {
+      condiciones_medicas: m_condiciones, sexo: m_sexo, fecha_nacimiento: m_nacimiento, esterilizado: m_esterilizado,
+    });
+    detalle.realizable_desde = v.realizable_desde;
+    detalle.no_atendida_desde = v.no_atendida_desde;
+    if (plan && detalle.plan.uso === 'devuelto' && cita.estado === 'No atendida'
+        && (plan.estado === 'Vencida' || plan.fecha_fin < ahoraNegocio().fecha)) {
+      // El uso volvió a un plan que ya venció: al cliente no le sirve sin ampliar la vigencia (lo decide el administrador).
+      detalle.plan.requiere_extension = true;
+      detalle.plan.fecha_fin = plan.fecha_fin;
+    }
+  } else {
+    // Al cliente: qué pasó, sin la nota interna del profesional ni los datos de quién autorizó la excepción.
+    delete detalle.nota_no_atendida;
+    delete detalle.excepcion_por;
+    delete detalle.excepcion_en;
+    delete detalle.excepcion_motivo;
   }
   return detalle;
 }
 
-export async function cambiarEstado(user, idCita, nuevoEstado) {
+/** Reglas de «No atendida» (política activa). Devuelve { motivo, nota } o lanza el error de negocio. */
+function validarInasistencia(rol, cita, { nota, motivo }) {
+  const faltan = minutosHastaInicio(String(cita.fecha).slice(0, 10), cita.hora_inicio);
+  const espera = env.citaNoAtendidaEsperaMin;
+  const exigirNota = () => {
+    if (!nota) throw AppError.negocio('NOTA_REQUERIDA', 'Escribe una nota de lo ocurrido (por ejemplo, a quién llamaste y qué te dijeron)');
+  };
+  if (rol === 'Personal') {
+    if (motivo && motivo !== 'Cliente ausente') {
+      throw AppError.sinPermiso('Solo la administración puede registrar que el profesional no asistió');
+    }
+    if (faltan > -espera) {
+      const desde = hhmmBogota(inicioMs(cita.fecha, cita.hora_inicio) + espera * 60000);
+      throw AppError.negocio('NO_ATENDIDA_PRONTO',
+        `Podrás marcarla como no atendida desde las ${hora12(desde)}, ${espera} minutos después de la hora de inicio`);
+    }
+    exigirNota();
+    return { motivo: 'Cliente ausente', nota };
+  }
+  // Administrador: puede saltarse la espera, pero con nota; y es el único que registra «Profesional no asistió».
+  const m = motivo ?? 'Cliente ausente';
+  if (m === 'Cliente ausente' && cita.estado !== 'Confirmada') {
+    throw AppError.negocio('ESTADO_INVALIDO', 'Para registrar que el cliente no estuvo, la visita debe estar confirmada');
+  }
+  if (faltan > 0) {
+    throw AppError.negocio('NO_ATENDIDA_PRONTO',
+      `Podrás marcarla como no atendida desde las ${hora12(String(cita.hora_inicio).slice(0, 5))}, la hora de inicio. Antes de esa hora, cancélala`);
+  }
+  exigirNota();
+  return { motivo: m, nota };
+}
+
+/**
+ * Cambia el estado de una cita. `extra` = { nota, motivo }:
+ *  · «Realizada»: desde la hora de inicio (política activa; apagada, desde el día de la cita).
+ *  · «No atendida»: el profesional solo desde `CITA_NO_ATENDIDA_ESPERA_MIN` minutos después del inicio, desde Confirmada,
+ *    con nota y siempre «Cliente ausente». El administrador puede saltarse la espera (con nota) y registrar también
+ *    «Profesional no asistió», desde Programada o Confirmada. «Cliente ausente» consume el uso o el pago;
+ *    «Profesional no asistió» devuelve el uso o crea la devolución, en la misma transacción.
+ *  · «Cancelada»: el cliente hasta `CITA_CANCELAR_ANTELACION_MIN` antes; el administrador siempre, con motivo.
+ */
+export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
   const cita = await obtener(user, idCita); // valida acceso
-  const permitidas = TRANSICIONES[user.rol]?.[cita.estado] ?? [];
+  const politica = env.politicaNoAtendidaActiva;
+  let permitidas = TRANSICIONES[user.rol]?.[cita.estado] ?? [];
+  // Solo el administrador registra que el profesional no llegó, y puede hacerlo también con la visita sin confirmar.
+  if (politica && user.rol === 'Administrador' && cita.estado === 'Programada') permitidas = [...permitidas, 'No atendida'];
   if (!permitidas.includes(nuevoEstado)) {
     throw AppError.negocio('ESTADO_INVALIDO',
       `No se permite pasar de ${cita.estado} a ${nuevoEstado} con el rol ${user.rol}`);
   }
-  // Una cita solo se marca Realizada el mismo día de la cita o después (zona del negocio).
-  if (nuevoEstado === 'Realizada' && String(cita.fecha) > ahoraNegocio().fecha) {
-    throw AppError.negocio('FECHA_NO_ALCANZADA',
-      'Solo puedes marcar la cita como realizada el día de la cita o después');
+  const fechaCita = String(cita.fecha).slice(0, 10);
+  if (nuevoEstado === 'Realizada') {
+    if (politica) {
+      if (minutosHastaInicio(fechaCita, cita.hora_inicio) > 0) {
+        throw AppError.negocio('VISITA_NO_INICIADA',
+          `Podrás marcarla como realizada desde las ${hora12(String(cita.hora_inicio).slice(0, 5))}, la hora de inicio`);
+      }
+    } else if (fechaCita > ahoraNegocio().fecha) {
+      // Política apagada (producción): se mantiene la regla anterior, por día.
+      throw AppError.negocio('FECHA_NO_ALCANZADA',
+        'Solo puedes marcar la cita como realizada el día de la cita o después');
+    }
+  }
+  const inasistencia = nuevoEstado === 'No atendida' && politica ? validarInasistencia(user.rol, cita, extra) : null;
+  if (nuevoEstado === 'Cancelada' && user.rol === 'Administrador' && !extra.nota) {
+    throw AppError.negocio('MOTIVO_REQUERIDO', 'Escribe el motivo de la cancelación: el cliente lo verá');
   }
   // La fila se bloquea y el estado se relee: dos cancelaciones simultáneas no pueden crear dos
   // devoluciones (la segunda ve la cita ya cancelada y recibe ESTADO_INVALIDO).
@@ -463,32 +592,142 @@ export async function cambiarEstado(user, idCita, nuevoEstado) {
     if (vigente.estado !== cita.estado) {
       throw AppError.negocio('ESTADO_INVALIDO', `La cita ya está ${vigente.estado.toLowerCase()}`);
     }
-    // El cliente no cancela una visita que ya empezó (ni recupera uso ni dinero). El equipo sí puede
-    // cerrarla, pero sin devolución de dinero (ver `correspondeDevolver`).
-    if (nuevoEstado === 'Cancelada' && user.rol === 'Cliente' && minutosHastaInicio(String(cita.fecha).slice(0, 10), cita.hora_inicio) < 0) {
-      throw AppError.negocio('CITA_YA_INICIADA', 'La visita ya empezó: no se puede cancelar. Escríbenos si hubo un problema');
+    // El cliente no cancela una visita que ya empezó ni con menos antelación que la configurada (ni recupera uso ni
+    // dinero). El equipo sí puede cerrarla, pero sin devolución automática de una visita ya iniciada (ver `correspondeDevolver`).
+    if (nuevoEstado === 'Cancelada' && user.rol === 'Cliente') {
+      const faltan = minutosHastaInicio(fechaCita, cita.hora_inicio);
+      if (faltan < 0) {
+        throw AppError.negocio('CITA_YA_INICIADA', 'La visita ya empezó: no se puede cancelar. Escríbenos si hubo un problema');
+      }
+      if (faltan < env.citaCancelarAntelacionMin) {
+        throw AppError.negocio('CANCELACION_TARDIA',
+          `Ya no puedes cancelar desde la app: solo se puede hasta ${env.citaCancelarAntelacionMin / 60} horas antes de la visita. Escríbenos y revisaremos tu caso`);
+      }
     }
     // Al cerrar la cita (Realizada, No atendida, Cancelada) el aviso "en camino" deja de
     // tener sentido: se limpia para que ningún cliente vea una llegada estimada obsoleta.
     const r = await client.query(
       `UPDATE cita SET estado = $1,
               en_camino_desde  = CASE WHEN $3 THEN NULL ELSE en_camino_desde  END,
-              llegada_estimada = CASE WHEN $3 THEN NULL ELSE llegada_estimada END
+              llegada_estimada = CASE WHEN $3 THEN NULL ELSE llegada_estimada END,
+              motivo_no_atendida = COALESCE($4, motivo_no_atendida),
+              nota_no_atendida   = COALESCE($5, nota_no_atendida),
+              motivo_cancelacion = COALESCE($6, motivo_cancelacion)
         WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
-      [nuevoEstado, idCita, nuevoEstado !== 'Confirmada'],
+      [nuevoEstado, idCita, nuevoEstado !== 'Confirmada', inasistencia?.motivo ?? null, inasistencia?.nota ?? null,
+        nuevoEstado === 'Cancelada' && user.rol === 'Administrador' ? extra.nota : null],
     );
-    // Cancelar una atención pagada individualmente genera su devolución (en la misma transacción).
-    const dev = nuevoEstado === 'Cancelada'
-      ? await devoluciones.solicitarEnTransaccion(client, cita, { rol: user.rol, idUsuario: user.id })
-      : null;
+    // Cancelar una atención pagada individualmente genera su devolución (en la misma transacción); también
+    // cuando el profesional no asistió: la visita ya empezó, pero el dinero se devuelve igual (única vía forzada).
+    let dev = null;
+    if (nuevoEstado === 'Cancelada') {
+      dev = await devoluciones.solicitarEnTransaccion(client, cita, {
+        rol: user.rol, idUsuario: user.id,
+        motivo: user.rol === 'Administrador' ? `Cita cancelada por administrador: ${extra.nota}`.slice(0, 255) : undefined,
+      });
+    } else if (inasistencia?.motivo === 'Profesional no asistió') {
+      dev = await devoluciones.solicitarEnTransaccion(client, cita, {
+        rol: user.rol, idUsuario: user.id, motivo: 'El profesional no asistió', forzar: true,
+      });
+    }
     return { fila: r.rows[0], devolucion: dev };
   });
-  if (nuevoEstado === 'Cancelada') await avisos.citaCancelada(idCita, user.rol);
+  if (nuevoEstado === 'Cancelada') await avisos.citaCancelada(idCita, user.rol, user.rol === 'Administrador' ? extra.nota : null);
+  if (inasistencia) await avisos.citaNoAtendida(idCita, inasistencia.motivo);
   await devoluciones.despuesDeSolicitar(devolucion);
-  if (nuevoEstado !== 'Cancelada') return fila;
+  if (nuevoEstado !== 'Cancelada' && nuevoEstado !== 'No atendida') return fila;
   // Lo que ocurrió con el cobro/uso, para que el cliente lo vea de inmediato.
   const dev = devolucion ? await devoluciones.deCita({ query }, idCita) : null;
-  return { ...fila, devolucion: dev, plan_uso_devuelto: cita.id_suscripcion != null };
+  const consume = consumeUso({ ...fila, estado: nuevoEstado, excepcion_devolucion: false });
+  const resp = {
+    ...fila, devolucion: dev,
+    plan_uso_devuelto: cita.id_suscripcion != null && !consume,
+    plan_uso_descontado: cita.id_suscripcion != null && consume,
+  };
+  if (inasistencia?.motivo === 'Profesional no asistió' && cita.id_suscripcion != null) {
+    resp.plan_requiere_extension = await planVencido(cita.id_suscripcion);
+    if (resp.plan_requiere_extension) await avisos.planVencidoConUsoDevuelto(idCita);
+  }
+  return resp;
+}
+
+async function planVencido(idSuscripcion) {
+  const r = await query('SELECT estado, fecha_fin FROM suscripcion WHERE id_suscripcion = $1', [idSuscripcion]);
+  const s = r.rows[0];
+  return !!s && (s.estado === 'Vencida' || s.fecha_fin < ahoraNegocio().fecha);
+}
+
+/**
+ * Solo el administrador. Sobre una cita ya «No atendida»: corrige el motivo (p. ej. el profesional sí faltó) o autoriza una
+ * excepción que devuelve el dinero o el uso. Queda registrado quién, cuándo y por qué. Idempotente: repetirla no crea
+ * una segunda devolución (id_pago único + cita bloqueada).
+ */
+export async function corregirNoAtendida(user, idCita, { motivo, excepcion, razon }) {
+  if (!env.politicaNoAtendidaActiva) {
+    throw AppError.negocio('POLITICA_NO_ATENDIDA_INACTIVA', 'La política de inasistencia aún no está activa');
+  }
+  const cita = await obtener(user, idCita);
+  if (cita.estado !== 'No atendida') {
+    throw AppError.negocio('ESTADO_INVALIDO', 'Solo se corrige una visita marcada como no atendida');
+  }
+  const { devolucion } = await withTransaction(async (client) => {
+    const v = (await client.query(
+      'SELECT motivo_no_atendida, excepcion_devolucion FROM cita WHERE id_cita = $1 FOR UPDATE', [idCita])).rows[0];
+    const yaDevolucion = await devoluciones.deCita(client, idCita);
+    if (motivo === 'Cliente ausente' && v.motivo_no_atendida !== 'Cliente ausente' && (yaDevolucion || v.excepcion_devolucion)) {
+      throw AppError.negocio('YA_DEVUELTA', 'Esta visita ya tiene una devolución o una excepción: no se puede volver a «Cliente ausente»');
+    }
+    if (motivo) {
+      await client.query('UPDATE cita SET motivo_no_atendida = $2 WHERE id_cita = $1', [idCita, motivo]);
+    }
+    if (excepcion && !v.excepcion_devolucion) {
+      await client.query(
+        `UPDATE cita SET excepcion_devolucion = TRUE, excepcion_por = $2, excepcion_en = now(), excepcion_motivo = $3
+          WHERE id_cita = $1`, [idCita, user.id, razon]);
+    } else if (motivo && v.motivo_no_atendida !== motivo) {
+      // Corrección de motivo: se deja la razón en la nota de la visita.
+      await client.query(
+        `UPDATE cita SET nota_no_atendida = left(COALESCE(nota_no_atendida || ' · ', '') || $2, 500) WHERE id_cita = $1`,
+        [idCita, `Corregido por la administración: ${razon}`]);
+    }
+    const devuelve = excepcion || (motivo ?? v.motivo_no_atendida) === 'Profesional no asistió';
+    const dev = devuelve
+      ? await devoluciones.solicitarEnTransaccion(client, cita, {
+        rol: user.rol, idUsuario: user.id, forzar: true,
+        motivo: excepcion ? `Excepción autorizada: ${razon}`.slice(0, 255) : 'El profesional no asistió',
+      })
+      : null;
+    return { devolucion: dev };
+  });
+  await devoluciones.despuesDeSolicitar(devolucion);
+  const actual = await obtener(user, idCita);
+  if (actual.plan?.requiere_extension) await avisos.planVencidoConUsoDevuelto(idCita);
+  return actual;
+}
+
+/**
+ * Solo el administrador: amplía la vigencia del plan de una cita (cuando hay que devolver un uso y el plan ya venció).
+ * Queda registrado quién, cuándo y por qué en la suscripción.
+ */
+export async function extenderPlan(user, idCita, { fecha_fin: fechaFin, razon }) {
+  const cita = await obtener(user, idCita);
+  if (!cita.id_suscripcion) throw AppError.negocio('SIN_PLAN', 'Esta visita no usa un plan');
+  const hoy = ahoraNegocio().fecha;
+  if (fechaFin < hoy) throw AppError.negocio('FECHA_INVALIDA', 'La nueva vigencia no puede ser una fecha pasada');
+  await withTransaction(async (client) => {
+    const s = (await client.query(
+      'SELECT estado, fecha_fin FROM suscripcion WHERE id_suscripcion = $1 FOR UPDATE', [cita.id_suscripcion])).rows[0];
+    if (s.estado === 'Cancelada' || s.estado === 'Pendiente') {
+      throw AppError.negocio('SUSCRIPCION_INVALIDA', 'Solo se amplía la vigencia de un plan que estuvo activo');
+    }
+    if (fechaFin <= String(s.fecha_fin).slice(0, 10)) {
+      throw AppError.negocio('FECHA_INVALIDA', 'La nueva vigencia debe ser posterior a la actual');
+    }
+    await client.query(
+      `UPDATE suscripcion SET fecha_fin = $2, estado = 'Activa', extension_por = $3, extension_en = now(), extension_motivo = $4
+        WHERE id_suscripcion = $1`, [cita.id_suscripcion, fechaFin, user.id, razon]);
+  });
+  return obtener(user, idCita);
 }
 
 /**

@@ -37,13 +37,17 @@ const detallesCita = ({ mascota, servicio, fecha, hora, direccion, profesional }
 ];
 
 /** Cliente: la cita quedó programada. */
-export function citaProgramada({ nombres, url, gestion, ...cita }) {
+export function citaProgramada({ nombres, url, gestion, limite, pocoMargen, ...cita }) {
   return componer({
     asunto: `Cita programada: ${cita.servicio} para ${cita.mascota}`,
     previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}.`,
     titulo: 'Tu cita está programada',
     saludo: `Hola, ${nombres}:`,
-    parrafos: ['Agendamos la visita a domicilio. Estos son los datos:'],
+    parrafos: [
+      'Agendamos la visita a domicilio. Estos son los datos:',
+      ...(limite ? [`Puedes cancelar o reprogramar desde la app hasta ${limite}. Después de ese momento ya no podrás hacerlo desde la app: escríbenos y revisaremos tu caso.${pocoMargen ? ' Reservaste con poco tiempo: casi no tendrás margen para cancelar.' : ''}`] : []),
+      'Asegúrate de que alguien reciba al profesional: si nadie abre tras la espera, la visita no se reembolsa.',
+    ],
     detalles: detallesCita(cita),
     boton: { texto: 'Ver mi cita', url },
     gestion,
@@ -69,7 +73,7 @@ export function citaReprogramada({ nombres, url, gestion, anterior, ...cita }) {
 }
 
 /** Cliente: recordatorio 24 h o 2 h antes. */
-export function recordatorioCita({ nombres, cuando, url, gestion, ...cita }) {
+export function recordatorioCita({ nombres, cuando, url, gestion, limite, ...cita }) {
   const anticipo = cuando === '2h' ? 'en unas 2 horas' : 'mañana';
   return componer({
     asunto: `Recordatorio: ${cita.servicio} de ${cita.mascota} ${anticipo}`,
@@ -78,6 +82,7 @@ export function recordatorioCita({ nombres, cuando, url, gestion, ...cita }) {
     saludo: `Hola, ${nombres}:`,
     parrafos: [
       `Te recordamos la visita a domicilio de ${cita.mascota}. Asegúrate de que alguien pueda recibir al profesional.`,
+      ...(cuando === '24h' && limite ? [`Puedes cancelar o reprogramar desde la app hasta ${limite}; después ya no será posible desde la app.`] : []),
     ],
     detalles: detallesCita(cita),
     boton: { texto: 'Ver mi cita', url },
@@ -108,13 +113,17 @@ export function enCamino({ nombres, profesional, cargo, llegada, direccion, masc
 }
 
 /** Cliente: cita cancelada (por el profesional o la administración). */
-export function citaCancelada({ nombres, url, gestion, ...cita }) {
+export function citaCancelada({ nombres, url, gestion, motivo, ...cita }) {
   return componer({
     asunto: `Cita cancelada: ${cita.servicio} de ${cita.mascota}`,
     previo: `Se canceló la visita del ${fechaLarga(cita.fecha)}.`,
     titulo: 'Tu cita fue cancelada',
     saludo: `Hola, ${nombres}:`,
-    parrafos: ['La siguiente visita se canceló. Puedes agendar otra cuando quieras.'],
+    parrafos: [
+      'La siguiente visita se canceló. Puedes agendar otra cuando quieras.',
+      ...(motivo ? [`Motivo: ${motivo}`] : []),
+      'Si pagaste esta visita o usabas un plan, te devolvemos el valor o el uso.',
+    ],
     detalles: detallesCita({ ...cita, profesional: null }),
     boton: { texto: 'Agendar de nuevo', url },
     gestion,
@@ -207,5 +216,52 @@ export function devolucionProcesada({ nombres, monto, servicio, mascota, url }) 
     saludo: `Hola, ${nombres}:`,
     parrafos: [`Procesamos la devolución de ${pesos(monto)} por la cita cancelada de ${servicio} para ${mascota}. Según tu banco puede tardar unos días en verse reflejada.`],
     boton: { texto: 'Ver mi cita', url },
+  });
+}
+
+/**
+ * Cliente: la visita quedó «No atendida» (transaccional: se envía aunque haya desactivado los recordatorios).
+ * `motivo`: 'Cliente ausente' (no se devuelve; el uso del plan se descuenta) o 'Profesional no asistió' (se devuelve).
+ * No inventa canales de contacto: remite a responder el correo o a «Ayuda».
+ */
+export function citaNoAtendida({ nombres, url, motivo, conPlan, espera, ...cita }) {
+  const ausente = motivo === 'Cliente ausente';
+  const parrafos = ausente
+    ? [
+      `El profesional llegó a la dirección en el horario acordado, esperó ${espera} minutos e intentó comunicarse contigo, pero no fue posible realizar la visita. Por eso quedó marcada como «No atendida».`,
+      conPlan
+        ? 'De acuerdo con los Términos, el uso de tu plan se descontó.'
+        : 'De acuerdo con los Términos, no se devuelve el valor pagado.',
+      'Si crees que hubo un error o tuviste una emergencia, responde a este correo o escríbenos desde Ayuda y revisaremos tu caso.',
+    ]
+    : [
+      'Lamentamos que nuestro profesional no pudo realizar la visita. Quedó registrada como «No atendida».',
+      conPlan ? 'El uso volvió a tu plan: puedes agendar de nuevo.' : 'Te devolveremos el valor pagado y te avisaremos por este medio.',
+      'Si necesitas ayuda, responde a este correo o escríbenos desde Ayuda.',
+    ];
+  return componer({
+    asunto: `Visita no atendida: ${cita.servicio} de ${cita.mascota}`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}.`,
+    titulo: 'Tu visita quedó como no atendida',
+    saludo: `Hola, ${nombres}:`,
+    parrafos,
+    detalles: detallesCita({ ...cita, profesional: null }),
+    boton: { texto: 'Ver mi cita', url },
+  });
+}
+
+/** Administración: se devolvió el uso de un plan que ya venció; hay que ampliar su vigencia para que el cliente lo use. */
+export function planVencidoUsoDevuelto({ url, ...cita }) {
+  return componer({
+    asunto: `Plan vencido con un uso devuelto: ${cita.mascota}`,
+    previo: 'Hay que ampliar la vigencia del plan.',
+    titulo: 'Un uso devuelto no se puede usar',
+    saludo: 'Hola:',
+    parrafos: [
+      `La visita de ${cita.servicio} para ${cita.mascota} (${fechaLarga(cita.fecha)}) quedó como no atendida por el profesional y el uso vuelve al plan, pero el plan ya venció.`,
+      'Amplía la vigencia desde el detalle de la cita para que el cliente pueda usarlo.',
+    ],
+    boton: { texto: 'Abrir la cita', url },
+    motivo: 'Recibes este aviso porque tu correo está configurado como destinatario de avisos de administración.',
   });
 }

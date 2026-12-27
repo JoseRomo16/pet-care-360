@@ -16,7 +16,7 @@ export async function obtener(req, res, next) {
 }
 
 export async function cambiarEstado(req, res, next) {
-  try { res.json(await service.cambiarEstado(req.user, req.params.id, req.body.estado)); }
+  try { res.json(await service.cambiarEstado(req.user, req.params.id, req.body.estado, { nota: req.body.nota, motivo: req.body.motivo })); }
   catch (e) { next(e); }
 }
 
@@ -42,5 +42,19 @@ export async function calificar(req, res, next) {
 
 export async function disponibilidad(req, res, next) {
   try { res.json(await service.disponibilidad(req.query)); }
+  catch (e) { next(e); }
+}
+
+export function politicas(_req, res) {
+  res.json(service.politicas());
+}
+
+export async function corregirNoAtendida(req, res, next) {
+  try { res.json(await service.corregirNoAtendida(req.user, req.params.id, req.body)); }
+  catch (e) { next(e); }
+}
+
+export async function extenderPlan(req, res, next) {
+  try { res.json(await service.extenderPlan(req.user, req.params.id, req.body)); }
   catch (e) { next(e); }
 }
