@@ -56,7 +56,8 @@ function Precio({ plan }: { plan: Plan }) {
 }
 
 /** Recomendado: el plan con más servicios incluidos (empate: el de menor precio por servicio). Solo si hay varios. */
-function idRecomendado(ps: Plan[]): number | undefined {
+function idRecomendado(todos: Plan[]): number | undefined {
+  const ps = todos.filter((p) => p.periodo !== 'Anual') // los anuales son la misma oferta por 12 o 4: no compiten
   if (ps.length < 2) return undefined
   const porServicio = (p: Plan) => Number(p.precio) / Math.max(1, totalServicios(p))
   return [...ps].sort((a, b) => totalServicios(b) - totalServicios(a) || porServicio(a) - porServicio(b))[0].id_plan

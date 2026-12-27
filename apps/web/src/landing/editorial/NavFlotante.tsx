@@ -1,0 +1,56 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { BotonTema } from '../../components/BotonTema'
+const MenuMovil = lazy(() => import('./MenuMovil'))
+import { Isotipo } from '../../components/ui'
+
+const CAPITULOS = [
+  { id: 'relato', texto: 'Cómo es' },
+  { id: 'servicios', texto: 'Servicios' },
+  { id: 'planes', texto: 'Planes' },
+  { id: 'preguntas', texto: 'Preguntas' },
+]
+
+/** Capítulo que cruza la franja central de la pantalla. */
+function useCapitulo(montado: boolean) {
+  const [activo, setActivo] = useState('')
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) {
+        if (e.isIntersecting) setActivo(e.target.id)
+        else setActivo((a) => (a === e.target.id ? '' : a))
+      }
+    }, { rootMargin: '-45% 0px -50% 0px' })
+    CAPITULOS.forEach((c) => { const el = document.getElementById(c.id); if (el) io.observe(el) })
+    return () => io.disconnect()
+  }, [montado])
+  return activo
+}
+
+/** `montado`: ya existen todas las secciones (la portada se monta por etapas). */
+export function NavFlotante({ onReservar, montado }: { onReservar: () => void; montado: boolean }) {
+  const activo = useCapitulo(montado)
+  const [menu, setMenu] = useState(false)
+  return (
+    <header className="e-nav">
+      <a className="e-marca" href="#inicio"><Isotipo size={28} /><span>PetCare 360°</span></a>
+      <nav className="e-nav__enlaces" aria-label="Capítulos">
+        {CAPITULOS.map((c) => (
+          <a key={c.id} href={`#${c.id}`} aria-current={activo === c.id ? 'location' : undefined}>
+            <span>{c.texto}</span>
+          </a>
+        ))}
+      </nav>
+      <div className="e-nav__acciones">
+        <BotonTema className="e-icono" />
+        <Link className="e-nav__acceso" to="/acceso">Iniciar sesión</Link>
+        <button type="button" className="e-btn e-btn--terra e-btn--chico" onClick={onReservar}>Reservar</button>
+        <button type="button" className="e-icono e-solo-angosto" aria-label="Abrir menú" aria-haspopup="dialog" aria-expanded={menu}
+          onClick={() => setMenu(true)}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16" /></svg>
+        </button>
+        {menu && <Suspense fallback={null}><MenuMovil capitulos={CAPITULOS} onCerrar={() => setMenu(false)} /></Suspense>}
+      </div>
+    </header>
+  )
+}

@@ -90,3 +90,16 @@ antes de la visita); cancela el equipo → siempre.
 - `metodo = manual` (PSE, simulada, etc.): `Pendiente manual`. El administrador la cierra con `PATCH /devoluciones/:id/devuelta { nota }`.
 - Admin: `GET /devoluciones[?estado]`, `GET /devoluciones/resumen`, `PATCH /devoluciones/:id/devuelta`, `POST /devoluciones/:id/reintentar` (solo `pasarela` en `Fallida`/`Solicitada`).
 - Correos transaccionales al cliente (siempre): `devolucion_solicitada` y `devolucion_procesada`.
+
+## Planes anuales y precio del Integral (migración 015)
+- Catálogo oficial: Básico $90.000 (30 días), Integral $330.000 (90 días; antes $240.000), **Básico Anual** $918.000 (365 días) e
+  **Integral Anual** $1.122.000 (365 días). Los anuales son **pago único, sin renovación automática** (no hay cobros recurrentes) y traen
+  12 veces el Básico y 4 veces el Integral (`plan_servicio` × 12 / × 4); su precio es el de esas veces con 15 % menos.
+- `plan.periodo` (`Periodo` | `Anual`) e `id_plan_base` (el plan por periodo del que el anual es versión) se exponen en `GET /planes` y
+  `GET /catalogo/publico` (campos nuevos: compatible hacia atrás).
+- **Compras existentes:** la migración no modifica `suscripcion` ni `pago`. El precio pagado vive en `pago.valor`, la vigencia en
+  `suscripcion.fecha_inicio/fecha_fin` (la activación conserva la duración fijada al crear el checkout, aunque el plan cambie después) y el
+  consumo se deriva de `plan_servicio`, cuyas cantidades del Básico y del Integral **no cambian**. Los anuales son filas nuevas.
+- Si en el futuro se cambian las **cantidades** de un plan con suscripciones vigentes, el consumo (que lee `plan_servicio` en vivo) cambiaría
+  para ellas: en ese caso crea un plan nuevo y marca el viejo `Inactivo` en vez de editarlo.
+

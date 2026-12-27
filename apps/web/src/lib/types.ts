@@ -67,6 +67,9 @@ export interface Plan {
   precio: string
   vigencia_dias: number
   estado: 'Activo' | 'Inactivo'
+  /** 'Anual': pago único de 365 días (versión de 12 o 4 planes por periodo). Ausente en respuestas antiguas. */
+  periodo?: 'Periodo' | 'Anual'
+  id_plan_base?: number | null
   servicios: ServicioDePlan[]
   /** Suma de precio de lista × unidades incluidas. */
   valor_por_separado: number

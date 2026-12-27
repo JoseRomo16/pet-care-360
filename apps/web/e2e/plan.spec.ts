@@ -32,13 +32,13 @@ async function pagarYAprobar(page: Page) {
   await page.getByRole('button', { name: 'Simular pago aprobado' }).click()
 }
 
-test('Planes: el ahorro sale del catálogo (Básico $20.000 · Integral $215.000) y cada uso muestra su equivalencia', async ({ page }) => {
+test('Planes: el ahorro sale del catálogo (Básico $20.000 · Integral $125.000) y cada uso muestra su equivalencia', async ({ page }) => {
   const { p } = await escenario('ahorro')
   await iniciarSesion(page, p.correo, p.contrasena)
   await expect(page).toHaveURL(/\/cliente$/)
   await page.goto('/cliente/planes')
   await expect(page.getByText('Ahorras $ 20.000 (18 %) frente a pagar cada servicio por separado')).toBeVisible()
-  await expect(page.getByText('Ahorras $ 215.000 (47 %) frente a pagar cada servicio por separado')).toBeVisible()
+  await expect(page.getByText('Ahorras $ 125.000 (27 %) frente a pagar cada servicio por separado')).toBeVisible()
   await expect(page.getByText(/Cada uso equivale a \$\s49\.091/)).toBeVisible()
 })
 
@@ -57,7 +57,7 @@ test('plan agotado: la opción del plan desaparece con el motivo, se paga la ate
     await page.reload()
     await expect(tarjeta.getByText('Agotado')).toBeVisible()
     await expect(tarjeta.getByText(/Ya usaste los 2 servicios incluidos/)).toBeVisible()
-    await expect(tarjeta.getByRole('link', { name: 'Comprar Plan Básico otra vez' })).toBeVisible()
+    await expect(tarjeta.getByRole('link', { name: 'Comprar Plan Básico otra vez', exact: true })).toBeVisible()
     await expect(tarjeta.getByRole('link', { name: 'Pagar una atención por separado' })).toBeVisible()
   })
 
@@ -76,8 +76,8 @@ test('plan agotado: la opción del plan desaparece con el motivo, se paga la ate
 
   await test.step('puede comprar el mismo plan otra vez y vuelve a estar Vigente', async () => {
     await page.goto('/cliente/planes')
-    await page.getByRole('link', { name: 'Comprar Plan Básico otra vez' }).first().click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Plan Básico' })).toBeVisible()
+    await page.getByRole('link', { name: 'Comprar Plan Básico otra vez', exact: true }).first().click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Plan Básico', exact: true })).toBeVisible()
     await page.getByRole('button', { name: /^Pagar/ }).click()
     await pagarYAprobar(page)
     await expect(page.getByRole('heading', { level: 1, name: 'Plan activado' })).toBeVisible()
@@ -104,8 +104,8 @@ test('plan vencido por fecha: Agendar y Planes lo dicen y se puede comprar otro 
   const tarjeta = page.getByRole('listitem').filter({ hasText: `Plan Básico para ${mascota}` })
   await expect(tarjeta.getByText('Vencido')).toBeVisible()
   await expect(tarjeta.getByText(/Tu plan venció el/)).toBeVisible()
-  await page.getByRole('link', { name: 'Elegir Plan Integral' }).or(page.getByRole('link', { name: 'Comprar Plan Integral' })).first().click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Plan Integral' })).toBeVisible()
+  await page.getByRole('link', { name: 'Elegir Plan Integral', exact: true }).or(page.getByRole('link', { name: 'Comprar Plan Integral', exact: true })).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan Integral', exact: true })).toBeVisible()
   await page.getByRole('button', { name: /^Pagar/ }).click()
   await pagarYAprobar(page)
   await expect(page.getByRole('heading', { level: 1, name: 'Plan activado' })).toBeVisible()
@@ -164,4 +164,40 @@ test('cancelar una cita del plan devuelve el uso; cancelar una pagada solicita l
     await cerrarSesion(page)
   })
   void mascota
+})
+
+test('plan anual: se compra por la interfaz (pago único de $1.122.000), trae 4 veces el Integral y consume visitas', async ({ page }) => {
+  const { p, mascota, token, idMascota } = await escenario('anual')
+  await iniciarSesion(page, p.correo, p.contrasena)
+  await expect(page).toHaveURL(/\/cliente$/)
+
+  await test.step('el catálogo ofrece el anual y el Integral sigue siendo el recomendado', async () => {
+    await page.goto('/cliente/planes')
+    await expect(page.getByRole('link', { name: 'Elegir Plan Integral Anual', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Elegir Plan Básico Anual', exact: true })).toBeVisible()
+  })
+
+  await test.step('compra con la pasarela simulada', async () => {
+    await page.getByRole('link', { name: 'Elegir Plan Integral Anual', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Plan Integral Anual', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /^Tarjeta/ }).click()
+    await page.getByRole('button', { name: /^Pagar/ }).click()
+    await pagarYAprobar(page)
+    await expect(page.getByRole('heading', { level: 1, name: 'Plan activado' })).toBeVisible()
+    await expect(page.getByText(/1\.122\.000/).first()).toBeVisible()
+  })
+
+  const filas = await sql<{ id_suscripcion: number; fecha_inicio: string; fecha_fin: string }>(
+    `SELECT id_suscripcion, fecha_inicio::text, fecha_fin::text FROM suscripcion WHERE id_mascota = $1 AND estado = 'Activa'`, [idMascota])
+  expect(filas).toHaveLength(1)
+  expect((Date.parse(filas[0].fecha_fin) - Date.parse(filas[0].fecha_inicio)) / 86_400_000).toBe(365)
+
+  await test.step('consumo: agendar con el plan resta una unidad de 12 consultas', async () => {
+    await agendarConPlan(token, { id_mascota: idMascota, id_suscripcion: filas[0].id_suscripcion, id_servicio: 1, id_personal: 1, fecha: diaFuturo(13), hora_inicio: '08:00' })
+    await page.goto('/cliente/planes')
+    const tarjeta = page.getByRole('listitem').filter({ hasText: `Plan Integral Anual para ${mascota}` })
+    await expect(tarjeta.getByText('Consulta general: 1 de 12 usadas')).toBeVisible()
+    await expect(tarjeta.getByText('Vacunación: 0 de 8 usadas')).toBeVisible()
+    await expect(tarjeta.getByText('Desparasitación: 0 de 4 usadas')).toBeVisible()
+  })
 })

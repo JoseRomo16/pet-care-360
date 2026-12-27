@@ -47,7 +47,7 @@ describe('Catálogo (RF-04, RF-10)', () => {
 
   describe('GET /catalogo/publico (sin sesión)', () => {
     const CLAVES_SERV = ['atendible', 'categoria', 'descripcion', 'duracion_min', 'id_servicio', 'nombre', 'precio_base', 'requiere_veterinario'];
-    const CLAVES_PLAN = ['ahorro', 'ahorro_pct', 'descripcion', 'id_plan', 'nombre', 'precio', 'servicios', 'valor_por_separado', 'vigencia_dias'];
+    const CLAVES_PLAN = ['ahorro', 'ahorro_pct', 'descripcion', 'id_plan', 'id_plan_base', 'nombre', 'periodo', 'precio', 'servicios', 'valor_por_separado', 'vigencia_dias'];
 
     it('responde 200 sin token, con la forma acordada y Cache-Control público', async () => {
       const r = await request(app).get('/api/v1/catalogo/publico');
@@ -73,7 +73,19 @@ describe('Catálogo (RF-04, RF-10)', () => {
       // Ahorro calculado con el catálogo (no escrito a mano): 90.000 frente a 60.000 + 50.000.
       expect([basico.valor_por_separado, basico.ahorro, basico.ahorro_pct]).toEqual([110000, 20000, 18]);
       const integral = r.body.planes.find((p) => p.nombre === 'Plan Integral');
-      expect([integral.valor_por_separado, integral.ahorro, integral.ahorro_pct]).toEqual([455000, 215000, 47]); // incluye 1 desparasitación (35.000) además de lo que se listó a mano
+      expect(integral.precio).toBe(330000);
+      expect([integral.valor_por_separado, integral.ahorro, integral.ahorro_pct]).toEqual([455000, 125000, 27]); // 3 consultas + 2 vacunas + 3 baños + 1 desparasitación
+      // Anuales: pago único de 365 días; 12 veces el Básico y 4 veces el Integral (precio con 15 % menos).
+      const bAnual = r.body.planes.find((p) => p.nombre === 'Plan Básico Anual');
+      const iAnual = r.body.planes.find((p) => p.nombre === 'Plan Integral Anual');
+      expect([bAnual.precio, bAnual.vigencia_dias, bAnual.periodo, bAnual.id_plan_base]).toEqual([918000, 365, 'Anual', basico.id_plan]);
+      expect([iAnual.precio, iAnual.vigencia_dias, iAnual.periodo, iAnual.id_plan_base]).toEqual([1122000, 365, 'Anual', integral.id_plan]);
+      expect(bAnual.precio).toBe(Math.round(basico.precio * 12 * 0.85));
+      expect(iAnual.precio).toBe(Math.round(integral.precio * 4 * 0.85));
+      const mult = (anual, base, k) => base.servicios.every((s) => anual.servicios.find((x) => x.id_servicio === s.id_servicio)?.cantidad_incluida === s.cantidad_incluida * k);
+      expect(mult(bAnual, basico, 12) && bAnual.servicios.length === basico.servicios.length).toBe(true);
+      expect(mult(iAnual, integral, 4) && iAnual.servicios.length === integral.servicios.length).toBe(true);
+      expect(basico.periodo).toBe('Periodo');
     });
 
     it('solo incluye servicios y planes activos, y no filtra el estado', async () => {

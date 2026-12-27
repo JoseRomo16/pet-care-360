@@ -203,6 +203,12 @@ El proveedor se elige con `PAGOS_PROVEEDOR`. **En producción debe ser `wompi`**
   (c) cerrar la pestaña tras pagar y volver: el estado se actualiza por webhook; (d) PSE pendiente muestra
   «Estamos confirmando tu pago»; (e) repetir el webhook desde el panel de Wompi no duplica nada.
 
+### 5.2 ter Planes anuales y nuevo precio del Integral (migración 015)
+- Aplica `npm run db:migrate` **como paso explícito del lanzamiento**: es aditiva e idempotente y no toca suscripciones ni pagos
+  existentes (ver `apps/api/specs/features/04-suscripciones.md`). Cambia el Plan Integral a $330.000 y crea Básico Anual ($918.000) e
+  Integral Anual ($1.122.000). No se aplicó a ninguna base remota desde el desarrollo.
+- La portada lee los precios de `GET /catalogo/publico`; si la API no responde muestra una copia estática con los mismos valores.
+
 ### 5.2 bis Atenciones individuales y devoluciones (migraciones 012 y 013)
 - Aplica `npm run db:migrate` (012: pago por cita y estado «Pendiente de pago»; 013: tabla `devolucion`). Son aditivas e idempotentes.
 - El horario de una atención por pagar se retiene `PAGOS_EXPIRA_MIN` minutos; se libera al consultar disponibilidad y en el cron

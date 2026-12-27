@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth-context'
 import { useMascotas, usePlanes, useProgramarCita, useServicios, useSuscripciones } from '../../lib/queries'
 import { irACheckout, useIniciarPagoCita } from '../../lib/pagos'
 import { usePerfil } from '../../lib/perfil'
+import { borrarPreferencia, leerPreferencia } from '../../lib/preferenciaReserva'
 import { planMasConveniente, planParaServicio } from '../../lib/planes'
 import { dinero, fechaLarga, hora, primerDiaAgendable } from '../../lib/format'
 import type { Horario, MedioPago } from '../../lib/types'
@@ -79,12 +80,22 @@ export default function Agendar() {
   const avisar = useAviso()
 
   const [idElegida, setIdElegida] = useState<number | undefined>(() => Number(params.get('mascota')) || undefined)
-  const [idServicio, setIdServicio] = useState<number>()
-  const [fecha, setFecha] = useState(() => primerDiaAgendable())
+  const [servicioElegido, setIdServicio] = useState<number>()
+  // Lo elegido en la portada (si lo hubo) llega prellenado; el horario se elige con la disponibilidad real.
+  const [preferencia] = useState(leerPreferencia)
+  const [fecha, setFecha] = useState(() => {
+    const minimo = primerDiaAgendable()
+    return preferencia && preferencia.fecha >= minimo ? preferencia.fecha : minimo
+  })
   const [horario, setHorario] = useState<Horario>()
   const [direccion, setDireccion] = useState(usuario?.direccion ?? '')
   const [observaciones, setObservaciones] = useState('')
   const [elegida, setElegida] = useState<'plan' | 'pago'>()
+
+  // Sin elección propia todavía, vale el servicio que se escogió en la portada.
+  const idServicio = servicioElegido ?? servicios.data?.find((s) => s.nombre === preferencia?.servicio)?.id_servicio
+  // Se usa una sola vez: queda en el estado de esta pantalla y se borra del navegador.
+  useEffect(() => { if (preferencia) borrarPreferencia() }, [preferencia])
 
   // Con una sola mascota activa no hay nada que elegir: queda seleccionada.
   const idMascota = idElegida ?? (mascotas.data?.length === 1 ? mascotas.data[0].id_mascota : undefined)
@@ -215,6 +226,7 @@ export default function Agendar() {
 
           {idServicio && (
             <Paso n={2} titulo="Elige el día y la hora">
+              {preferencia && <p className="pc-texto pc-muted">En la portada preferiste las {preferencia.hora}. Elige entre los horarios disponibles.</p>}
               <SelectorHorario idServicio={idServicio} fecha={fecha} horario={horario}
                 onFecha={(d) => { setFecha(d); setHorario(undefined) }} onHorario={elegirHorario} />
             </Paso>

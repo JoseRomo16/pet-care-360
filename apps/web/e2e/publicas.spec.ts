@@ -29,3 +29,44 @@ test('una ruta inexistente sin sesión muestra la página 404 con enlace al acce
   await page.getByRole('link', { name: 'Ir a iniciar sesión' }).click()
   await expect(page).toHaveURL(/\/acceso$/)
 })
+
+test.describe('Planes de la portada', () => {
+  test('tres tarjetas con el Integral recomendado y el selector Anual con precios de la API', async ({ page }) => {
+    await page.goto('/')
+    const planes = page.locator('#planes')
+    await expect(planes.getByRole('heading', { level: 3 })).toHaveText(['Por visita', 'Plan Básico', 'Plan Integral'])
+    await expect(planes.getByText('Recomendado')).toBeVisible()
+    await expect(planes.getByText('$ 90.000')).toBeVisible()
+    await expect(planes.getByText('$ 330.000')).toBeVisible()
+    await planes.getByRole('radio', { name: /Anual/ }).click()
+    await expect(planes.getByText('$ 918.000')).toBeVisible()
+    await expect(planes.getByText('$ 1.122.000')).toBeVisible()
+    await expect(planes.getByText(/Pago único: no se renueva solo/).first()).toBeVisible()
+    // «Por visita» no cambia con el selector.
+    await expect(planes.getByText('Desde', { exact: true })).toBeVisible()
+    await planes.getByRole('radio', { name: 'Por periodo' }).click()
+    await expect(planes.getByText('$ 330.000')).toBeVisible()
+  })
+
+  test('en móvil las tarjetas se apilan con el Integral primero y no hay scroll horizontal', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    const y = (nombre: string) => page.locator('#planes').getByRole('heading', { level: 3, name: nombre }).evaluate((e) => e.getBoundingClientRect().top)
+    expect(await y('Plan Integral')).toBeLessThan(await y('Por visita'))
+    expect(await y('Plan Básico')).toBeLessThan(await y('Por visita'))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
+  test('la navegación flotante no tapa el título y «Reservar» guarda la elección y lleva al registro', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 })
+    await page.goto('/')
+    const nav = await page.locator('.e-nav').boundingBox()
+    const h1 = await page.getByRole('heading', { level: 1 }).boundingBox()
+    expect(nav!.y + nav!.height).toBeLessThanOrEqual(h1!.y)
+    await page.getByRole('button', { name: 'Reservar', exact: true }).first().click()
+    await page.getByRole('radio', { name: /Vacunación/ }).click()
+    await page.getByRole('button', { name: 'Crear cuenta y continuar' }).click()
+    await expect(page).toHaveURL(/\/registro$/)
+    expect(await page.evaluate(() => localStorage.getItem('petcare.reserva.v1'))).toContain('Vacunación')
+  })
+})

@@ -49,7 +49,12 @@ VALUES
 INSERT INTO plan (nombre, descripcion, precio, vigencia_dias)
 VALUES
  ('Plan Básico','1 consulta y 1 baño al mes', 90000, 30),
- ('Plan Integral','Consultas, vacunación y estética trimestral', 240000, 90);
+ ('Plan Integral','Consultas, vacunación y estética trimestral', 330000, 90);
+-- Anuales: pago único de 365 días, sin renovación automática. 12 veces el Básico y 4 veces el Integral.
+INSERT INTO plan (nombre, descripcion, precio, vigencia_dias, periodo, id_plan_base)
+VALUES
+ ('Plan Básico Anual','Doce Planes Básicos en un solo pago, válidos 365 días. Sin renovación automática.', 918000, 365, 'Anual', 1),
+ ('Plan Integral Anual','Cuatro Planes Integrales en un solo pago, válidos 365 días. Sin renovación automática.', 1122000, 365, 'Anual', 2);
 
 -- Servicios incluidos por plan (N:M) ---------------------------
 INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES
@@ -58,7 +63,13 @@ INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES
  (2, 1, 3),  -- Integral: 3 consultas
  (2, 2, 2),  -- Integral: 2 vacunaciones
  (2, 3, 3),  -- Integral: 3 baños
- (2, 4, 1);  -- Integral: 1 desparasitación
+ (2, 4, 1),  -- Integral: 1 desparasitación
+ (3, 1, 12), -- Básico Anual: 12 consultas
+ (3, 3, 12), -- Básico Anual: 12 baños
+ (4, 1, 12), -- Integral Anual: 12 consultas
+ (4, 2, 8),  -- Integral Anual: 8 vacunaciones
+ (4, 3, 12), -- Integral Anual: 12 baños
+ (4, 4, 4);  -- Integral Anual: 4 desparasitaciones
 
 -- Mascota del cliente demo -------------------------------------
 INSERT INTO mascota (id_usuario, nombre, especie, raza, sexo, fecha_nacimiento, peso_kg, esterilizado)
