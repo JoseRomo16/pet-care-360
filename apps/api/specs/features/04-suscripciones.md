@@ -82,8 +82,7 @@ Responde `{ pago, cita, checkout }`. Orden de bloqueos: reservas del usuario (`p
 ## Devoluciones (migración 013)
 Cancelar una cita `Programada`/`Confirmada` **pagada individualmente** crea (en la misma transacción, bajo `FOR UPDATE` de la cita) una DEVOLUCION por el valor
 pagado (`id_pago` UNIQUE: una por pago). Una cita cubierta por plan no genera devolución (la unidad vuelve sola); tampoco la `Pendiente de pago`
-(no se cobró), `Realizada`/`No atendida` ni `reprogramar`. Regla por defecto: cancela el cliente → devolución si faltan ≥ `REEMBOLSO_ANTELACION_MIN_HORAS` (0 = siempre
-antes de la visita); cancela el equipo → siempre.
+(no se cobró), `Realizada`/`No atendida` ni `reprogramar`. Política vigente: el cliente solo cancela hasta `CITA_CANCELAR_ANTELACION_MIN` (120) antes y entonces siempre se devuelve; el equipo que cancela antes de la visita → siempre devuelve.
 - `metodo = pasarela` (Wompi + tarjeta + transacción): tras confirmar la cancelación se intenta la **anulación** `POST /v1/transactions/{id}/void` (llave privada);
   `VOIDED` → `Procesada` y pago `Reembolsado`; error o respuesta sin `VOIDED` → `Fallida` (nota) para reintento/cierre manual. Un evento `VOIDED` posterior también la cierra.
   La documentación de Wompi solo confirma el endpoint y que aplica a tarjetas en ciertos estados; **no** especifica cuerpo, plazo, parcial ni sandbox: sin verificar contra Wompi real.

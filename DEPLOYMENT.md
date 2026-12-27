@@ -213,7 +213,7 @@ El proveedor se elige con `PAGOS_PROVEEDOR`. **En producción debe ser `wompi`**
 - Aplica `npm run db:migrate` (012: pago por cita y estado «Pendiente de pago»; 013: tabla `devolucion`). Son aditivas e idempotentes.
 - El horario de una atención por pagar se retiene `PAGOS_EXPIRA_MIN` minutos; se libera al consultar disponibilidad y en el cron
   (`POST /internal/recordatorios`), así que conviene mantener ese cron activo.
-- `REEMBOLSO_ANTELACION_MIN_HORAS` (opcional, 0 por defecto): horas de aviso mínimas para que una cancelación del cliente devuelva el dinero.
+- ~~`REEMBOLSO_ANTELACION_MIN_HORAS`~~ (retirada en el QA PR A): el cliente cancela hasta `CITA_CANCELAR_ANTELACION_MIN` antes y siempre se le devuelve; el equipo que cancela antes de la visita siempre devuelve.
 - Devoluciones: con tarjeta en Wompi se intenta `POST /v1/transactions/{id}/void` (solo está confirmado en la documentación oficial que existe y que aplica a tarjetas;
   el resto —cuerpo, plazos, sandbox— no está documentado: **pruébalo en sandbox antes de producción**). Si falla, o si el pago fue PSE/Nequi, queda en
   *Admin → Devoluciones* para devolverlo desde el panel de Wompi/banco y marcarla «devuelta».
@@ -251,7 +251,7 @@ configura la URL de eventos de producción y repite una compra de bajo valor.
 |---|---|---|
 | `CITA_CANCELAR_ANTELACION_MIN` | `120` (defecto) | Minutos antes de la visita hasta los que el cliente puede cancelar desde la app. |
 | `CITA_NO_ATENDIDA_ESPERA_MIN` | `15` (defecto) | Espera del profesional antes de poder marcar «No atendida». |
-| `POLITICA_NO_ATENDIDA_ACTIVA` | `false` en producción (defecto), `true` fuera de producción | Interruptor de la política de inasistencia (Realizada desde la hora de inicio, «No atendida» tras la espera con nota, el uso se descuenta si el cliente no estuvo). **Mantenla en `false` hasta que un abogado revise los Términos** (Ley 1480 de 2011) y avises a los clientes; con `false` se conserva el comportamiento anterior. La cancelación a 2 horas y los motivos de cancelación no dependen del interruptor. |
+| `POLITICA_NO_ATENDIDA_ACTIVA` | `true` (defecto, también en producción) | Política de inasistencia (Realizada desde la hora de inicio, «No atendida» tras la espera con nota, el uso se descuenta si el cliente no estuvo). **Activa por decisión del propietario**; `false` es solo un interruptor de emergencia que vuelve al comportamiento anterior. **Sigue pendiente la revisión legal de los Términos** (Ley 1480 de 2011) antes de abrir al público. La cancelación a 2 horas y los motivos de cancelación no dependen del interruptor. |
 | `ADMIN_AVISOS_CORREO` | opcional | Correo al que se avisa cuando un uso devuelto cae en un plan ya vencido. |
 
 Pasos: aplicar la migración `016_inasistencias.sql` (idempotente) antes de desplegar la API. Los **Términos suben a la versión 2026-12-27**: todos los usuarios deberán aceptarlos de nuevo en su próximo ingreso (la Política de datos y las autorizaciones no cambian). Siguen los avisos «POR COMPLETAR» de `legal/responsable.ts`.

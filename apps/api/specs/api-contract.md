@@ -137,7 +137,7 @@ Confirmada → Cancelada | No atendida
 Cliente dueño: solo `→ Cancelada` (desde Programada o Confirmada). Personal asignado y
 Administrador: el resto. Transiciones no listadas devuelven 422 `ESTADO_INVALIDO`.
 `→ Realizada` se permite desde la **hora de inicio** de la visita (zona America/Bogota); antes devuelve
-422 `VISITA_NO_INICIADA`. Con `POLITICA_NO_ATENDIDA_ACTIVA=false` rige la regla anterior (desde el día de la cita:
+422 `VISITA_NO_INICIADA`. Con `POLITICA_NO_ATENDIDA_ACTIVA=false` (interruptor de emergencia; por defecto está activa) rige la regla anterior (desde el día de la cita:
 422 `FECHA_NO_ALCANZADA`).
 
 ### Inasistencia y cancelación (QA PR A, migración 016)

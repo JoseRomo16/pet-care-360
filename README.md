@@ -483,7 +483,7 @@ sequenceDiagram
     participant P as Wompi
     actor AD as Administrador
 
-    C->>W: Cancela la cita
+    C->>W: Cancela la cita (el cliente, hasta 2 h antes; el equipo, con motivo)
     W->>A: PATCH /citas/id/estado (Cancelada)
     A->>D: Cita Cancelada. Con plan, devuelve el uso
     alt Cita pagada individualmente y con derecho a devolución
@@ -495,7 +495,7 @@ sequenceDiagram
             A->>D: Devolución queda en la cola
         end
         AD->>A: Revisa Admin, Devoluciones y marca "devuelta" con una nota
-    else Visita ya iniciada
+    else Visita ya iniciada (solo la cancela el administrador)
         A->>D: Devolución "Pendiente manual" para que decida el administrador
     end
     A-->>W: Cita cancelada (y devolución si aplica)
@@ -516,8 +516,9 @@ stateDiagram-v2
     Programada --> Cancelada
     Confirmada --> Programada : reprogramada
     Programada --> Programada : reprogramada
-    Confirmada --> Realizada : solo el día de la cita o después
-    Confirmada --> NoAtendida
+    Confirmada --> Realizada : desde la hora de inicio
+    Confirmada --> NoAtendida : tras 15 min de espera, con nota
+    Programada --> NoAtendida : solo el administrador (profesional no asistió)
     Confirmada --> Cancelada
     Realizada --> [*] : tratamiento y calificación
     NoAtendida --> [*]
@@ -527,8 +528,21 @@ stateDiagram-v2
     state "No atendida" as NoAtendida
 ```
 
-El cliente solo puede cancelar (desde Programada o Confirmada, hasta que empieza la visita). El resto
-de transiciones las hacen el profesional asignado y el administrador.
+El cliente solo puede cancelar (desde Programada o Confirmada) y hasta 2 horas antes del inicio; con menos
+tiempo no puede cancelar ni reprogramar desde la app y recurre a la ayuda. El resto de transiciones las
+hacen el profesional asignado y el administrador.
+
+**Política de cancelación e inasistencia** (QA PR A; configurable por variables, activa por defecto):
+
+| Situación | Dinero / uso del plan |
+|---|---|
+| Cliente cancela hasta 2 h antes | Se devuelve el dinero o el uso |
+| Reprogramar (hasta 2 h antes) | Se conserva el pago o el uso |
+| Profesional o administrador cancela antes de la visita (siempre con motivo) | Se devuelve siempre |
+| Nadie abre tras 15 min de espera y una llamada («Cliente ausente») | **No** se devuelve dinero y el uso del plan se descuenta |
+| El profesional no asistió, o excepción autorizada por el administrador | Se devuelve (una sola vez) |
+
+Los Términos nuevos están pendientes de revisión legal (Ley 1480).
 
 ## Roles y permisos
 
@@ -544,7 +558,7 @@ Resumen; el detalle está en [`apps/api/specs`](./apps/api/specs) (constitución
 | Contratar planes y pagar atenciones | Sí | No | No |
 | Agendar una cita | Propia, con plan o pagando | No | Para cualquier cliente, sin cobro |
 | Reprogramar una cita | Propia (≥ 2 h antes) | No | Sí |
-| Cancelar una cita | Propia (antes de que empiece) | Las asignadas | Sí |
+| Cancelar una cita | Propia (hasta 2 h antes) | Las asignadas, antes de que empiece y con nota | Sí, con motivo |
 | Confirmar, marcar realizada o no atendida | No | Las asignadas | Sí |
 | Avisar «voy en camino» | No | Solo las asignadas y de hoy | No |
 | Registrar el tratamiento | No | Solo las asignadas y realizadas | Sí |
@@ -710,7 +724,7 @@ Nunca se versionan valores secretos.
 | `PAGOS_PROVEEDOR` | API | `simulada` (solo desarrollo) o `wompi` |
 | `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_EVENTS_SECRET`, `WOMPI_INTEGRITY_SECRET` | API | Llaves de Wompi (obligatorias con `wompi`) |
 | `CRON_SECRET` | API y GitHub Actions | Protege `POST /internal/recordatorios` |
-| `PAGOS_EXPIRA_MIN`, `REEMBOLSO_ANTELACION_MIN_HORAS`, `CITA_REPROGRAMAR_ANTELACION_MIN` | API | Reglas de negocio ajustables |
+| `PAGOS_EXPIRA_MIN`, `CITA_CANCELAR_ANTELACION_MIN`, `CITA_REPROGRAMAR_ANTELACION_MIN`, `CITA_NO_ATENDIDA_ESPERA_MIN`, `POLITICA_NO_ATENDIDA_ACTIVA` | API | Reglas de negocio ajustables |
 | `EMPRESA_RAZON_SOCIAL`, `EMPRESA_NIT`, `EMPRESA_DIRECCION`, `EMPRESA_CORREO_CONTACTO` | API | Pie legal de los correos (opcional) |
 | `VITE_API_URL` | Web | URL base de la API, incluido `/api/v1` (el build falla si falta) |
 

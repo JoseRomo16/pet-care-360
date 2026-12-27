@@ -105,3 +105,6 @@ completan únicamente en `src/legal/responsable.ts`.
 - **Agendar**: la alerta de error vive fuera del paso 3; los errores del plan solo invalidan `suscripciones`; «Indicaciones» tiene contador (255) y muestra el error en el campo sin perder lo escrito. Avisos de límite de cancelación y de «alguien debe recibir al profesional» desde `GET /citas/politicas`.
 - **Cliente (detalle de cita)**: usa `cancelable_hasta`/`reprogramable_hasta`; con la ventana cerrada reemplaza los botones por «Puedes cancelar o reprogramar hasta las …» y una vía de ayuda. **Administrador**: cancela con motivo obligatorio, registra «Profesional no asistió», corrige/autoriza excepción con razón y amplía la vigencia del plan.
 - **Términos** (nueva versión `2026-12-27`, fecha propia por documento): inasistencia y cancelación según el informe 6.2/6.3; **pendiente de revisión legal**.
+
+## Ayuda (`/ayuda`, pública)
+Explica cómo cancelar/reprogramar (hasta 2 h antes), qué pasa si nadie abre (15 min de espera, sin devolución) y cómo se devuelve el dinero. El bloque de contacto lee `landing/contacto.ts` y muestra solo los canales configurados; sin ninguno dice «Responde al correo de tu cita» (no se inventan datos). Enlaces: menú de cuenta, pie legal, detalle de cita y de pago del cliente, y los Términos.

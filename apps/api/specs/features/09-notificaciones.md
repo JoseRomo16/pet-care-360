@@ -54,3 +54,5 @@ Reglas:
 - `cita_no_atendida` (transaccional, se envía siempre): explica el motivo, si se devuelve o descuenta, y cómo pedir revisión (responder el correo o escribir desde Ayuda).
 - Confirmación y recordatorio de 24 h incluyen hasta cuándo puede cancelar o reprogramar desde la app; la confirmación avisa si se reservó con poco margen y, con la política activa, que alguien debe recibir al profesional (15 min de espera).
 - `cita_cancelada` incluye el motivo cuando cancela el equipo. Aviso al administrador por plan vencido solo si existe `ADMIN_AVISOS_CORREO`.
+- `devolucion_solicitada` / `devolucion_procesada` usan texto neutro («por tu cita»): la devolución puede venir de una cancelación a tiempo, de la cancelación del equipo, de «Profesional no asistió» o de una excepción.
+- La confirmación solo incluye el aviso «alguien reciba al profesional (N minutos de espera)» con la política de inasistencia activa.
