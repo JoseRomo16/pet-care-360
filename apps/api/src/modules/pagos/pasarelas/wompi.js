@@ -95,4 +95,24 @@ export const wompi = {
     const tx = (await res.json())?.data;
     return tx ? normalizar(tx, null) : null;
   },
+
+  /**
+   * Anula (void) una transacción aprobada: POST /v1/transactions/{id}/void con la llave privada.
+   * La documentación oficial indica que solo aplica a tarjetas y a ciertos estados; NO especifica cuerpo,
+   * plazo ni respuesta, así que cualquier resultado distinto de VOIDED se trata como «no confirmado» y la
+   * devolución pasa a revisión manual. Devuelve { ok, estado, id } o lanza si la pasarela rechaza la llamada.
+   */
+  async anularTransaccion(idTransaccion) {
+    const w = env.pagos.wompi;
+    const base = w.publicKey.startsWith('pub_test_') ? 'https://sandbox.wompi.co/v1' : 'https://production.wompi.co/v1';
+    const res = await fetch(`${base}/transactions/${encodeURIComponent(idTransaccion)}/void`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${w.privateKey}` },
+      signal: AbortSignal.timeout(10000),
+    });
+    const cuerpo = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`Wompi respondió ${res.status}: ${JSON.stringify(cuerpo?.error ?? cuerpo).slice(0, 200)}`);
+    const tx = cuerpo?.data?.transaction ?? cuerpo?.data ?? {};
+    return { ok: tx.status === 'VOIDED', estado: tx.status ?? null, id: tx.id ?? null };
+  },
 };

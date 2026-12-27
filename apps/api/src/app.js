@@ -13,6 +13,7 @@ import catalogoRoutes from './modules/catalogo/catalogo.routes.js';
 import suscripcionesRoutes from './modules/suscripciones/suscripciones.routes.js';
 import pagosRoutes from './modules/pagos/pagos.routes.js';
 import citasRoutes from './modules/citas/citas.routes.js';
+import devolucionesRoutes from './modules/devoluciones/devoluciones.routes.js';
 import personalRoutes from './modules/personal/personal.routes.js';
 import perfilRoutes from './modules/perfil/perfil.routes.js';
 import notificacionesRoutes from './modules/notificaciones/notificaciones.routes.js';
@@ -67,6 +68,7 @@ export function createApp() {
   app.use('/api/v1/suscripciones', suscripcionesRoutes);
   app.use('/api/v1/pagos', pagosRoutes);
   app.use('/api/v1/citas', citasRoutes);
+  app.use('/api/v1/devoluciones', devolucionesRoutes);
   app.use('/api/v1/personal', personalRoutes);
   app.use('/api/v1/perfil', perfilRoutes);
   app.use('/api/v1/internal', notificacionesRoutes); // planificador (CRON_SECRET)
