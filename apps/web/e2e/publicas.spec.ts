@@ -76,7 +76,7 @@ test('Ayuda: explica la política sin inventar canales de contacto', async ({ pa
   await expect(page.getByRole('heading', { level: 1, name: 'Ayuda' })).toBeVisible()
   await expect(page.getByText(/hasta 2 horas antes/).first()).toBeVisible()
   await expect(page.getByText(/espera 15 minutos/)).toBeVisible()
-  // Sin datos de contacto configurados en landing/contacto.ts solo se ofrece responder al correo de la cita.
-  await expect(page.getByText('Responde al correo de tu cita.')).toBeVisible()
+  // Sin datos de contacto configurados en landing/contacto.ts se avisa que el canal se está habilitando (sin mandar a responder correos automáticos).
+  await expect(page.getByText('Estamos habilitando nuestro canal de contacto.')).toBeVisible()
   await expect(page.locator('a[href^="mailto:"], a[href^="tel:"], a[href*="wa.me"]')).toHaveCount(0)
 })

@@ -456,7 +456,7 @@ export function AtencionCita() {
                     <p className="pc-atencion__texto">{textosAtencion(c.categoria).hecho(c.mascota.nombre)}</p>
                   )}
                   {(c.estado === 'Cancelada' || c.estado === 'No atendida') && (
-                    <p className="pc-atencion__texto">Esta visita está {c.estado.toLowerCase()}: no requiere acciones.</p>
+                    <p className="pc-atencion__texto">Esta visita quedó como {c.estado.toLowerCase()}: no requiere acciones.</p>
                   )}
                 </div>
               </aside>

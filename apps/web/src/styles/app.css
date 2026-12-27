@@ -909,6 +909,7 @@ li.pc-progreso__paso + li.pc-progreso__paso::before {
   white-space: nowrap;
 }
 .pc-tabla td {
+  overflow-wrap: anywhere; /* un nombre largo se parte en vez de empujar la columna «Estado» fuera de la tarjeta */
   padding: var(--pc-space-3) var(--pc-space-4);
   border-bottom: 1px solid var(--pc-color-border);
   vertical-align: middle;

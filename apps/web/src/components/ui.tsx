@@ -265,7 +265,8 @@ export function EstadoDevolucionCliente({ estado }: { estado: string }) {
 /** Chip de estado. «En camino» (estado derivado, ver `estadoVisible`) lleva su ícono, igual que el paso del progreso. */
 export function ChipEstado({ estado }: { estado: string }) {
   if (estado === 'En camino') return <Chip tono="info" icono={Car}>En camino</Chip>
-  return <Chip tono={tonoDeEstado(estado)}>{estado}</Chip>
+  // En toda la app y en los Términos se habla de «devolución»: el estado interno «Reembolsado» se lee «Devuelto».
+  return <Chip tono={tonoDeEstado(estado)}>{estado === 'Reembolsado' ? 'Devuelto' : estado}</Chip>
 }
 
 // ── Avatar ───────────────────────────────────────────────────────────────

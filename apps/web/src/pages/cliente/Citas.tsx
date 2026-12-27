@@ -121,7 +121,7 @@ function Calificar({ id }: { id: number }) {
 function AyudaCita() {
   return CONTACTO.correo
     ? <><Link to="/ayuda">escríbenos</Link> a <a href={`mailto:${CONTACTO.correo}`}>{CONTACTO.correo}</a></>
-    : <><Link to="/ayuda">revisa la ayuda</Link> y responde al correo de tu cita</>
+    : <><Link to="/ayuda">revisa la ayuda</Link> para saber cómo contactarnos</>
 }
 
 export function DetalleCitaCliente() {
@@ -197,7 +197,7 @@ export function DetalleCitaCliente() {
                   {abierta && !cancelable && !reprogramable && (
                     <div className="pc-tarjeta" role="note">
                       <p className="pc-texto"><strong>Puedes cancelar o reprogramar hasta {c.cancelable_hasta ? textoInstante(c.cancelable_hasta, c.fecha) : 'unas horas antes de la visita'}</strong></p>
-                      <p className="pc-texto pc-muted">Ese momento ya pasó, así que no puedes hacerlo desde la app. Si tienes una emergencia, <AyudaCita /> y revisaremos tu caso.</p>
+                      <p className="pc-texto pc-muted">Ese momento ya pasó, así que no puedes hacerlo desde la app. Si tienes una emergencia, <AyudaCita />: revisaremos tu caso.</p>
                     </div>
                   )}
                   <p className="pc-texto pc-muted"><Link to="/ayuda">¿Necesitas ayuda con esta cita?</Link> Cancelaciones, devoluciones y contacto.</p>

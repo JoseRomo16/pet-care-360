@@ -4,7 +4,7 @@ import { LegalPagina, type SeccionLegal } from './LegalPagina'
 
 /**
  * Canales de contacto: SOLO los que estén configurados en `landing/contacto.ts` (ahí se completan los datos reales).
- * Si no hay ninguno, se indica la única vía que existe hoy: responder al correo de la cita.
+ * Si no hay ninguno, se indica que el canal se está habilitando (los correos de la app son automáticos y no se leen).
  */
 function Contacto() {
   const c = CONTACTO
@@ -16,7 +16,7 @@ function Contacto() {
   ].filter(Boolean)
   return canales.length > 0
     ? <ul>{canales}</ul>
-    : <p><strong>Responde al correo de tu cita.</strong> Indica la fecha de la cita y qué necesitas.</p>
+    : <p><strong>Estamos habilitando nuestro canal de contacto.</strong> Los correos de la app son automáticos y no se leen: no respondas a ellos.</p>
 }
 
 const SECCIONES: SeccionLegal[] = [
