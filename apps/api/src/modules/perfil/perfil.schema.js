@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { contrasenaNueva } from '../../utils/politicaContrasena.js';
 
 export const MAX_FOTO_BYTES = 60 * 1024;
 
@@ -17,7 +18,5 @@ export const preferenciasSchema = z.object({
 
 export const contrasenaSchema = z.object({
   actual: z.string().min(1).max(72),
-  nueva: z.string().min(8).max(72)
-    .regex(/[A-Za-z]/, 'Debe contener al menos una letra')
-    .regex(/[0-9]/, 'Debe contener al menos un número'),
+  nueva: contrasenaNueva,
 }).strict();

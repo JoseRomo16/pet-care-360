@@ -10,6 +10,7 @@ const carpeta = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const base = 'http://localhost:5173';
 const ejemplos = {
   activacion: plantillas.activacion({ nombres: 'Laura', url: `${base}/activar?token=ejemplo`, horas: 24 }),
+  activacionProfesional: plantillas.activacionProfesional({ nombres: 'Paula', cargo: 'Estilista', invitadoPor: 'Admin Demo', url: `${base}/activar?token=ejemplo&modo=crear`, horas: 24 }),
   bienvenida: plantillas.bienvenida({ nombres: 'Laura', url: `${base}/acceso` }),
   restablecimiento: plantillas.restablecimiento({ nombres: 'Laura', url: `${base}/restablecer?token=ejemplo`, minutos: 30 }),
 };

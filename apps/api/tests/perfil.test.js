@@ -71,7 +71,9 @@ describe('Perfil: contraseña', () => {
 
   it('cambia la contraseña e invalida la anterior', async () => {
     const { token, usuario } = await registrarCliente();
-    expect((await cambiar(token, { actual: 'Secreta123', nueva: 'Nueva456y' })).status).toBe(204);
+    const r = await cambiar(token, { actual: 'Secreta123', nueva: 'Nueva456y' });
+    expect(r.status).toBe(200);
+    expect(typeof r.body.token).toBe('string');
     expect((await entrar(usuario.correo, 'Secreta123')).status).toBe(401);
     expect((await entrar(usuario.correo, 'Nueva456y')).status).toBe(200);
   });
