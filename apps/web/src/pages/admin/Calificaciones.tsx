@@ -5,6 +5,8 @@ import { fechaCorta } from '../../lib/format'
 import { Consulta, Encabezado, Selector, Vacio } from '../../components/ui'
 import { EstrellasFijas } from '../../components/Estrellas'
 
+/** La calificación es un instante: se muestra el día en la zona del negocio. */
+const diaBogota = (instante: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(instante))
 const decimal = (n: number) => n.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 /** Calificaciones que dejan los clientes tras una atención: promedio por profesional y comentarios (solo lectura). */
@@ -48,7 +50,7 @@ export default function Calificaciones() {
                       <h3 className="pc-tarjeta__titulo">{x.servicio} · {x.mascota}</h3>
                       <EstrellasFijas puntaje={x.puntaje} />
                     </div>
-                    <p className="pc-texto pc-muted">{x.cliente} · atendió {x.profesional} · {fechaCorta(x.fecha)}</p>
+                    <p className="pc-texto pc-muted">{x.cliente} · atendió {x.profesional} · {fechaCorta(diaBogota(x.fecha))}</p>
                     <p className="pc-texto">{x.comentario ?? <span className="pc-muted">Sin comentario.</span>}</p>
                   </li>
                 ))}

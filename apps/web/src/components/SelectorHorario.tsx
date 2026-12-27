@@ -7,7 +7,7 @@ import { Alerta, Cargando, ErrorCarga } from './ui'
 const DIAS_VISIBLES = 14
 
 /** Por qué un día no ofrece horarios: lo que dice el API (festivo, hoy ya pasó, sin profesionales) o, si no, que se ocuparon. */
-export function mensajeSinHorarios(fecha: string, motivo: string | null | undefined, hayOcupados: boolean) {
+function mensajeSinHorarios(fecha: string, motivo: string | null | undefined, hayOcupados: boolean) {
   if (motivo?.startsWith('Hoy')) return 'Hoy ya no hay horarios disponibles, prueba mañana.'
   if (motivo?.startsWith('Festivo')) return `${motivo}. Ese día no atendemos, prueba con otro.`
   if (motivo) return `${motivo}. Prueba con otro día.`
