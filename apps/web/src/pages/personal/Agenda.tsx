@@ -3,27 +3,31 @@ import { Link, useParams } from 'react-router'
 import { CalendarCheck, Car, CheckCircle2, ChevronRight, ClipboardPlus, Clock, MapPin, Navigation, RefreshCw, UserX } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
 import {
-  useCambiarEstadoCita, useCita, useCitas, useEnCamino, useHistorialMascota, useRegistrarTratamiento,
+  useCambiarEstadoCita, useCita, useCitas, useEnCamino, useHistorialMascota, usePoliticas, useRegistrarTratamiento,
 } from '../../lib/queries'
 import {
-  diaDelMes, diaSemanaCorto, fechaCorta, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias,
+  diaDelMes, diaSemanaCorto, fechaFila, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias,
 } from '../../lib/format'
+import { useAhora } from '../../lib/useAhora'
 import { ApiError, erroresPorCampo } from '../../lib/api'
 import { estadoVisible } from '../../lib/citas'
 import type { Cita, CitaDetalle } from '../../lib/types'
 import type { NuevoTratamiento } from '../../lib/queries'
 import { esEstetica, textosAtencion } from '../../lib/atencion'
-import { AlertaError, AreaTexto, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Vacio } from '../../components/ui'
+import { Alerta, AlertaError, AreaTexto, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
-import { FichaCita } from '../../components/DetalleCita'
+import { AlertaSalud, FichaCita } from '../../components/DetalleCita'
 import { SaludCompacta } from '../cliente/Salud'
 import '../../styles/salud.css'
 
 /** Búsqueda en Google Maps (la cita no trae ciudad: se acota a Colombia), igual que en la ficha. */
 const urlMapa = (direccion: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${direccion}, Colombia`)}`
+
+/** Días que muestra la tira: los mismos 14 que el cliente puede elegir al agendar (más ayer, para cerrar lo pendiente). */
+const DIAS_AGENDA = 14
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
@@ -173,13 +177,44 @@ function resumenDelDia(cs: Cita[], esHoy: boolean): string {
   return partes.join(', ')
 }
 
-/** Agenda del día (manual, pantalla 17): la ruta ordenada por hora, con la siguiente visita marcada. */
+/** Fila compacta de una visita (con su fecha) para las listas «Por confirmar» y «Próximas». */
+function FilaVisita({ cita }: { cita: Cita }) {
+  return (
+    <li>
+      <Link to={`/personal/citas/${cita.id_cita}`} className="pc-fila">
+        <span className="pc-cita-fecha">
+          <span className="pc-cita-fecha__sem">{fechaFila(cita.fecha).split(' ')[0]}</span>
+          <span className="pc-cita-fecha__dia">{diaDelMes(cita.fecha)}</span>
+          <span className="pc-cita-fecha__mes">{mesCorto(cita.fecha)}</span>
+        </span>
+        <span className="pc-fila__cuerpo">
+          <span className="pc-fila__titulo">{cita.servicio} para {cita.mascota}</span>
+          <span className="pc-fila__meta">
+            <span className="pc-numerico">{hora(cita.hora_inicio)}</span>
+            <span><IconoEspecie especie={cita.especie} size={15} />{cita.especie}</span>
+          </span>
+          <span className="pc-fila__estado"><ChipEstado estado={estadoVisible(cita)} /></span>
+        </span>
+        <span className="pc-fila__fin">
+          <span className="pc-fila__estado-lateral"><ChipEstado estado={estadoVisible(cita)} /></span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </span>
+      </Link>
+    </li>
+  )
+}
+
+const porFechaYHora = (a: Cita, b: Cita) => (a.fecha + a.hora_inicio).localeCompare(b.fecha + b.hora_inicio)
+
+/** Agenda (manual, pantalla 17): la ruta del día, 14 días a la vista y las listas «Por confirmar» y «Próximas». */
 export default function Agenda() {
   const { usuario } = useAuth()
   const hoy = hoyISO()
   const [fecha, setFecha] = useState(hoy)
-  const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => sumarDias(hoy, i - 1)), [hoy])
-  const q = useCitas({ fecha })
+  const dias = useMemo(() => Array.from({ length: DIAS_AGENDA + 1 }, (_, i) => sumarDias(hoy, i - 1)), [hoy])
+  // Una sola consulta cubre la tira (marcas), la ruta del día y «Próximas»; «Por confirmar» no mira la fecha.
+  const rango = useCitas({ desde: dias[0], hasta: dias[dias.length - 1] })
+  const sinConfirmar = useCitas({ estado: 'Programada' })
   const tira = useRef<HTMLDivElement>(null)
 
   // El día elegido siempre queda a la vista en la tira (móvil estrecho).
@@ -187,25 +222,35 @@ export default function Agenda() {
     tira.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
   }, [fecha])
 
+  const abiertas = (rango.data ?? []).filter((c) => c.estado === 'Programada' || c.estado === 'Confirmada')
+  const visitasPorDia = new Map<string, number>()
+  abiertas.forEach((c) => visitasPorDia.set(c.fecha, (visitasPorDia.get(c.fecha) ?? 0) + 1))
+  const proximas = abiertas.filter((c) => c.fecha >= hoy).sort(porFechaYHora)
+
   const nombre = nombreCorto(usuario?.nombres ?? '')
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Agenda" sub={`${nombre ? `Hola, ${nombre}. ` : ''}Tus visitas de ${fechaLarga(fecha)}.`} />
       <div ref={tira} className="pc-dias" role="group" aria-label="Día de la agenda">
-        {dias.map((d) => (
-          <button key={d} type="button" className="pc-dia" aria-pressed={fecha === d} onClick={() => setFecha(d)}>
-            {/* El nombre accesible empieza por el texto visible (WCAG 2.5.3) y añade la fecha completa. */}
-            <span>{d === hoy ? 'Hoy' : diaSemanaCorto(d)}</span><strong>{diaDelMes(d)}</strong><span>{mesCorto(d)}</span>
-            {d !== hoy && <span className="pc-sr">, {fechaLarga(d)}</span>}
-          </button>
-        ))}
+        {dias.map((d) => {
+          const n = visitasPorDia.get(d) ?? 0
+          return (
+            <button key={d} type="button" className={`pc-dia${n > 0 ? ' pc-dia--con-visitas' : ''}`} aria-pressed={fecha === d} onClick={() => setFecha(d)}>
+              {/* El nombre accesible empieza por el texto visible (WCAG 2.5.3) y añade la fecha completa y las visitas. */}
+              <span>{d === hoy ? 'Hoy' : diaSemanaCorto(d)}</span><strong>{diaDelMes(d)}</strong><span>{mesCorto(d)}</span>
+              {n > 0 && <span className="pc-dia__marca" aria-hidden="true">{n}</span>}
+              <span className="pc-sr">{d !== hoy && <>, {fechaLarga(d)}</>}{n > 0 ? `, ${plural(n, 'visita', 'visitas')}` : ''}</span>
+            </button>
+          )
+        })}
       </div>
-      <Consulta q={q}>
+      <Consulta q={rango}>
         {(datos) => {
-          if (datos.length === 0) {
+          const delDia = datos.filter((c) => c.fecha === fecha)
+          if (delDia.length === 0) {
             return <Vacio icono={CalendarCheck} titulo="Sin visitas este día" texto="Cuando un cliente agende contigo, la visita aparecerá aquí." />
           }
-          const cs = [...datos].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
+          const cs = [...delDia].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
           // La siguiente es la primera visita abierta; en días pasados no hay «siguiente».
           const siguiente = fecha >= hoy ? cs.find((c) => c.estado === 'Programada' || c.estado === 'Confirmada') : undefined
           return (
@@ -218,6 +263,17 @@ export default function Agenda() {
           )
         }}
       </Consulta>
+      {/* Toda visita futura asignada se alcanza desde aquí en un toque, sin importar el día. */}
+      {(sinConfirmar.data?.length ?? 0) > 0 && (
+        <Seccion titulo={`Por confirmar (${sinConfirmar.data!.length})`}>
+          <ul className="pc-lista">{[...sinConfirmar.data!].sort(porFechaYHora).map((c) => <FilaVisita key={c.id_cita} cita={c} />)}</ul>
+        </Seccion>
+      )}
+      {proximas.length > 0 && (
+        <Seccion titulo={`Próximas · ${DIAS_AGENDA} días`}>
+          <ul className="pc-lista">{proximas.map((c) => <FilaVisita key={c.id_cita} cita={c} />)}</ul>
+        </Seccion>
+      )}
     </div>
   )
 }
@@ -253,6 +309,8 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
   }
   return (
     <form className="pc-form" onSubmit={enviar}>
+      {/* La condición médica sigue a la vista mientras se registra lo que se hizo. */}
+      <AlertaSalud mascota={cita.mascota} variante="lateral" />
       <AlertaError error={registrar.error} titulo="No se pudo registrar" />
       <Campo label={t.tipo} name="tipo_tratamiento" defaultValue={cita.servicio.slice(0, 40)} maxLength={40} error={campos.tipo_tratamiento} />
       <AreaTexto label={t.descripcion} name="descripcion" maxLength={2000} placeholder={estetica ? 'Qué se le hizo a la mascota.' : 'Qué se hizo y qué se encontró.'} error={campos.descripcion} />
@@ -287,15 +345,56 @@ function SaludEnVisita({ cita }: { cita: CitaDetalle }) {
   )
 }
 
+/**
+ * Diálogo de «No atendida»: pide llamar al cliente primero y exige la nota de lo ocurrido. La API decide desde cuándo y con
+ * qué reglas; aquí solo se explica. Se monta al abrir, así cada apertura empieza con la nota vacía.
+ */
+function FormNoAtendida({ cita, activa, espera, cargando, error, onVolver, onConfirmar }: {
+  cita: CitaDetalle; activa: boolean; espera: number; cargando: boolean; error: unknown
+  onVolver: () => void; onConfirmar: (nota: string) => void
+}) {
+  const [nota, setNota] = useState('')
+  const campos = erroresPorCampo(error)
+  return (
+    <form className="pc-form" onSubmit={(e) => { e.preventDefault(); onConfirmar(nota.trim()) }}>
+      {activa ? (
+        <>
+          <p className="pc-texto">
+            Antes de marcarla, <strong>llama al cliente</strong>
+            {cita.cliente?.telefono && <> al <a className="pc-numerico" href={`tel:${cita.cliente.telefono.replace(/[^\d+]/g, '')}`}>{cita.cliente.telefono}</a></>}.
+            Úsalo solo si llegaste a la dirección, esperaste {espera} minutos y nadie recibió la visita.
+          </p>
+          <Alerta tipo="aviso">
+            <p>Quedará registrada como <strong>cliente ausente</strong>: según los Términos no se devuelve el pago y, si usaba un plan, el uso se descuenta.</p>
+          </Alerta>
+        </>
+      ) : (
+        <p className="pc-texto">Úsalo si nadie recibió la visita en la dirección indicada.</p>
+      )}
+      <AreaTexto label="¿Qué pasó?" name="nota" value={nota} onChange={(e) => setNota(e.target.value)} maxLength={500} contador
+        opcional={!activa} ayuda={activa ? 'Por ejemplo: a quién llamaste, a qué hora y qué respondieron.' : undefined} error={campos.nota} />
+      <AlertaError error={error} />
+      <div className="pc-dialogo__acciones">
+        <Boton variante="secondary" onClick={onVolver}>Volver</Boton>
+        <Boton type="submit" variante="destructive" cargando={cargando} disabled={activa && nota.trim() === ''}>Marcar no atendida</Boton>
+      </div>
+    </form>
+  )
+}
+
 /** Atención de una visita (CU-03): confirmar → realizada → tratamiento; o no atendida. */
 export function AtencionCita() {
   const id = Number(useParams().id)
   const q = useCita(id)
   const estado = useCambiarEstadoCita(id)
+  const politicas = usePoliticas().data
+  const ahora = useAhora(15_000)
   const avisar = useAviso()
   const [tratamiento, setTratamiento] = useState(false)
   const [ausente, setAusente] = useState(false)
   const volver = { to: '/personal', texto: 'Volver a la agenda' }
+  /** ¿Ya llegó el instante que fijó la API? (sin fecha: sin restricción). */
+  const llego = (desde?: string | null) => !desde || ahora >= Date.parse(desde)
 
   return (
     <div className="pc-pantalla">
@@ -303,7 +402,8 @@ export function AtencionCita() {
       <Encabezado titulo={q.data?.servicio ?? (q.error instanceof ApiError && q.error.status === 404 ? 'Visita no encontrada' : 'Visita')} volver={volver} />
       <Consulta q={q}>
         {(c) => {
-          const antesDeLaFecha = c.fecha > hoyISO()
+          const puedeRealizar = llego(c.realizable_desde)
+          const puedeNoAtendida = llego(c.no_atendida_desde)
           // Con acciones pendientes, la tarjeta baja a una barra fija al alcance del pulgar (móvil).
           const conAcciones = c.estado === 'Programada' || c.estado === 'Confirmada' || (c.estado === 'Realizada' && !c.tratamiento)
           return (
@@ -315,6 +415,8 @@ export function AtencionCita() {
               <aside className={`pc-detalle__lateral pc-atencion${conAcciones ? ' pc-atencion--fija' : ''}`} aria-labelledby="atencion-titulo">
                 <div className="pc-tarjeta pc-atencion__tarjeta">
                   <h2 id="atencion-titulo" className="pc-atencion__titulo">Atención</h2>
+                  {/* Alergias y condiciones, arriba de los botones: lo primero que se ve antes de tocar la puerta. */}
+                  {conAcciones && <AlertaSalud mascota={c.mascota} variante="lateral" />}
                   <AlertaError error={estado.error} />
                   {c.estado === 'Programada' && (
                     <>
@@ -326,16 +428,20 @@ export function AtencionCita() {
                   {c.estado === 'Confirmada' && (
                     <>
                       <EnCaminoAccion cita={c} mascota={c.mascota.nombre} secundario />
-                      {antesDeLaFecha && (
-                        <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada a partir del día de la visita ({fechaCorta(c.fecha)}).</p>
+                      {!puedeRealizar && c.realizable_desde && (
+                        <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada desde las {horaDeInstante(c.realizable_desde)}, la hora de inicio.</p>
                       )}
                       <div className="pc-atencion__botones">
-                        <Boton variante="rol" icono={CheckCircle2} cargando={estado.isPending} disabled={antesDeLaFecha} aria-describedby={antesDeLaFecha ? 'ayuda-realizada' : undefined}
+                        <Boton variante="rol" icono={CheckCircle2} cargando={estado.isPending} disabled={!puedeRealizar} aria-describedby={!puedeRealizar ? 'ayuda-realizada' : undefined}
                           onClick={() => estado.mutate('Realizada', { onSuccess: () => { avisar('Visita marcada como realizada'); setTratamiento(true) } })}>
                           Marcar realizada
                         </Boton>
-                        <Boton variante="secondary" icono={UserX} onClick={() => setAusente(true)}>No atendida</Boton>
+                        <Boton variante="secondary" icono={UserX} disabled={!puedeNoAtendida} aria-describedby={!puedeNoAtendida ? 'ayuda-no-atendida' : undefined}
+                          onClick={() => setAusente(true)}>No atendida</Boton>
                       </div>
+                      {!puedeNoAtendida && c.no_atendida_desde && (
+                        <p id="ayuda-no-atendida" className="pc-atencion__texto">No atendida: disponible desde las <strong className="pc-numerico">{horaDeInstante(c.no_atendida_desde)}</strong>.</p>
+                      )}
                     </>
                   )}
                   {c.estado === 'Realizada' && !c.tratamiento && (
@@ -355,15 +461,12 @@ export function AtencionCita() {
               <Dialogo abierto={tratamiento} onCerrar={() => setTratamiento(false)} titulo={textosAtencion(c.categoria).titulo(c.mascota.nombre)}>
                 <FormTratamiento cita={c} onListo={() => setTratamiento(false)} />
               </Dialogo>
-              <Dialogo abierto={ausente} onCerrar={() => setAusente(false)} titulo="¿Marcar como no atendida?">
-                <p className="pc-texto">Úsalo si nadie recibió la visita en la dirección indicada.</p>
-                <div className="pc-dialogo__acciones">
-                  <Boton variante="secondary" onClick={() => setAusente(false)}>Volver</Boton>
-                  <Boton variante="destructive" cargando={estado.isPending}
-                    onClick={() => estado.mutate('No atendida', { onSuccess: () => { setAusente(false); avisar('Visita marcada como no atendida') } })}>
-                    Marcar no atendida
-                  </Boton>
-                </div>
+              <Dialogo abierto={ausente} onCerrar={() => { setAusente(false); estado.reset() }} titulo="¿Marcar como no atendida?">
+                <FormNoAtendida cita={c} activa={politicas?.politica_no_atendida_activa ?? true} espera={politicas?.no_atendida_espera_min ?? 15}
+                  cargando={estado.isPending} error={estado.error} onVolver={() => { setAusente(false); estado.reset() }}
+                  onConfirmar={(nota) => estado.mutate({ estado: 'No atendida', nota: nota || undefined }, {
+                    onSuccess: () => { setAusente(false); avisar('Visita marcada como no atendida') },
+                  })} />
               </Dialogo>
             </div>
           )

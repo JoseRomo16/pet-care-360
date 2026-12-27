@@ -101,3 +101,37 @@
   }
   .pc-atencion--fija .pc-atencion__titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+
+/* ── Seguridad de la mascota (alergias y condiciones) ───────────────────── */
+.pc-alerta-salud {
+  display: flex; gap: var(--pc-space-3); align-items: flex-start;
+  padding: var(--pc-space-3); border-radius: var(--pc-radius-md);
+  background: var(--pc-color-success-bg); color: var(--pc-color-success);
+}
+.pc-alerta-salud svg { flex: none; margin-top: 1px; }
+.pc-alerta-salud--hay { background: var(--pc-color-warning-bg); color: var(--pc-color-warning); box-shadow: inset 4px 0 0 currentColor; }
+.pc-alerta-salud__texto { display: grid; gap: 2px; min-width: 0; font: var(--pc-text-body-sm); }
+.pc-alerta-salud__texto strong { font-weight: 700; }
+.pc-alerta-salud__detalle { color: var(--pc-color-text); font-weight: 600; overflow-wrap: anywhere; }
+.pc-alerta-salud__perfil { color: var(--pc-color-text-muted); font: var(--pc-text-label); }
+/* En la barra fija del móvil la alerta es compacta: sin el perfil (ya está en la ficha). */
+.pc-alerta-salud--lateral { padding: var(--pc-space-2) var(--pc-space-3); }
+@media (max-width: 1023.98px) {
+  .pc-atencion--fija .pc-alerta-salud--lateral { max-height: 7.5rem; overflow-y: auto; }
+  .pc-atencion--fija .pc-alerta-salud--lateral .pc-alerta-salud__perfil { display: none; }
+  .pc-detalle--atencion:has(.pc-atencion--fija .pc-alerta-salud) { padding-bottom: 13rem; }
+}
+/* En escritorio la alerta vive junto a los botones: la de la ficha sobra. */
+@media (min-width: 1024px) {
+  .pc-detalle--atencion .pc-alerta-salud--ficha { display: none; }
+}
+
+/* ── Tira de 14 días con marca de los días que tienen visitas ───────────── */
+.pc-dia__marca {
+  position: absolute; top: 4px; right: 4px;
+  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: var(--pc-color-primary); color: var(--pc-color-on-primary);
+  font: var(--pc-text-caption); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.pc-dia[aria-pressed='true'] .pc-dia__marca { background: var(--pc-color-on-primary); color: var(--pc-color-primary); }

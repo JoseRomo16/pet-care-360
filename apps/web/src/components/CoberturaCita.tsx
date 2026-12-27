@@ -1,24 +1,60 @@
 import { Link } from 'react-router'
 import { dinero } from '../lib/format'
 import { textoDevolucion } from '../lib/devoluciones'
+import { usePoliticas } from '../lib/queries'
 import type { CitaDetalle } from '../lib/types'
 import { EstadoDevolucionCliente, Datos, Seccion } from './ui'
 
-/** «Cómo se cubre»: plan (usa un uso) o pago individual, y el efecto de una cancelación. */
+/** Texto del uso del plan según lo que pasó con la cita (la API ya decidió si se consumió o se devolvió). */
+function usoDelPlan(c: CitaDetalle): string {
+  if (c.plan?.uso === 'descontado') return '1 uso descontado de tu plan'
+  if (c.plan?.uso === 'devuelto') return '1 uso devuelto a tu plan'
+  return '1 uso incluido en tu plan'
+}
+
+/**
+ * Qué pasó con tu dinero o con tu plan cuando la visita no se hizo: una frase por caso, sin letra pequeña.
+ * `espera` son los minutos que la API fija como espera del profesional (no un número fijo).
+ */
+function QuePaso({ cita, espera }: { cita: CitaDetalle; espera: number }) {
+  const conPlan = !!cita.plan
+  const ayuda = 'Si crees que hubo un error o tuviste una emergencia, escríbenos y revisaremos tu caso.'
+  if (cita.estado === 'Cancelada') {
+    const motivo = cita.motivo_cancelacion ? ` Motivo: ${cita.motivo_cancelacion}.` : ''
+    if (conPlan) return <p className="pc-texto" role="status"><strong>Se te devolvió 1 uso de tu plan.</strong> Puedes volver a usarlo mientras el plan siga vigente.{motivo}</p>
+    return motivo ? <p className="pc-texto" role="status">{motivo.trim()}</p> : null
+  }
+  if (cita.estado !== 'No atendida') return null
+  if (cita.excepcion_devolucion) {
+    return <p className="pc-texto" role="status"><strong>La administración autorizó una excepción.</strong> {conPlan ? 'El uso volvió a tu plan.' : 'Te devolvemos el valor pagado.'}</p>
+  }
+  if (cita.motivo_no_atendida === 'Cliente ausente') {
+    return (
+      <p className="pc-texto" role="status">
+        <strong>{conPlan ? 'Se descontó 1 uso de tu plan.' : 'No se devuelve el valor pagado.'}</strong>{' '}
+        El profesional llegó en el horario acordado, esperó {espera} minutos y no fue posible realizar la visita. {ayuda}
+      </p>
+    )
+  }
+  if (cita.motivo_no_atendida === 'Profesional no asistió') {
+    return <p className="pc-texto" role="status"><strong>Nuestro profesional no pudo asistir.</strong> {conPlan ? 'El uso volvió a tu plan.' : 'Te devolvemos el valor pagado.'}</p>
+  }
+  // Visitas anteriores a la política: el uso se devolvía.
+  return conPlan ? <p className="pc-texto" role="status"><strong>El uso volvió a tu plan.</strong></p> : null
+}
+
+/** «Cómo se cubre»: plan (usa un uso) o pago individual, y el efecto de una cancelación o de una visita no atendida. */
 export function CoberturaCita({ cita }: { cita: CitaDetalle }) {
+  const politicas = usePoliticas().data
   if (!cita.plan && !cita.cobro && !cita.devolucion) return null
-  const cancelada = cita.estado === 'Cancelada'
   return (
     <Seccion titulo={cita.plan ? 'Cubierta por tu plan' : 'Pago de la atención'}>
       <div className="pc-tarjeta pc-datos-en-linea">
         {cita.plan && (
-          <>
-            <Datos items={[
-              { etiqueta: 'Plan', valor: cita.plan.nombre },
-              { etiqueta: 'Uso', valor: cancelada ? '1 uso devuelto a tu plan' : '1 uso incluido en tu plan' },
-            ]} />
-            {cancelada && <p className="pc-texto" role="status"><strong>Se te devolvió 1 uso de tu plan.</strong> Puedes volver a usarlo mientras el plan siga vigente.</p>}
-          </>
+          <Datos items={[
+            { etiqueta: 'Plan', valor: cita.plan.nombre },
+            { etiqueta: 'Uso', valor: usoDelPlan(cita) },
+          ]} />
         )}
         {cita.cobro && (
           <Datos items={[
@@ -37,7 +73,7 @@ export function CoberturaCita({ cita }: { cita: CitaDetalle }) {
             </p>
           </>
         )}
-        {cancelada && cita.cobro && !cita.devolucion && <p className="pc-texto pc-muted">Esta cita se canceló con poca anticipación, por eso no se generó una devolución.</p>}
+        <QuePaso cita={cita} espera={politicas?.no_atendida_espera_min ?? 15} />
       </div>
     </Seccion>
   )

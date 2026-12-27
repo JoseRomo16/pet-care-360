@@ -1,4 +1,4 @@
-import { hoyISO } from './format'
+import { fechaLarga, horaDeInstante, hoyISO } from './format'
 import type { Cita } from './types'
 
 /** Citas futuras activas, de la más cercana a la más lejana. */
@@ -15,6 +15,27 @@ export type EstadoVisible = Cita['estado'] | 'En camino'
 export function estadoVisible(c: Pick<Cita, 'estado' | 'en_camino_desde'>): EstadoVisible {
   return c.estado === 'Confirmada' && c.en_camino_desde ? 'En camino' : c.estado
 }
+
+/**
+ * Último momento para cancelar o reprogramar, ya redactado para el cliente («las 9:00 a. m.» o «el martes 5 de enero, 11:00 p. m.»).
+ * `minutos` es la antelación que fija la API: aquí solo se muestra, no se decide nada.
+ */
+export function textoLimite(fecha: string, horaInicio: string, minutos: number): string {
+  return textoInstante(new Date(inicioDeVisita(fecha, horaInicio) - minutos * 60_000).toISOString(), fecha)
+}
+
+/** Un instante que entrega la API (`cancelable_hasta`) como «las 9:00 a. m.» (o con fecha si cae otro día que la cita). */
+export function textoInstante(iso: string, fechaCita: string): string {
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(iso))
+  return dia === fechaCita ? `las ${horaDeInstante(iso)}` : `el ${fechaLarga(dia)}, ${horaDeInstante(iso)}`
+}
+
+/**
+ * ¿La ventana que fijó la API sigue abierta? La API trunca a minutos (a las 9:00:59 aún se puede), así que se da
+ * un minuto de gracia sobre el instante `hasta`. Sin fecha (cita cerrada) no hay ventana.
+ */
+export const ventanaAbierta = (hasta: string | null | undefined, ahora: number): boolean =>
+  !!hasta && ahora < Date.parse(hasta) + 60_000
 
 /** Instante de inicio de la visita (fecha y hora locales de Bogotá, UTC−5 sin horario de verano). */
 export function inicioDeVisita(fecha: string, horaInicio: string): number {

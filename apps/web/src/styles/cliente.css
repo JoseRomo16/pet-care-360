@@ -260,3 +260,7 @@
 .pc-inicio__visita .pc-vacio :is(.pc-vacio__titulo, .pc-vacio__texto) { color: var(--pc-ink); }
 .pc-inicio__visita .pc-vacio__icono { background: var(--pc-color-bg-elevated); }
 .pc-inicio__visita .pc-vacio :focus-visible { outline-color: var(--pc-pino); }
+
+/* Avisos de Agendar (límite para cancelar, alguien que reciba al profesional) */
+.pc-agendar__avisos { display: grid; gap: var(--pc-space-2); }
+.pc-agendar__avisos p { margin: 0; }

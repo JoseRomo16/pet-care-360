@@ -100,6 +100,18 @@ export interface Cita {
   en_camino_desde: string | null
   /** Llegada estimada (ISO-8601); se limpia al cerrar la cita. */
   llegada_estimada: string | null
+  /** Quién no estuvo cuando la visita quedó «No atendida»; null en las antiguas o en otros estados. */
+  motivo_no_atendida?: MotivoNoAtendida | null
+}
+
+export type MotivoNoAtendida = 'Cliente ausente' | 'Profesional no asistió'
+
+/** Políticas de tiempo de la API (la web las muestra, nunca las repite como números fijos). */
+export interface Politicas {
+  cancelar_antelacion_min: number
+  reprogramar_antelacion_min: number
+  no_atendida_espera_min: number
+  politica_no_atendida_activa: boolean
 }
 
 export interface Tratamiento {
@@ -121,7 +133,14 @@ export interface Calificacion {
 }
 
 export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'personal'> {
-  mascota: { nombre: string; especie: Especie; raza: string | null }
+  mascota: {
+    nombre: string; especie: Especie; raza: string | null
+    /** Solo para el profesional y el administrador: información de seguridad de la mascota. */
+    condiciones_medicas?: string | null
+    sexo?: 'M' | 'H'
+    fecha_nacimiento?: string | null
+    esterilizado?: boolean
+  }
   duracion_min: number
   /** Categoría del servicio (p. ej. «Estética» para baño y peluquería). */
   categoria?: string
@@ -129,7 +148,14 @@ export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'persona
   tratamiento: Tratamiento | null
   calificacion: Calificacion | null
   /** Plan que cubre la cita (consume 1 uso); null si se pagó individualmente o la creó el equipo. */
-  plan: { id_suscripcion: number; nombre: string } | null
+  plan: {
+    id_suscripcion: number; nombre: string
+    /** 'incluido' cuenta, 'descontado' (el cliente no estuvo) o 'devuelto'. */
+    uso: 'incluido' | 'descontado' | 'devuelto'
+    /** Solo administrador: el uso volvió a un plan ya vencido y hay que ampliar su vigencia. */
+    requiere_extension?: boolean
+    fecha_fin?: string
+  } | null
   /** Pago individual aprobado; null si no hay. */
   cobro: {
     valor: string
@@ -142,6 +168,18 @@ export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'persona
   } | null
   devolucion: Devolucion | null
   cliente?: { nombres: string; apellidos: string; telefono: string }
+  /** Último instante (ISO con zona de Bogotá) en que el cliente puede cancelar / reprogramar; null si la cita está cerrada. */
+  cancelable_hasta: string | null
+  reprogramable_hasta: string | null
+  /** Solo equipo: desde cuándo se habilita «Marcar realizada» y «No atendida» (la API decide la regla). */
+  realizable_desde?: string | null
+  no_atendida_desde?: string | null
+  nota_no_atendida?: string | null
+  excepcion_devolucion?: boolean
+  excepcion_motivo?: string | null
+  excepcion_en?: string | null
+  /** Motivo escrito por el administrador al cancelar. */
+  motivo_cancelacion?: string | null
 }
 
 export interface Horario {

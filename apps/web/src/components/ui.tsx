@@ -66,7 +66,11 @@ export function BotonEnlace({ to, variante = 'primary', bloque, icono: Icono, cl
 }
 
 // ── Campos ───────────────────────────────────────────────────────────────
-interface CampoBase { label: string; error?: string; ayuda?: string; opcional?: boolean }
+interface CampoBase {
+  label: string; error?: string; ayuda?: string; opcional?: boolean
+  /** Muestra «n / máximo» bajo el campo (usa `value` y `maxLength`; solo en campos controlados). */
+  contador?: boolean
+}
 
 function useCampo(error?: string, ayuda?: string) {
   const id = useId()
@@ -74,7 +78,11 @@ function useCampo(error?: string, ayuda?: string) {
   return { id, descr }
 }
 
-function Envoltura({ id, label, opcional, error, ayuda, despues, children }: CampoBase & { id: string; children: ReactNode; despues?: ReactNode }) {
+function Envoltura({ id, label, opcional, error, ayuda, despues, children, uso }: CampoBase & {
+  id: string; children: ReactNode; despues?: ReactNode
+  /** Caracteres escritos y máximo, para el contador. */
+  uso?: { n: number; max: number }
+}) {
   return (
     <div className="pc-campo">
       <label className="pc-campo__label" htmlFor={id}>
@@ -83,6 +91,11 @@ function Envoltura({ id, label, opcional, error, ayuda, despues, children }: Cam
       {children}
       {despues}
       {ayuda && <p className="pc-campo__ayuda" id={`${id}-a`}>{ayuda}</p>}
+      {uso && (
+        <p className={`pc-campo__contador${uso.n >= uso.max ? ' pc-campo__contador--tope' : ''}`}>
+          <span className="pc-numerico">{uso.n} / {uso.max}</span><span className="pc-sr"> caracteres</span>
+        </p>
+      )}
       {error && (
         <p className="pc-campo__error" id={`${id}-e`}>
           <AlertCircle size={16} aria-hidden="true" />{error}
@@ -119,7 +132,7 @@ export function RequisitosContrasena({ id, valor }: { id?: string; valor: string
  * implementación para toda la app). Con `requisitos` (el valor actual de una contraseña NUEVA)
  * muestra la lista de requisitos en vivo; el padre controla el valor del campo.
  */
-export function Campo({ label, error, ayuda, opcional, requisitos, ...rest }: CampoBase & { requisitos?: string } & InputHTMLAttributes<HTMLInputElement>) {
+export function Campo({ label, error, ayuda, opcional, requisitos, contador, ...rest }: CampoBase & { requisitos?: string } & InputHTMLAttributes<HTMLInputElement>) {
   const { id, descr } = useCampo(error, ayuda)
   const [visible, setVisible] = useState(false)
   const esClave = rest.type === 'password'
@@ -130,7 +143,8 @@ export function Campo({ label, error, ayuda, opcional, requisitos, ...rest }: Ca
       aria-describedby={describedBy} required={!opcional} {...rest} type={esClave && visible ? 'text' : rest.type} />
   )
   return (
-    <Envoltura id={id} label={label} error={error} ayuda={ayuda} opcional={opcional} despues={idReq && <RequisitosContrasena id={idReq} valor={requisitos ?? ''} />}>
+    <Envoltura id={id} label={label} error={error} ayuda={ayuda} opcional={opcional} despues={idReq && <RequisitosContrasena id={idReq} valor={requisitos ?? ''} />}
+      uso={contador && rest.maxLength ? { n: String(rest.value ?? '').length, max: rest.maxLength } : undefined}>
       {esClave ? (
         <div className="pc-campo__clave">
           {control}
@@ -154,10 +168,11 @@ export function Selector({ label, error, ayuda, opcional, children, ...rest }: C
   )
 }
 
-export function AreaTexto({ label, error, ayuda, opcional, ...rest }: CampoBase & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function AreaTexto({ label, error, ayuda, opcional, contador, ...rest }: CampoBase & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const { id, descr } = useCampo(error, ayuda)
   return (
-    <Envoltura id={id} label={label} error={error} ayuda={ayuda} opcional={opcional}>
+    <Envoltura id={id} label={label} error={error} ayuda={ayuda} opcional={opcional}
+      uso={contador && rest.maxLength ? { n: String(rest.value ?? '').length, max: rest.maxLength } : undefined}>
       <textarea id={id} className="pc-campo__control" aria-invalid={!!error || undefined} aria-describedby={descr}
         required={!opcional} {...rest} />
     </Envoltura>
@@ -170,6 +185,8 @@ export function AlertaError({ error, titulo }: { error: unknown; titulo?: string
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { if (error) ref.current?.focus() }, [error])
   if (!error) return null
+  // Cada error nombra su campo («Indicaciones: Máximo 255 caracteres»); sin etiqueta, solo el mensaje.
+  const etiquetas = error instanceof ApiError ? Object.fromEntries((error.details ?? []).map((d) => [d.campo, d.etiqueta])) : {}
   const campos = Object.entries(erroresPorCampo(error))
   // Resumen de errores: cada error lleva al campo que lo tiene (patrón de resumen enlazado).
   const irAlCampo = (nombre: string) => {
@@ -187,7 +204,9 @@ export function AlertaError({ error, titulo }: { error: unknown; titulo?: string
           <ul className="pc-resumen-errores">
             {campos.map(([nombre, mensaje]) => (
               <li key={nombre}>
-                <button type="button" className="pc-resumen-errores__enlace" onClick={() => irAlCampo(nombre)}>{mensaje}</button>
+                <button type="button" className="pc-resumen-errores__enlace" onClick={() => irAlCampo(nombre)}>
+                  {etiquetas[nombre] ? `${etiquetas[nombre]}: ${mensaje.charAt(0).toLowerCase()}${mensaje.slice(1)}` : mensaje}
+                </button>
               </li>
             ))}
           </ul>
