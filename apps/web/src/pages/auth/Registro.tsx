@@ -19,6 +19,7 @@ export default function Registro() {
   const [terminos, setTerminos] = useState(false)
   const [consiente, setConsiente] = useState(false)
   const [mayor, setMayor] = useState(false)
+  const [clave, setClave] = useState('')
   const [registrado, setRegistrado] = useState<Registrado | null>(null)
   if (usuario) return <Navigate to={inicioDeRol(usuario.rol)} replace />
   if (registrado) {
@@ -51,8 +52,8 @@ export default function Registro() {
         <CamposIdentidad errores={campos} />
         <Campo label="Correo electrónico" name="correo" type="email" autoComplete="email" inputMode="email" error={campos.correo} />
         <CamposContacto errores={campos} />
-        <Campo label="Contraseña" name="contrasena" type="password" autoComplete="new-password" minLength={8} maxLength={72}
-          ayuda="Mínimo 8 caracteres, con al menos una letra y un número." error={campos.contrasena} />
+        <Campo label="Contraseña" name="contrasena" type="password" autoComplete="new-password"
+          value={clave} onChange={(e) => setClave(e.target.value)} requisitos={clave} error={campos.contrasena} />
         <Consentimientos terminos={terminos} datos={consiente} mayor={mayor} onTerminos={setTerminos} onDatos={setConsiente} onMayor={setMayor} errores={campos} />
         <Boton type="submit" bloque cargando={enviando}>Crear cuenta</Boton>
       </form>

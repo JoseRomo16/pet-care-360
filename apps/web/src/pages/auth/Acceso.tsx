@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { LogIn } from 'lucide-react'
 import { inicioDeRol, useAuth } from '../../lib/auth-context'
-import { AlertaError, Boton, Campo } from '../../components/ui'
+import { Alerta, AlertaError, Boton, Campo } from '../../components/ui'
+import { borrarAvisoAcceso, leerAvisoAcceso } from '../../lib/session'
 import { ApiError, erroresPorCampo } from '../../lib/api'
 import { AuthMarco } from './AuthMarco'
 import { ContinuarConGoogle } from './ContinuarConGoogle'
@@ -16,6 +17,8 @@ export default function Acceso() {
   const [error, setError] = useState<unknown>(null)
   const [enviando, setEnviando] = useState(false)
   const [correoEscrito, setCorreoEscrito] = useState('')
+  const [aviso] = useState(leerAvisoAcceso)
+  useEffect(() => { borrarAvisoAcceso() }, [])
 
   if (usuario) return <Navigate to={inicioDeRol(usuario.rol)} replace />
 
@@ -42,6 +45,7 @@ export default function Acceso() {
   return (
     <AuthMarco titulo="Inicia sesión">
       <form className="pc-form" onSubmit={enviar} noValidate>
+        {aviso && !error && <Alerta tipo="aviso">{aviso}</Alerta>}
         <AlertaError error={error} />
         {error instanceof ApiError && error.code === 'CUENTA_NO_ACTIVADA' && <ReenviarActivacion correo={correoEscrito} />}
         <Campo label="Correo electrónico" name="correo" type="email" autoComplete="email" inputMode="email" error={campos.correo} />

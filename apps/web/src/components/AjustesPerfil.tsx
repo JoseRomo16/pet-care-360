@@ -13,17 +13,18 @@ export function Contrasena({ correo, usaGoogle }: { correo: string; usaGoogle: b
   const enlace = useEnviarEnlaceContrasena()
   const avisar = useAviso()
   const [repetida, setRepetida] = useState<string>()
+  const [nueva, setNueva] = useState('')
   const campos = erroresPorCampo(cambiar.error)
 
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
     const d = new FormData(form)
-    const nueva = String(d.get('nueva'))
-    if (nueva !== d.get('confirmacion')) { setRepetida('Las contraseñas no coinciden'); return }
+    const nuevaClave = String(d.get('nueva'))
+    if (nuevaClave !== d.get('confirmacion')) { setRepetida('Las contraseñas no coinciden'); return }
     setRepetida(undefined)
-    cambiar.mutate({ actual: String(d.get('actual')), nueva }, {
-      onSuccess: () => { form.reset(); avisar('Contraseña actualizada') },
+    cambiar.mutate({ actual: String(d.get('actual')), nueva: nuevaClave }, {
+      onSuccess: () => { form.reset(); setNueva(''); avisar('Contraseña actualizada') },
     })
   }
 
@@ -45,8 +46,8 @@ export function Contrasena({ correo, usaGoogle }: { correo: string; usaGoogle: b
         {/* Ayuda a los gestores de contraseñas a asociar la cuenta. */}
         <input type="email" autoComplete="username" value={correo} readOnly hidden />
         <Campo label="Contraseña actual" name="actual" type="password" autoComplete="current-password" maxLength={72} error={campos.actual} />
-        <Campo label="Nueva contraseña" name="nueva" type="password" autoComplete="new-password" minLength={8} maxLength={72}
-          ayuda="Mínimo 8 caracteres, con al menos una letra y un número." error={campos.nueva} />
+        <Campo label="Nueva contraseña" name="nueva" type="password" autoComplete="new-password"
+          value={nueva} onChange={(e) => setNueva(e.target.value)} requisitos={nueva} error={campos.nueva} />
         <Campo label="Repite la nueva contraseña" name="confirmacion" type="password" autoComplete="new-password" maxLength={72} error={repetida} />
         <Boton type="submit" bloque cargando={cambiar.isPending}>Cambiar contraseña</Boton>
       </form>

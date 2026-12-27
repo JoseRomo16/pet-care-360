@@ -240,15 +240,28 @@ export const useSuscripciones = () =>
 export const usePersonal = () =>
   useQuery({ queryKey: claves.personal, queryFn: ({ signal }) => apiFetch<Personal[]>('GET', '/personal', { signal }) })
 
-export type PersonalEntrada = Partial<Omit<Personal, 'id_personal' | 'tiene_cuenta'>> & {
-  cuenta?: { contrasena: string; direccion: string; ciudad: string; autoriza_datos: boolean }
+export type PersonalEntrada = Partial<Omit<Personal, 'id_personal' | 'tiene_cuenta' | 'activacion_pendiente'>> & {
+  /** Sin contraseña: el profesional la elige al activar la cuenta con el enlace de su correo. */
+  cuenta?: { direccion: string; ciudad: string; autoriza_datos: boolean }
 }
+
+/** Respuesta de crear con cuenta: la ficha más el resultado del envío de la invitación. */
+export type PersonalGuardado = Personal & { correo_enviado?: boolean }
 
 export function useGuardarPersonal(id?: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: PersonalEntrada) =>
-      id ? apiFetch<Personal>('PATCH', `/personal/${id}`, { body }) : apiFetch<Personal>('POST', '/personal', { body }),
+      id ? apiFetch<PersonalGuardado>('PATCH', `/personal/${id}`, { body }) : apiFetch<PersonalGuardado>('POST', '/personal', { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: claves.personal }),
+  })
+}
+
+/** Acceso de un profesional: reenviar la invitación (pendiente) o el enlace de restablecimiento (activo). */
+export function useAccesoPersonal(id: number, accion: 'reenviar-activacion' | 'restablecer-contrasena') {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<{ correo_enviado?: boolean }>('POST', `/personal/${id}/${accion}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: claves.personal }),
   })
 }

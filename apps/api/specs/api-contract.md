@@ -22,7 +22,7 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 | POST | `/auth/forgot-password` | — | RF-02 | `{ correo }` → 200 `{ mensaje }` siempre (no revela si existe). Emite token de un solo uso (30 min). Fuera de producción incluye `token_dev`. |
 | POST | `/auth/reset-password` | — | RF-02 | `{ token, contrasena }` → 200 `{ mensaje }`. Token inexistente/usado/vencido → 422 `TOKEN_INVALIDO`. |
 
-| POST | `/auth/activar` | — | RF-01 | `{ token, contrasena }` → 200 `{ mensaje }`; inválido/usado/vencido o contraseña distinta a la del registro → 422 `TOKEN_INVALIDO` (con clave errada el enlace no se consume). |
+| POST | `/auth/activar` | — | RF-01 | `{ token, contrasena }` → 200 `{ mensaje }`; inválido/usado/vencido o contraseña distinta a la del registro → 422 `TOKEN_INVALIDO` (con clave errada el enlace no se consume). En cuentas creadas por el administrador `contrasena` es la contraseña nueva (política incumplida → 400). |
 | POST | `/auth/reenviar-activacion` | — | RF-01 | `{ correo }` → 200 `{ mensaje }` siempre. 5 / 15 min por IP. |
 | POST | `/auth/google` | — | RF-02 | `{ credential }` → `{ usuario, token }` o `{ requiere_registro, perfil }`. 401 `GOOGLE_TOKEN_INVALIDO`, 409, 503 `GOOGLE_NO_CONFIGURADO`. |
 | POST | `/auth/google/registro` | — | RF-01 | `{ credential, tipo_documento, numero_documento, nombres, apellidos, telefono, direccion, ciudad, autoriza_datos, acepta_terminos, declara_mayor_edad }` → 201 `{ usuario, token }`. |
@@ -39,7 +39,7 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 | POST | `/perfil/foto` | `{ imagen }` (base64, JPEG/WebP, ≤60 KB) → `{ foto }`. |
 | DELETE | `/perfil/foto` | 204. |
 | PATCH | `/perfil/preferencias` | Las del rol; ajena → 403. |
-| POST | `/perfil/contrasena` | `{ actual, nueva }` → 204; actual errónea → 422 `CONTRASENA_INCORRECTA`. Límite estricto. |
+| POST | `/perfil/contrasena` | `{ actual, nueva }` → 200 `{ token }` (token nuevo; los anteriores quedan revocados); actual errónea → 422 `CONTRASENA_INCORRECTA`. Límite estricto. |
 | GET | `/perfil/mis-datos` | Copia JSON de los datos propios. |
 
 ### Mascotas — `/mascotas`
@@ -109,7 +109,9 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
 | GET | `/personal` | Administrador | RF-05* | Lista fichas con `tiene_cuenta`. |
-| POST | `/personal` | Administrador | RF-05* | Crea ficha y, con `cuenta`, su usuario rol Personal (transacción). |
+| POST | `/personal` | Administrador | RF-05* | Crea ficha y, con `cuenta {direccion, ciudad, autoriza_datos}` (sin contraseña), su usuario rol Personal pendiente de activación y envía la invitación → `{…ficha, correo_enviado, token_dev?}`. |
+| POST | `/personal/:id/reenviar-activacion` | Administrador | RF-05* | Reenvía la invitación (cuenta pendiente). |
+| POST | `/personal/:id/restablecer-contrasena` | Administrador | RF-05* | Envía el enlace de restablecimiento (cuenta activa). |
 | PATCH | `/personal/:id` | Administrador | RF-05* | Edita contacto, cargo, tarjeta y estado (sincroniza la cuenta). |
 
 \* Numeración del documento maestro (RF-05 = personal responsable). Spec: `features/07-soporte-frontend.md`.
@@ -149,6 +151,7 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `CONSENTIMIENTO_REQUERIDO` | 422 | Registro con `autoriza_datos != true`. |
 | `TOKEN_INVALIDO` | 422 | Token de recuperación o activación inexistente, usado o vencido. |
 | `CUENTA_NO_ACTIVADA` | 403 | Login correcto en una cuenta sin activar. |
+| `SESION_REVOCADA` | 401 | Token de una versión anterior (cambio/restablecimiento de contraseña, desactivación) o usuario inactivo. |
 | `GOOGLE_TOKEN_INVALIDO` | 401 | ID token de Google no válido. |
 | `GOOGLE_NO_CONFIGURADO` | 503 | Falta `GOOGLE_CLIENT_ID`. |
 | `CORREO_NO_CONFIGURADO` | 503 | Producción sin SMTP/`APP_URL`. |

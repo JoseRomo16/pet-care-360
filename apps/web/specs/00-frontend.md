@@ -38,6 +38,8 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 | `/cliente/citas`, `/:id` | Cliente | 11, 12 | `GET /citas`, `GET /citas/:id`, calificar, cancelar |
 | `/cliente/agendar` | Cliente | 10, 15 | `GET /servicios`, `GET /citas/disponibilidad`, `POST /citas` |
 | `/{rol}/perfil` | todos | 13 | `GET/PATCH /auth/me`, `/perfil/*` (foto, contraseña, preferencias, datos) |
+
+> Contraseñas: `Campo type="password"` incluye el botón «Mostrar/Ocultar contraseña» (`aria-pressed`, 44 px) y, con `requisitos`, la lista en vivo (`aria-live="polite"`, icono + «cumplido/pendiente»); reglas espejo de la API en `lib/contrasena.ts`. Un 401 `SESION_REVOCADA` cierra la sesión y `Acceso` muestra un aviso neutro. `/activar?modo=crear` es la activación de un profesional invitado (elige su contraseña).
 | `/personal` | Personal | 17 Agenda | `GET /citas?fecha` |
 | `/personal/citas/:id` | Personal | 17–18 | `GET /citas/:id`, `PATCH estado`, `POST tratamiento` |
 | `/admin` | Admin | Panel | `GET /citas`, `/planes`, `/personal` |

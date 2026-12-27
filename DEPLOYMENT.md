@@ -73,6 +73,8 @@ New Project → importa `pet-care-360` → **Root Directory `apps/api`**, Framew
 | `DB_POOL_MAX` | `3` (opcional) |
 | `CRON_SECRET` | `openssl rand -hex 32` (≥ 32 caracteres). Habilita `POST /api/v1/internal/recordatorios`; sin él, el endpoint no existe (404) |
 | `APP_URL`, `SMTP_*`, `MAIL_FROM` | necesarias para que los avisos salgan (ver `.env.example`) |
+| `EMPRESA_RAZON_SOCIAL`, `EMPRESA_NIT`, `EMPRESA_DIRECCION`, `EMPRESA_CORREO_CONTACTO` | opcionales: pie legal de los correos (lo vacío se omite; no hay valores por defecto) |
+| `SESION_CACHE_TTL_MS` | opcional, `30000`: caché del estado de sesión; un cambio de rol/estado hecho en otra instancia se nota tras este tiempo (`0` = sin caché) |
 
 Comprobación: `https://<petcare-api>.vercel.app/api/v1/health` → `{"status":"ok"}`.
 

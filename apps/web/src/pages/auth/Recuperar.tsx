@@ -61,6 +61,7 @@ export function Restablecer() {
   const [error, setError] = useState<unknown>(null)
   const [enviando, setEnviando] = useState(false)
   const [hecho, setHecho] = useState(false)
+  const [clave, setClave] = useState('')
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -95,9 +96,9 @@ export function Restablecer() {
       ) : (
         <form className="pc-form" onSubmit={enviar} noValidate>
           <AlertaError error={error} />
-          <Campo label="Nueva contraseña" name="contrasena" type="password" autoComplete="new-password" minLength={8} maxLength={72}
-            ayuda="Mínimo 8 caracteres, con al menos una letra y un número." error={campos.contrasena} />
-          <Campo label="Confirma la contraseña" name="confirmacion" type="password" autoComplete="new-password" minLength={8} maxLength={72} error={campos.confirmacion} />
+          <Campo label="Nueva contraseña" name="contrasena" type="password" autoComplete="new-password"
+            value={clave} onChange={(e) => setClave(e.target.value)} requisitos={clave} error={campos.contrasena} />
+          <Campo label="Confirma la contraseña" name="confirmacion" type="password" autoComplete="new-password" maxLength={72} error={campos.confirmacion} />
           <Boton type="submit" bloque cargando={enviando}>Guardar contraseña</Boton>
         </form>
       )}

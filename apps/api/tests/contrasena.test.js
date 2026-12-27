@@ -3,8 +3,7 @@ import { REGLAS_CONTRASENA, contrasenaValida, contrasenaNueva } from '../src/uti
 import { registerSchema, resetPasswordSchema } from '../src/modules/auth/auth.schema.js';
 import { contrasenaSchema } from '../src/modules/perfil/perfil.schema.js';
 
-// Ejemplos compartidos con la web: apps/web/src/lib/contrasena.test.ts usa EXACTAMENTE los mismos
-// casos. Si cambia la política, cambian ambos archivos.
+// Ejemplos que ambos lados (API y web) deben resolver igual.
 const EJEMPLOS = [
   ['abc12345', true],
   ['Secreta123', true],
@@ -27,6 +26,15 @@ describe('Política de contraseña (única definición del servidor)', () => {
       expect(resetPasswordSchema.shape.contrasena.safeParse(valor).success).toBe(esperado);
       expect(contrasenaSchema.shape.nueva.safeParse(valor).success).toBe(esperado);
       expect(registerSchema.shape.contrasena.safeParse(valor).success).toBe(esperado);
+    }
+  });
+
+  it('la copia de la web (apps/web/src/lib/contrasena.ts) resuelve igual cada ejemplo', async () => {
+    const web = await import('../../web/src/lib/contrasena.ts');
+    for (const [valor, esperado] of EJEMPLOS) expect(web.contrasenaCumple(valor)).toBe(esperado);
+    expect(web.REQUISITOS_CONTRASENA.map((r) => r.texto)).toEqual(REGLAS_CONTRASENA.map((r) => r.texto));
+    for (const [valor] of EJEMPLOS) {
+      expect(web.REQUISITOS_CONTRASENA.map((r) => r.cumple(valor))).toEqual(REGLAS_CONTRASENA.map((r) => r.cumple(valor)));
     }
   });
 
