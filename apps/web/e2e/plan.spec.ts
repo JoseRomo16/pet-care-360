@@ -165,3 +165,39 @@ test('cancelar una cita del plan devuelve el uso; cancelar una pagada solicita l
   })
   void mascota
 })
+
+test('plan anual: se compra por la interfaz (pago único de $1.122.000), trae 4 veces el Integral y consume visitas', async ({ page }) => {
+  const { p, mascota, token, idMascota } = await escenario('anual')
+  await iniciarSesion(page, p.correo, p.contrasena)
+  await expect(page).toHaveURL(/\/cliente$/)
+
+  await test.step('el catálogo ofrece el anual y el Integral sigue siendo el recomendado', async () => {
+    await page.goto('/cliente/planes')
+    await expect(page.getByRole('link', { name: 'Elegir Plan Integral Anual', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Elegir Plan Básico Anual', exact: true })).toBeVisible()
+  })
+
+  await test.step('compra con la pasarela simulada', async () => {
+    await page.getByRole('link', { name: 'Elegir Plan Integral Anual', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Plan Integral Anual', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /^Tarjeta/ }).click()
+    await page.getByRole('button', { name: /^Pagar/ }).click()
+    await pagarYAprobar(page)
+    await expect(page.getByRole('heading', { level: 1, name: 'Plan activado' })).toBeVisible()
+    await expect(page.getByText(/1\.122\.000/).first()).toBeVisible()
+  })
+
+  const filas = await sql<{ id_suscripcion: number; fecha_inicio: string; fecha_fin: string }>(
+    `SELECT id_suscripcion, fecha_inicio::text, fecha_fin::text FROM suscripcion WHERE id_mascota = $1 AND estado = 'Activa'`, [idMascota])
+  expect(filas).toHaveLength(1)
+  expect((Date.parse(filas[0].fecha_fin) - Date.parse(filas[0].fecha_inicio)) / 86_400_000).toBe(365)
+
+  await test.step('consumo: agendar con el plan resta una unidad de 12 consultas', async () => {
+    await agendarConPlan(token, { id_mascota: idMascota, id_suscripcion: filas[0].id_suscripcion, id_servicio: 1, id_personal: 1, fecha: diaFuturo(13), hora_inicio: '08:00' })
+    await page.goto('/cliente/planes')
+    const tarjeta = page.getByRole('listitem').filter({ hasText: `Plan Integral Anual para ${mascota}` })
+    await expect(tarjeta.getByText('Consulta general: 1 de 12 usadas')).toBeVisible()
+    await expect(tarjeta.getByText('Vacunación: 0 de 8 usadas')).toBeVisible()
+    await expect(tarjeta.getByText('Desparasitación: 0 de 4 usadas')).toBeVisible()
+  })
+})

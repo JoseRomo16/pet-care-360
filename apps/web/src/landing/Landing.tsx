@@ -155,7 +155,7 @@ export default function Landing() {
           <nav aria-label="Pie: secciones">
             <h2 className="lp-pie__t">Explora</h2>
             <a href="#servicios">Servicios</a>
-            <a href="#como-funciona">Cómo funciona</a>
+            <a href="#relato">Cómo funciona</a>
             <a href="#planes">Planes</a>
             <a href="#preguntas">Preguntas</a>
           </nav>

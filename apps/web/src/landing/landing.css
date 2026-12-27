@@ -4,7 +4,7 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lp main:focus { outline: none; }
 .lp p { margin: 0; }
-.lp-ancho { width: min(100% - 40px, 1160px); margin-inline: auto; }
+.lp-ancho { width: min(100% - 40px, 1200px); margin-inline: auto; }
 .lp h2 { font-weight: 800; font-size: clamp(2rem, 4.6vw, 3.25rem); line-height: 1.04; letter-spacing: -.03em; }
 .lp h3 { font-weight: 700; font-size: 1.375rem; line-height: 1.25; letter-spacing: -.02em; }
 .lp-seccion { padding-block: clamp(64px, 9vw, 120px); }
