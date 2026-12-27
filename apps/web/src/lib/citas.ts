@@ -5,7 +5,7 @@ import type { Cita } from './types'
 export function proximas(citas: Cita[]): Cita[] {
   const hoy = hoyISO()
   return citas
-    .filter((c) => (c.estado === 'Programada' || c.estado === 'Confirmada') && c.fecha >= hoy)
+    .filter((c) => (c.estado === 'Pendiente de pago' || c.estado === 'Programada' || c.estado === 'Confirmada') && c.fecha >= hoy)
     .sort((a, b) => (a.fecha + a.hora_inicio).localeCompare(b.fecha + b.hora_inicio))
 }
 

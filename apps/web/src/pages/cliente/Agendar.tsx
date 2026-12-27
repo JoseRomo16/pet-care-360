@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { CalendarCheck, Check, PawPrint } from 'lucide-react'
+import { CalendarCheck, Check, CreditCard, PawPrint } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
-import { useMascotas, useProgramarCita, useServicios } from '../../lib/queries'
+import { useMascotas, usePlanes, useProgramarCita, useServicios, useSuscripciones } from '../../lib/queries'
+import { irACheckout, useIniciarPagoCita } from '../../lib/pagos'
+import { usePerfil } from '../../lib/perfil'
+import { planMasConveniente, planParaServicio } from '../../lib/planes'
 import { dinero, fechaLarga, hora, primerDiaAgendable } from '../../lib/format'
-import type { Horario } from '../../lib/types'
+import type { Horario, MedioPago } from '../../lib/types'
 import {
   AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, Consulta, Datos, Encabezado, Vacio,
 } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { SelectorHorario } from '../../components/SelectorHorario'
+import { FormaDePago } from '../../components/FormaDePago'
 
-const PASOS = ['Mascota y servicio', 'Día y hora', 'Confirmar'] as const
+const PASOS = ['Mascota y servicio', 'Día y hora', 'Pago y confirmación'] as const
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 function Paso({ n, titulo, children }: { n: number; titulo: string; children: ReactNode }) {
@@ -66,6 +70,10 @@ export default function Agendar() {
   const mascotas = useMascotas()
   const servicios = useServicios()
   const programar = useProgramarCita()
+  const pagarCita = useIniciarPagoCita()
+  const subs = useSuscripciones()
+  const planes = usePlanes()
+  const preferido = usePerfil().data?.preferencias.medio_pago_preferido
   const navegar = useNavigate()
   const qc = useQueryClient()
   const avisar = useAviso()
@@ -76,6 +84,7 @@ export default function Agendar() {
   const [horario, setHorario] = useState<Horario>()
   const [direccion, setDireccion] = useState(usuario?.direccion ?? '')
   const [observaciones, setObservaciones] = useState('')
+  const [elegida, setElegida] = useState<'plan' | 'pago'>()
 
   // Con una sola mascota activa no hay nada que elegir: queda seleccionada.
   const idMascota = idElegida ?? (mascotas.data?.length === 1 ? mascotas.data[0].id_mascota : undefined)
@@ -109,17 +118,39 @@ export default function Agendar() {
     setHorario(h)
   }
 
+  // Cómo se cubre la atención: con el plan de la mascota (si le sirve para este servicio y día) o pagándola.
+  const cobertura = idMascota && servicio && subs.data ? planParaServicio(subs.data, idMascota, servicio, fecha) : undefined
+  const usable = cobertura?.usable
+  const via: 'plan' | 'pago' = usable ? (elegida ?? 'plan') : 'pago'
+  const sugerido = servicio && planes.data ? planMasConveniente(planes.data, servicio.id_servicio) : undefined
+  const medio: MedioPago = (['Tarjeta', 'PSE', 'Otro'] as const).find((m) => m === preferido) ?? 'Tarjeta'
+  const enCurso = programar.isPending || pagarCita.isPending
+
   function confirmar() {
     if (!idMascota || !idServicio || !horario?.id_personal) return
-    programar.mutate({
+    const datos = {
       id_mascota: idMascota, id_servicio: idServicio, id_personal: horario.id_personal, fecha,
       hora_inicio: horario.hora_inicio, direccion_atencion: direccion.trim() || undefined,
       observaciones: observaciones.trim() || undefined,
-    }, {
-      onSuccess: (c) => { avisar('Cita programada'); navegar(`/cliente/citas/${c.id_cita}`, { replace: true }) },
-      // Si alguien tomó el horario entre la consulta y la confirmación, se refresca la lista.
-      onError: () => { setHorario(undefined); void qc.invalidateQueries({ queryKey: ['disponibilidad'] }) },
-    })
+    }
+    // Si alguien tomó el horario (o el plan cambió) entre la consulta y la confirmación, se refresca todo.
+    const alFallar = () => {
+      setHorario(undefined)
+      void qc.invalidateQueries({ queryKey: ['disponibilidad'] })
+      void qc.invalidateQueries({ queryKey: ['suscripciones'] })
+    }
+    if (via === 'plan' && usable) {
+      programar.mutate({ ...datos, id_suscripcion: usable.sub.id_suscripcion }, {
+        onSuccess: (c) => { avisar('Cita programada con tu plan'); navegar(`/cliente/citas/${c.id_cita}`, { replace: true }) },
+        onError: alFallar,
+      })
+    } else {
+      // El horario queda retenido mientras se paga; la cita se confirma cuando el pago se aprueba.
+      pagarCita.mutate({ ...datos, medio_pago: medio }, {
+        onSuccess: ({ pago, checkout }) => { if (!irACheckout(checkout)) navegar(`/cliente/pagos/${pago.referencia}`) },
+        onError: alFallar,
+      })
+    }
   }
 
   const porElegir = <span className="pc-muted">Por elegir</span>
@@ -197,7 +228,7 @@ export default function Agendar() {
                   { etiqueta: 'Servicio', valor: servicio.nombre },
                   { etiqueta: 'Cuándo', valor: `${mayus(fechaLarga(fecha))}, ${hora(horario.hora_inicio)} a ${hora(horario.hora_fin)}` },
                   { etiqueta: 'Te atiende', valor: horario.personal ?? 'Por asignar' },
-                  { etiqueta: 'Valor', valor: `Desde ${dinero(servicio.precio_base)}` },
+                  { etiqueta: 'Valor', valor: via === 'plan' && usable ? 'Incluido en tu plan' : dinero(servicio.precio_base) },
                 ]} />
               </div>
               <div className="pc-form">
@@ -205,13 +236,19 @@ export default function Agendar() {
                   ayuda="Por defecto usamos la dirección de tu perfil." />
                 <AreaTexto label="Indicaciones para el profesional" opcional value={observaciones} maxLength={500}
                   onChange={(e) => setObservaciones(e.target.value)} placeholder="Ej.: timbre dañado, llamar al llegar." />
-                <AlertaError error={programar.error} titulo="No se pudo programar" />
+                <FormaDePago servicio={servicio.nombre} precio={servicio.precio_base} cargando={subs.isLoading}
+                  usable={usable} motivo={cobertura?.motivo} sugerido={sugerido} via={via} onVia={setElegida} />
+                <AlertaError error={programar.error ?? pagarCita.error} titulo={via === 'plan' ? 'No se pudo programar' : 'No se pudo iniciar el pago'} />
               </div>
               <div className="pc-barra-accion pc-agendar__barra">
-                <Boton bloque icono={CalendarCheck} cargando={programar.isPending} onClick={confirmar}>Confirmar cita</Boton>
+                <Boton bloque icono={via === 'plan' ? CalendarCheck : CreditCard} cargando={enCurso} disabled={subs.isLoading} onClick={confirmar}>
+                  {via === 'plan' ? 'Confirmar cita con mi plan' : `Continuar al pago · ${dinero(servicio.precio_base)}`}
+                </Boton>
               </div>
               <p className="pc-texto pc-muted pc-agendar__nota">
-                Puedes cancelarla desde <Link to="/cliente/citas">Mis citas</Link> mientras no se haya realizado.
+                {via === 'plan'
+                  ? <>Puedes cancelarla desde <Link to="/cliente/citas">Mis citas</Link>: si la cancelas, el uso vuelve a tu plan.</>
+                  : <>Apartamos el horario mientras pagas. Si cancelas la cita después, te devolvemos el pago.</>}
               </p>
             </Paso>
           )}
@@ -225,7 +262,7 @@ export default function Agendar() {
               { etiqueta: 'Servicio', valor: servicio?.nombre ?? porElegir },
               { etiqueta: 'Cuándo', valor: cuando },
               ...(horario?.personal ? [{ etiqueta: 'Te atiende', valor: horario.personal }] : []),
-              ...(servicio ? [{ etiqueta: 'Valor', valor: `Desde ${dinero(servicio.precio_base)}` }] : []),
+              ...(servicio ? [{ etiqueta: 'Valor', valor: horario && via === 'plan' && usable ? 'Incluido en tu plan' : dinero(servicio.precio_base) }] : []),
             ]} />
           </div>
         </aside>

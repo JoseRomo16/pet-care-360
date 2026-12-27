@@ -60,6 +60,8 @@ const SECCIONES: SeccionLegal[] = [
           <li>Puedes cancelar o reprogramar una cita desde la app mientras no haya sido realizada. Hazlo con la mayor antelación posible para que otra persona pueda usar ese horario.</li>
           <li><strong>Inasistencia (no-show):</strong> si no estás en la dirección en el horario acordado, no es posible contactarte o no permites la atención, la cita puede marcarse como <em>No atendida</em>. En ese caso podremos cobrar, hasta el valor máximo y según las condiciones informadas en la app o en el plan al agendar, el costo del desplazamiento o del tiempo reservado del profesional. Cualquier cargo se informa antes de que confirmes la cita.</li>
           <li>Si somos nosotros quienes debemos cancelar o reprogramar (por ejemplo, por una emergencia del profesional), te avisaremos y podrás elegir un nuevo horario o la devolución del valor pagado por esa cita.</li>
+          <li><strong>Atención pagada por separado:</strong> si cancelas una cita Programada o Confirmada que pagaste individualmente, registramos la devolución del valor pagado. Cuando el pago fue con tarjeta intentamos anularlo en la pasarela; en los demás casos nuestro equipo procesa la devolución y te avisa por correo. El banco puede tardar unos días en reflejarla. Una cita cancelada por falta de pago no genera cobro.</li>
+          <li><strong>Atención cubierta por un plan:</strong> si cancelas una cita que usaba un plan, el uso se devuelve al plan mientras este siga vigente por fecha. No se devuelve dinero del plan.</li>
           <li>Las condiciones de cancelación de planes y suscripciones están en la sección de pagos.</li>
         </ul>
         <p>Detalle de plazos y cargos aplicables: <Dato de="politicaCancelacion" />.</p>

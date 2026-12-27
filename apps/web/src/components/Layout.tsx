@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router'
 import {
-  CalendarDays, ClipboardList, Home, LayoutDashboard, LogOut, PawPrint, Tags, UserRound, Users, type LucideIcon,
+  CalendarDays, ClipboardList, Home, LayoutDashboard, LogOut, PawPrint, Tags, Undo2, UserRound, Users, type LucideIcon,
 } from 'lucide-react'
 import { inicioDeRol, useAuth } from '../lib/auth-context'
 import type { Rol } from '../lib/types'
@@ -28,6 +28,7 @@ const NAV: Record<Rol, ItemNav[]> = {
     { to: '/admin', texto: 'Panel', icono: LayoutDashboard, exacto: true },
     { to: '/admin/citas', texto: 'Citas', icono: ClipboardList },
     { to: '/admin/catalogo', texto: 'Catálogo', icono: Tags },
+    { to: '/admin/devoluciones', texto: 'Devoluciones', icono: Undo2 },
     { to: '/admin/personal', texto: 'Personal', icono: Users },
     { to: '/admin/perfil', texto: 'Perfil', icono: UserRound },
   ],

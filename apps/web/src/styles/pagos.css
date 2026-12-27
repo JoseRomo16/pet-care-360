@@ -5,3 +5,39 @@
 .pc-pago-seguro > svg { flex: none; margin-top: 2px; }
 .pc-pago-fila { text-decoration: none; color: inherit; }
 .pc-pago-fila:focus-visible { outline: 2px solid var(--pc-color-focus, currentColor); outline-offset: 2px; }
+
+/* Cómo cubrir una atención: plan o pago individual (Agendar). */
+.pc-formas { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--pc-space-3); }
+.pc-formas__leyenda { padding: 0; font: var(--pc-text-title); color: var(--pc-color-text); margin-bottom: var(--pc-space-2); }
+.pc-forma {
+  display: flex; align-items: flex-start; gap: var(--pc-space-3);
+  padding: var(--pc-space-3) var(--pc-space-4);
+  border: 1px solid var(--pc-color-border); border-radius: var(--pc-radius-md);
+  background: var(--pc-color-bg-elevated); cursor: pointer;
+}
+.pc-forma:hover { border-color: var(--pc-color-border-strong); }
+.pc-forma:has(input:checked) { border-color: var(--pc-color-primary); background: var(--pc-color-primary-tint); }
+.pc-forma:has(input:focus-visible) { outline: 2px solid var(--pc-color-focus, var(--pc-color-primary)); outline-offset: 2px; }
+.pc-forma input { flex: none; margin-top: 3px; width: 18px; height: 18px; accent-color: var(--pc-color-primary); }
+.pc-forma__texto { display: grid; gap: 2px; min-width: 0; }
+.pc-forma__titulo { font-weight: 600; }
+.pc-forma__meta { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+.pc-forma__ahorro { font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-success); }
+.pc-nota-plan { display: grid; gap: var(--pc-space-1); padding: var(--pc-space-3) var(--pc-space-4); border-radius: var(--pc-radius-md); background: var(--pc-color-bg-sunken, var(--pc-color-bg-elevated)); border: 1px dashed var(--pc-color-border-strong); font: var(--pc-text-body-sm); }
+.pc-nota-plan strong { color: var(--pc-color-text); }
+
+/* Planes: ahorro, usos por servicio y estado efectivo. */
+.pc-plan__ahorro { font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-success); margin-top: calc(var(--pc-space-2) * -1); }
+.pc-incluye__equivale { display: block; font: var(--pc-text-caption, var(--pc-text-body-sm)); color: var(--pc-color-text-muted); }
+.pc-usos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pc-space-1); font: var(--pc-text-body-sm); }
+.pc-usos__item { display: flex; justify-content: space-between; gap: var(--pc-space-3); }
+.pc-usos__item--agotado { color: var(--pc-color-text-muted); }
+.pc-fila--plan { align-items: flex-start; flex-wrap: wrap; }
+.pc-plan-suscrito { display: grid; gap: var(--pc-space-2); padding: var(--pc-space-4); }
+.pc-plan-suscrito__cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--pc-space-3); flex-wrap: wrap; }
+.pc-plan-suscrito__acciones { display: flex; gap: var(--pc-space-2); flex-wrap: wrap; margin-top: var(--pc-space-2); }
+
+/* Devoluciones (administrador). */
+.pc-devolucion-nota { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
+.pc-lista-tarjetas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pc-space-3); }
+@media (min-width: 900px) { .pc-lista-tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

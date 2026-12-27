@@ -16,13 +16,22 @@ export interface Pago {
   fecha_pago: string
   fecha_actualizacion: string
   expira_en: string
-  plan: string
+  /** 'plan' = compra de un plan; 'cita' = pago individual de una atención. */
+  tipo: 'plan' | 'cita'
+  plan: string | null
   mascota: string
-  id_plan: number
+  id_plan: number | null
   id_mascota: number
-  estado_suscripcion: 'Pendiente' | 'Activa' | 'Vencida' | 'Cancelada'
-  fecha_inicio: string
-  fecha_fin: string
+  estado_suscripcion: 'Pendiente' | 'Activa' | 'Vencida' | 'Cancelada' | null
+  fecha_inicio: string | null
+  fecha_fin: string | null
+  id_cita: number | null
+  servicio: string | null
+  fecha_cita: string | null
+  hora_cita: string | null
+  estado_cita: string | null
+  estado_devolucion: string | null
+  monto_devolucion: string | null
 }
 
 export interface Checkout {
@@ -49,6 +58,31 @@ export const usePago = (referencia: string, idTransaccion?: string) =>
     refetchInterval: (q) => (q.state.data?.estado === 'Pendiente' ? 4000 : false),
   })
 
+export interface NuevoPagoCita {
+  id_mascota: number
+  id_servicio: number
+  id_personal: number
+  fecha: string
+  hora_inicio: string
+  direccion_atencion?: string
+  observaciones?: string
+  medio_pago: MedioPago
+}
+
+/** Compra individual de una atención: retiene el horario y abre el pago. */
+export function useIniciarPagoCita() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: NuevoPagoCita) =>
+      apiFetch<{ pago: Pago; checkout: Checkout; cita: { id_cita: number } | null }>('POST', '/pagos/checkout-cita', { body }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['citas'] })
+      void qc.invalidateQueries({ queryKey: ['disponibilidad'] })
+      void qc.invalidateQueries({ queryKey: clavesPagos.todos })
+    },
+  })
+}
+
 export function useIniciarPago() {
   return useMutation({
     mutationFn: (body: { id_mascota: number; id_plan: number; medio_pago: MedioPago }) =>
@@ -66,6 +100,9 @@ export function useSimularPago(referencia: string) {
       qc.setQueryData(clavesPagos.uno(referencia), p)
       qc.invalidateQueries({ queryKey: claves.suscripciones })
       qc.invalidateQueries({ queryKey: clavesPagos.todos })
+      qc.invalidateQueries({ queryKey: ['citas'] })
+      qc.invalidateQueries({ queryKey: ['cita'] })
+      qc.invalidateQueries({ queryKey: ['disponibilidad'] })
     },
   })
 }

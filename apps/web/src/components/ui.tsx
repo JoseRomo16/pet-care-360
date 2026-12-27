@@ -165,12 +165,14 @@ export function Alerta({ tipo = 'info', children }: { tipo?: 'info' | 'exito' | 
 
 // ── Chips de estado ──────────────────────────────────────────────────────
 const TONO_CITA: Record<EstadoCita, string> = {
-  Programada: 'info', Confirmada: 'exito', Realizada: '', Cancelada: 'peligro', 'No atendida': 'aviso',
+  'Pendiente de pago': 'aviso', Programada: 'info', Confirmada: 'exito', Realizada: '', Cancelada: 'peligro', 'No atendida': 'aviso',
 }
 
 const TONO_OTROS: Record<string, string> = {
   Activo: 'exito', Activa: 'exito', Disponible: 'exito', Aprobado: 'exito', Pagado: 'exito',
   Inactivo: '', Inactiva: '', Vencida: 'aviso', Pendiente: 'aviso', Fallecida: '', Rechazado: 'peligro',
+  Vigente: 'exito', Agotado: 'aviso', Vencido: 'aviso', Reembolsado: 'info', Procesada: 'exito', Solicitada: 'aviso',
+  Fallida: 'peligro', 'Pendiente manual': 'aviso',
 }
 
 export type TonoChip = 'info' | 'exito' | 'aviso' | 'peligro' | 'neutro'
@@ -188,6 +190,13 @@ export function Chip({ tono, icono: Icono, children }: { tono?: TonoChip; icono?
       {Icono && <Icono size={14} aria-hidden="true" />}{children}
     </span>
   )
+}
+
+/** Estado de una devolución para el cliente: sin jerga interna («Pendiente manual» se lee «En proceso»). */
+export function EstadoDevolucionCliente({ estado }: { estado: string }) {
+  if (estado === 'Pendiente manual' || estado === 'Solicitada') return <Chip tono="aviso">En proceso</Chip>
+  if (estado === 'Fallida') return <Chip tono="aviso">En revisión</Chip>
+  return <ChipEstado estado={estado} />
 }
 
 /** Chip de estado. «En camino» (estado derivado, ver `estadoVisible`) lleva su ícono, igual que el paso del progreso. */
@@ -227,7 +236,8 @@ export function ProgresoCita({ estado, enCamino = false }: {
 }) {
   const terminal = estado === 'Cancelada' || estado === 'No atendida'
   const conCamino = enCamino && estado === 'Confirmada'
-  const lista: string[] = conCamino ? ['Programada', 'Confirmada', 'En camino', 'Realizada'] : PASOS_CITA
+  const porPagar = estado === 'Pendiente de pago'
+  const lista: string[] = porPagar ? ['Pendiente de pago', ...PASOS_CITA] : conCamino ? ['Programada', 'Confirmada', 'En camino', 'Realizada'] : PASOS_CITA
   const actual = conCamino ? 2 : lista.indexOf(estado)
   const pasos: { texto: string; estado: 'hecho' | 'actual' | 'pendiente' | 'cancelado' | 'alerta' }[] = terminal
     ? [{ texto: 'Programada', estado: 'hecho' }, { texto: estado, estado: estado === 'Cancelada' ? 'cancelado' : 'alerta' }]

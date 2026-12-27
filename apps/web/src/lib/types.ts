@@ -51,6 +51,11 @@ export interface ServicioDePlan {
   nombre: string
   categoria: string
   cantidad_incluida: number
+  /** Precio de lista del servicio (pesos). */
+  precio_base: number
+  valor_lista: number
+  /** Lo que cuesta, en promedio, cada uso incluido (reparto proporcional del precio del plan; no es un precio aparte). */
+  equivale_a: number
 }
 
 export interface Plan {
@@ -61,9 +66,14 @@ export interface Plan {
   vigencia_dias: number
   estado: 'Activo' | 'Inactivo'
   servicios: ServicioDePlan[]
+  /** Suma de precio de lista × unidades incluidas. */
+  valor_por_separado: number
+  /** valor_por_separado − precio del plan (nunca negativo). */
+  ahorro: number
+  ahorro_pct: number
 }
 
-export type EstadoCita = 'Programada' | 'Confirmada' | 'Realizada' | 'Cancelada' | 'No atendida'
+export type EstadoCita = 'Pendiente de pago' | 'Programada' | 'Confirmada' | 'Realizada' | 'Cancelada' | 'No atendida'
 
 export interface Cita {
   id_cita: number
@@ -111,6 +121,19 @@ export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'persona
   personal: { nombre: string; cargo: string }
   tratamiento: Tratamiento | null
   calificacion: Calificacion | null
+  /** Plan que cubre la cita (consume 1 uso); null si se pagó individualmente o la creó el equipo. */
+  plan: { id_suscripcion: number; nombre: string } | null
+  /** Pago individual aprobado; null si no hay. */
+  cobro: {
+    valor: string
+    referencia: string
+    medio_pago: MedioPago
+    /** ¿Cancelar ahora devolvería el dinero? */
+    devolucion_si_cancela: boolean
+    /** 'pasarela' = anulación automática por tarjeta; 'manual' = la procesa el equipo. */
+    devolucion_metodo: 'pasarela' | 'manual'
+  } | null
+  devolucion: Devolucion | null
   cliente?: { nombres: string; apellidos: string; telefono: string }
 }
 
@@ -129,6 +152,30 @@ export interface Disponibilidad {
   horarios: Horario[]
 }
 
+export type EstadoDevolucion = 'Solicitada' | 'Procesada' | 'Fallida' | 'Pendiente manual'
+
+export interface Devolucion {
+  id_devolucion: number
+  id_pago: number
+  id_cita: number | null
+  monto: string
+  estado: EstadoDevolucion
+  metodo: 'pasarela' | 'manual'
+  nota: string | null
+  fecha_solicitud: string
+  fecha_proceso: string | null
+}
+
+export type EstadoEfectivo = 'Vigente' | 'Agotado' | 'Vencido' | 'Pendiente' | 'Cancelada'
+
+export interface UsoServicio {
+  id_servicio: number
+  nombre: string
+  incluidos: number
+  usados: number
+  restantes: number
+}
+
 export interface Suscripcion {
   id_suscripcion: number
   id_mascota: number
@@ -140,6 +187,10 @@ export interface Suscripcion {
   estado: 'Pendiente' | 'Activa' | 'Vencida' | 'Cancelada'
   usos_incluidos: number
   usos_restantes: number
+  /** Estado derivado: Vigente (con usos y a tiempo), Agotado, Vencido, Pendiente de pago o Cancelada. */
+  estado_efectivo: EstadoEfectivo
+  usos_por_servicio: UsoServicio[]
+  vigencia_restante_dias: number
 }
 
 export type MedioPago = 'Tarjeta' | 'PSE' | 'Efectivo' | 'Otro'

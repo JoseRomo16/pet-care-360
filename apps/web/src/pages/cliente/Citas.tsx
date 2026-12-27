@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { CalendarDays, CalendarPlus, ChevronRight, XCircle } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronRight, CreditCard, XCircle } from 'lucide-react'
+import { usePagos } from '../../lib/pagos'
 import { useCalificar, useCambiarEstadoCita, useCita, useCitas } from '../../lib/queries'
 import { diaDelMes, diaSemanaCorto, hoyISO, hora, mesCorto, sumarDias } from '../../lib/format'
 import type { Cita } from '../../lib/types'
 import {
-  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, ChipEstado, Consulta, Datos, Dialogo, Encabezado, Pestanas, Seccion, Vacio,
+  Alerta, AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, ChipEstado, Consulta, Datos, Dialogo, Encabezado, Pestanas, Seccion, Vacio,
 } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
@@ -13,6 +14,8 @@ import { FichaCita } from '../../components/DetalleCita'
 import { ReprogramarCita } from '../../components/ReprogramarCita'
 import { Estrellas, EstrellasFijas } from '../../components/Estrellas'
 import { estadoVisible, proximas } from '../../lib/citas'
+import { CoberturaCita } from '../../components/CoberturaCita'
+import { efectoDeCancelar } from '../../lib/devoluciones'
 
 /** Rótulo del día en la columna de fecha: «hoy», «mañana» o el día de la semana abreviado. */
 function rotuloDia(iso: string) {
@@ -115,6 +118,7 @@ export function DetalleCitaCliente() {
   const id = Number(useParams().id)
   const q = useCita(id, { vivo: true })
   const cancelar = useCambiarEstadoCita(id)
+  const pagos = usePagos()
   const [confirmando, setConfirmando] = useState(false)
   const avisar = useAviso()
 
@@ -123,13 +127,24 @@ export function DetalleCitaCliente() {
       <Consulta q={q} tituloError="Detalle de la cita" volver={{ to: '/cliente/citas', texto: 'Volver a mis citas' }}>
         {(c) => {
           const cancelable = (c.estado === 'Programada' || c.estado === 'Confirmada') && c.fecha >= hoyISO()
+          const porPagar = c.estado === 'Pendiente de pago'
+          const pagoPendiente = porPagar ? pagos.data?.find((p) => p.id_cita === c.id_cita && p.estado === 'Pendiente') : undefined
+          const efecto = efectoDeCancelar(c)
           return (
             <>
               <Encabezado titulo={c.servicio} volver={{ to: '/cliente/citas', texto: 'Mis citas' }}
                 sub={`Visita a domicilio para ${c.mascota.nombre}`} />
               <div className="pc-detalle">
                 <div className="pc-detalle__principal">
+                  {porPagar && (
+                    <Alerta tipo="aviso">
+                      <strong>Tu horario está apartado, falta el pago</strong>
+                      <p>La cita se confirma cuando se aprueba el pago. Si no se completa a tiempo, el horario se libera.</p>
+                      {pagoPendiente && <BotonEnlace to={`/cliente/pagos/${pagoPendiente.referencia}`} icono={CreditCard}>Ir a pagar</BotonEnlace>}
+                    </Alerta>
+                  )}
                   <FichaCita cita={c}>
+                    <CoberturaCita cita={c} />
                     {c.estado === 'Realizada' && !c.calificacion && <Calificar id={id} />}
                     {c.calificacion && (
                       <Seccion titulo="Tu calificación">
@@ -167,11 +182,15 @@ export function DetalleCitaCliente() {
               </div>
               <Dialogo abierto={confirmando} onCerrar={() => setConfirmando(false)} titulo="¿Cancelar esta cita?">
                 <p className="pc-texto">El horario quedará libre para otra persona. Esta acción no se puede deshacer.</p>
+                {efecto && <p className="pc-texto" role="note"><strong>{efecto}</strong></p>}
                 <AlertaError error={cancelar.error} />
                 <div className="pc-dialogo__acciones">
                   <Boton variante="secondary" onClick={() => setConfirmando(false)}>Conservar cita</Boton>
                   <Boton variante="destructive" cargando={cancelar.isPending} onClick={() => cancelar.mutate('Cancelada', {
-                    onSuccess: () => { setConfirmando(false); avisar('Cita cancelada') },
+                    onSuccess: (r) => {
+                      setConfirmando(false)
+                      avisar(r.plan_uso_devuelto ? 'Cita cancelada. Se te devolvió 1 uso de tu plan' : r.devolucion ? 'Cita cancelada. Registramos tu devolución' : 'Cita cancelada')
+                    },
                   })}>Cancelar cita</Boton>
                 </div>
               </Dialogo>

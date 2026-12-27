@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import type {
-  Cita, CitaDetalle, Disponibilidad, EstadoCita, Mascota,
+  Cita, CitaDetalle, Devolucion, Disponibilidad, EstadoCita, Mascota,
   HistorialMascota, Personal, Plan, Servicio, Suscripcion, Usuario,
 } from './types'
 import { hoyISO } from './format'
@@ -115,6 +115,7 @@ export interface NuevaCita {
   id_personal: number
   fecha: string
   hora_inicio: string
+  id_suscripcion?: number
   direccion_atencion?: string
   observaciones?: string
 }
@@ -128,6 +129,7 @@ function useInvalidarCitas() {
   }
 }
 
+/** Programar con el plan (id_suscripcion). Sin plan, el cliente paga con `useIniciarPagoCita`. */
 export function useProgramarCita() {
   const invalidar = useInvalidarCitas()
   return useMutation({
@@ -146,9 +148,15 @@ export function useReprogramarCita(id: number) {
 
 export function useCambiarEstadoCita(id: number) {
   const invalidar = useInvalidarCitas()
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (estado: Exclude<EstadoCita, 'Programada'>) => apiFetch<Cita>('PATCH', `/citas/${id}/estado`, { body: { estado } }),
-    onSuccess: () => invalidar(id),
+    mutationFn: (estado: Exclude<EstadoCita, 'Programada' | 'Pendiente de pago'>) =>
+      apiFetch<Cita & { devolucion: Devolucion | null; plan_uso_devuelto: boolean }>('PATCH', `/citas/${id}/estado`, { body: { estado } }),
+    onSuccess: () => {
+      invalidar(id)
+      void qc.invalidateQueries({ queryKey: claves.suscripciones })
+      void qc.invalidateQueries({ queryKey: ['pagos'] })
+    },
   })
 }
 

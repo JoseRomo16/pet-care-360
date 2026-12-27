@@ -1,0 +1,96 @@
+import { useState } from 'react'
+import { RefreshCw, Undo2, CheckCheck } from 'lucide-react'
+import { useDevoluciones, useMarcarDevuelta, useReintentarDevolucion, useResumenDevoluciones, type DevolucionAdmin } from '../../lib/devoluciones'
+import { dinero, fechaCorta, hora } from '../../lib/format'
+import type { EstadoDevolucion } from '../../lib/types'
+import { AlertaError, AreaTexto, Boton, ChipEstado, Consulta, Dialogo, Encabezado, Selector, Vacio } from '../../components/ui'
+import { useAviso } from '../../components/aviso-context'
+
+const ESTADOS: EstadoDevolucion[] = ['Pendiente manual', 'Solicitada', 'Fallida', 'Procesada']
+const pendiente = (d: DevolucionAdmin) => d.estado !== 'Procesada'
+
+/** Diálogo para registrar una devolución hecha por fuera (panel de la pasarela, transferencia…). */
+function MarcarDevuelta({ d, onCerrar }: { d: DevolucionAdmin; onCerrar: () => void }) {
+  const marcar = useMarcarDevuelta()
+  const avisar = useAviso()
+  const [nota, setNota] = useState('')
+  return (
+    <>
+      <p className="pc-texto">
+        Registra que ya devolviste <strong className="pc-numerico">{dinero(d.monto)}</strong> a {d.cliente ?? 'el cliente'} (pago <span className="pc-numerico">{d.referencia}</span>).
+        Se le enviará un correo avisando que la devolución fue procesada.
+      </p>
+      <AreaTexto label="Cómo se devolvió" value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)}
+        ayuda="Ej.: anulación manual en el panel de Wompi, transferencia a su cuenta el 12/01." />
+      <AlertaError error={marcar.error} titulo="No se pudo registrar" />
+      <div className="pc-dialogo__acciones">
+        <Boton variante="secondary" onClick={onCerrar}>Volver</Boton>
+        <Boton icono={CheckCheck} cargando={marcar.isPending} disabled={nota.trim().length < 3}
+          onClick={() => marcar.mutate({ id: d.id_devolucion, nota: nota.trim() }, { onSuccess: () => { onCerrar(); avisar('Devolución marcada como devuelta') } })}>
+          Marcar como devuelta
+        </Boton>
+      </div>
+    </>
+  )
+}
+
+function Fila({ d }: { d: DevolucionAdmin }) {
+  const [abierto, setAbierto] = useState(false)
+  const reintentar = useReintentarDevolucion()
+  return (
+    <li className="pc-tarjeta pc-devolucion">
+      <div className="pc-plan-suscrito__cabeza">
+        <h3 className="pc-tarjeta__titulo">{dinero(d.monto)} · {d.cliente ?? 'Cliente'}</h3>
+        <ChipEstado estado={d.estado} />
+      </div>
+      <p className="pc-texto pc-muted">
+        {d.servicio ?? 'Atención'}{d.mascota ? ` · ${d.mascota}` : ''}
+        {d.fecha_cita && d.hora_cita ? ` · cita del ${fechaCorta(d.fecha_cita)} ${hora(d.hora_cita)}` : ''}
+      </p>
+      <dl className="pc-datos pc-datos--filas">
+        <div className="pc-datos__fila"><dt>Pago</dt><dd className="pc-numerico">{d.referencia} · {d.medio_pago}</dd></div>
+        <div className="pc-datos__fila"><dt>Cliente</dt><dd>{d.cliente_correo ?? '—'}</dd></div>
+        <div className="pc-datos__fila"><dt>Solicitada</dt><dd>{fechaCorta(d.fecha_solicitud)} · {d.metodo === 'pasarela' ? 'automática (pasarela)' : 'manual'}</dd></div>
+        {d.nota && <div className="pc-datos__fila"><dt>Nota</dt><dd>{d.nota}</dd></div>}
+      </dl>
+      {pendiente(d) && (
+        <>
+          <AlertaError error={reintentar.error} titulo="No se pudo reintentar" />
+          <div className="pc-plan-suscrito__acciones">
+            {d.metodo === 'pasarela' && (d.estado === 'Fallida' || d.estado === 'Solicitada') && (
+              <Boton variante="secondary" icono={RefreshCw} cargando={reintentar.isPending} onClick={() => reintentar.mutate(d.id_devolucion)}>Reintentar anulación</Boton>
+            )}
+            <Boton icono={CheckCheck} onClick={() => setAbierto(true)}>Marcar como devuelta</Boton>
+          </div>
+          <Dialogo abierto={abierto} onCerrar={() => setAbierto(false)} titulo="Marcar como devuelta">
+            <MarcarDevuelta d={d} onCerrar={() => setAbierto(false)} />
+          </Dialogo>
+        </>
+      )}
+    </li>
+  )
+}
+
+/** Cola de devoluciones: citas pagadas que se cancelaron. Lo automático se resuelve solo; lo demás lo cierra el administrador. */
+export default function Devoluciones() {
+  const [estado, setEstado] = useState<EstadoDevolucion | ''>('')
+  const q = useDevoluciones(estado || undefined)
+  const resumen = useResumenDevoluciones()
+  const r = resumen.data
+  return (
+    <div className="pc-pantalla">
+      <Encabezado titulo="Devoluciones"
+        sub={r ? (r.pendientes === 0 ? 'No hay devoluciones pendientes.' : `${r.pendientes} por resolver, por un total de ${dinero(r.monto_pendiente)}.`) : 'Dinero por devolver de citas pagadas que se cancelaron.'} />
+      <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoDevolucion | '')}>
+        <option value="">Todas</option>{ESTADOS.map((e) => <option key={e}>{e}</option>)}
+      </Selector>
+      <Consulta q={q}>
+        {(ds) => ds.length === 0 ? (
+          <Vacio icono={Undo2} titulo="No hay devoluciones" texto="Cuando un cliente cancele una cita que pagó, aparecerá aquí." />
+        ) : (
+          <ul className="pc-lista-tarjetas" aria-label="Devoluciones">{ds.map((d) => <Fila key={d.id_devolucion} d={d} />)}</ul>
+        )}
+      </Consulta>
+    </div>
+  )
+}

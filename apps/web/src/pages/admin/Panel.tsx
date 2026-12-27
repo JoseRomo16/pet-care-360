@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, X, XCircle } from 'lucide-react'
-import { useCambiarEstadoCita, useCita, useCitas, usePersonal, usePlanes } from '../../lib/queries'
-import { diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO } from '../../lib/format'
+import { useCambiarEstadoCita, useCita, useCitas, usePersonal } from '../../lib/queries'
+import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
+import { dinero, diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO } from '../../lib/format'
 import type { Cita, EstadoCita } from '../../lib/types'
 import { AlertaError, Boton, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
@@ -65,7 +66,7 @@ const fechaTabla = (iso: string) => `${diaSemanaCorto(iso)} ${fechaCorta(iso)}`
 export default function Panel() {
   const citas = useCitas()
   const personal = usePersonal()
-  const planes = usePlanes(true)
+  const devoluciones = useResumenDevoluciones()
   const hoy = hoyISO()
 
   return (
@@ -93,8 +94,8 @@ export default function Panel() {
                   contexto={siguienteHoy ? `La siguiente a las ${hora(siguienteHoy.hora_inicio)}` : 'Sin más visitas hoy'} />
                 <Cifra to="/admin/personal" valor={personal.data ? disponibles : '–'} label="Profesionales disponibles"
                   contexto={personal.data ? `De ${equipo.length} en el equipo` : undefined} />
-                <Cifra to="/admin/catalogo" valor={planes.data?.filter((p) => p.estado === 'Activo').length ?? '–'} label="Planes activos"
-                  contexto="Gestionar catálogo" />
+                <Cifra to="/admin/devoluciones" valor={devoluciones.data?.pendientes ?? '–'} label="Devoluciones por resolver"
+                  contexto={devoluciones.data ? (devoluciones.data.pendientes === 0 ? 'Nada pendiente.' : `${dinero(devoluciones.data.monto_pendiente)} por devolver.`) : undefined} />
               </ul>
               <div className="pc-panel">
                 <Seccion titulo="Visitas de hoy" accion={<Link className="pc-enlace-seccion" to="/admin/citas">Ver todas las citas</Link>}>
@@ -198,7 +199,7 @@ export function CitasAdmin() {
         </summary>
         <div className="pc-filtros__campos">
           <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoCita | '')}>
-            <option value="">Todos</option>{ESTADOS.map((e) => <option key={e}>{e}</option>)}
+            <option value="">Todos</option>{(['Pendiente de pago', ...ESTADOS] as EstadoCita[]).map((e) => <option key={e}>{e}</option>)}
           </Selector>
           <Campo label="Fecha" type="date" required={false} value={fecha} onChange={(e) => setFecha(e.target.value)} />
           <Selector label="Profesional" required={false} value={idPersonal} onChange={(e) => setIdPersonal(e.target.value)}>
@@ -262,6 +263,7 @@ export function DetalleCitaAdmin() {
               {/* Confirmación destructiva: el diálogo protege el foco antes de liberar el horario. */}
               <Dialogo abierto={cancelando} onCerrar={() => setCancelando(false)} titulo="¿Cancelar esta cita?">
                 <p className="pc-texto">Avisa al cliente: el horario quedará libre.</p>
+                {efectoDeCancelar(q.data!, 'equipo') && <p className="pc-texto"><strong>{efectoDeCancelar(q.data!, 'equipo')}</strong></p>}
                 <div className="pc-dialogo__acciones">
                   <Boton variante="secondary" onClick={() => setCancelando(false)}>Conservar cita</Boton>
                   <Boton variante="destructive" cargando={estado.isPending}
