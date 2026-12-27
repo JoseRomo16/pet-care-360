@@ -36,7 +36,7 @@ Transiciones válidas (ver api-contract). Quién puede:
 - Personal asignado / Admin: `Programada→Confirmada`, `Confirmada→Realizada`,
   `Confirmada→No atendida`.
 - Cualquier otra transición → 422 `ESTADO_INVALIDO`. `Pendiente de pago` no admite transiciones manuales (la resuelve el pago o su vencimiento).
-- Una vez pasado el inicio de la cita (fecha+hora, America/Bogota) el Cliente ya no puede cancelarla (422 `CITA_YA_INICIADA`); si la cancela el equipo, **nunca** hay devolución automática: se crea una devolución `Pendiente manual` (motivo «visita ya iniciada») para que el administrador decida.
+- Cliente: cancela hasta `CITA_CANCELAR_ANTELACION_MIN` (120) minutos antes (422 `CANCELACION_TARDIA`; cuenta en minutos truncados: 9:00 sí, 9:01 no para las 11:00). Personal/Administrador cancelan con nota obligatoria (el cliente la ve); el Personal tampoco cancela una visita iniciada. Una vez pasado el inicio de la cita (fecha+hora, America/Bogota) el Cliente ya no puede cancelarla (422 `CITA_YA_INICIADA`); si la cancela el equipo, **nunca** hay devolución automática: se crea una devolución `Pendiente manual` (motivo «visita ya iniciada») para que el administrador decida.
 - Cancelar con plan devuelve la unidad; cancelar una cita pagada crea la devolución (ver 04). La respuesta de la cancelación añade `plan_uso_devuelto` y `devolucion`.
   Dos cancelaciones simultáneas: una responde 200 y la otra 422 (fila bloqueada, estado releído).
 
@@ -120,3 +120,10 @@ sobre la misma cita → 422 `YA_CALIFICADA`.
 
 **CP-08 — Protección por rol:** un cliente no ve ni modifica citas de otro cliente
 (404/403 según corresponda).
+
+## Visita segura (QA PR A)
+- **P1‑1** `GET /citas/:id` expone a Personal/Administrador `mascota.condiciones_medicas`, `sexo`, `fecha_nacimiento`, `esterilizado`
+  aunque el cliente haya retirado `datos_mascota`; un profesional ajeno recibe 404. La web las muestra arriba de las acciones y en el formulario de tratamiento («Sin condiciones registradas» si no hay).
+- **P1‑2** `GET /citas?desde=&hasta=`; la Agenda del profesional muestra 14 días (+ayer) con marca de los días con visitas, «Por confirmar» (todas las Programadas) y «Próximas».
+- **P1‑5 / §6.2** Realizada desde la hora de inicio; «No atendida» solo tras la espera y con nota; motivos y excepciones (`PATCH /citas/:id/no-atendida`), extensión de plan (`PATCH /citas/:id/extender-plan`). Todo detrás de `POLITICA_NO_ATENDIDA_ACTIVA` (activa por defecto; `false` = interruptor de emergencia: ver DEPLOYMENT.md).
+- **Datos** (migración 016): `cita.motivo_no_atendida|nota_no_atendida|excepcion_devolucion|excepcion_por|excepcion_en|excepcion_motivo|motivo_cancelacion`; `suscripcion.extension_por|extension_en|extension_motivo`.

@@ -31,17 +31,20 @@ export const RESPONSABLE = {
   ciudadJurisdiccion: `${P}: ciudad de jurisdicción`,
   /** Ciudades o zonas donde se presta el servicio a domicilio. */
   zonasCobertura: `${P}: ciudades o zonas de cobertura`,
-  /** Política comercial de cancelación y no-show (plazo en horas y cargo, si aplica). */
-  politicaCancelacion: `${P}: plazo de cancelación sin cargo y cargo por inasistencia`,
   /** Pasarela de pagos elegida (la agrega el equipo de pagos al integrarla). */
   pasarelaPagos: `${P}: nombre de la pasarela de pagos`,
   /** Proveedor del correo transaccional. */
   proveedorCorreo: `${P}: proveedor de correo (p. ej., el servicio SMTP contratado)`,
 } as const
 
-/** Versión vigente de los documentos. Debe coincidir con apps/api/src/modules/consentimientos/versiones.js. */
-export const VERSION_LEGAL = '2026-12-21'
-export const FECHA_VIGENCIA_LEGAL = '21 de diciembre de 2026'
+/**
+ * Versión vigente de cada documento (fecha propia: cambiar los Términos no cambia la fecha de la Política de datos).
+ * `terminos` debe coincidir con apps/api/src/modules/consentimientos/versiones.js.
+ */
+export const VERSIONES_LEGALES = {
+  terminos: { version: '2026-12-27', vigencia: '27 de diciembre de 2026' },
+  privacidad: { version: '2026-12-21', vigencia: '21 de diciembre de 2026' },
+} as const
 
 export const esPendiente = (valor: string) => valor.startsWith(P)
 

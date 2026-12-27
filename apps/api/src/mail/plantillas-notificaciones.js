@@ -27,6 +27,9 @@ export function horaBogota(instante) {
     .format(instante).replace(/[\u00a0\u202f]/g, ' ');
 }
 
+/** Quita el punto final: «a. m.» ya lo trae y la frase no debe cerrar con «a. m..». */
+const sinPunto = (t) => String(t).replace(/\.$/, '');
+
 const detallesCita = ({ mascota, servicio, fecha, hora, direccion, profesional }) => [
   ['Mascota', mascota],
   ['Servicio', servicio],
@@ -37,13 +40,18 @@ const detallesCita = ({ mascota, servicio, fecha, hora, direccion, profesional }
 ];
 
 /** Cliente: la cita quedó programada. */
-export function citaProgramada({ nombres, url, gestion, ...cita }) {
+export function citaProgramada({ nombres, url, gestion, limite, pocoMargen, espera, ...cita }) {
   return componer({
     asunto: `Cita programada: ${cita.servicio} para ${cita.mascota}`,
-    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}.`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}`,
     titulo: 'Tu cita está programada',
     saludo: `Hola, ${nombres}:`,
-    parrafos: ['Agendamos la visita a domicilio. Estos son los datos:'],
+    parrafos: [
+      'Agendamos la visita a domicilio. Estos son los datos:',
+      ...(limite ? [`Puedes cancelar o reprogramar desde la app hasta ${sinPunto(limite)}. Después de ese momento ya no podrás hacerlo desde la app: escríbenos desde Ayuda y revisaremos tu caso.${pocoMargen ? ' Reservaste con poco tiempo: casi no tendrás margen para cancelar.' : ''}`] : []),
+      // Solo con la política de inasistencia activa (espera = minutos de espera del profesional).
+      ...(espera ? [`Asegúrate de que alguien reciba al profesional: si nadie abre tras ${espera} minutos de espera y una llamada, la visita no se devuelve (ni el pago ni el uso del plan).`] : []),
+    ],
     detalles: detallesCita(cita),
     boton: { texto: 'Ver mi cita', url },
     gestion,
@@ -56,7 +64,7 @@ const antes = (a) => `${fechaLarga(a.fecha)}, ${horaCorta(a.hora)}`;
 export function citaReprogramada({ nombres, url, gestion, anterior, ...cita }) {
   return componer({
     asunto: `Cita reprogramada: ${cita.servicio} de ${cita.mascota}`,
-    previo: `Nuevo horario: ${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}.`,
+    previo: `Nuevo horario: ${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}`,
     titulo: 'Tu cita fue reprogramada',
     saludo: `Hola, ${nombres}:`,
     parrafos: [
@@ -69,15 +77,16 @@ export function citaReprogramada({ nombres, url, gestion, anterior, ...cita }) {
 }
 
 /** Cliente: recordatorio 24 h o 2 h antes. */
-export function recordatorioCita({ nombres, cuando, url, gestion, ...cita }) {
+export function recordatorioCita({ nombres, cuando, url, gestion, limite, ...cita }) {
   const anticipo = cuando === '2h' ? 'en unas 2 horas' : 'mañana';
   return componer({
     asunto: `Recordatorio: ${cita.servicio} de ${cita.mascota} ${anticipo}`,
-    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}.`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}`,
     titulo: cuando === '2h' ? 'Tu visita es en unas horas' : 'Tu visita es mañana',
     saludo: `Hola, ${nombres}:`,
     parrafos: [
       `Te recordamos la visita a domicilio de ${cita.mascota}. Asegúrate de que alguien pueda recibir al profesional.`,
+      ...(cuando === '24h' && limite ? [`Puedes cancelar o reprogramar desde la app hasta ${sinPunto(limite)}. Después ya no será posible desde la app.`] : []),
     ],
     detalles: detallesCita(cita),
     boton: { texto: 'Ver mi cita', url },
@@ -108,13 +117,17 @@ export function enCamino({ nombres, profesional, cargo, llegada, direccion, masc
 }
 
 /** Cliente: cita cancelada (por el profesional o la administración). */
-export function citaCancelada({ nombres, url, gestion, ...cita }) {
+export function citaCancelada({ nombres, url, gestion, motivo, ...cita }) {
   return componer({
     asunto: `Cita cancelada: ${cita.servicio} de ${cita.mascota}`,
     previo: `Se canceló la visita del ${fechaLarga(cita.fecha)}.`,
     titulo: 'Tu cita fue cancelada',
     saludo: `Hola, ${nombres}:`,
-    parrafos: ['La siguiente visita se canceló. Puedes agendar otra cuando quieras.'],
+    parrafos: [
+      'La siguiente visita se canceló. Puedes agendar otra cuando quieras.',
+      ...(motivo ? [`Motivo: ${motivo}`] : []),
+      'Si pagaste esta visita o usabas un plan, te devolvemos el valor o el uso.',
+    ],
     detalles: detallesCita({ ...cita, profesional: null }),
     boton: { texto: 'Agendar de nuevo', url },
     gestion,
@@ -141,7 +154,7 @@ export function recordatorioSalud({ nombres, mascota, esVacuna, nombre, fecha, d
 export function agendaNueva({ nombres, url, gestion, ...cita }) {
   return componer({
     asunto: `Nueva cita asignada: ${cita.servicio} (${fechaLarga(cita.fecha)})`,
-    previo: `${cita.mascota}, ${horaCorta(cita.hora)}.`,
+    previo: `${cita.mascota}, ${horaCorta(cita.hora)}`,
     titulo: 'Tienes una cita nueva',
     saludo: `Hola, ${nombres}:`,
     parrafos: ['Se agregó una visita a tu agenda.'],
@@ -155,7 +168,7 @@ export function agendaNueva({ nombres, url, gestion, ...cita }) {
 export function agendaCancelada({ nombres, url, gestion, ...cita }) {
   return componer({
     asunto: `Cita cancelada en tu agenda: ${cita.servicio} (${fechaLarga(cita.fecha)})`,
-    previo: `${cita.mascota}, ${horaCorta(cita.hora)}.`,
+    previo: `${cita.mascota}, ${horaCorta(cita.hora)}`,
     titulo: 'Se canceló una cita de tu agenda',
     saludo: `Hola, ${nombres}:`,
     parrafos: ['Esta visita ya no se realizará; el horario queda libre.'],
@@ -169,7 +182,7 @@ export function agendaCancelada({ nombres, url, gestion, ...cita }) {
 export function agendaReprogramada({ nombres, url, gestion, anterior, ...cita }) {
   return componer({
     asunto: `Cita reprogramada en tu agenda: ${cita.servicio} (${fechaLarga(cita.fecha)})`,
-    previo: `${cita.mascota}, ${horaCorta(cita.hora)}.`,
+    previo: `${cita.mascota}, ${horaCorta(cita.hora)}`,
     titulo: 'Cambió el horario de una cita',
     saludo: `Hola, ${nombres}:`,
     parrafos: [`La visita se movió (antes: ${antes(anterior)}). Revisa tu agenda con el nuevo horario.`],
@@ -185,11 +198,11 @@ const pesos = (v) => new Intl.NumberFormat('es-CO', { style: 'currency', currenc
 export function devolucionSolicitada({ nombres, monto, automatica, servicio, mascota, fecha, hora, url }) {
   return componer({
     asunto: `Devolución en proceso: ${servicio} de ${mascota}`,
-    previo: `Devolución de ${pesos(monto)} por tu cita cancelada.`,
+    previo: `Devolución de ${pesos(monto)} por tu cita.`,
     titulo: 'Estamos procesando tu devolución',
     saludo: `Hola, ${nombres}:`,
     parrafos: [
-      `Cancelaste la cita de ${servicio} para ${mascota} (${fechaLarga(fecha)}, ${horaCorta(hora)}) y registramos la devolución de ${pesos(monto)}.`,
+      `Registramos la devolución de ${pesos(monto)} por tu cita de ${servicio} para ${mascota} (${fechaLarga(fecha)}, ${horaCorta(hora)}).`,
       automatica
         ? 'Se devuelve por el mismo medio de pago; según tu banco puede tardar unos días en verse reflejada.'
         : 'Procesaremos tu devolución y te avisaremos por este medio cuando esté lista.',
@@ -205,7 +218,54 @@ export function devolucionProcesada({ nombres, monto, servicio, mascota, url }) 
     previo: `Devolvimos ${pesos(monto)}.`,
     titulo: 'Tu devolución fue procesada',
     saludo: `Hola, ${nombres}:`,
-    parrafos: [`Procesamos la devolución de ${pesos(monto)} por la cita cancelada de ${servicio} para ${mascota}. Según tu banco puede tardar unos días en verse reflejada.`],
+    parrafos: [`Procesamos la devolución de ${pesos(monto)} por tu cita de ${servicio} para ${mascota}. Según tu banco puede tardar unos días en verse reflejada.`],
     boton: { texto: 'Ver mi cita', url },
+  });
+}
+
+/**
+ * Cliente: la visita quedó «No atendida» (transaccional: se envía aunque haya desactivado los recordatorios).
+ * `motivo`: 'Cliente ausente' (no se devuelve; el uso del plan se descuenta) o 'Profesional no asistió' (se devuelve).
+ * No inventa canales de contacto: remite a «Ayuda» (el correo es automático, no admite respuestas).
+ */
+export function citaNoAtendida({ nombres, url, motivo, conPlan, espera, ...cita }) {
+  const ausente = motivo === 'Cliente ausente';
+  const parrafos = ausente
+    ? [
+      `El profesional llegó a la dirección en el horario acordado, esperó ${espera} minutos e intentó comunicarse contigo, pero no fue posible realizar la visita. Por eso quedó marcada como «No atendida».`,
+      conPlan
+        ? 'De acuerdo con los Términos, el uso de tu plan se descontó.'
+        : 'De acuerdo con los Términos, no se devuelve el valor pagado.',
+      'Si crees que hubo un error o tuviste una emergencia, escríbenos desde Ayuda y revisaremos tu caso.',
+    ]
+    : [
+      'Lamentamos que nuestro profesional no pudo realizar la visita. Quedó registrada como «No atendida».',
+      conPlan ? 'El uso volvió a tu plan: puedes agendar de nuevo.' : 'Te devolveremos el valor pagado y te avisaremos por este medio.',
+      'Si necesitas ayuda, escríbenos desde Ayuda.',
+    ];
+  return componer({
+    asunto: `Visita no atendida: ${cita.servicio} de ${cita.mascota}`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}`,
+    titulo: 'Tu visita quedó como no atendida',
+    saludo: `Hola, ${nombres}:`,
+    parrafos,
+    detalles: detallesCita({ ...cita, profesional: null }),
+    boton: { texto: 'Ver mi cita', url },
+  });
+}
+
+/** Administración: se devolvió el uso de un plan que ya venció; hay que ampliar su vigencia para que el cliente lo use. */
+export function planVencidoUsoDevuelto({ url, ...cita }) {
+  return componer({
+    asunto: `Plan vencido con un uso devuelto: ${cita.mascota}`,
+    previo: 'Hay que ampliar la vigencia del plan.',
+    titulo: 'Un uso devuelto no se puede usar',
+    saludo: 'Hola:',
+    parrafos: [
+      `La visita de ${cita.servicio} para ${cita.mascota} (${fechaLarga(cita.fecha)}) quedó como no atendida por el profesional y el uso vuelve al plan, pero el plan ya venció.`,
+      'Amplía la vigencia desde el detalle de la cita para que el cliente pueda usarlo.',
+    ],
+    boton: { texto: 'Abrir la cita', url },
+    motivo: 'Recibes este aviso porque tu correo está configurado como destinatario de avisos de administración.',
   });
 }

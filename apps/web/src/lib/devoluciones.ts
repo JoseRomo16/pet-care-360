@@ -77,7 +77,7 @@ export function efectoDeCancelar(c: CitaDetalle, quien: 'cliente' | 'equipo' = '
     if (quien === 'equipo') return `La cita está pagada: se registrará la devolución de ${dinero(c.cobro.valor)} al cliente.`
     return c.cobro.devolucion_si_cancela
       ? textoDevolucion(c.cobro.valor, c.cobro.devolucion_metodo)
-      : 'Cancelar con tan poco tiempo de aviso no genera devolución del pago.'
+      : 'Según nuestras condiciones, esta cancelación no genera devolución del pago.'
   }
   return null
 }

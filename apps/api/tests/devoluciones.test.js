@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach, vi } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, loginPersonal } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, llegaElDiaDe, congelarAhora } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { env } from '../src/config/env.js';
@@ -8,7 +8,7 @@ import { aplicarResultado } from '../src/modules/pagos/pagos.service.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
 
 afterAll(closePool);
-beforeEach(() => { enviadosEnPruebas.length = 0; vi.restoreAllMocks(); env.reembolsoAntelacionMinHoras = 0; });
+beforeEach(() => { enviadosEnPruebas.length = 0; vi.restoreAllMocks(); });
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -26,7 +26,8 @@ async function citaPagada() {
   enviadosEnPruebas.length = 0;
   return { token, correo: usuario.correo, idCita: r.body.cita.id_cita, ref: r.body.pago.referencia, idPago: r.body.pago.id_pago };
 }
-const cancelar = (t, id, token = t.token) => request(app).patch(`/api/v1/citas/${id}/estado`).set(auth(token)).send({ estado: 'Cancelada' });
+// El administrador debe dar el motivo de la cancelación (el cliente lo ve); para el cliente la nota se ignora.
+const cancelar = (t, id, token = t.token) => request(app).patch(`/api/v1/citas/${id}/estado`).set(auth(token)).send({ estado: 'Cancelada', nota: 'Cancelación de prueba' });
 const devs = async (idCita) => (await query('SELECT * FROM devolucion WHERE id_cita = $1', [idCita])).rows;
 
 describe('Devolución al cancelar una atención pagada', () => {
@@ -63,7 +64,11 @@ describe('Devolución al cancelar una atención pagada', () => {
     const t = await citaPagada();
     const admin = await loginAdmin();
     await request(app).patch(`/api/v1/citas/${t.idCita}/estado`).set(auth(admin)).send({ estado: 'Confirmada' });
-    await request(app).patch(`/api/v1/citas/${t.idCita}/estado`).set(auth(admin)).send({ estado: 'No atendida' });
+    await llegaElDiaDe(t.idCita, { minutosDespues: 30 }); // la visita ya empezó y pasó la espera
+    const na = await request(app).patch(`/api/v1/citas/${t.idCita}/estado`).set(auth(admin))
+      .send({ estado: 'No atendida', nota: 'Nadie abrió; se llamó dos veces' });
+    expect(na.status).toBe(200);
+    expect(na.body.devolucion).toBeNull(); // Cliente ausente: el pago no se devuelve
     expect((await cancelar(t, t.idCita)).status).toBe(422); // ya cerrada
     expect(await devs(t.idCita)).toHaveLength(0);
     // Cita creada por el administrador sin cobro
@@ -86,16 +91,20 @@ describe('Devolución al cancelar una atención pagada', () => {
     expect((await query('SELECT count(*)::int AS n FROM devolucion WHERE id_cita = $1', [r.body.cita.id_cita])).rows[0].n).toBe(0);
   });
 
-  it('con aviso mínimo configurado, el cliente que cancela tarde no recibe devolución; el equipo siempre', async () => {
-    env.reembolsoAntelacionMinHoras = 24 * 365;
+  it('con menos de 2 h el cliente no puede cancelar (no hay devolución); el equipo cancela antes de la visita y siempre se devuelve', async () => {
     const t = await citaPagada();
-    const det = await request(app).get(`/api/v1/citas/${t.idCita}`).set(auth(t.token));
-    expect(det.body.cobro.devolucion_si_cancela).toBe(false);
-    const r = await cancelar(t, t.idCita);
-    expect(r.body.devolucion).toBeNull();
-    const t2 = await citaPagada();
-    const r2 = await cancelar(t2, t2.idCita, await loginAdmin());
-    expect(r2.body.devolucion).toMatchObject({ estado: 'Pendiente manual' });
+    await query('UPDATE cita SET fecha = $1, hora_inicio = $2, hora_fin = $3 WHERE id_cita = $4', [ahoraNegocio().fecha, '10:30', '11:10', t.idCita]);
+    const restaurar = await congelarAhora('10:00');
+    try {
+      const det = await request(app).get(`/api/v1/citas/${t.idCita}`).set(auth(t.token));
+      expect(det.body.cobro.devolucion_si_cancela).toBe(false);
+      const r = await cancelar(t, t.idCita);
+      expect(r.status).toBe(422);
+      expect(r.body.error.code).toBe('CANCELACION_TARDIA');
+      expect(await devs(t.idCita)).toHaveLength(0);
+      const r2 = await cancelar(t, t.idCita, await loginAdmin());
+      expect(r2.body.devolucion).toMatchObject({ estado: 'Pendiente manual' });
+    } finally { restaurar(); }
   });
 
   it('reprogramar conserva el pago: no genera devolución', async () => {

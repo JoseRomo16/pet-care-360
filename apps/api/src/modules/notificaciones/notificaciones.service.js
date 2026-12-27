@@ -58,7 +58,7 @@ async function enviarUnaVez({ idUsuario, correo, tipo, idEntidad, ocurrencia = '
 
 const SQL_CITA = `
   SELECT c.id_cita, to_char(c.fecha,'YYYY-MM-DD') AS fecha, to_char(c.hora_inicio,'HH24:MI') AS hora,
-         c.direccion_atencion AS direccion, c.llegada_estimada, c.estado,
+         c.direccion_atencion AS direccion, c.llegada_estimada, c.estado, c.fecha_creacion,
          m.nombre AS mascota, s.nombre AS servicio,
          p.nombres AS p_nombres, p.apellidos AS p_apellidos, p.cargo AS p_cargo,
          p.correo AS p_correo, p.id_usuario AS p_id_usuario,
@@ -74,6 +74,18 @@ const SQL_CITA = `
     LEFT JOIN usuario_preferencias up ON up.id_usuario = u.id_usuario
     LEFT JOIN usuario_preferencias pp ON pp.id_usuario = p.id_usuario
    WHERE c.id_cita = $1`;
+
+/** Último instante en que el cliente puede cancelar desde la app: «9:00 a. m.» (o con fecha si cae otro día). */
+function limiteCancelacion(fecha, hora) {
+  const ms = Date.parse(`${fecha}T${hora}:00-05:00`) - env.citaCancelarAntelacionMin * 60000;
+  const limite = new Date(ms);
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(limite);
+  const h = plantillas.horaBogota(limite);
+  return dia === fecha ? `las ${h}` : `el ${plantillas.fechaLarga(dia).toLowerCase()} a las ${h}`;
+}
+/** Reservó con menos de una hora de margen sobre el límite para cancelar. */
+const pocoMargenParaCancelar = (c) =>
+  Date.parse(`${c.fecha}T${c.hora}:00-05:00`) - new Date(c.fecha_creacion).getTime() < (env.citaCancelarAntelacionMin + 60) * 60000;
 
 const datosCita = (c) => ({
   mascota: c.mascota, servicio: c.servicio, fecha: c.fecha, hora: c.hora, direccion: c.direccion,
@@ -112,6 +124,8 @@ export const citaProgramada = (idCita) => avisarCita(idCita, {
   tipo: 'cita_programada',
   cliente: (c) => plantillas.citaProgramada({
     nombres: c.u_nombres, ...datosCita(c), profesional: nombreCompleto(c),
+    limite: limiteCancelacion(c.fecha, c.hora), pocoMargen: pocoMargenParaCancelar(c),
+    espera: env.politicaNoAtendidaActiva ? env.citaNoAtendidaEsperaMin : 0,
     url: enlace(`/cliente/citas/${c.id_cita}`), gestion: gestionCliente(),
   }),
   personal: (c) => plantillas.agendaNueva({
@@ -121,10 +135,10 @@ export const citaProgramada = (idCita) => avisarCita(idCita, {
 });
 
 /** Cita cancelada: avisa a la otra parte (quien cancela ya lo sabe). `rol` = rol de quien canceló. */
-export const citaCancelada = (idCita, rol) => avisarCita(idCita, {
+export const citaCancelada = (idCita, rol, motivo = null) => avisarCita(idCita, {
   tipo: 'cita_cancelada',
   cliente: rol === 'Cliente' ? null : (c) => plantillas.citaCancelada({
-    nombres: c.u_nombres, ...datosCita(c), url: enlace('/cliente/agendar'), gestion: gestionCliente(),
+    nombres: c.u_nombres, ...datosCita(c), motivo, url: enlace('/cliente/agendar'), gestion: gestionCliente(),
   }),
   personal: rol === 'Personal' ? null : (c) => plantillas.agendaCancelada({
     nombres: c.p_nombres, ...datosCita(c), url: enlace('/personal'), gestion: gestionPersonal(),
@@ -171,6 +185,38 @@ export async function citaReprogramada(idCita, rol, previo) {
     });
   } catch (err) {
     logSecurityEvent('notificacion_fallida', { tipo: 'cita_reprogramada_liberada', idEntidad: idCita, error: err.code ?? err.message });
+  }
+}
+
+/**
+ * La visita quedó «No atendida». Aviso TRANSACCIONAL al cliente (cambia lo que pasa con su dinero o su plan): se envía
+ * aunque haya desactivado los recordatorios. Una sola vez por cita.
+ */
+export async function citaNoAtendida(idCita, motivo) {
+  const conPlan = (await query('SELECT id_suscripcion FROM cita WHERE id_cita = $1', [idCita]).catch(() => ({ rows: [] }))).rows[0]?.id_suscripcion != null;
+  return avisarCita(idCita, {
+    tipo: 'cita_no_atendida', ignorarPreferenciaCliente: true,
+    cliente: (c) => plantillas.citaNoAtendida({
+      nombres: c.u_nombres, ...datosCita(c), motivo, conPlan, espera: env.citaNoAtendidaEsperaMin,
+      url: enlace(`/cliente/citas/${c.id_cita}`),
+    }),
+  });
+}
+
+/** Hay que ampliar un plan vencido para que un uso devuelto sirva: avisa al correo de administración, si está configurado. */
+export async function planVencidoConUsoDevuelto(idCita) {
+  if (!env.adminAvisosCorreo) return;
+  try {
+    const c = (await query(SQL_CITA, [idCita])).rows[0];
+    // La tabla de envíos exige un usuario: se reclama con el primer administrador (una sola vez por cita).
+    const admin = (await query(`SELECT id_usuario FROM usuario WHERE rol = 'Administrador' ORDER BY id_usuario LIMIT 1`)).rows[0];
+    if (!c || !admin) return;
+    await enviarUnaVez({
+      idUsuario: admin.id_usuario, correo: env.adminAvisosCorreo, tipo: 'plan_vencido_uso_devuelto', idEntidad: idCita,
+      compone: () => plantillas.planVencidoUsoDevuelto({ ...datosCita(c), url: enlace(`/admin/citas/${idCita}`) }),
+    });
+  } catch (err) {
+    logSecurityEvent('notificacion_fallida', { tipo: 'plan_vencido_uso_devuelto', idEntidad: idCita, error: err.code ?? err.message });
   }
 }
 
@@ -224,6 +270,7 @@ async function recordatoriosCita({ ahora, limite, etiqueta, desdeHoras, hastaHor
       idUsuario: c.u_id, correo: c.u_correo, tipo, idEntidad: c.id_cita, ocurrencia: f.ocurrencia,
       compone: () => plantillas.recordatorioCita({
         nombres: c.u_nombres, cuando: etiqueta, ...datosCita(c), profesional: nombreCompleto(c),
+        limite: limiteCancelacion(c.fecha, c.hora),
         url: enlace(`/cliente/citas/${c.id_cita}`), gestion: gestionCliente(),
       }),
     });

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, CalendarCheck, CalendarPlus, CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react'
 import { usePago, useSimularPago, type Pago } from '../../lib/pagos'
 import { dinero, fechaCorta, fechaLarga, hora } from '../../lib/format'
@@ -114,6 +114,7 @@ export function ResultadoPago() {
                 {p.tipo === 'cita' ? 'Mis citas' : 'Volver a planes'}
               </BotonEnlace>
             </div>
+            <p className="pc-texto pc-muted"><Link to="/ayuda">¿Dudas con este pago o con una devolución?</Link></p>
           </>
         )}
       </Consulta>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import type {
-  Cita, CitaDetalle, Devolucion, Disponibilidad, EstadoCita, Mascota,
+  Cita, CitaDetalle, Devolucion, Disponibilidad, EstadoCita, Mascota, MotivoNoAtendida, Politicas,
   HistorialMascota, Personal, Plan, Servicio, Suscripcion, Usuario,
 } from './types'
 import { hoyISO } from './format'
@@ -81,7 +81,19 @@ export function useDarDeBajaMascota() {
 }
 
 // ── Citas ───────────────────────────────────────────────────────────────
-export interface FiltrosCitas { estado?: EstadoCita; fecha?: string; id_mascota?: number; id_personal?: number }
+export interface FiltrosCitas {
+  estado?: EstadoCita; fecha?: string; id_mascota?: number; id_personal?: number
+  /** Rango de fechas inclusivo (agenda del profesional). */
+  desde?: string; hasta?: string
+}
+
+/** Políticas de tiempo (cancelar, reprogramar, espera de «No atendida»): vienen de la API. */
+export const usePoliticas = () =>
+  useQuery({
+    queryKey: ['politicas'] as const,
+    queryFn: ({ signal }) => apiFetch<Politicas>('GET', '/citas/politicas', { signal }),
+    staleTime: 10 * 60_000,
+  })
 
 export const useCitas = (f: FiltrosCitas = {}) =>
   useQuery({
@@ -146,17 +158,47 @@ export function useReprogramarCita(id: number) {
   })
 }
 
+type EstadoNuevo = Exclude<EstadoCita, 'Programada' | 'Pendiente de pago'>
+
 export function useCambiarEstadoCita(id: number) {
   const invalidar = useInvalidarCitas()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (estado: Exclude<EstadoCita, 'Programada' | 'Pendiente de pago'>) =>
-      apiFetch<Cita & { devolucion: Devolucion | null; plan_uso_devuelto: boolean }>('PATCH', `/citas/${id}/estado`, { body: { estado } }),
+    // `nota` (obligatoria al marcar «No atendida» y cuando el administrador cancela) y `motivo` (solo «No atendida»).
+    mutationFn: (cambio: EstadoNuevo | { estado: EstadoNuevo; nota?: string; motivo?: MotivoNoAtendida }) =>
+      apiFetch<Cita & { devolucion: Devolucion | null; plan_uso_devuelto: boolean; plan_uso_descontado?: boolean; plan_requiere_extension?: boolean }>(
+        'PATCH', `/citas/${id}/estado`, { body: typeof cambio === 'string' ? { estado: cambio } : cambio }),
     onSuccess: () => {
       invalidar(id)
       void qc.invalidateQueries({ queryKey: claves.suscripciones })
       void qc.invalidateQueries({ queryKey: ['pagos'] })
     },
+  })
+}
+
+/** Administrador: corrige el motivo de una visita «No atendida» o autoriza una excepción (devuelve el dinero o el uso). */
+export function useCorregirNoAtendida(id: number) {
+  const invalidar = useInvalidarCitas()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { motivo?: MotivoNoAtendida; excepcion?: true; razon: string }) =>
+      apiFetch<CitaDetalle>('PATCH', `/citas/${id}/no-atendida`, { body }),
+    onSuccess: () => {
+      invalidar(id)
+      void qc.invalidateQueries({ queryKey: claves.suscripciones })
+      void qc.invalidateQueries({ queryKey: ['pagos'] })
+      void qc.invalidateQueries({ queryKey: ['devoluciones'] })
+    },
+  })
+}
+
+/** Administrador: amplía la vigencia del plan de la cita (cuando hay que devolver un uso y el plan ya venció). */
+export function useExtenderPlan(id: number) {
+  const invalidar = useInvalidarCitas()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { fecha_fin: string; razon: string }) => apiFetch<CitaDetalle>('PATCH', `/citas/${id}/extender-plan`, { body }),
+    onSuccess: () => { invalidar(id); void qc.invalidateQueries({ queryKey: claves.suscripciones }) },
   })
 }
 

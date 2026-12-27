@@ -66,3 +66,12 @@
   --pc-color-primary-hover: var(--pc-pino-deep);
   --pc-color-on-primary: #FFFFFF;
 }
+/* El panel «va en camino» sigue siendo una superficie oscura dentro del bloque mango: recupera el texto claro del
+   tema oscuro (si no, heredaba la tinta oscura del bloque y el nombre del profesional no se leía). */
+:root[data-tema='oscuro'] .pc-inicio__visita .pc-encamino {
+  --pc-color-text: #F5EEDD;
+  --pc-color-text-secondary: #E3DCC8;
+  --pc-color-primary: #FF8FB5;
+  color: var(--pc-color-text);
+}
+

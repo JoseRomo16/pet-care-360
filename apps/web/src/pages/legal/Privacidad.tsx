@@ -202,6 +202,7 @@ export default function Privacidad() {
   return (
     <LegalPagina
       titulo="Política de Tratamiento de Datos Personales"
+      documento="privacidad"
       resumen="Qué datos tuyos y de tu mascota usamos, para qué, con quién los compartimos y cómo puedes conocerlos, corregirlos o pedir que los borremos."
       secciones={SECCIONES}
       otro={{ to: '/terminos', texto: 'Leer también los Términos y Condiciones' }}

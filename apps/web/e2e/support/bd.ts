@@ -37,3 +37,24 @@ export async function concederConsentimientos(idUsuario?: number) {
 
 /** Borra los consentimientos de un usuario para simular una versión legal nueva sin aceptar. */
 export const quitarConsentimientos = (idUsuario: number) => sql('DELETE FROM consentimiento WHERE id_usuario = $1', [idUsuario])
+
+/** Anota las condiciones médicas de la mascota (lo que el profesional debe ver antes de entrar). */
+export const conCondiciones = (idMascota: number, texto: string) =>
+  sql('UPDATE mascota SET condiciones_medicas = $2 WHERE id_mascota = $1', [idMascota, texto])
+
+/**
+ * Cita CONFIRMADA del veterinario Carlos que empieza dentro de `minutos` (zona America/Bogota; 0 = ya empezó, negativo = hace rato)
+ * o, con `fecha`, ese día a la hora dada. Devuelve el id.
+ */
+export async function citaConfirmadaEn(idMascota: number, direccion: string, o: { minutos?: number; fecha?: string; hora?: string }): Promise<number> {
+  const [c] = await sql<{ id_cita: number }>(
+    o.fecha
+      ? `INSERT INTO cita (id_mascota, id_servicio, id_personal, fecha, hora_inicio, hora_fin, direccion_atencion, estado)
+         VALUES ($1, 1, 1, $3::date, $4::time, $4::time + interval '30 minutes', $2, 'Confirmada') RETURNING id_cita`
+      : `WITH t AS (SELECT (now() AT TIME ZONE 'America/Bogota') + ($3 || ' minutes')::interval AS ts)
+         INSERT INTO cita (id_mascota, id_servicio, id_personal, fecha, hora_inicio, hora_fin, direccion_atencion, estado)
+         SELECT $1, 1, 1, ts::date, date_trunc('minute', ts)::time, (date_trunc('minute', ts) + interval '30 minutes')::time, $2, 'Confirmada' FROM t
+         RETURNING id_cita`,
+    o.fecha ? [idMascota, direccion, o.fecha, o.hora ?? '09:00'] : [idMascota, direccion, String(o.minutos ?? 0)])
+  return c.id_cita
+}

@@ -1,0 +1,72 @@
+import { Link } from 'react-router'
+import { CONTACTO } from '../../landing/contacto'
+import { LegalPagina, type SeccionLegal } from './LegalPagina'
+
+/**
+ * Canales de contacto: SOLO los que estén configurados en `landing/contacto.ts` (ahí se completan los datos reales).
+ * Si no hay ninguno, se indica que el canal se está habilitando (los correos de la app son automáticos y no se leen).
+ */
+function Contacto() {
+  const c = CONTACTO
+  const canales = [
+    c.correo && <li key="correo">Correo: <a href={`mailto:${c.correo}`}>{c.correo}</a></li>,
+    c.whatsapp && <li key="wa">WhatsApp: <a href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noopener noreferrer">escríbenos <span className="pc-sr">(se abre en otra pestaña)</span></a></li>,
+    c.telefono && <li key="tel">Teléfono: <a href={`tel:${c.telefono.replace(/[^\d+]/g, '')}`}>{c.telefono}</a></li>,
+    c.direccion && <li key="dir">Oficina: {c.direccion}</li>,
+  ].filter(Boolean)
+  return canales.length > 0
+    ? <ul>{canales}</ul>
+    : <p><strong>Estamos habilitando nuestro canal de contacto.</strong> Los correos de la app son automáticos y no se leen: no respondas a ellos.</p>
+}
+
+const SECCIONES: SeccionLegal[] = [
+  {
+    id: 'cancelar', titulo: 'Cancelar o reprogramar una cita',
+    contenido: (
+      <>
+        <ul>
+          <li>Entra a <strong>Citas</strong>, abre la cita y toca <strong>Cancelar</strong> o <strong>Reprogramar</strong>. Puedes hacerlo <strong>hasta 2 horas antes</strong> de la hora de inicio.</li>
+          <li>Si cancelas a tiempo, se te devuelve el valor pagado o el uso de tu plan. Si reprogramas, conservas el pago o el uso para el nuevo horario.</li>
+          <li>Con <strong>menos de 2 horas</strong> ya no es posible desde la app, porque el profesional ya está en ruta. Si tienes una emergencia, escríbenos (abajo): la administración revisa tu caso y, si corresponde, cancela la visita y te devuelve el valor o el uso.</li>
+          <li>Si cancelamos nosotros (el profesional o la administración), siempre se te devuelve el valor o el uso y te avisamos con el motivo.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'nadie-abre', titulo: 'Qué pasa si nadie abre la puerta',
+    contenido: (
+      <>
+        <p>El profesional llega a la hora acordada, te llama y espera <strong>15 minutos</strong>. Si pasado ese tiempo no es posible realizar la visita, queda como <em>No atendida</em> por ausencia del cliente: <strong>no se devuelve el valor pagado</strong> y, si usabas un plan, <strong>se descuenta ese uso</strong>. No se cobra nada adicional.</p>
+        <p>Si el profesional no llegó, o tuviste una emergencia comprobada, la administración puede devolverte el valor o el uso: escríbenos.</p>
+      </>
+    ),
+  },
+  {
+    id: 'devoluciones', titulo: 'Cómo se devuelve el dinero',
+    contenido: (
+      <ul>
+        <li>Si pagaste con <strong>tarjeta</strong>, intentamos anular el pago en la pasarela y vuelve al mismo medio. Según tu banco puede tardar unos días en verse reflejado.</li>
+        <li>En los demás medios, nuestro equipo registra la devolución y te avisa por correo cuando está lista.</li>
+        <li>Si usabas un <strong>plan</strong>, no se devuelve dinero: el uso vuelve al plan mientras siga vigente (si ya venció, la administración puede ampliar su vigencia).</li>
+        <li>Puedes ver el estado de una devolución en el detalle de tu cita y en <Link to="/cliente/planes">Planes y pagos</Link>.</li>
+      </ul>
+    ),
+  },
+  {
+    id: 'contacto', titulo: 'Cómo contactarnos',
+    contenido: <Contacto />,
+  },
+]
+
+/** Ayuda para clientes: política de cancelación explicada sin letra pequeña y canales de contacto disponibles. */
+export default function Ayuda() {
+  return (
+    <LegalPagina
+      titulo="Ayuda"
+      resumen="Cómo cancelar o reprogramar, qué pasa si nadie abre la puerta, cómo se devuelve el dinero y cómo contactarnos."
+      secciones={SECCIONES}
+      otro={{ to: '/terminos', texto: 'Leer los Términos y Condiciones' }}
+    />
+  )
+}

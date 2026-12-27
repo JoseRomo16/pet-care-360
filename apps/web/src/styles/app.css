@@ -1379,3 +1379,7 @@ li.pc-progreso__paso + li.pc-progreso__paso::before {
 .pc-acciones { display: flex; flex-wrap: wrap; gap: var(--pc-space-2); }
 .pc-texto { margin: 0; }
 .pc-alinear-inicio { justify-self: start; align-self: flex-start; }
+
+/* Contador de caracteres bajo un campo con límite (n / máximo). */
+.pc-campo__contador { margin: 0; align-self: flex-end; font: var(--pc-text-label); font-weight: 400; color: var(--pc-color-text-muted); }
+.pc-campo__contador--tope { color: var(--pc-color-danger); font-weight: 600; }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const idParamSchema = z.object({ id: z.coerce.number().int().positive() });
+export const idParamSchema = z.object({ id: z.coerce.number().int().positive().max(2147483647) });
 
 export const crearServicioSchema = z.object({
   nombre: z.string().min(1).max(60),

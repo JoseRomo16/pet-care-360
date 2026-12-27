@@ -3,20 +3,26 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { CalendarCheck, Check, CreditCard, PawPrint } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
-import { useMascotas, usePlanes, useProgramarCita, useServicios, useSuscripciones } from '../../lib/queries'
+import { useAhora } from '../../lib/useAhora'
+import { useMascotas, usePlanes, usePoliticas, useProgramarCita, useServicios, useSuscripciones } from '../../lib/queries'
 import { irACheckout, useIniciarPagoCita } from '../../lib/pagos'
 import { usePerfil } from '../../lib/perfil'
 import { borrarPreferencia, leerPreferencia } from '../../lib/preferenciaReserva'
 import { planMasConveniente, planParaServicio } from '../../lib/planes'
 import { dinero, fechaLarga, hora, primerDiaAgendable } from '../../lib/format'
 import type { Horario, MedioPago } from '../../lib/types'
+import { ApiError, erroresPorCampo } from '../../lib/api'
+import { inicioDeVisita, textoLimite } from '../../lib/citas'
 import {
-  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, Consulta, Datos, Encabezado, Vacio,
+  Alerta, AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, Consulta, Datos, Encabezado, Vacio,
 } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { SelectorHorario } from '../../components/SelectorHorario'
 import { FormaDePago } from '../../components/FormaDePago'
+
+/** Errores que significan que el plan ya no sirve para esta cita: se vuelve a leer el plan, no el horario. */
+const CODIGOS_DE_PLAN = new Set(['PLAN_SIN_USOS', 'PLAN_VENCIDO', 'PLAN_FUERA_DE_VIGENCIA', 'SERVICIO_FUERA_DEL_PLAN', 'SUSCRIPCION_INVALIDA'])
 
 const PASOS = ['Mascota y servicio', 'Día y hora', 'Pago y confirmación'] as const
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
@@ -75,6 +81,8 @@ export default function Agendar() {
   const subs = useSuscripciones()
   const planes = usePlanes()
   const preferido = usePerfil().data?.preferencias.medio_pago_preferido
+  const politicas = usePoliticas().data
+  const ahora = useAhora()
   const navegar = useNavigate()
   const qc = useQueryClient()
   const avisar = useAviso()
@@ -120,11 +128,13 @@ export default function Agendar() {
     if (!idServicio) destino.current = 'grupo-servicio'
   }
   function elegirServicio(id: number) {
+    limpiarError()
     setIdServicio(id)
     setHorario(undefined)
     destino.current = 'paso-2'
   }
   function elegirHorario(h: Horario) {
+    limpiarError()
     if (!horario) destino.current = 'paso-3'
     setHorario(h)
   }
@@ -136,6 +146,9 @@ export default function Agendar() {
   const sugerido = servicio && planes.data ? planMasConveniente(planes.data, servicio.id_servicio) : undefined
   const medio: MedioPago = (['Tarjeta', 'PSE', 'Otro'] as const).find((m) => m === preferido) ?? 'Tarjeta'
   const enCurso = programar.isPending || pagarCita.isPending
+  const error = programar.error ?? pagarCita.error
+  const camposConError = erroresPorCampo(error)
+  const limpiarError = () => { programar.reset(); pagarCita.reset() }
 
   function confirmar() {
     if (!idMascota || !idServicio || !horario?.id_personal) return
@@ -144,11 +157,16 @@ export default function Agendar() {
       hora_inicio: horario.hora_inicio, direccion_atencion: direccion.trim() || undefined,
       observaciones: observaciones.trim() || undefined,
     }
-    // Si alguien tomó el horario (o el plan cambió) entre la consulta y la confirmación, se refresca todo.
-    const alFallar = () => {
-      setHorario(undefined)
-      void qc.invalidateQueries({ queryKey: ['disponibilidad'] })
-      void qc.invalidateQueries({ queryKey: ['suscripciones'] })
+    // Solo se descarta el horario si de verdad se ocupó (la alerta vive fuera del paso 3, así que el error se ve igual);
+    // cualquier otro fallo (validación, pago, red) conserva lo elegido y lo escrito para corregirlo y reintentar.
+    const alFallar = (err: unknown) => {
+      const codigo = err instanceof ApiError ? err.code : ''
+      if (codigo === 'CITA_SOLAPADA' || codigo === 'HORARIO_NO_DISPONIBLE') {
+        setHorario(undefined)
+        void qc.invalidateQueries({ queryKey: ['disponibilidad'] })
+      } else if (CODIGOS_DE_PLAN.has(codigo)) {
+        void qc.invalidateQueries({ queryKey: ['suscripciones'] })
+      }
     }
     if (via === 'plan' && usable) {
       programar.mutate({ ...datos, id_suscripcion: usable.sub.id_suscripcion }, {
@@ -173,6 +191,9 @@ export default function Agendar() {
         sub="El profesional va hasta tu casa. Elige y confirma en un minuto." />
 
       <Progreso actual={pasoActual} />
+
+      {/* Siempre montada: si el horario se ocupa, el paso 3 desaparece pero el motivo sigue a la vista. */}
+      <AlertaError error={error} titulo={via === 'plan' ? 'No se pudo programar' : 'No se pudo iniciar el pago'} />
 
       <div className="pc-detalle">
         <div className="pc-detalle__principal">
@@ -228,7 +249,7 @@ export default function Agendar() {
             <Paso n={2} titulo="Elige el día y la hora">
               {preferencia && <p className="pc-texto pc-muted">En la portada preferiste las {preferencia.hora}. Elige entre los horarios disponibles.</p>}
               <SelectorHorario idServicio={idServicio} fecha={fecha} horario={horario}
-                onFecha={(d) => { setFecha(d); setHorario(undefined) }} onHorario={elegirHorario} />
+                onFecha={(d) => { limpiarError(); setFecha(d); setHorario(undefined) }} onHorario={elegirHorario} />
             </Paso>
           )}
 
@@ -246,13 +267,27 @@ export default function Agendar() {
               </div>
               <div className="pc-form">
                 <Campo label="Dirección de la visita" value={direccion} onChange={(e) => setDireccion(e.target.value)} maxLength={150}
-                  ayuda="Por defecto usamos la dirección de tu perfil." />
-                <AreaTexto label="Indicaciones para el profesional" opcional value={observaciones} maxLength={500}
-                  onChange={(e) => setObservaciones(e.target.value)} placeholder="Ej.: timbre dañado, llamar al llegar." />
+                  ayuda="Por defecto usamos la dirección de tu perfil." error={camposConError.direccion_atencion} />
+                <AreaTexto label="Indicaciones para el profesional" opcional value={observaciones} maxLength={255} contador
+                  onChange={(e) => setObservaciones(e.target.value)} placeholder="Ej.: timbre dañado, llamar al llegar."
+                  error={camposConError.observaciones} />
                 <FormaDePago servicio={servicio.nombre} precio={servicio.precio_base} cargando={subs.isLoading}
                   usable={usable} motivo={cobertura?.motivo} sugerido={sugerido} via={via} onVia={setElegida} />
-                <AlertaError error={programar.error ?? pagarCita.error} titulo={via === 'plan' ? 'No se pudo programar' : 'No se pudo iniciar el pago'} />
               </div>
+              {politicas && (
+                <div className="pc-agendar__avisos">
+                  <Alerta tipo="aviso">
+                    <p>
+                      Puedes cancelar o reprogramar desde la app hasta <b>{textoLimite(fecha, horario.hora_inicio, politicas.cancelar_antelacion_min)}</b>
+                      {inicioDeVisita(fecha, horario.hora_inicio) - ahora < (politicas.cancelar_antelacion_min + 60) * 60_000
+                        && ' Reservas con poco tiempo: casi no tendrás margen para cancelar.'}
+                    </p>
+                    {politicas.politica_no_atendida_activa && (
+                      <p>Asegúrate de que alguien reciba al profesional. Si nadie abre tras {politicas.no_atendida_espera_min} minutos de espera, la visita no se devuelve (ni el pago ni el uso del plan).</p>
+                    )}
+                  </Alerta>
+                </div>
+              )}
               <div className="pc-barra-accion pc-agendar__barra">
                 <Boton bloque icono={via === 'plan' ? CalendarCheck : CreditCard} cargando={enCurso} disabled={subs.isLoading} onClick={confirmar}>
                   {via === 'plan' ? 'Confirmar cita con mi plan' : `Continuar al pago · ${dinero(servicio.precio_base)}`}
@@ -260,8 +295,8 @@ export default function Agendar() {
               </div>
               <p className="pc-texto pc-muted pc-agendar__nota">
                 {via === 'plan'
-                  ? <>Puedes cancelarla desde <Link to="/cliente/citas">Mis citas</Link>: si la cancelas, el uso vuelve a tu plan.</>
-                  : <>Apartamos el horario mientras pagas. Si cancelas la cita después, te devolvemos el pago.</>}
+                  ? <>La encuentras en <Link to="/cliente/citas">Mis citas</Link>. Si la cancelas a tiempo, el uso vuelve a tu plan.</>
+                  : <>Apartamos el horario mientras pagas. Si cancelas a tiempo, te devolvemos el pago.</>}
               </p>
             </Paso>
           )}

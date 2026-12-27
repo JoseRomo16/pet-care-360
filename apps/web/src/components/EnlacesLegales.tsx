@@ -10,6 +10,8 @@ export function EnlacesLegales({ className = '', abrirAparte = false }: { classN
       <Link to="/privacidad" {...extra}>Política de datos{abrirAparte && <span className="pc-sr"> (se abre en otra pestaña)</span>}</Link>
       <span aria-hidden="true">·</span>
       <Link to="/terminos" {...extra}>Términos y condiciones{abrirAparte && <span className="pc-sr"> (se abre en otra pestaña)</span>}</Link>
+      <span aria-hidden="true">·</span>
+      <Link to="/ayuda" {...extra}>Ayuda{abrirAparte && <span className="pc-sr"> (se abre en otra pestaña)</span>}</Link>
     </nav>
   )
 }

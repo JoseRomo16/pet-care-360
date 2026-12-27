@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router'
 import { CalendarDays, CalendarPlus, ChevronRight, CreditCard, XCircle } from 'lucide-react'
 import { usePagos } from '../../lib/pagos'
 import { useCalificar, useCambiarEstadoCita, useCita, useCitas } from '../../lib/queries'
+import { useAhora } from '../../lib/useAhora'
+import { CONTACTO } from '../../landing/contacto'
 import { diaDelMes, diaSemanaCorto, hoyISO, hora, mesCorto, sumarDias } from '../../lib/format'
 import type { Cita } from '../../lib/types'
 import { Confirmar } from '../../components/kit'
@@ -14,7 +16,7 @@ import { IconoEspecie } from '../../components/Filas'
 import { FichaCita } from '../../components/DetalleCita'
 import { ReprogramarCita } from '../../components/ReprogramarCita'
 import { Estrellas, EstrellasFijas } from '../../components/Estrellas'
-import { estadoVisible, proximas } from '../../lib/citas'
+import { estadoVisible, proximas, textoInstante, ventanaAbierta } from '../../lib/citas'
 import { CoberturaCita } from '../../components/CoberturaCita'
 import { efectoDeCancelar } from '../../lib/devoluciones'
 
@@ -115,8 +117,16 @@ function Calificar({ id }: { id: number }) {
   )
 }
 
+/** Qué hacer cuando ya no se puede cancelar desde la app. Sin canal publicado no se inventa uno. */
+function AyudaCita() {
+  return CONTACTO.correo
+    ? <><Link to="/ayuda">escríbenos</Link> a <a href={`mailto:${CONTACTO.correo}`}>{CONTACTO.correo}</a></>
+    : <><Link to="/ayuda">revisa la ayuda</Link> para saber cómo contactarnos</>
+}
+
 export function DetalleCitaCliente() {
   const id = Number(useParams().id)
+  const ahora = useAhora(15_000)
   const q = useCita(id, { vivo: true })
   const cancelar = useCambiarEstadoCita(id)
   const pagos = usePagos()
@@ -127,7 +137,10 @@ export function DetalleCitaCliente() {
     <div className="pc-pantalla">
       <Consulta q={q} esqueleto="detalle" filas={5} tituloError="Detalle de la cita" volver={{ to: '/cliente/citas', texto: 'Volver a mis citas' }}>
         {(c) => {
-          const cancelable = (c.estado === 'Programada' || c.estado === 'Confirmada') && c.fecha >= hoyISO()
+          // La API fija hasta cuándo se puede cancelar y reprogramar; aquí solo se lee.
+          const abierta = c.estado === 'Programada' || c.estado === 'Confirmada'
+          const cancelable = abierta && ventanaAbierta(c.cancelable_hasta, ahora)
+          const reprogramable = abierta && ventanaAbierta(c.reprogramable_hasta, ahora)
           const porPagar = c.estado === 'Pendiente de pago'
           const pagoPendiente = porPagar ? pagos.data?.find((p) => p.id_cita === c.id_cita && p.estado === 'Pendiente') : undefined
           const efecto = efectoDeCancelar(c)
@@ -172,13 +185,22 @@ export function DetalleCitaCliente() {
                       ]} />
                     </div>
                   </Seccion>
-                  {cancelable && (
+                  {(cancelable || reprogramable) && (
                     <div className="pc-tarjeta">
-                      <p className="pc-texto pc-muted">¿Cambiaron tus planes? Puedes reprogramar o cancelar mientras la visita no se haya realizado.</p>
-                      <ReprogramarCita cita={c} />
-                      <Boton variante="peligro" icono={XCircle} bloque onClick={() => setConfirmando(true)}>Cancelar cita</Boton>
+                      <p className="pc-texto pc-muted">
+                        ¿Cambiaron tus planes? Puedes cancelar o reprogramar hasta <strong>{textoInstante((cancelable ? c.cancelable_hasta : c.reprogramable_hasta)!, c.fecha)}</strong>
+                      </p>
+                      {reprogramable && <ReprogramarCita cita={c} />}
+                      {cancelable && <Boton variante="peligro" icono={XCircle} bloque onClick={() => setConfirmando(true)}>Cancelar cita</Boton>}
                     </div>
                   )}
+                  {abierta && !cancelable && !reprogramable && (
+                    <div className="pc-tarjeta" role="note">
+                      <p className="pc-texto"><strong>Puedes cancelar o reprogramar hasta {c.cancelable_hasta ? textoInstante(c.cancelable_hasta, c.fecha) : 'unas horas antes de la visita'}</strong></p>
+                      <p className="pc-texto pc-muted">Ese momento ya pasó, así que no puedes hacerlo desde la app. Si tienes una emergencia, <AyudaCita />: revisaremos tu caso.</p>
+                    </div>
+                  )}
+                  <p className="pc-texto pc-muted"><Link to="/ayuda">¿Necesitas ayuda con esta cita?</Link> Cancelaciones, devoluciones y contacto.</p>
                 </aside>
               </div>
               <Confirmar abierto={confirmando} onCerrar={() => setConfirmando(false)} titulo="¿Cancelar esta cita?"
