@@ -36,6 +36,14 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
     await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
     await page.getByRole('button', { name: new RegExp(`^${servicio}`) }).click()
     const horas = page.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
+    // La cita se agenda con días de margen (no «hoy»): la API solo deja reprogramar con 2 h de anticipación, y el paso
+    // siguiente reprograma. Se salta un día sin horarios (festivo) probando el siguiente.
+    const dias = page.getByRole('group', { name: 'Día de la cita' }).getByRole('button')
+    for (const d of [2, 3, 4, 5, 6]) {
+      await dias.nth(d).click()
+      await expect(page.getByRole('group', { name: 'Hora de inicio' }).or(page.locator('.pc-alerta--aviso'))).toBeVisible()
+      if (await horas.count() > 0) break
+    }
     await expect(horas.first()).toBeVisible()
     await (movil ? horas.last() : horas.first()).click()
     await expect(page.getByRole('heading', { name: 'Confirma los detalles' })).toBeVisible()
