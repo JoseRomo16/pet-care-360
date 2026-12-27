@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Reemplazar https://petcare360.example por el dominio definitivo (ver apps/web/src/landing/contacto.ts) -->
+<!-- Dominio: ver apps/web/src/landing/contacto.ts -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://petcare360.example/</loc></url>
-  <url><loc>https://petcare360.example/registro</loc></url>
-  <url><loc>https://petcare360.example/acceso</loc></url>
-  <url><loc>https://petcare360.example/privacidad</loc></url>
-  <url><loc>https://petcare360.example/terminos</loc></url>
+  <url><loc>https://petcare-web-765h.onrender.com/</loc></url>
+  <url><loc>https://petcare-web-765h.onrender.com/registro</loc></url>
+  <url><loc>https://petcare-web-765h.onrender.com/acceso</loc></url>
+  <url><loc>https://petcare-web-765h.onrender.com/privacidad</loc></url>
+  <url><loc>https://petcare-web-765h.onrender.com/terminos</loc></url>
 </urlset>
