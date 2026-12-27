@@ -610,6 +610,8 @@ export async function disponibilidad({ id_servicio, fecha, excluir_cita: excluir
       horarios.push({ ...base, disponible: true, id_personal: elegido.id_personal, personal: elegido.nombre });
     }
   }
-  const motivo = motivoDia ?? (elegibles.length === 0 ? 'Sin profesionales disponibles para este servicio' : null);
+  const motivo = motivoDia
+    ?? (elegibles.length === 0 ? 'Sin profesionales disponibles para este servicio' : null)
+    ?? (esHoy && horarios.length === 0 ? 'Hoy ya no hay horarios disponibles' : null);
   return { fecha, id_servicio, duracion_min: servicio.duracion_min, horarios, motivo_sin_horarios: motivo };
 }
