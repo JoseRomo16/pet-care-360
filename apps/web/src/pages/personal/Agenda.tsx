@@ -12,6 +12,7 @@ import { ApiError, erroresPorCampo } from '../../lib/api'
 import { estadoVisible } from '../../lib/citas'
 import type { Cita, CitaDetalle } from '../../lib/types'
 import type { NuevoTratamiento } from '../../lib/queries'
+import { esEstetica, textosAtencion } from '../../lib/atencion'
 import { AlertaError, AreaTexto, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
@@ -233,6 +234,8 @@ function leerPeso(texto?: string): { valor?: number; error?: string } {
 
 function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => void }) {
   const registrar = useRegistrarTratamiento(cita.id_cita)
+  const estetica = esEstetica(cita.categoria)
+  const t = textosAtencion(cita.categoria)
   const avisar = useAviso()
   const campos = erroresPorCampo(registrar.error)
   const [errorPeso, setErrorPeso] = useState<string>()
@@ -246,24 +249,28 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
       return
     }
     registrar.mutate({ ...(resto as unknown as NuevoTratamiento), peso_kg: peso.valor },
-      { onSuccess: () => { avisar('Tratamiento registrado'); onListo() } })
+      { onSuccess: () => { avisar(t.aviso); onListo() } })
   }
   return (
     <form className="pc-form" onSubmit={enviar}>
       <AlertaError error={registrar.error} titulo="No se pudo registrar" />
-      <Campo label="Tipo de tratamiento" name="tipo_tratamiento" defaultValue={cita.servicio.slice(0, 40)} maxLength={40} error={campos.tipo_tratamiento} />
-      <AreaTexto label="Descripción" name="descripcion" maxLength={2000} placeholder="Qué se hizo y qué se encontró." error={campos.descripcion} />
-      <div className="pc-form__fila">
-        <Campo label="Medicamentos" name="medicamentos" opcional maxLength={255} />
-        <Campo label="Dosis" name="dosis" opcional maxLength={100} />
-      </div>
-      <AreaTexto label="Recomendaciones para el propietario" name="recomendaciones" opcional maxLength={2000} />
+      <Campo label={t.tipo} name="tipo_tratamiento" defaultValue={cita.servicio.slice(0, 40)} maxLength={40} error={campos.tipo_tratamiento} />
+      <AreaTexto label={t.descripcion} name="descripcion" maxLength={2000} placeholder={estetica ? 'Qué se le hizo a la mascota.' : 'Qué se hizo y qué se encontró.'} error={campos.descripcion} />
+      {estetica ? (
+        <Campo label={t.productos} name="medicamentos" opcional maxLength={255} />
+      ) : (
+        <div className="pc-form__fila">
+          <Campo label={t.productos} name="medicamentos" opcional maxLength={255} />
+          <Campo label="Dosis" name="dosis" opcional maxLength={100} />
+        </div>
+      )}
+      <AreaTexto label={t.recomendaciones} name="recomendaciones" opcional maxLength={2000} />
       <div className="pc-form__fila">
         <Campo label="Peso (kg)" name="peso_kg" type="number" step="0.01" min="0.01" max="200" inputMode="decimal" opcional
           ayuda="Ej.: 12,5" error={errorPeso ?? campos.peso_kg} onInput={() => errorPeso && setErrorPeso(undefined)} />
-        <Campo label="Próximo control" name="proximo_control" type="date" opcional min={hoyISO()} error={campos.proximo_control} />
+        <Campo label={t.proximo} name="proximo_control" type="date" opcional min={hoyISO()} error={campos.proximo_control} />
       </div>
-      <Boton type="submit" bloque cargando={registrar.isPending}>Guardar tratamiento</Boton>
+      <Boton type="submit" bloque cargando={registrar.isPending}>{t.guardar}</Boton>
     </form>
   )
 }
@@ -333,19 +340,19 @@ export function AtencionCita() {
                   )}
                   {c.estado === 'Realizada' && !c.tratamiento && (
                     <>
-                      <p className="pc-atencion__texto">Deja constancia de lo que hiciste y de las recomendaciones para el propietario.</p>
-                      <Boton variante="rol" bloque icono={ClipboardPlus} onClick={() => setTratamiento(true)}>Registrar tratamiento</Boton>
+                      <p className="pc-atencion__texto">{textosAtencion(c.categoria).guia}</p>
+                      <Boton variante="rol" bloque icono={ClipboardPlus} onClick={() => setTratamiento(true)}>{textosAtencion(c.categoria).registrar}</Boton>
                     </>
                   )}
                   {c.estado === 'Realizada' && c.tratamiento && (
-                    <p className="pc-atencion__texto">Visita atendida. El tratamiento ya quedó en el historial de {c.mascota.nombre}.</p>
+                    <p className="pc-atencion__texto">{textosAtencion(c.categoria).hecho(c.mascota.nombre)}</p>
                   )}
                   {(c.estado === 'Cancelada' || c.estado === 'No atendida') && (
                     <p className="pc-atencion__texto">Esta visita está {c.estado.toLowerCase()}: no requiere acciones.</p>
                   )}
                 </div>
               </aside>
-              <Dialogo abierto={tratamiento} onCerrar={() => setTratamiento(false)} titulo={`Tratamiento de ${c.mascota.nombre}`}>
+              <Dialogo abierto={tratamiento} onCerrar={() => setTratamiento(false)} titulo={textosAtencion(c.categoria).titulo(c.mascota.nombre)}>
                 <FormTratamiento cita={c} onListo={() => setTratamiento(false)} />
               </Dialogo>
               <Dialogo abierto={ausente} onCerrar={() => setAusente(false)} titulo="¿Marcar como no atendida?">

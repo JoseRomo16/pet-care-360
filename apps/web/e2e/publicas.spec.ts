@@ -22,7 +22,10 @@ for (const ruta of ['/cliente', '/cliente/citas', '/cliente/agendar', '/personal
   })
 }
 
-test('una ruta inexistente sin sesión termina en /acceso', async ({ page }) => {
+test('una ruta inexistente sin sesión muestra la página 404 con enlace al acceso', async ({ page }) => {
   await page.goto('/no-existe')
+  await expect(page).toHaveURL(/\/no-existe$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'No encontramos esta página' })).toBeVisible()
+  await page.getByRole('link', { name: 'Ir a iniciar sesión' }).click()
   await expect(page).toHaveURL(/\/acceso$/)
 })

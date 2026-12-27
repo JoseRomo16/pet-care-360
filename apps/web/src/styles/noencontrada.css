@@ -1,0 +1,8 @@
+/* Página 404. Solo variables de tokens.css (el tema oscuro las redefine). */
+.pc-404 {
+  min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pc-space-4);
+  padding: var(--pc-space-6) var(--pc-space-4); text-align: center; background: var(--pc-color-bg); color: var(--pc-color-text); outline: none;
+}
+.pc-404__icono { color: var(--pc-color-text-muted); }
+.pc-404__titulo { margin: 0; font: var(--pc-text-h1); }
+.pc-404__texto { margin: 0; max-width: 40ch; font: var(--pc-text-body); color: var(--pc-color-text-secondary); }

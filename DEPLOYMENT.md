@@ -2,27 +2,27 @@
 
 ## Topología
 
+<!-- BEGIN topologia-render -->
 ```
-Navegador (PWA) ──HTTPS──▶ Vercel · proyecto "petcare-web"  (apps/web, estático)
+Navegador (PWA) ──HTTPS──▶ Render · Static Site "petcare-web"  (apps/web, rewrite /* → /index.html)
       │
-      └──HTTPS (CORS lista blanca)──▶ Vercel · proyecto "petcare-api" (apps/api, función serverless)
-                                            │  /api/(.*) → api/index.js (app Express exportada)
+      └──HTTPS (CORS lista blanca)──▶ Render · Web Service "petcare-api" (apps/api, plan Free, Node)
                                             │  rol petcare_app · SSL verificado con la CA de Supabase
                                             ▼
-                              Supabase (solo PostgreSQL 16)
+                              Supabase Free (solo PostgreSQL 16)
                               · pooler de transacciones :6543 → API
                               · pooler de sesión :5432 → migraciones (IPv4)
                               · RLS deny-all en todas las tablas (la API REST de Supabase no ve datos)
-GitHub Actions: CI (pruebas + build) · keep-alive (SELECT 1 cada 3 días, rol petcare_keepalive)
+Brevo (SMTP) ── correos · Wompi (sandbox/producción) ── pagos · Google Identity ── inicio de sesión
+GitHub Actions: CI · recordatorios (cron) · keep-alive de Supabase (SELECT 1 cada 3 días)
 ```
 
-Región recomendada: Supabase **South America (São Paulo, sa-east-1)** y funciones de Vercel
-en **gru1** (ya fijado en `apps/api/vercel.json`). Si eliges otra región en Supabase,
-cambia `regions` para que coincidan.
+> **Vercel quedó abandonado.** `apps/api/vercel.json`, `apps/api/api/index.js` y `.vercelignore` son restos y no
+> intervienen. `apps/web/vercel.json` **tampoco se aplica en producción** (Render no lo lee), pero se conserva
+> a propósito: es la fuente de la CSP y las cabeceras que usa `npm run preview:lan` y que se copian al panel de
+> Render (sección 3.1). No lo borres sin migrar antes `scripts/preview-lan.mjs`.
 
-> Sobre `serverless-http`: no se usa. Ese adaptador traduce eventos de AWS Lambda; Vercel
-> invoca la función como `(req, res)` de Node, que es la firma de Express, así que
-> `api/index.js` exporta la app directamente (patrón documentado por Vercel).
+<!-- END topologia-render -->
 
 ## 1. Supabase (base de datos)
 
@@ -56,9 +56,11 @@ cambia `regions` para que coincidan.
    ```
 7. Tras cada migración nueva: `npm run db:migrate` y re-ejecuta el paso 5 (idempotente).
 
-## 2. Vercel — API (`petcare-api`)
+<!-- BEGIN render-api-web -->
+## 2. Render — API (Web Service `petcare-api`)
 
-New Project → importa `pet-care-360` → **Root Directory `apps/api`**, Framework *Other*.
+New → Web Service → repo `pet-care-360`, **Root Directory `apps/api`**, Runtime Node, plan **Free**.
+Build Command `npm ci`; Start Command `npm start`. Health check path: `/api/v1/health`.
 
 | Variable | Valor |
 |---|---|
@@ -68,24 +70,67 @@ New Project → importa `pet-care-360` → **Root Directory `apps/api`**, Framew
 | `JWT_SECRET` | `openssl rand -hex 32` (≥ 32 caracteres; la app no arranca si es débil) |
 | `JWT_EXPIRES` | `1d` |
 | `BCRYPT_ROUNDS` | `10` |
-| `CORS_ORIGIN` | `https://<petcare-web>.vercel.app` (lista separada por comas; nunca `*`) |
+| `CORS_ORIGIN` | `https://<petcare-web>.onrender.com` (lista separada por comas; nunca `*`) |
 | `TRUST_PROXY` | `1` |
 | `DB_POOL_MAX` | `3` (opcional) |
 | `CRON_SECRET` | `openssl rand -hex 32` (≥ 32 caracteres). Habilita `POST /api/v1/internal/recordatorios`; sin él, el endpoint no existe (404) |
-| `APP_URL`, `SMTP_*`, `MAIL_FROM` | necesarias para que los avisos salgan (ver `.env.example`) |
+| `APP_URL` | URL de la web (`https://<petcare-web>.onrender.com`): enlaces de los correos y retorno de Wompi |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Brevo. **En Render Free usa `SMTP_PORT=2525`**: el 587 se queda sin respuesta (timeout) porque Render Free bloquea ese puerto de salida |
+| `GOOGLE_CLIENT_ID` | el mismo ID de cliente OAuth que usa la web (ver `.env.example`) |
+| `PAGOS_PROVEEDOR`, `WOMPI_*` | ver sección 5 |
 
-Comprobación: `https://<petcare-api>.vercel.app/api/v1/health` → `{"status":"ok"}`.
+Comprobación: `https://<petcare-api>.onrender.com/api/v1/health` → `{"status":"ok"}`.
+El servicio Free **se duerme tras 15 min sin tráfico** y la primera petición tarda ~30–60 s en despertarlo.
 
-## 3. Vercel — Frontend (`petcare-web`)
+## 3. Render — Frontend (Static Site `petcare-web`)
 
-New Project → mismo repo → **Root Directory `apps/web`**, Framework *Vite*.
+New → Static Site → mismo repo, **Root Directory `apps/web`**. Build Command `npm ci && npm run build`;
+Publish Directory `dist`. Variable de entorno: `VITE_API_URL=https://<petcare-api>.onrender.com/api/v1`
+(pública: nunca secretos; el build falla si falta).
 
-| Variable | Valor |
-|---|---|
-| `VITE_API_URL` | `https://<petcare-api>.vercel.app/api/v1` (pública: nunca secretos) |
+Settings → **Redirects/Rewrites**: `Rewrite`, Source `/*`, Destination `/index.html` (las rutas de la SPA).
+Tras desplegar, copia el dominio final a `CORS_ORIGIN` de la API y a los orígenes autorizados de Google (3.2).
 
-El build falla si falta. Tras desplegar, copia el dominio final a `CORS_ORIGIN` de la API
-y vuelve a desplegar la API. Si usas previews, añade también su dominio.
+### 3.1 Cabeceras (Settings → Headers)
+
+Render no lee `apps/web/vercel.json`, y como el repo no tiene `render.yaml` (un Blueprint no adopta servicios ya
+creados; habría que recrearlos) las cabeceras se cargan **a mano** en *Settings → Headers*. Sin ellas
+`/manifest.webmanifest` se sirve como binario (`application/octet-stream`) y el navegador no ofrece instalar la PWA.
+
+| Path | Header | Valor |
+|---|---|---|
+| `/manifest.webmanifest` | `Content-Type` | `application/manifest+json` |
+| `/assets/*` | `Cache-Control` | `public, max-age=31536000, immutable` |
+| `/sw.js` | `Cache-Control` | `no-cache` |
+| `/index.html` | `Cache-Control` | `no-cache` |
+| `/*` | `Content-Security-Policy` | `default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; font-src 'self'; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'` |
+| `/*` | `X-Content-Type-Options` | `nosniff` |
+| `/*` | `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `/*` | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(self)` |
+| `/*` | `Strict-Transport-Security` | `max-age=15552000; includeSubDomains` |
+
+Si se cambia `apps/web/vercel.json` (CSP), repite el cambio aquí. Verificación tras guardar:
+`curl -sI https://<petcare-web>.onrender.com/manifest.webmanifest` debe mostrar `content-type: application/manifest+json`.
+
+### 3.2 Google OAuth
+
+En Google Cloud Console → Credenciales → ID de cliente OAuth (tipo Web) → **Orígenes de JavaScript autorizados**:
+`https://<petcare-web>.onrender.com` (y el dominio propio si lo hay; `http://localhost:5173` para desarrollo).
+No se necesitan URI de redirección: se usa Google Identity Services con el botón (token en el navegador).
+
+### 3.3 Puesta en marcha inicial de producción (obligatoria)
+
+Una base recién migrada no tiene datos: sin estos pasos la agenda aparece vacía.
+1. **Administrador**: `npm run admin:create` (sección 1, paso 6).
+2. **Catálogo mínimo**: entra al panel de administración → *Catálogo* y crea los servicios y planes **iguales a la
+   tabla oficial** de la sección 4.1 (nombre, duración, precio, categoría «Estética» para baño y peluquería).
+3. **Personal**: crea **al menos un profesional por tipo de servicio** desde *Personal*: un *Médico veterinario*
+   (consulta, vacunación, desparasitación) y un *Estilista* (baño y peluquería). Un servicio sin profesional
+   `Disponible` no muestra horarios (la API devuelve `motivo_sin_horarios`).
+4. Desactiva o borra los registros de prueba antes de abrir al público (lo activo se publica en la portada).
+5. Festivos: la API no agenda en festivos de Colombia (se calculan solos, sin configurar nada).
+
+<!-- END render-api-web -->
 
 ## 4. GitHub Actions
 
@@ -95,7 +140,7 @@ Settings → Secrets and variables → Actions:
 |---|---|
 | `SUPABASE_KEEPALIVE_URL` | `postgresql://petcare_keepalive.<ref>:<clave>@aws-0-<region>.pooler.supabase.com:5432/postgres` |
 | `SUPABASE_CA_CERT` | contenido PEM del certificado |
-| `API_URL` | `https://<petcare-api>.vercel.app/api/v1` (sin barra final): lo usa el workflow *Recordatorios* |
+| `API_URL` | `https://<petcare-api>.onrender.com/api/v1` (sin barra final, debe terminar en `/api/v1`): lo usa el workflow *Recordatorios* |
 | `CRON_SECRET` | el mismo valor que `CRON_SECRET` en la API |
 
 Ejecuta *Supabase keep-alive* a mano una vez (Actions → Run workflow) para validarlo.
@@ -145,7 +190,7 @@ El proveedor se elige con `PAGOS_PROVEEDOR`. **En producción debe ser `wompi`**
    **secreto de integridad** (`test_integrity_…`).
 4. *Desarrolladores → Seguimiento de transacciones → URL de eventos* (una para sandbox y otra para producción):
    `https://<tu-api>/api/v1/pagos/webhook/wompi`.
-5. En Vercel (proyecto `petcare-api`) define: `PAGOS_PROVEEDOR=wompi`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`,
+5. En Render (servicio `petcare-api`) define: `PAGOS_PROVEEDOR=wompi`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`,
    `WOMPI_EVENTS_SECRET`, `WOMPI_INTEGRITY_SECRET`, y `APP_URL` (URL de la web: Wompi redirige a
    `<APP_URL>/cliente/pagos/<referencia>`). Aplica la migración `008` (`npm run db:migrate`).
 
@@ -166,10 +211,19 @@ como URL de eventos de sandbox y `APP_URL=http://localhost:5173`.
 Completa la validación de comercio en Wompi, cambia a llaves `pub_prod_`/`prv_prod_`/`prod_events_`/`prod_integrity_`,
 configura la URL de eventos de producción y repite una compra de bajo valor.
 
+<!-- BEGIN limites-render -->
 ## Límites conocidos del plan gratuito
 
-- Rate limiting en memoria: en serverless cada instancia cuenta por separado (protección
-  parcial). Mejora futura: almacén compartido.
-- Supabase Free: 500 MB, sin backups descargables (haz `pg_dump` periódico por el pooler de sesión).
-- Vercel Hobby es para uso no comercial; si el proyecto se comercializa, requiere plan Pro.
-- Correo: los avisos y enlaces de cuenta requieren SMTP (p. ej. Brevo/Resend gratis); sin él, no salen.
+- **Render Free (API)**: se duerme tras 15 min sin tráfico (primer acceso lento) y comparte 750 horas/mes por
+  espacio de trabajo entre todos sus servicios Free; el cron de recordatorios (07:00–20:59 Bogotá) ya está acotado
+  para no gastarlas de noche. Los sitios estáticos no consumen esas horas.
+- **Supabase Free**: 500 MB; **pausa el proyecto tras 1 semana sin actividad** (lo evita el workflow
+  *keep-alive*) y **no hace copias de seguridad automáticas**: haz `pg_dump` periódico por el pooler de sesión.
+- **GitHub Actions**: desactiva los workflows programados tras **60 días sin actividad** en el repositorio
+  (recordatorios y keep-alive dejarían de correr): reactívalos en la pestaña Actions o haz un commit.
+- Rate limiting en memoria: una sola instancia en Render, pero se reinicia al dormirse (protección parcial).
+- Correo: Brevo gratis tiene tope diario de envíos; usa `SMTP_PORT=2525` en Render Free.
+- **Rotación de secretos**: rota `JWT_SECRET` (cierra todas las sesiones), `CRON_SECRET` (actualízalo a la vez en la
+  API y en el secreto de GitHub), las claves de `petcare_app`/`petcare_keepalive`, la clave SMTP y las llaves de
+  Wompi cada 6–12 meses, y de inmediato si alguna se filtró (chat, captura, commit). Nunca los guardes en el repo.
+<!-- END limites-render -->

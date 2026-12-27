@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
-import { ClipboardList, Scale, Stethoscope, Syringe } from 'lucide-react'
+import { ClipboardList, Scale, Scissors, Stethoscope, Syringe } from 'lucide-react'
+import { esEstetica } from '../../lib/atencion'
 import type { EstadoVacuna, HistorialMascota, TratamientoHistorial, VacunaHistorial } from '../../lib/types'
 import { difKg, fechaCorta, fechaDiaMes, pesoKg } from '../../lib/format'
 import { Chip, EventoTiempo, LineaTiempo, Vacio, type TonoChip } from '../../components/ui'
@@ -149,14 +150,14 @@ export function LineaTratamientos({ tratamientos, nombre, enlace }: {
   if (tratamientos.length === 0) {
     return (
       <div className="pc-tarjeta">
-        <Vacio icono={ClipboardList} nivel="h3" titulo="Sin tratamientos todavía"
+        <Vacio icono={ClipboardList} nivel="h3" titulo="Sin atenciones registradas todavía"
           texto={`Después de cada visita, aquí quedará lo que se le hizo a ${nombre} y las recomendaciones.`} />
       </div>
     )
   }
   return (
     <div className="pc-tarjeta">
-      <LineaTiempo etiqueta={`Tratamientos de ${nombre}`}>
+      <LineaTiempo etiqueta={`Atenciones de ${nombre}`}>
         {tratamientos.map((t) => (
           <EventoTiempo key={t.id_tratamiento} fecha={t.fecha} tono="exito"
             titulo={enlace ? <Link className="pc-historial__enlace" to={enlace(t.id_cita)}>{t.tipo_tratamiento}</Link> : t.tipo_tratamiento}
@@ -165,11 +166,11 @@ export function LineaTratamientos({ tratamientos, nombre, enlace }: {
             {(t.medicamentos || t.recomendaciones || t.proximo_control || t.peso_kg !== null) && (
               <dl className="pc-tratamiento__datos">
                 {t.medicamentos && (
-                  <div><dt>Medicamentos</dt><dd>{t.medicamentos}{t.dosis ? `, ${t.dosis}` : ''}</dd></div>
+                  <div><dt>{esEstetica(t.categoria) ? 'Productos usados' : 'Medicamentos'}</dt><dd>{t.medicamentos}{t.dosis ? `, ${t.dosis}` : ''}</dd></div>
                 )}
-                {t.recomendaciones && <div><dt>Recomendaciones</dt><dd>{t.recomendaciones}</dd></div>}
+                {t.recomendaciones && <div><dt>{esEstetica(t.categoria) ? 'Observaciones' : 'Recomendaciones'}</dt><dd>{t.recomendaciones}</dd></div>}
                 {t.proximo_control && (
-                  <div><dt>Próximo control</dt><dd className="pc-numerico">{fechaCorta(t.proximo_control)}</dd></div>
+                  <div><dt>{esEstetica(t.categoria) ? 'Próxima visita sugerida' : 'Próximo control'}</dt><dd className="pc-numerico">{fechaCorta(t.proximo_control)}</dd></div>
                 )}
                 {t.peso_kg !== null && <div><dt>Peso</dt><dd className="pc-numerico">{pesoKg(t.peso_kg)}</dd></div>}
               </dl>
@@ -190,7 +191,7 @@ export function SaludCompacta({ historial, nombre, respaldo }: { historial: Hist
       <TarjetaVacunas vacunas={historial.vacunas} nombre={nombre} compacta />
       {ultimo && (
         <p className="pc-nota pc-salud-compacta__ultimo">
-          <Stethoscope size={16} aria-hidden="true" />
+          {esEstetica(ultimo.categoria) ? <Scissors size={16} aria-hidden="true" /> : <Stethoscope size={16} aria-hidden="true" />}
           <span><strong>Última atención, {fechaCorta(ultimo.fecha)}: </strong>{ultimo.tipo_tratamiento} con {ultimo.profesional}.</span>
         </p>
       )}
