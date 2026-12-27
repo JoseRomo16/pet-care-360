@@ -225,8 +225,8 @@ export default function Agenda() {
   const abiertas = (rango.data ?? []).filter((c) => c.estado === 'Programada' || c.estado === 'Confirmada')
   const visitasPorDia = new Map<string, number>()
   abiertas.forEach((c) => visitasPorDia.set(c.fecha, (visitasPorDia.get(c.fecha) ?? 0) + 1))
-  // Lo del día elegido ya está en la ruta de arriba: las listas no lo repiten.
-  const proximas = abiertas.filter((c) => c.fecha >= hoy && c.fecha !== fecha).sort(porFechaYHora)
+  // Lo del día elegido ya está en la ruta de arriba y las Programadas en «Por confirmar»: las listas no repiten.
+  const proximas = abiertas.filter((c) => c.estado === 'Confirmada' && c.fecha >= hoy && c.fecha !== fecha).sort(porFechaYHora)
   const porConfirmar = (sinConfirmar.data ?? []).filter((c) => c.fecha !== fecha).sort(porFechaYHora)
 
   const nombre = nombreCorto(usuario?.nombres ?? '')
@@ -240,7 +240,7 @@ export default function Agenda() {
             <button key={d} type="button" className={`pc-dia${n > 0 ? ' pc-dia--con-visitas' : ''}`} aria-pressed={fecha === d} onClick={() => setFecha(d)}>
               {/* El nombre accesible empieza por el texto visible (WCAG 2.5.3) y añade la fecha completa y las visitas. */}
               <span>{d === hoy ? 'Hoy' : diaSemanaCorto(d)}</span><strong>{diaDelMes(d)}</strong><span>{mesCorto(d)}</span>
-              {n > 0 && <span className="pc-dia__marca" aria-hidden="true">{n}</span>}
+              {n > 0 && <span className="pc-dia__marca" aria-hidden="true" />}
               <span className="pc-sr">{d !== hoy && <>, {fechaLarga(d)}</>}{n > 0 ? `, ${plural(n, 'visita', 'visitas')}` : ''}</span>
             </button>
           )
@@ -272,7 +272,7 @@ export default function Agenda() {
         </Seccion>
       )}
       {proximas.length > 0 && (
-        <Seccion titulo={`Próximas · ${DIAS_AGENDA} días`}>
+        <Seccion titulo={`Confirmadas · próximos ${DIAS_AGENDA} días`}>
           <ul className="pc-lista">{proximas.map((c) => <FilaVisita key={c.id_cita} cita={c} />)}</ul>
         </Seccion>
       )}
@@ -367,7 +367,7 @@ function FormNoAtendida({ cita, activa, espera, cargando, error, onVolver, onCon
             Úsalo solo si llegaste a la dirección, esperaste {espera} minutos y nadie recibió la visita.
           </p>
           <Alerta tipo="aviso">
-            <p>Quedará registrada como <strong>cliente ausente</strong>: según los Términos no se devuelve el pago y, si usaba un plan, el uso se descuenta.</p>
+            <p>Quedará registrada como «cliente ausente»: según los Términos no se devuelve el pago y, si usaba un plan, el uso se descuenta.</p>
           </Alerta>
         </>
       ) : (

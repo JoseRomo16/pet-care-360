@@ -278,7 +278,7 @@ export default function Agendar() {
                 <div className="pc-agendar__avisos">
                   <Alerta tipo="aviso">
                     <p>
-                      Puedes cancelar o reprogramar desde la app hasta <strong>{textoLimite(fecha, horario.hora_inicio, politicas.cancelar_antelacion_min)}</strong>.
+                      Puedes cancelar o reprogramar desde la app hasta <b>{textoLimite(fecha, horario.hora_inicio, politicas.cancelar_antelacion_min)}</b>
                       {inicioDeVisita(fecha, horario.hora_inicio) - ahora < (politicas.cancelar_antelacion_min + 60) * 60_000
                         && ' Reservas con poco tiempo: casi no tendrás margen para cancelar.'}
                     </p>

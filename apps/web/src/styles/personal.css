@@ -128,10 +128,8 @@
 
 /* ── Tira de 14 días con marca de los días que tienen visitas ───────────── */
 .pc-dia__marca {
-  position: absolute; top: 4px; right: 4px;
-  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
-  display: grid; place-items: center;
-  background: var(--pc-color-primary); color: var(--pc-color-on-primary);
-  font: var(--pc-text-caption); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+  position: absolute; top: 6px; right: 6px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--pc-color-primary);
 }
-.pc-dia[aria-pressed='true'] .pc-dia__marca { background: var(--pc-color-on-primary); color: var(--pc-color-primary); }
+.pc-dia[aria-pressed='true'] .pc-dia__marca { background: var(--pc-color-on-primary); }

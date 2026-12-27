@@ -188,7 +188,7 @@ export function DetalleCitaCliente() {
                   {(cancelable || reprogramable) && (
                     <div className="pc-tarjeta">
                       <p className="pc-texto pc-muted">
-                        ¿Cambiaron tus planes? Puedes cancelar o reprogramar hasta <strong>{textoInstante((cancelable ? c.cancelable_hasta : c.reprogramable_hasta)!, c.fecha)}</strong>.
+                        ¿Cambiaron tus planes? Puedes cancelar o reprogramar hasta <strong>{textoInstante((cancelable ? c.cancelable_hasta : c.reprogramable_hasta)!, c.fecha)}</strong>
                       </p>
                       {reprogramable && <ReprogramarCita cita={c} />}
                       {cancelable && <Boton variante="peligro" icono={XCircle} bloque onClick={() => setConfirmando(true)}>Cancelar cita</Boton>}
@@ -196,7 +196,7 @@ export function DetalleCitaCliente() {
                   )}
                   {abierta && !cancelable && !reprogramable && (
                     <div className="pc-tarjeta" role="note">
-                      <p className="pc-texto"><strong>Puedes cancelar o reprogramar hasta {c.cancelable_hasta ? textoInstante(c.cancelable_hasta, c.fecha) : 'unas horas antes de la visita'}.</strong></p>
+                      <p className="pc-texto"><strong>Puedes cancelar o reprogramar hasta {c.cancelable_hasta ? textoInstante(c.cancelable_hasta, c.fecha) : 'unas horas antes de la visita'}</strong></p>
                       <p className="pc-texto pc-muted">Ese momento ya pasó, así que no puedes hacerlo desde la app. Si tienes una emergencia, <AyudaCita /> y revisaremos tu caso.</p>
                     </div>
                   )}
