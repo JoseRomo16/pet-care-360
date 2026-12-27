@@ -1,65 +1,766 @@
+<div align="center">
+
 # PETCARE 360°
 
-Plataforma que conecta prestadores de servicios para mascotas (veterinarios, estilistas,
-empresas) con propietarios, para servicios integrales a domicilio. Una sola app web
-instalable (PWA) sirve a los tres roles: **Cliente**, **Personal** y **Administrador**.
+**El cuidado de tu mascota, a la puerta de tu casa.**
 
-## Estructura
+Plataforma web instalable (PWA) para agendar, pagar y llevar el historial de visitas
+veterinarias y de estética para mascotas a domicilio, con tres roles: Cliente, Personal y Administrador.
 
+[![CI](https://github.com/JoseRomo16/pet-care-360/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JoseRomo16/pet-care-360/actions/workflows/ci.yml)
+![Node.js 22](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PWA](https://img.shields.io/badge/PWA-instalable-5A0FC8)
+
+<img src="docs/img/landing.webp" alt="Portada pública de PETCARE 360°: «El veterinario toca a tu puerta», con la foto de un perro y tarjetas de ejemplo de reserva e historial" width="860">
+
+</div>
+
+---
+
+## Contenido
+
+1. [Qué es y para quién](#qué-es-y-para-quién)
+2. [Capturas](#capturas)
+3. [Estado del proyecto](#estado-del-proyecto)
+4. [Arquitectura e infraestructura](#arquitectura-e-infraestructura)
+5. [Flujos principales](#flujos-principales)
+6. [Roles y permisos](#roles-y-permisos)
+7. [Stack tecnológico](#stack-tecnológico)
+8. [Estructura del repositorio](#estructura-del-repositorio)
+9. [Seguridad](#seguridad)
+10. [Accesibilidad y rendimiento](#accesibilidad-y-rendimiento)
+11. [Pruebas y CI](#pruebas-y-ci)
+12. [Puesta en marcha local](#puesta-en-marcha-local)
+13. [Variables de entorno](#variables-de-entorno)
+14. [API: resumen de endpoints](#api-resumen-de-endpoints)
+15. [Documentación](#documentación)
+16. [Cómo se trabaja en el proyecto](#cómo-se-trabaja-en-el-proyecto)
+17. [Créditos y licencias de terceros](#créditos-y-licencias-de-terceros)
+
+---
+
+## Qué es y para quién
+
+PETCARE 360° lleva el cuidado de la mascota a la puerta de la casa: el propietario agenda, el
+profesional llega a una hora acordada y cada visita deja un registro de lo que se hizo. La visita
+es el centro del producto (no una clínica ni un catálogo de productos).
+
+| Rol | Quién es | Qué hace en la app |
+|---|---|---|
+| **Cliente** | Propietario de una mascota, desde el teléfono | Registra mascotas, agenda visitas, contrata planes o paga cada atención, ve el historial de salud, reprograma, cancela y califica |
+| **Personal** | Médico veterinario, estilista u otro profesional en ruta | Ve su agenda del día, confirma visitas, avisa «voy en camino», las marca realizadas o no atendidas y registra el tratamiento |
+| **Administrador** | Quien opera el negocio, desde escritorio | Panel del día, todas las citas, catálogo (servicios y planes), equipo de profesionales, calificaciones y devoluciones |
+
+**Contexto de operación** (de [`PRODUCT.md`](./PRODUCT.md)): Colombia, español (es-CO), zona horaria
+`America/Bogota`, precios en COP sin decimales, jornada de atención de 08:00 a 18:00 en franjas de
+30 minutos, y el sistema asigna el profesional menos cargado entre los elegibles. No agenda en
+festivos de Colombia. El registro pide autorización de tratamiento de datos (Ley 1581 de 2012) y
+declaración de mayoría de edad.
+
+> Los datos que ve en las capturas y en el entorno local son de demostración. No hay clientes,
+> métricas ni testimonios reales en este repositorio.
+
+## Capturas
+
+Capturadas con Playwright sobre el entorno local con los datos de demostración del seed.
+
+| | |
+|---|---|
+| <img src="docs/img/cliente-agendar.webp" alt="Pantalla Programar cita del cliente: mascota, servicio y selección de día y hora con horarios libres" width="430"><br>**Cliente · Agendar**: mascota, servicio, día y horarios libres reales | <img src="docs/img/cliente-planes.webp" alt="Pantalla Planes del cliente: plan vigente con usos restantes y tarjetas de planes con ahorro frente a pagar por separado" width="430"><br>**Cliente · Planes**: usos restantes y ahorro frente a pagar por separado |
+| <img src="docs/img/admin-panel.webp" alt="Panel del administrador: visitas por atender, profesionales disponibles, citas por estado y servicios más pedidos" width="430"><br>**Administrador · Panel**: operación del día, citas por estado y servicios más pedidos | <img src="docs/img/personal-agenda.webp" alt="Agenda del profesional: selector de días y dos visitas confirmadas con botones Cómo llegar y Atender" width="430"><br>**Personal · Agenda**: visitas del día, «Cómo llegar» y «Atender» |
+| <img src="docs/img/admin-panel-oscuro.webp" alt="Panel del administrador en modo oscuro" width="430"><br>**Modo oscuro** (preferencia guardada o del sistema) | <img src="docs/img/landing-planes.webp" alt="Sección Planes de la portada pública: Por visita, Plan Básico y Plan Integral recomendado, con selector por periodo o anual" width="430"><br>**Portada pública · Planes**: precios leídos de la API, con selector anual |
+
+## Estado del proyecto
+
+Leyenda: **Hecho** = implementado en el código, con spec y pruebas · **Parcial** = implementado con una condición pendiente · **Pendiente** = sin implementar.
+
+| Área | Estado | Notas |
+|---|---|---|
+| Registro, inicio de sesión y recuperación de contraseña | Hecho | Registro con consentimientos; límites de intentos |
+| Activación de cuenta por correo | Hecho | Enlace de un solo uso; sin activar no se puede entrar |
+| «Continuar con Google» | Hecho | Requiere `GOOGLE_CLIENT_ID`; sin él el botón no se muestra |
+| Sesiones revocables | Hecho | Cambiar o restablecer la contraseña cierra las demás sesiones |
+| Perfil, foto y preferencias de avisos | Hecho | Copia de los datos propios (`/perfil/mis-datos`) |
+| Consentimientos versionados (Ley 1581) | Hecho | Textos legales en **borrador**: requieren revisión de un abogado |
+| Mascotas e historial de salud | Hecho | Tratamientos, curva de peso y estado de vacunas |
+| Catálogo de servicios y planes | Hecho | Gestión del administrador; portada con precios reales vía API |
+| Planes y suscripciones | Hecho | Control de usos, vigencia, cambio de plan y planes anuales (−15 %) |
+| Citas y agenda | Hecho | Horarios libres reales, asignación por carga, festivos de Colombia |
+| Aviso «en camino» | Hecho | Llegada estimada declarada por el profesional (sin GPS) |
+| Reprogramación | Hecho | Hasta 2 h antes (configurable) |
+| Calificaciones | Hecho | Una por cita realizada; vista de calificaciones para el administrador |
+| Pagos con Wompi y pasarela simulada | Parcial | Probado con pasarela simulada y eventos firmados; **falta validar en el sandbox/producción de Wompi** |
+| Devoluciones | Parcial | Cola para el administrador; la anulación automática solo está documentada para tarjetas y **debe probarse en sandbox** |
+| Correos y recordatorios | Hecho | Citas (24 h y 2 h), controles y vacunas; idempotentes; cron en GitHub Actions |
+| PWA instalable | Hecho | El caché guarda solo la aplicación, nunca datos de la API |
+| Modo oscuro | Hecho | Claro, oscuro o el del sistema |
+| Accesibilidad (WCAG 2.2 AA) | Hecho | Objetivo de diseño verificado con pruebas y revisiones; falta validar con lector de pantalla y teléfono reales |
+| Finanzas del administrador (ingresos y costos) | Pendiente | Plan en preparación |
+| Revisión de calidad (QA) | Pendiente | Documento de plan en preparación |
+
+### Hoja de ruta
+
+- **Finanzas para el administrador**: ver ingresos y costos del negocio. Documento de plan en preparación.
+- **Revisión de QA**: ajustes derivados de una revisión de calidad. Documento de plan en preparación.
+- **Rendimiento de la portada**: el LCP en móvil simulado ronda 5 s por el CSS global y el JS de arranque; la mejora propuesta está en [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md).
+- Fuera de alcance por ahora: notificaciones push, rutas optimizadas y app móvil nativa.
+
+### Qué falta para producción
+
+Todo lo siguiente está documentado en el repositorio como pendiente; no es una lista exhaustiva de riesgos.
+
+- **Datos legales y de contacto de la empresa**: `apps/web/src/legal/responsable.ts` conserva marcadores «POR COMPLETAR», y el pie legal de los correos usa variables `EMPRESA_*` sin valores por defecto.
+- **Revisión legal** de los términos y la política de privacidad (hoy son borradores).
+- **Pruebas de pago real**: validar la compra, el webhook y las devoluciones en el sandbox de Wompi y hacer una compra de bajo valor en producción. Las tarifas de Wompi las fija Wompi; consúltelas antes de cobrar.
+- **Migraciones en la base remota**: la 015 (planes anuales y nuevo precio del Integral) no se ha aplicado a ninguna base remota desde el desarrollo.
+- **Catálogo y personal de producción**: crear el administrador, el catálogo oficial y al menos un profesional por tipo de servicio; desactivar los registros de prueba antes de abrir al público.
+- **Copias de seguridad**: el plan gratuito de Supabase no las hace; hace falta un `pg_dump` periódico.
+- **Fotos propias del servicio**: las de la portada son imágenes de referencia CC0.
+- **Verificación manual**: lector de pantalla, navegación con teclado y rendimiento en un teléfono real.
+
+## Arquitectura e infraestructura
+
+### Contexto del sistema
+
+Una sola aplicación web (React) sirve a los tres roles y habla con una API REST (Express) que es la
+única con acceso a PostgreSQL. Los servicios externos se aíslan detrás de la API.
+
+```mermaid
+flowchart LR
+    subgraph Usuarios["Usuarios"]
+        CLI["Cliente"]
+        PER["Personal"]
+        ADM["Administrador"]
+    end
+
+    subgraph Web["Navegador"]
+        PWA["PWA React 19 + Vite<br/>(Cliente, Personal, Admin y portada)"]
+    end
+
+    subgraph Backend["Backend"]
+        API["API REST Express 4<br/>/api/v1"]
+        DB[("PostgreSQL 16")]
+    end
+
+    subgraph Externos["Servicios externos"]
+        WOMPI["Wompi<br/>(pagos)"]
+        GOOGLE["Google Identity Services<br/>(inicio de sesión)"]
+        SMTP["SMTP: Brevo en producción<br/>Mailpit en local"]
+        GHA["GitHub Actions<br/>(cron de recordatorios)"]
+    end
+
+    CLI --> PWA
+    PER --> PWA
+    ADM --> PWA
+    PWA -->|"HTTPS + JWT"| API
+    API -->|"SQL parametrizado"| DB
+    API -->|"checkout y consulta"| WOMPI
+    WOMPI -->|"webhook firmado"| API
+    PWA -->|"botón de Google"| GOOGLE
+    API -->|"verifica el ID token"| GOOGLE
+    API -->|"correos"| SMTP
+    GHA -->|"POST /internal/recordatorios<br/>con CRON_SECRET"| API
 ```
-apps/
-├── api/    Backend REST — Node 22 · Express · PostgreSQL 16 (ver apps/api/README.md)
-└── web/    Frontend — React · Vite · TypeScript (PWA instalable, tres roles)
-DESIGN.md        Sistema de diseño (fuente de verdad de tokens)
-DEPLOYMENT.md    Despliegue a producción: Vercel + Supabase, costo $0
-docs/            Informes de diseño
-.github/         CI (pruebas + build) y keep-alive de Supabase
+
+### Infraestructura de despliegue
+
+Topología documentada en [`DEPLOYMENT.md`](./DEPLOYMENT.md), pensada para costo $0. Vercel quedó
+abandonado; el despliegue actual es Render + Supabase. El archivo de despliegue no define si Render
+publica automáticamente al integrar en `main` o a mano: es un ajuste del panel de Render.
+
+```mermaid
+flowchart TB
+    USR["Navegador (PWA)"]
+
+    subgraph Render["Render (plan gratuito)"]
+        WEB["Static Site petcare-web<br/>apps/web · rewrite /* a /index.html<br/>CSP y cabeceras en el panel"]
+        APIR["Web Service petcare-api<br/>apps/api · Node · health /api/v1/health<br/>se duerme a los 15 min"]
+    end
+
+    subgraph Supabase["Supabase (plan gratuito)"]
+        POOL["Pooler de transacciones :6543 (API)<br/>Pooler de sesión :5432 (migraciones)"]
+        PG[("PostgreSQL 16<br/>RLS deny-all en todas las tablas<br/>rol petcare_app")]
+    end
+
+    BREVO["Brevo SMTP<br/>puerto 2525"]
+    WOMPI["Wompi<br/>sandbox y producción"]
+    GOOGLE["Google OAuth<br/>(Identity Services)"]
+
+    subgraph GH["GitHub Actions"]
+        CI["CI: api, web, e2e"]
+        REC["Recordatorios<br/>cada 30 min, 07:00 a 20:59 Bogotá"]
+        KEEP["Keep-alive de Supabase<br/>SELECT 1 cada 3 días"]
+    end
+
+    USR -->|"HTTPS"| WEB
+    USR -->|"HTTPS + CORS lista blanca"| APIR
+    APIR -->|"SSL verificado con la CA de Supabase"| POOL
+    POOL --> PG
+    APIR --> BREVO
+    APIR <-->|"checkout / webhook firmado"| WOMPI
+    USR -.->|"botón de inicio de sesión"| GOOGLE
+    APIR -.->|"verifica ID token"| GOOGLE
+    REC -->|"POST /internal/recordatorios"| APIR
+    KEEP -->|"rol petcare_keepalive"| POOL
 ```
 
-Cada app es un paquete independiente con su propio `package-lock.json` (sin workspaces),
-para que Vercel despliegue cada una con su *Root Directory*.
+#### Límites del plan gratuito y mitigación
 
-## Desarrollo local
+| Límite | Efecto | Mitigación |
+|---|---|---|
+| Render Free (API): se duerme tras 15 min sin tráfico | La primera petición tarda ~30–60 s | La portada avisa que la API está arrancando y usa el último catálogo guardado en el navegador |
+| Render Free: 750 h/mes compartidas entre servicios Free | Un cron nocturno las gastaría | El cron de recordatorios solo corre de 07:00 a 20:59 (Bogotá); los sitios estáticos no consumen horas |
+| Render Free bloquea el puerto SMTP 587 | El envío de correos se queda sin respuesta | Brevo por el puerto **2525** |
+| Supabase Free: se pausa tras 1 semana sin actividad | La base deja de responder | Workflow *keep-alive* (`SELECT 1` cada 3 días) |
+| Supabase Free: sin copias de seguridad automáticas; 500 MB | Pérdida de datos si falla | `pg_dump` periódico por el pooler de sesión (manual) |
+| GitHub Actions desactiva workflows programados tras 60 días sin actividad | Dejan de salir recordatorios y el keep-alive | Reactivarlos en la pestaña Actions o hacer un commit |
+| El cron de GitHub no es exacto | Puede retrasarse o saltarse un disparo | Ventanas de recordatorio tolerantes y proceso idempotente (`notificacion_enviada`) |
+| Brevo gratis tiene tope diario de envíos | Correos pospuestos | Sin mitigación automática |
+| Rate limiting en memoria (una instancia) | Se reinicia al dormirse la API | Protección parcial |
 
-Requisitos: Node.js 22 y PostgreSQL 16 (local o `docker compose up -d` en `apps/api`).
+### Entorno local
+
+```mermaid
+flowchart LR
+    DEV["Navegador<br/>localhost:5173"]
+    VITE["Vite dev server<br/>apps/web · :5173"]
+    APIL["API Express<br/>apps/api · :3000<br/>npm run dev"]
+
+    subgraph Docker["Docker Compose (apps/api)"]
+        PGL[("PostgreSQL 16<br/>petcare360-db · :5432")]
+        MP["Mailpit<br/>petcare360-mailpit<br/>SMTP :1025 · interfaz :8025"]
+    end
+
+    DEV --> VITE
+    DEV -->|"VITE_API_URL=http://localhost:3000/api/v1"| APIL
+    APIL --> PGL
+    APIL -->|"SMTP_HOST=localhost SMTP_PORT=1025"| MP
+```
+
+Las pruebas E2E levantan su propia pila aislada (API en :3100, web en :5273 y la base `petcare360_e2e`), así que no interfieren con el desarrollo.
+
+### Modelo de datos
+
+Resumen con las tablas del dominio y las técnicas más relevantes (campos clave, no todos). El esquema
+vive en [`apps/api/db/migrations`](./apps/api/db/migrations) (001 a 015) y su referencia en
+[`apps/api/specs/data-model.md`](./apps/api/specs/data-model.md).
+
+```mermaid
+erDiagram
+    USUARIO ||--o{ MASCOTA : "es dueño de"
+    USUARIO ||--o| PERSONAL : "cuenta de acceso"
+    USUARIO ||--o{ CONSENTIMIENTO : "otorga o retira"
+    USUARIO ||--o{ NOTIFICACION_ENVIADA : "recibe"
+    EMPRESA ||--o{ PERSONAL : "emplea"
+    PLAN ||--o{ PLAN_SERVICIO : "incluye"
+    SERVICIO ||--o{ PLAN_SERVICIO : "forma parte de"
+    MASCOTA ||--o{ SUSCRIPCION : "contrata"
+    PLAN ||--o{ SUSCRIPCION : "se contrata como"
+    MASCOTA ||--o{ CITA : "recibe"
+    SERVICIO ||--o{ CITA : "se presta en"
+    PERSONAL ||--o{ CITA : "atiende"
+    SUSCRIPCION |o--o{ CITA : "cubre"
+    SUSCRIPCION |o--o{ PAGO : "se paga con"
+    CITA |o--o{ PAGO : "se paga con"
+    PAGO ||..o{ PAGO_EVENTO : "se enlaza por referencia"
+    PAGO ||--o| DEVOLUCION : "puede devolverse"
+    CITA ||--o| TRATAMIENTO : "registra"
+    CITA ||--o| CALIFICACION : "recibe"
+
+    USUARIO {
+        int id_usuario PK
+        string correo UK
+        string numero_documento UK
+        string rol "Cliente, Personal o Administrador"
+        string estado
+        boolean correo_verificado
+        int sesion_version
+    }
+    PERSONAL {
+        int id_personal PK
+        int id_usuario FK
+        string cargo
+        string estado
+    }
+    MASCOTA {
+        int id_mascota PK
+        int id_usuario FK
+        string especie
+        string estado
+        numeric peso_kg
+    }
+    SERVICIO {
+        int id_servicio PK
+        string nombre
+        numeric precio_base
+        int duracion_min
+        boolean requiere_veterinario
+    }
+    PLAN {
+        int id_plan PK
+        string nombre
+        numeric precio
+        int vigencia_dias
+        string periodo "Periodo o Anual"
+    }
+    PLAN_SERVICIO {
+        int id_plan PK
+        int id_servicio PK
+        int cantidad_incluida
+    }
+    SUSCRIPCION {
+        int id_suscripcion PK
+        int id_mascota FK
+        int id_plan FK
+        date fecha_fin
+        string estado
+    }
+    CITA {
+        int id_cita PK
+        int id_mascota FK
+        int id_servicio FK
+        int id_personal FK
+        int id_suscripcion FK
+        date fecha
+        time hora_inicio
+        string estado
+    }
+    PAGO {
+        int id_pago PK
+        int id_suscripcion FK
+        int id_cita FK
+        string referencia
+        numeric valor
+        string estado
+    }
+    PAGO_EVENTO {
+        int id_evento PK
+        string proveedor
+        string referencia
+        string checksum UK
+    }
+    DEVOLUCION {
+        int id_devolucion PK
+        int id_pago FK
+        numeric monto
+        string estado
+        string metodo "pasarela o manual"
+    }
+    TRATAMIENTO {
+        int id_tratamiento PK
+        int id_cita FK
+        string tipo_tratamiento
+        date proximo_control
+        numeric peso_kg
+    }
+    CALIFICACION {
+        int id_calificacion PK
+        int id_cita FK
+        int puntaje
+    }
+    CONSENTIMIENTO {
+        int id_consentimiento PK
+        int id_usuario FK
+        string tipo
+        string version
+        boolean aceptado
+    }
+    NOTIFICACION_ENVIADA {
+        int id_notificacion PK
+        int id_usuario FK
+        string tipo
+        int id_entidad
+    }
+    EMPRESA {
+        int id_empresa PK
+        string razon_social
+    }
+```
+
+Tablas técnicas que no se dibujan arriba: `password_reset` y `activacion_cuenta` (solo guardan el hash
+del token), `usuario_foto`, `usuario_preferencias` y `ruta`. Todas las tablas tienen RLS activado sin políticas
+(migración 004).
+
+### Pipeline de CI/CD
+
+```mermaid
+flowchart LR
+    DEVR["Rama + commits"] --> PR["Pull request a main"]
+    PR --> CI
+
+    subgraph CI["GitHub Actions · workflow CI"]
+        direction TB
+        A["Job api<br/>npm ci · npm audit --omit=dev (high)<br/>npm test contra PostgreSQL 16"]
+        W["Job web<br/>npm ci · oxlint · tsc + vite build"]
+        E["Job e2e<br/>Playwright + Chromium<br/>PostgreSQL 16 + Mailpit"]
+    end
+
+    CI -->|"todo en verde"| MERGE["Merge a main"]
+    CI -->|"algo falla"| FIX["Corregir en la misma rama"]
+    FIX --> PR
+    MERGE --> CI2["CI otra vez sobre main (push)"]
+    MERGE --> RDR["Render publica la API y la web"]
+```
+
+La publicación en Render depende de cómo esté configurado cada servicio en su panel (el repositorio no
+incluye `render.yaml`); ver [`DEPLOYMENT.md`](./DEPLOYMENT.md). Además del CI existen dos workflows
+programados: *Recordatorios* y *Supabase keep-alive*.
+
+## Flujos principales
+
+### Registro y activación por correo
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Persona
+    participant W as Web (PWA)
+    participant A as API
+    participant D as PostgreSQL
+    participant M as SMTP
+
+    U->>W: Completa el registro y acepta términos y datos
+    W->>A: POST /auth/register
+    A->>D: Crea usuario sin activar + consentimientos + token (solo hash)
+    A->>M: Correo con enlace de activación
+    A-->>W: 201 requiere_activacion
+    U->>W: Abre el enlace /activar?token=...
+    W->>A: POST /auth/activar (token y contraseña)
+    A->>D: Consume el token y marca correo_verificado
+    A-->>W: 200 cuenta activada
+    U->>W: Inicia sesión
+    W->>A: POST /auth/login
+    A-->>W: usuario y JWT
+    Note over A,D: Sin activar, el login responde 403 CUENTA_NO_ACTIVADA
+```
+
+### Compra con Wompi (plan o cita individual)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Cliente
+    participant W as Web
+    participant A as API
+    participant D as PostgreSQL
+    participant P as Wompi
+    participant M as SMTP
+
+    C->>W: Elige plan o servicio, día y hora
+    W->>A: POST /pagos/checkout o /pagos/checkout-cita
+    A->>D: Transacción: suscripción o cita "Pendiente de pago" + pago "Pendiente"
+    A-->>W: referencia y datos del checkout
+    W->>P: Redirige al checkout de Wompi
+    C->>P: Paga
+    P->>A: POST /pagos/webhook/wompi (evento firmado)
+    A->>A: Verifica la firma (401 si no coincide)
+    A->>D: Actualiza el pago de forma idempotente
+    alt Pago aprobado
+        A->>D: Suscripción Activa o cita Programada
+        A->>M: Correos de confirmación
+    else Rechazado o vencido
+        A->>D: Pago Rechazado y cita Cancelada (se libera el horario)
+    end
+    P-->>W: Redirige a /cliente/pagos/referencia
+    W->>A: GET /pagos/referencia
+    A-->>W: Estado del pago
+```
+
+En desarrollo, `PAGOS_PROVEEDOR=simulada` reemplaza a Wompi con un botón de aprobar o rechazar; en
+producción la API se niega a arrancar con la pasarela simulada.
+
+### Cancelación y devolución
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Cliente o equipo
+    participant W as Web
+    participant A as API
+    participant D as PostgreSQL
+    participant P as Wompi
+    actor AD as Administrador
+
+    C->>W: Cancela la cita
+    W->>A: PATCH /citas/id/estado (Cancelada)
+    A->>D: Cita Cancelada. Con plan, devuelve el uso
+    alt Cita pagada individualmente y con derecho a devolución
+        A->>D: Crea devolución en la misma transacción (un pago, una devolución)
+        alt Pago con tarjeta
+            A->>P: Intenta anular la transacción
+            P-->>A: Resultado (Procesada o Fallida)
+        else Otro medio o la anulación falló
+            A->>D: Devolución queda en la cola
+        end
+        AD->>A: Revisa Admin, Devoluciones y marca "devuelta" con una nota
+    else Visita ya iniciada
+        A->>D: Devolución "Pendiente manual" para que decida el administrador
+    end
+    A-->>W: Cita cancelada (y devolución si aplica)
+```
+
+### Ciclo de vida de la cita
+
+«En camino» no es un estado: es un aviso (hora de salida y llegada estimada) que vive mientras la
+cita está *Confirmada* y se limpia al salir de ese estado.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Programada : con plan o creada por el administrador
+    [*] --> PendientePago : compra individual
+    PendientePago --> Programada : pago aprobado
+    PendientePago --> Cancelada : pago rechazado o vencido
+    Programada --> Confirmada : confirma el profesional o el administrador
+    Programada --> Cancelada
+    Confirmada --> Programada : reprogramada
+    Programada --> Programada : reprogramada
+    Confirmada --> Realizada : solo el día de la cita o después
+    Confirmada --> NoAtendida
+    Confirmada --> Cancelada
+    Realizada --> [*] : tratamiento y calificación
+    NoAtendida --> [*]
+    Cancelada --> [*]
+
+    state "Pendiente de pago" as PendientePago
+    state "No atendida" as NoAtendida
+```
+
+El cliente solo puede cancelar (desde Programada o Confirmada, hasta que empieza la visita). El resto
+de transiciones las hacen el profesional asignado y el administrador.
+
+## Roles y permisos
+
+Resumen; el detalle está en [`apps/api/specs`](./apps/api/specs) (constitución, contrato y specs por funcionalidad).
+
+| Capacidad | Cliente | Personal | Administrador |
+|---|:---:|:---:|:---:|
+| Registrarse, iniciar sesión, editar perfil y foto | Sí | Sí | Sí |
+| Ver el catálogo y los planes | Sí | Sí (lectura) | Sí |
+| Crear y editar servicios y planes | No | No | Sí |
+| Registrar y editar mascotas propias | Sí | No | No |
+| Ver el historial de salud de una mascota | Solo las suyas | Solo las que ha atendido o atenderá | Sí |
+| Contratar planes y pagar atenciones | Sí | No | No |
+| Agendar una cita | Propia, con plan o pagando | No | Para cualquier cliente, sin cobro |
+| Reprogramar una cita | Propia (≥ 2 h antes) | No | Sí |
+| Cancelar una cita | Propia (antes de que empiece) | Las asignadas | Sí |
+| Confirmar, marcar realizada o no atendida | No | Las asignadas | Sí |
+| Avisar «voy en camino» | No | Solo las asignadas y de hoy | No |
+| Registrar el tratamiento | No | Solo las asignadas y realizadas | Sí |
+| Calificar la atención | Sí (cita realizada, una vez) | No | No |
+| Ver todas las citas y calificaciones | No | No (solo su agenda) | Sí |
+| Gestionar el personal y sus cuentas | No | No | Sí |
+| Gestionar devoluciones | No | No | Sí |
+
+## Stack tecnológico
+
+Versiones leídas de `apps/api/package.json` y `apps/web/package.json` (rangos de dependencias).
+
+| Capa | Tecnología |
+|---|---|
+| Runtime | Node.js 22 |
+| API | Express 4, `pg` (SQL parametrizado, sin ORM), zod 4 (validación), JWT (`jsonwebtoken`), `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `nodemailer`, `google-auth-library` |
+| Base de datos | PostgreSQL 16, migraciones SQL planas (`npm run db:migrate`) |
+| Web | React 19, React Router 8, Vite 8, TypeScript 7, TanStack Query 5, CSS propio con tokens (sin Tailwind) |
+| UI | Base UI (diálogos y selectores de la portada), lucide-react, lenis, Paper Shaders |
+| PWA | `vite-plugin-pwa` |
+| Pruebas | Vitest 5 + Supertest (API), Playwright (E2E), oxlint (lint) |
+| Servicios | Wompi (pagos), Google Identity Services, Brevo (SMTP), Mailpit (correo local) |
+| Despliegue | Render (web estática y API) + Supabase (PostgreSQL) + GitHub Actions |
+
+## Estructura del repositorio
+
+```text
+.
+├── apps/
+│   ├── api/                      Backend REST (paquete independiente)
+│   │   ├── src/
+│   │   │   ├── modules/          auth · mascotas · catalogo · suscripciones · pagos · citas
+│   │   │   │                     devoluciones · personal · perfil · consentimientos · notificaciones
+│   │   │   │                     (routes → controller → service → schema)
+│   │   │   ├── middleware/       auth, validación zod, errores, rate limit, HTTPS, log de acceso
+│   │   │   ├── mail/             plantillas y envío de correo
+│   │   │   ├── config/ utils/    entorno, pool de PostgreSQL, JWT, contraseñas
+│   │   │   └── app.js server.js
+│   │   ├── db/
+│   │   │   ├── migrations/       001 a 015 (SQL plano, aditivas e idempotentes)
+│   │   │   ├── security/         roles de mínimo privilegio (local y Supabase)
+│   │   │   └── seed.sql          datos de demostración (solo local)
+│   │   ├── scripts/              migrate, seed, create-admin, recordatorios
+│   │   ├── specs/                constitución, contrato, modelo y specs por funcionalidad
+│   │   ├── tests/                pruebas Vitest + Supertest
+│   │   └── docker-compose.yml    PostgreSQL 16 y Mailpit
+│   └── web/                      Frontend (paquete independiente)
+│       ├── src/
+│       │   ├── landing/          portada pública (catálogo, planes, reserva previa)
+│       │   ├── areas/            AreaCliente · AreaPersonal · AreaAdmin
+│       │   ├── pages/            auth, cliente, personal, admin, legal, perfil
+│       │   ├── components/ lib/  kit de UI, cliente de la API, tema, PWA
+│       │   └── styles/           tokens y hojas por área
+│       └── e2e/                  pruebas Playwright
+├── docs/                         informes de diseño, sistema de UI, portada y capturas (img/)
+├── .github/workflows/            ci.yml · recordatorios.yml · supabase-keepalive.yml
+├── DEPLOYMENT.md                 despliegue a producción (Render + Supabase)
+├── DESIGN.md                     sistema de diseño (tokens)
+└── PRODUCT.md                    producto, usuarios y principios
+```
+
+Cada app tiene su propio `package-lock.json` (sin workspaces), de modo que cada servicio se despliega con su *Root Directory*.
+
+## Seguridad
+
+- **Contraseñas** solo como hash bcrypt (`bcryptjs`, coste 10 por defecto); ninguna respuesta devuelve el hash.
+- **JWT** con expiración configurable y **versión de sesión**: cambiar o restablecer la contraseña, o desactivar al usuario, invalida los tokens anteriores.
+- **Tokens de un solo uso** (recuperación y activación) guardados solo como hash SHA-256, con caducidad.
+- **Autorización por rol y por propiedad** del recurso, siempre en el servidor; los recursos ajenos responden 404.
+- **PostgreSQL con RLS «deny-all»** en todas las tablas (la API REST automática de Supabase no ve datos); la API usa un rol de aplicación de mínimo privilegio y SSL verificado con la CA del proveedor.
+- **Cabeceras y CSP**: `helmet` en la API (CSP `default-src 'none'`, HSTS); la web declara una CSP estricta (`style-src 'self'`, fuentes autoalojadas).
+- **Límites de intentos**: 300 peticiones por 15 min por IP en general, 10 por 15 min en autenticación y 5 por 15 min para reenviar la activación.
+- **Validación zod estricta** (rechaza campos desconocidos), cuerpo ≤ 100 KB y SQL siempre parametrizado.
+- **Webhook de Wompi** con firma verificada e idempotente.
+- **Consentimientos versionados y auditables** (Ley 1581 de 2012), con retiro del consentimiento de datos de la mascota.
+- **Producción endurecida**: la API se niega a arrancar con un `JWT_SECRET` débil, CORS con `*` o la pasarela simulada.
+- **Secretos fuera del repositorio**: todo va en variables de entorno de Render y secretos de GitHub Actions.
+
+Más detalle en [`apps/api/SECURITY.md`](./apps/api/SECURITY.md) y en la constitución de la API.
+
+## Accesibilidad y rendimiento
+
+- **Accesibilidad**: el objetivo es WCAG 2.2 AA: contraste 4,5:1, foco visible, objetivos táctiles de 44 px, navegación completa por teclado, `prefers-reduced-motion` respetado y el color nunca como único portador de significado. Pendiente: validación con lector de pantalla y dispositivo real.
+- **Rendimiento**: la portada carga el catálogo real con respaldo estático, aplaza el WebGL y el scroll con inercia a pantallas anchas y movimiento permitido, y la PWA cachea solo la aplicación. Las mediciones de Lighthouse (con su metodología y los cambios probados uno a uno) están en [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md#rendimiento).
+
+## Pruebas y CI
+
+| Suite | Herramienta | Alcance | Cantidad |
+|---|---|---|---|
+| API | Vitest + Supertest | Aceptación por funcionalidad, seguridad, pagos, devoluciones, notificaciones, sesiones | 234 casos (`npx vitest list`) |
+| E2E | Playwright (Chromium; perfil móvil para registro, cliente y recuperación) | Registro y activación con correo real (Mailpit), sesión por rol, agendar, pagar plan, «en camino», modo oscuro, recuperación, foto de perfil | 41 casos (`npx playwright test --list`) |
+
+El workflow [`ci.yml`](./.github/workflows/ci.yml) corre en cada pull request y en cada push a `main`:
+
+| Job | Qué hace |
+|---|---|
+| `api` | `npm ci`, `npm audit --omit=dev --audit-level=high` y `npm test` contra PostgreSQL 16 |
+| `web` | `npm ci`, `oxlint` y `npm run build` (`tsc -b` + `vite build`) |
+| `e2e` | PostgreSQL 16 y Mailpit como servicios, Chromium de Playwright en caché y `npm run e2e`; sube el informe si falla |
+
+`npm test` recrea el esquema de la base y se niega a correr contra bases remotas.
+
+## Puesta en marcha local
+
+Requisitos: Node.js 22 y Docker (para PostgreSQL 16 y Mailpit).
 
 ```bash
-# API → http://localhost:3000/api/v1
+# 1. Base de datos y buzón de correo de pruebas
 cd apps/api
+docker compose up -d            # PostgreSQL :5432 y Mailpit (SMTP :1025, interfaz :8025)
+
+# 2. API  →  http://localhost:3000/api/v1
 npm ci
-cp .env.example .env
-npm run db:reset     # esquema + datos de demostración (solo base local)
+cp .env.example .env            # pagos simulados por defecto; ajusta SMTP si quieres ver los correos
+npm run db:migrate              # aplica las migraciones 001 a 015
+npm run db:seed                 # datos de demostración (solo base local)
 npm run dev
 
-# Web → http://localhost:5173
+# 3. Web  →  http://localhost:5173   (en otra terminal)
 cd apps/web
 npm ci
-cp .env.example .env # VITE_API_URL=http://localhost:3000/api/v1
+cp .env.example .env            # VITE_API_URL=http://localhost:3000/api/v1
 npm run dev
 ```
 
-Pruebas: `cd apps/api && npm test` (recrea el esquema; se niega a correr contra bases
-remotas). Credenciales de demostración en `apps/api/README.md`.
+`npm run db:reset` recrea el esquema y vuelve a cargar los datos de demostración. Para ver los correos
+en Mailpit, descomenta en `apps/api/.env` `SMTP_HOST=localhost` y `SMTP_PORT=1025` y abre <http://localhost:8025>;
+sin SMTP, en desarrollo los correos se escriben en `apps/api/.mail-outbox/`.
 
-## La app web
+**Cuentas de demostración** (solo desarrollo; las crea el seed y figuran en [`apps/api/README.md`](./apps/api/README.md); no existen en producción):
 
-| Rol | Qué hace | Entra en |
+| Rol | Correo | Contraseña |
 |---|---|---|
-| Cliente | Registra mascotas, agenda visitas a domicilio con horarios libres reales, contrata planes, cancela y califica | `/cliente` |
-| Personal | Agenda por día, confirma, marca realizada / no atendida y registra el tratamiento | `/personal` |
-| Administrador | Panel del día, todas las citas con filtros, catálogo (planes y servicios) y gestión de personal | `/admin` |
+| Administrador | `admin@petcare360.co` | `Admin123*` |
+| Cliente | `cliente@demo.co` | `Cliente123*` |
+| Personal (veterinario) | `carlos.vet@vetsur.co` | `Personal123*` |
+| Personal (estilista) | `diana.estetica@vetsur.co` | `Personal123*` |
 
-Móvil primero con barra inferior; en escritorio (≥ 1024 px) navegación lateral. Cada rol
-tiene su color en la barra superior (Cliente navy, Personal verde, Administrador ámbar).
-Spec: `apps/web/specs/00-frontend.md`. La PWA guarda en caché solo la aplicación, nunca
-los datos de la API.
+**Pruebas**
 
-## Forma de trabajo
+```bash
+cd apps/api && npm test                 # API (recrea el esquema; solo base local)
+cd apps/web && npm run e2e:install      # una vez: descarga Chromium
+cd apps/web && npm run e2e              # E2E (levanta su propia pila aislada; requiere Docker)
+cd apps/web && npm run lint && npm run build
+```
 
-Spec-driven development: `apps/api/specs/` (constitución → spec → plan → tareas → código).
-La UI usa solo tokens de `DESIGN.md` y cumple WCAG 2.2 AA.
+## Variables de entorno
 
-## Producción
+Lista corta de las principales. La referencia completa está en
+[`apps/api/.env.example`](./apps/api/.env.example) y [`apps/web/.env.example`](./apps/web/.env.example), y las de producción en [`DEPLOYMENT.md`](./DEPLOYMENT.md).
+Nunca se versionan valores secretos.
 
-Ver [`DEPLOYMENT.md`](./DEPLOYMENT.md). El repositorio es público: ningún secreto se
-versiona; todo va en variables de entorno de Vercel y secretos de GitHub Actions.
+| Variable | App | Para qué sirve |
+|---|---|---|
+| `DATABASE_URL` | API | Conexión a PostgreSQL (en producción, con el rol `petcare_app`) |
+| `DATABASE_CA_CERT` | API | Certificado CA de la base remota (SSL siempre verificado) |
+| `JWT_SECRET`, `JWT_EXPIRES` | API | Firma y vigencia de la sesión (≥ 32 caracteres en producción) |
+| `CORS_ORIGIN` | API | Lista blanca de orígenes (nunca `*` en producción) |
+| `APP_URL` | API | URL pública de la web: enlaces de los correos y retorno de Wompi |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | API | Correo saliente (Brevo; Mailpit en local) |
+| `GOOGLE_CLIENT_ID` | API y web (`VITE_GOOGLE_CLIENT_ID`) | «Continuar con Google» (opcional) |
+| `PAGOS_PROVEEDOR` | API | `simulada` (solo desarrollo) o `wompi` |
+| `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_EVENTS_SECRET`, `WOMPI_INTEGRITY_SECRET` | API | Llaves de Wompi (obligatorias con `wompi`) |
+| `CRON_SECRET` | API y GitHub Actions | Protege `POST /internal/recordatorios` |
+| `PAGOS_EXPIRA_MIN`, `REEMBOLSO_ANTELACION_MIN_HORAS`, `CITA_REPROGRAMAR_ANTELACION_MIN` | API | Reglas de negocio ajustables |
+| `EMPRESA_RAZON_SOCIAL`, `EMPRESA_NIT`, `EMPRESA_DIRECCION`, `EMPRESA_CORREO_CONTACTO` | API | Pie legal de los correos (opcional) |
+| `VITE_API_URL` | Web | URL base de la API, incluido `/api/v1` (el build falla si falta) |
+
+## API: resumen de endpoints
+
+Base: `/api/v1`. Salud: `GET /health`. El contrato completo, con errores y transiciones, está en
+[`apps/api/specs/api-contract.md`](./apps/api/specs/api-contract.md).
+
+| Módulo | Rutas | Quién |
+|---|---|---|
+| Autenticación | `POST /auth/register`, `/auth/login`, `/auth/activar`, `/auth/reenviar-activacion`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/google`, `/auth/google/registro`; `GET`/`PATCH /auth/me` | Públicas, salvo `/auth/me` |
+| Perfil | `GET /perfil`, `GET`/`POST`/`DELETE /perfil/foto`, `PATCH /perfil/preferencias`, `POST /perfil/contrasena`, `GET /perfil/mis-datos` | Sesión (cualquier rol) |
+| Consentimientos | `GET`/`POST /consentimientos`, `DELETE /consentimientos/:tipo` | Sesión |
+| Mascotas | `POST`/`GET /mascotas`, `GET`/`PATCH`/`DELETE /mascotas/:id`, `GET /mascotas/:id/historial` | Cliente (dueño); historial también Personal y Administrador |
+| Catálogo | `GET /catalogo/publico`; `GET /planes`, `/servicios`; `POST`/`PATCH /planes`, `/servicios` | Público / sesión / Administrador (escritura) |
+| Suscripciones | `GET /suscripciones` | Cliente |
+| Pagos | `POST /pagos/checkout`, `/pagos/checkout-cita`; `GET /pagos`, `/pagos/:referencia`; `POST /pagos/webhook/wompi`; `POST /pagos/:referencia/simular` (solo desarrollo) | Cliente; el webhook es público con firma |
+| Citas | `GET /citas/disponibilidad`; `POST`/`GET /citas`, `GET /citas/:id`; `PATCH /citas/:id/estado`, `/citas/:id/reprogramar`; `POST /citas/:id/en-camino`, `/tratamiento`, `/calificacion` | Según rol |
+| Personal | `GET`/`POST /personal`, `GET /personal/calificaciones`, `PATCH /personal/:id`, `POST /personal/:id/reenviar-activacion`, `/restablecer-contrasena` | Administrador |
+| Devoluciones | `GET /devoluciones`, `/devoluciones/resumen`; `PATCH /devoluciones/:id/devuelta`; `POST /devoluciones/:id/reintentar` | Administrador |
+| Interno | `POST /internal/recordatorios` | Cron, con `CRON_SECRET` |
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [`DEPLOYMENT.md`](./DEPLOYMENT.md) | Despliegue a producción: Supabase, Render, GitHub Actions, Wompi, catálogo oficial y límites del plan gratuito |
+| [`PRODUCT.md`](./PRODUCT.md) | Usuarios, propósito, contexto de operación y principios del producto |
+| [`DESIGN.md`](./DESIGN.md) | Sistema de diseño (tokens, tipografía, componentes) |
+| [`apps/api/README.md`](./apps/api/README.md) | Guía de la API |
+| [`apps/api/specs/`](./apps/api/specs) | Constitución, visión general, modelo de datos, contrato REST, plan, tareas y [specs por funcionalidad](./apps/api/specs/features) |
+| [`apps/api/SECURITY.md`](./apps/api/SECURITY.md) | Medidas de seguridad y configuración segura |
+| [`apps/web/e2e/README.md`](./apps/web/e2e/README.md) | Pruebas E2E, aislamiento y cómo ejecutarlas |
+| [`docs/UI_SISTEMA.md`](./docs/UI_SISTEMA.md) | Qué componente de la interfaz usar para cada necesidad |
+| [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md) | Portada pública: identidad, planes, librerías, fotos y rendimiento |
+| [`docs/INFORME_SKILLS_DISENO.md`](./docs/INFORME_SKILLS_DISENO.md) | Auditoría de las herramientas de diseño de terceros |
+
+## Cómo se trabaja en el proyecto
+
+- **Spec-driven development**: constitución, spec, plan, tareas y recién entonces el código; ningún endpoint se implementa sin un spec que lo describa.
+- **Rama, pull request y CI**: nunca se hace push directo a `main`. Cada cambio va en su rama, se abre un pull request y se integra solo con el CI en verde.
+- **Migraciones nuevas, nunca edición destructiva**: cada cambio al esquema es un archivo SQL nuevo, aditivo e idempotente, con RLS activado en toda tabla nueva.
+- **Un solo sistema de diseño**: la interfaz usa únicamente tokens de [`DESIGN.md`](./DESIGN.md) y los componentes de [`docs/UI_SISTEMA.md`](./docs/UI_SISTEMA.md).
+- Proyecto de origen académico (Gerencia de Proyectos Informáticos, Politécnico Grancolombiano, subgrupo 7), llevado a una implementación real.
+
+## Créditos y licencias de terceros
+
+- **Fotografías de la portada**: CC0 1.0, de rawpixel, Sabri Tuzcu, Matt Bango y Andrew Branch; fuentes y enlaces en [`apps/web/src/landing/img/FUENTES.txt`](./apps/web/src/landing/img/FUENTES.txt). Son imágenes de referencia, no muestran clientes ni personal de PETCARE 360°.
+- **Tipografías**: Bricolage Grotesque e Inter, autoalojadas con `@fontsource-variable` (licencia OFL).
+- **Base UI** (MIT), **lenis** (MIT) y **Paper Shaders** (Apache-2.0): detalle de decisiones en [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md).
+- Las capturas de este README muestran datos de demostración.
+
+**Licencia del proyecto**: el repositorio no incluye un archivo `LICENSE`, por lo que no se ha declarado una licencia de uso.
