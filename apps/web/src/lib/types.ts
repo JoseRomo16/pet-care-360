@@ -44,6 +44,8 @@ export interface Servicio {
   precio_base: string
   requiere_veterinario: boolean
   estado: 'Activo' | 'Inactivo'
+  /** Hay al menos un profesional disponible que pueda atenderlo (el API lo calcula). */
+  atendible?: boolean
 }
 
 export interface ServicioDePlan {
@@ -152,6 +154,8 @@ export interface Disponibilidad {
   id_servicio: number
   duracion_min: number
   horarios: Horario[]
+  /** Por qué el día no tiene horarios: festivo, hoy ya pasó o sin profesionales. */
+  motivo_sin_horarios?: string | null
 }
 
 export type EstadoDevolucion = 'Solicitada' | 'Procesada' | 'Fallida' | 'Pendiente manual'

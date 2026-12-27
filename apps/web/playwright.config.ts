@@ -33,7 +33,7 @@ export default defineConfig({
     {
       name: 'movil',
       // Pixel 7 emulado (Chromium): solo los flujos críticos del cliente.
-      testMatch: ['**/registro.spec.ts', '**/cliente.spec.ts'],
+      testMatch: ['**/registro.spec.ts', '**/cliente.spec.ts', '**/recuperacion.spec.ts'],
       use: { ...devices['Pixel 7'] },
     },
   ],

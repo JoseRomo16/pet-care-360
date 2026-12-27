@@ -9,6 +9,7 @@ const router = Router();
 router.use(requireAuth, requireRole('Administrador'));
 
 router.get('/', controller.listar);
+router.get('/calificaciones', controller.calificaciones);
 router.post('/', validate(crearPersonalSchema), controller.crear);
 router.patch('/:id', validate(idParamSchema, 'params'), validate(actualizarPersonalSchema), controller.actualizar);
 router.post('/:id/reenviar-activacion', validate(idParamSchema, 'params'), controller.reenviarActivacion);

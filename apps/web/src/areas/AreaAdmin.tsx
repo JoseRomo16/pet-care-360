@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import Panel, { CitasAdmin, DetalleCitaAdmin } from '../pages/admin/Panel'
 import Devoluciones from '../pages/admin/Devoluciones'
 import Catalogo from '../pages/admin/Catalogo'
+import Calificaciones from '../pages/admin/Calificaciones'
 import PersonalAdmin from '../pages/admin/PersonalAdmin'
 import Perfil from '../pages/Perfil'
 import { Protegida, Raiz } from './comun'
@@ -17,6 +18,7 @@ export default function AreaAdmin() {
         <Route path="catalogo" element={<Catalogo />} />
         <Route path="devoluciones" element={<Devoluciones />} />
         <Route path="personal" element={<PersonalAdmin />} />
+        <Route path="personal/calificaciones" element={<Calificaciones />} />
         <Route path="perfil" element={<Perfil />} />
       </Route>
       <Route path="*" element={<Raiz />} />

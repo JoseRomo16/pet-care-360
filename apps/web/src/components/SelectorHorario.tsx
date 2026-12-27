@@ -6,6 +6,15 @@ import { Alerta, Cargando, ErrorCarga } from './ui'
 
 const DIAS_VISIBLES = 14
 
+/** Por qué un día no ofrece horarios: lo que dice el API (festivo, hoy ya pasó, sin profesionales) o, si no, que se ocuparon. */
+function mensajeSinHorarios(fecha: string, motivo: string | null | undefined, hayOcupados: boolean) {
+  if (motivo?.startsWith('Hoy')) return 'Hoy ya no hay horarios disponibles, prueba mañana.'
+  if (motivo?.startsWith('Festivo')) return `${motivo}. Ese día no atendemos, prueba con otro.`
+  if (motivo) return `${motivo}. Prueba con otro día.`
+  if (fecha === hoyISO()) return 'Hoy ya no hay horarios disponibles, prueba mañana.'
+  return hayOcupados ? `Ya se ocuparon todos los horarios de ${fechaLarga(fecha)}. Prueba con otro día.` : `No hay horarios para ${fechaLarga(fecha)}. Prueba con otro día.`
+}
+
 /**
  * Elección de día y hora de una visita (la usan Agendar y Reprogramar). Es controlado: el padre
  * guarda `fecha` y `horario`. `excluirCita` hace que una cita que se está moviendo no ocupe su tramo.
@@ -37,7 +46,7 @@ export function SelectorHorario({ idServicio, fecha, horario, onFecha, onHorario
       {disp.isPending ? <Cargando filas={2} etiqueta="Buscando horarios" /> : disp.error ? (
         <ErrorCarga error={disp.error} reintentar={() => void disp.refetch()} />
       ) : libres === 0 ? (
-        <Alerta>No quedan horarios para {fechaLarga(fecha)}. Prueba con otro día.</Alerta>
+        <Alerta tipo="aviso">{mensajeSinHorarios(fecha, disp.data?.motivo_sin_horarios, (disp.data?.horarios.length ?? 0) > 0)}</Alerta>
       ) : (
         <>
           <p className="pc-texto pc-agendar__libres">

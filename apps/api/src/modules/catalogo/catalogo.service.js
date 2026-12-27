@@ -1,15 +1,29 @@
 import { query, withTransaction } from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
 import { conAhorro } from './ahorro.js';
+import { cargoRequerido } from '../citas/citas.service.js';
 
 // ───────── Servicios ─────────
 const SERV_COLS = `id_servicio, nombre, categoria, descripcion, duracion_min,
   precio_base, requiere_veterinario, estado`;
 
+/**
+ * Marca `atendible` en cada servicio: hay al menos un profesional Disponible del cargo que
+ * exige (veterinario, estilista, o cualquiera). No quita servicios: solo informa.
+ */
+async function conAtendible(servicios) {
+  const r = await query(`SELECT DISTINCT cargo FROM personal WHERE estado = 'Disponible'`);
+  const cargos = new Set(r.rows.map((x) => x.cargo));
+  return servicios.map((s) => {
+    const cargo = cargoRequerido(s);
+    return { ...s, atendible: cargo ? cargos.has(cargo) : cargos.size > 0 };
+  });
+}
+
 export async function listarServicios({ soloActivos = true } = {}) {
   const where = soloActivos ? `WHERE estado = 'Activo'` : '';
   const r = await query(`SELECT ${SERV_COLS} FROM servicio ${where} ORDER BY nombre`);
-  return r.rows;
+  return conAtendible(r.rows);
 }
 
 export async function crearServicio(data) {
@@ -137,5 +151,5 @@ export async function catalogoPublico() {
     servicios: ps.rows.filter((x) => x.id_plan === p.id_plan)
       .map(({ id_servicio, nombre, cantidad_incluida, precio_base }) => ({ id_servicio, nombre, cantidad_incluida, precio_base })),
   }));
-  return { servicios: sv.rows, planes, actualizado_en: new Date().toISOString() };
+  return { servicios: await conAtendible(sv.rows), planes, actualizado_en: new Date().toISOString() };
 }

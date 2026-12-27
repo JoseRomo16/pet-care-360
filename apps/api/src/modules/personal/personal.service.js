@@ -140,3 +140,31 @@ export async function actualizar(idPersonal, data) {
   if (resultado.idUsuario) invalidarSesion(resultado.idUsuario);
   return resultado.fila;
 }
+
+/**
+ * Calificaciones de los clientes (solo lectura): resumen por profesional (promedio y total)
+ * y las últimas 200 calificaciones con su comentario. Cada una pertenece al profesional que atendió la cita.
+ */
+export async function calificaciones() {
+  const resumen = await query(
+    `SELECT p.id_personal, p.nombres || ' ' || p.apellidos AS profesional, p.cargo,
+            count(k.id_calificacion)::int AS total,
+            round(avg(k.puntaje)::numeric, 1)::float AS promedio
+       FROM personal p
+       LEFT JOIN cita c ON c.id_personal = p.id_personal
+       LEFT JOIN calificacion k ON k.id_cita = c.id_cita
+      GROUP BY p.id_personal ORDER BY (count(k.id_calificacion) = 0), avg(k.puntaje) DESC NULLS LAST, p.nombres`);
+  const items = await query(
+    `SELECT k.id_calificacion, k.id_cita, k.puntaje, k.comentario, k.fecha,
+            c.id_personal, p.nombres || ' ' || p.apellidos AS profesional,
+            s.nombre AS servicio, m.nombre AS mascota, u.nombres || ' ' || u.apellidos AS cliente
+       FROM calificacion k
+       JOIN cita c ON c.id_cita = k.id_cita
+       JOIN personal p ON p.id_personal = c.id_personal
+       JOIN servicio s ON s.id_servicio = c.id_servicio
+       JOIN mascota m ON m.id_mascota = c.id_mascota
+       JOIN usuario u ON u.id_usuario = k.id_usuario
+      ORDER BY k.fecha DESC LIMIT 200`);
+  const g = await query('SELECT count(*)::int AS total, round(avg(puntaje)::numeric, 1)::float AS promedio FROM calificacion');
+  return { total: g.rows[0].total, promedio: g.rows[0].promedio, profesionales: resumen.rows, calificaciones: items.rows };
+}

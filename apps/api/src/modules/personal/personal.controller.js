@@ -19,3 +19,6 @@ export async function reenviarActivacion(req, res, next) {
 export async function enviarRestablecimiento(req, res, next) {
   try { res.json(await service.enviarRestablecimiento(req.params.id)); } catch (e) { next(e); }
 }
+export async function calificaciones(_req, res, next) {
+  try { res.json(await service.calificaciones()); } catch (e) { next(e); }
+}

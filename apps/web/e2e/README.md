@@ -10,9 +10,11 @@ Cubren los flujos críticos con un navegador real y **correo real** (Mailpit):
 | `cliente.spec.ts` | Autorización de salud en la primera mascota, agendar cita de punta a punta, pago de un plan con la pasarela simulada hasta «Plan activado» |
 | `personal.spec.ts` | El personal avisa «voy en camino»: lo ve el cliente y llega el correo |
 | `tema.spec.ts` | Modo oscuro: botón, persistencia tras recargar y preferencia del sistema |
+| `recuperacion.spec.ts` | Recuperar contraseña: enlace por Mailpit, nueva contraseña, la anterior deja de servir y el enlace es de un solo uso |
+| `foto.spec.ts` | Foto de perfil: rechaza un archivo que no es imagen, sube un PNG diminuto, persiste tras recargar y se quita |
 | `publicas.spec.ts` | Portada, `/privacidad`, `/terminos` y redirección a `/acceso` de las rutas protegidas |
 
-Proyectos: `chromium` (escritorio, todo) y `movil` (Pixel 7 emulado, solo `registro` y `cliente`).
+Proyectos: `chromium` (escritorio, todo) y `movil` (Pixel 7 emulado, solo `registro`, `cliente` y `recuperacion`).
 
 ## Requisitos
 

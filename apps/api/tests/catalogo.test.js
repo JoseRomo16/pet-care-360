@@ -46,7 +46,7 @@ describe('Catálogo (RF-04, RF-10)', () => {
   });
 
   describe('GET /catalogo/publico (sin sesión)', () => {
-    const CLAVES_SERV = ['categoria', 'descripcion', 'duracion_min', 'id_servicio', 'nombre', 'precio_base', 'requiere_veterinario'];
+    const CLAVES_SERV = ['atendible', 'categoria', 'descripcion', 'duracion_min', 'id_servicio', 'nombre', 'precio_base', 'requiere_veterinario'];
     const CLAVES_PLAN = ['ahorro', 'ahorro_pct', 'descripcion', 'id_plan', 'nombre', 'precio', 'servicios', 'valor_por_separado', 'vigencia_dias'];
 
     it('responde 200 sin token, con la forma acordada y Cache-Control público', async () => {
@@ -60,6 +60,7 @@ describe('Catálogo (RF-04, RF-10)', () => {
         expect(Object.keys(s).sort()).toEqual(CLAVES_SERV);
         expect(Number.isInteger(s.precio_base)).toBe(true);
         expect(typeof s.requiere_veterinario).toBe('boolean');
+        expect(typeof s.atendible).toBe('boolean');
       }
       for (const p of r.body.planes) {
         expect(Object.keys(p).sort()).toEqual(CLAVES_PLAN);
