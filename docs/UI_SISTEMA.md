@@ -23,7 +23,7 @@ componente usar para cada necesidad** para que las pantallas se sientan de una p
 | Pregunta antes de algo irreversible | `Confirmar` (nunca `window.confirm`) |
 | Confirmar que algo salió bien/mal | `useAviso()` → `avisar('Cita cancelada')`, `avisar('No se pudo…', 'error')` |
 | Datos tabulares | `Tabla` + `CeldaFila` (la primera celda es `th scope="row"`) |
-| Cargando | `Consulta … esqueleto="lista｜tarjetas｜tabla｜detalle"`: el esqueleto imita la forma final |
+| Cargando | `Consulta … esqueleto="lista, tarjetas, tabla o detalle"`: el esqueleto imita la forma final |
 | Vacío / error | `Vacio` (con acción) / `ErrorCarga` (con «Reintentar» solo si el fallo es transitorio) |
 | Secciones de una pantalla | `Encabezado` (título, descripción, acciones, volver) + `Seccion` |
 | Cuenta, apariencia y salir (móvil) | `MenuCuenta` |
