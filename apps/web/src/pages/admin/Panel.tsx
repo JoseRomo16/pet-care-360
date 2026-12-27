@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, X, XCircle } from 'lucide-react'
-import { useCambiarEstadoCita, useCita, useCitas, usePersonal } from '../../lib/queries'
+import { ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, UserX, X, XCircle } from 'lucide-react'
+import { useCambiarEstadoCita, useCita, useCitas, useCorregirNoAtendida, useExtenderPlan, usePersonal, usePoliticas } from '../../lib/queries'
+import { useAhora } from '../../lib/useAhora'
+import { erroresPorCampo } from '../../lib/api'
 import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
-import { dinero, diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO } from '../../lib/format'
-import type { Cita, EstadoCita } from '../../lib/types'
-import { CeldaFila, Confirmar, Tabla } from '../../components/kit'
-import { AlertaError, Boton, Campo, ChipEstado, Consulta, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
+import { dinero, diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO, sumarDias } from '../../lib/format'
+import type { Cita, CitaDetalle, EstadoCita, MotivoNoAtendida } from '../../lib/types'
+import { CeldaFila, Tabla } from '../../components/kit'
+import { Alerta, AlertaError, AreaTexto, Boton, Campo, ChipEstado, Consulta, Datos, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { FichaCita } from '../../components/DetalleCita'
 import { ReprogramarCita } from '../../components/ReprogramarCita'
@@ -221,12 +223,112 @@ export function CitasAdmin() {
   )
 }
 
+/** Formulario del diálogo con un texto obligatorio. Se monta al abrir, así cada apertura empieza vacía. */
+function FormMotivo({ texto, nota, label, ayuda, etiquetaConfirmar, tono, cargando, error, onVolver, onEnviar }: {
+  texto?: ReactNode; nota?: ReactNode; label: string; ayuda?: string; etiquetaConfirmar: string
+  tono: 'destructive' | 'primary'; cargando: boolean; error: unknown; onVolver: () => void; onEnviar: (valor: string) => void
+}) {
+  const [valor, setValor] = useState('')
+  const campos = erroresPorCampo(error)
+  return (
+    <form className="pc-form" onSubmit={(e) => { e.preventDefault(); onEnviar(valor.trim()) }}>
+      {texto && <p className="pc-texto">{texto}</p>}
+      {nota && <p className="pc-texto" role="note"><strong>{nota}</strong></p>}
+      <AreaTexto label={label} value={valor} onChange={(e) => setValor(e.target.value)} maxLength={255} contador ayuda={ayuda}
+        error={campos.nota ?? campos.razon} />
+      <AlertaError error={error} />
+      <div className="pc-dialogo__acciones">
+        <Boton variante="secondary" onClick={onVolver}>Volver</Boton>
+        <Boton type="submit" variante={tono} cargando={cargando} disabled={valor.trim().length < 3}>{etiquetaConfirmar}</Boton>
+      </div>
+    </form>
+  )
+}
+
+function DialogoMotivo({ abierto, onCerrar, titulo, ...resto }: {
+  abierto: boolean; onCerrar: () => void; titulo: string
+  texto?: ReactNode; nota?: ReactNode; label: string; ayuda?: string; etiquetaConfirmar: string
+  tono?: 'destructive' | 'primary'; cargando: boolean; error: unknown; onEnviar: (valor: string) => void
+}) {
+  return (
+    <Dialogo abierto={abierto} onCerrar={onCerrar} titulo={titulo}>
+      <FormMotivo {...resto} tono={resto.tono ?? 'destructive'} onVolver={onCerrar} />
+    </Dialogo>
+  )
+}
+
+/** Qué pasó cuando la visita quedó «No atendida», con quién la registró y la excepción si la hubo. */
+function ResumenInasistencia({ c }: { c: CitaDetalle }) {
+  if (c.estado !== 'No atendida') return null
+  return (
+    <Seccion titulo="Visita no atendida">
+      <div className="pc-tarjeta pc-datos-en-linea">
+        <Datos items={[
+          { etiqueta: 'Motivo', valor: c.motivo_no_atendida ?? 'Sin motivo registrado (visita anterior a la política)' },
+          ...(c.nota_no_atendida ? [{ etiqueta: 'Nota', valor: c.nota_no_atendida }] : []),
+          ...(c.excepcion_devolucion
+            ? [{ etiqueta: 'Excepción', valor: `${c.excepcion_motivo ?? 'Autorizada'}${c.excepcion_en ? ` · ${fechaCorta(c.excepcion_en.slice(0, 10))}` : ''}` }]
+            : []),
+        ]} />
+        <p className="pc-texto pc-muted">
+          {c.plan
+            ? c.plan.uso === 'descontado' ? 'El uso del plan se descontó.' : 'El uso volvió al plan del cliente.'
+            : c.devolucion ? 'Se devuelve el valor pagado.' : c.cobro ? 'El valor pagado no se devuelve.' : 'Sin cobro asociado.'}
+        </p>
+      </div>
+    </Seccion>
+  )
+}
+
+/** El uso volvió a un plan ya vencido: el administrador amplía la vigencia (queda registrado quién, cuándo y por qué). */
+function AmpliarPlan({ c }: { c: CitaDetalle }) {
+  const extender = useExtenderPlan(c.id_cita)
+  const avisar = useAviso()
+  const [abierto, setAbierto] = useState(false)
+  const [fecha, setFecha] = useState(() => sumarDias(hoyISO(), 30))
+  if (!c.plan?.requiere_extension) return null
+  return (
+    <Alerta tipo="aviso">
+      <strong>El plan venció y el uso devuelto no sirve todavía</strong>
+      <p>El plan «{c.plan.nombre}» venció{c.plan.fecha_fin ? ` el ${fechaLarga(c.plan.fecha_fin)}` : ''}. Amplía su vigencia para que el cliente pueda usar el uso devuelto.</p>
+      <Boton variante="secondary" onClick={() => setAbierto(true)}>Ampliar vigencia</Boton>
+      <Dialogo abierto={abierto} onCerrar={() => setAbierto(false)} titulo="Ampliar la vigencia del plan">
+        <FormAmpliar fecha={fecha} onFecha={setFecha} cargando={extender.isPending} error={extender.error} onVolver={() => setAbierto(false)}
+          onEnviar={(razon) => extender.mutate({ fecha_fin: fecha, razon }, { onSuccess: () => { setAbierto(false); avisar('Vigencia ampliada') } })} />
+      </Dialogo>
+    </Alerta>
+  )
+}
+
+function FormAmpliar({ fecha, onFecha, cargando, error, onVolver, onEnviar }: {
+  fecha: string; onFecha: (f: string) => void; cargando: boolean; error: unknown; onVolver: () => void; onEnviar: (razon: string) => void
+}) {
+  const [razon, setRazon] = useState('')
+  return (
+    <form className="pc-form" onSubmit={(e) => { e.preventDefault(); onEnviar(razon.trim()) }}>
+      <Campo label="Nueva fecha de vencimiento" type="date" value={fecha} min={hoyISO()} onChange={(e) => onFecha(e.target.value)} />
+      <AreaTexto label="Motivo" value={razon} onChange={(e) => setRazon(e.target.value)} maxLength={255} contador
+        ayuda="Queda registrado con tu nombre y la fecha." />
+      <AlertaError error={error} />
+      <div className="pc-dialogo__acciones">
+        <Boton variante="secondary" onClick={onVolver}>Volver</Boton>
+        <Boton type="submit" cargando={cargando} disabled={razon.trim().length < 3 || !fecha}>Ampliar vigencia</Boton>
+      </div>
+    </form>
+  )
+}
+
 export function DetalleCitaAdmin() {
   const id = Number(useParams().id)
   const q = useCita(id)
   const estado = useCambiarEstadoCita(id)
+  const corregir = useCorregirNoAtendida(id)
+  const politicas = usePoliticas().data
+  const ahora = useAhora(15_000)
   const avisar = useAviso()
   const [cancelando, setCancelando] = useState(false)
+  const [inasistencia, setInasistencia] = useState<MotivoNoAtendida>()
+  const [corrigiendo, setCorrigiendo] = useState<'motivo' | 'excepcion'>()
   const volver = { to: '/admin/citas', texto: 'Volver a citas' }
   return (
     <div className="pc-pantalla">
@@ -234,13 +336,24 @@ export function DetalleCitaAdmin() {
       <Consulta q={q} volver={volver} esqueleto="detalle" filas={5}>
         {(c) => {
           const abierta = c.estado === 'Programada' || c.estado === 'Confirmada'
+          // La API fija desde cuándo hay inasistencia (el administrador puede saltarse la espera, con nota).
+          const iniciada = !!politicas?.politica_no_atendida_activa && !!c.no_atendida_desde && ahora >= Date.parse(c.no_atendida_desde)
+          const iniciadaAntes = !!politicas?.politica_no_atendida_activa && abierta && ahora >= Date.parse(`${c.fecha}T${c.hora_inicio.slice(0, 5)}:00-05:00`)
+          const puedeInasistencia = c.estado === 'Confirmada' ? iniciada : iniciadaAntes
           return (
             <div className="pc-detalle">
-              <div className="pc-detalle__principal"><FichaCita cita={c} /></div>
+              <div className="pc-detalle__principal">
+                <AmpliarPlan c={c} />
+                <FichaCita cita={c} />
+                <ResumenInasistencia c={c} />
+                {c.motivo_cancelacion && c.estado === 'Cancelada' && (
+                  <Seccion titulo="Motivo de la cancelación"><div className="pc-tarjeta"><p className="pc-texto">{c.motivo_cancelacion}</p></div></Seccion>
+                )}
+              </div>
               <aside className="pc-detalle__lateral" aria-label="Gestión de la cita">
                 <div className="pc-tarjeta">
                   <h2 className="pc-tarjeta__titulo">Gestión</h2>
-                  <AlertaError error={estado.error} />
+                  <AlertaError error={estado.error ?? corregir.error} />
                   {c.estado === 'Programada' && (
                     <Boton bloque cargando={estado.isPending} onClick={() => estado.mutate('Confirmada', { onSuccess: () => avisar('Cita confirmada') })}>Confirmar cita</Boton>
                   )}
@@ -248,17 +361,51 @@ export function DetalleCitaAdmin() {
                     <>
                       <ReprogramarCita cita={c} />
                       <Boton variante="secondary" bloque icono={XCircle} onClick={() => setCancelando(true)}>Cancelar cita</Boton>
+                      {puedeInasistencia && (
+                        <>
+                          {c.estado === 'Confirmada' && <Boton variante="secondary" bloque icono={UserX} onClick={() => setInasistencia('Cliente ausente')}>El cliente no estuvo</Boton>}
+                          <Boton variante="secondary" bloque icono={UserX} onClick={() => setInasistencia('Profesional no asistió')}>El profesional no asistió</Boton>
+                        </>
+                      )}
+                    </>
+                  ) : c.estado === 'No atendida' && politicas?.politica_no_atendida_activa ? (
+                    <>
+                      <p className="pc-texto pc-muted">Puedes corregir lo ocurrido o autorizar una excepción; queda registrado a tu nombre.</p>
+                      {c.motivo_no_atendida !== 'Profesional no asistió' && !c.excepcion_devolucion && (
+                        <Boton variante="secondary" bloque onClick={() => setCorrigiendo('motivo')}>El profesional sí faltó</Boton>
+                      )}
+                      {!c.excepcion_devolucion && (
+                        <Boton variante="secondary" bloque onClick={() => setCorrigiendo('excepcion')}>Autorizar excepción (devolver)</Boton>
+                      )}
                     </>
                   ) : (
                     <p className="pc-texto pc-muted">Esta cita está {c.estado.toLowerCase()}: ya no admite cambios.</p>
                   )}
                 </div>
               </aside>
-              {/* Confirmación destructiva: el diálogo protege el foco antes de liberar el horario. */}
-              <Confirmar abierto={cancelando} onCerrar={() => setCancelando(false)} titulo="¿Cancelar esta cita?"
-                texto="Avisa al cliente: el horario quedará libre." nota={efectoDeCancelar(q.data!, 'equipo')}
-                etiquetaConfirmar="Cancelar cita" etiquetaCancelar="Conservar cita" cargando={estado.isPending} error={estado.error}
-                onConfirmar={() => estado.mutate('Cancelada', { onSuccess: () => { setCancelando(false); avisar('Cita cancelada') } })} />
+              {/* Confirmación destructiva: el diálogo protege el foco antes de liberar el horario. El motivo lo verá el cliente. */}
+              <DialogoMotivo abierto={cancelando} onCerrar={() => { setCancelando(false); estado.reset() }} titulo="¿Cancelar esta cita?"
+                texto="Avisa al cliente: el horario quedará libre." nota={efectoDeCancelar(c, 'equipo')} label="Motivo de la cancelación"
+                ayuda="El cliente lo verá en su cita y en el correo." etiquetaConfirmar="Cancelar cita"
+                cargando={estado.isPending} error={estado.error}
+                onEnviar={(nota) => estado.mutate({ estado: 'Cancelada', nota }, { onSuccess: () => { setCancelando(false); avisar('Cita cancelada') } })} />
+              <DialogoMotivo abierto={!!inasistencia} onCerrar={() => { setInasistencia(undefined); estado.reset() }}
+                titulo={inasistencia === 'Cliente ausente' ? 'El cliente no estuvo' : 'El profesional no asistió'}
+                texto={inasistencia === 'Cliente ausente'
+                  ? 'La visita queda como no atendida: no se devuelve el pago y el uso del plan se descuenta.'
+                  : 'La visita queda como no atendida: se devuelve el valor pagado o el uso del plan, y se avisa al cliente.'}
+                label="¿Qué pasó?" ayuda="Obligatorio: queda registrado a tu nombre." etiquetaConfirmar="Registrar" cargando={estado.isPending} error={estado.error}
+                onEnviar={(nota) => estado.mutate({ estado: 'No atendida', motivo: inasistencia, nota }, {
+                  onSuccess: () => { setInasistencia(undefined); avisar('Visita marcada como no atendida') } })} />
+              <DialogoMotivo abierto={!!corrigiendo} onCerrar={() => { setCorrigiendo(undefined); corregir.reset() }}
+                titulo={corrigiendo === 'excepcion' ? 'Autorizar excepción' : 'Corregir el motivo'}
+                texto={corrigiendo === 'excepcion'
+                  ? 'Se devuelve el valor pagado o el uso del plan, una sola vez, aunque el cliente no haya estado.'
+                  : 'La visita pasa a «El profesional no asistió»: se devuelve el valor pagado o el uso del plan.'}
+                label="Razón" ayuda="Obligatoria: queda registrada con tu nombre y la fecha." etiquetaConfirmar="Confirmar" tono="primary"
+                cargando={corregir.isPending} error={corregir.error}
+                onEnviar={(razon) => corregir.mutate(corrigiendo === 'excepcion' ? { excepcion: true, razon } : { motivo: 'Profesional no asistió', razon }, {
+                  onSuccess: () => { setCorrigiendo(undefined); avisar('Registrado') } })} />
             </div>
           )
         }}

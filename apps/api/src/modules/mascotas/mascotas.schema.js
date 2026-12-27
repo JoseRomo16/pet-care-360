@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const crearMascotaSchema = z.object({
-  nombre: z.string().min(1).max(40),
+  nombre: z.string().trim().min(1).max(40),
   especie: z.enum(['Canino', 'Felino', 'Otro']),
   raza: z.string().max(40).optional(),
   sexo: z.enum(['M', 'H']),
@@ -19,5 +19,5 @@ export const actualizarMascotaSchema = crearMascotaSchema.partial().refine(
 );
 
 export const idParamSchema = z.object({
-  id: z.coerce.number().int().positive(),
+  id: z.coerce.number().int().positive().max(2147483647),
 });

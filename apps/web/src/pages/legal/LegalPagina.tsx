@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
 import { Isotipo } from '../../components/ui'
 import { EnlacesLegales } from '../../components/EnlacesLegales'
-import { FECHA_VIGENCIA_LEGAL, RESPONSABLE, VERSION_LEGAL, esPendiente } from '../../legal/responsable'
+import { RESPONSABLE, VERSIONES_LEGALES, esPendiente } from '../../legal/responsable'
 import '../../styles/legal.css'
 
 export interface SeccionLegal { id: string; titulo: string; contenido: ReactNode }
@@ -15,8 +15,8 @@ export function Dato({ de }: { de: keyof typeof RESPONSABLE }) {
 }
 
 /** Página pública de un documento legal: encabezado, versión, índice y secciones numeradas. */
-export function LegalPagina({ titulo, resumen, secciones, otro }: {
-  titulo: string; resumen: string; secciones: SeccionLegal[]; otro: { to: string; texto: string }
+export function LegalPagina({ titulo, documento, resumen, secciones, otro }: {
+  titulo: string; documento?: keyof typeof VERSIONES_LEGALES; resumen: string; secciones: SeccionLegal[]; otro: { to: string; texto: string }
 }) {
   const { hash } = useLocation()
   useEffect(() => {
@@ -38,7 +38,7 @@ export function LegalPagina({ titulo, resumen, secciones, otro }: {
       </header>
       <main className="pc-legal__cuerpo" id="legal-contenido" tabIndex={-1}>
         <h1 className="pc-legal__titulo">{titulo}</h1>
-        <p className="pc-legal__version">Versión {VERSION_LEGAL} · Vigente desde el {FECHA_VIGENCIA_LEGAL}</p>
+        {documento && <p className="pc-legal__version">Versión {VERSIONES_LEGALES[documento].version} · Vigente desde el {VERSIONES_LEGALES[documento].vigencia}</p>}
         <p className="pc-legal__resumen">{resumen}</p>
 
         <nav className="pc-legal__indice" aria-labelledby="legal-indice">

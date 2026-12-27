@@ -1,13 +1,16 @@
 import { config } from './config'
 import { guardarAvisoAcceso, guardarSesion, leerSesion } from './session'
 
+/** Un error de validación: `etiqueta` es el nombre legible del campo («Indicaciones»). */
+export interface DetalleError { campo: string; mensaje: string; etiqueta?: string }
+
 /** Error uniforme de la API: { error: { code, message, details? } } (api-contract.md). */
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
-  readonly details?: { campo: string; mensaje: string }[]
+  readonly details?: DetalleError[]
 
-  constructor(status: number, code: string, message: string, details?: { campo: string; mensaje: string }[]) {
+  constructor(status: number, code: string, message: string, details?: DetalleError[]) {
     super(message)
     this.name = 'ApiError'
     this.status = status
@@ -50,7 +53,7 @@ export async function apiFetch<T>(metodo: Metodo, ruta: string, opts: Opciones =
 
   if (!res.ok) {
     // Token vencido o revocado: se cierra la sesión y la app vuelve a «Acceso».
-    const e = (data as { error?: { code?: string; message?: string; details?: ApiError['details'] } } | null)?.error
+    const e = (data as { error?: { code?: string; message?: string; details?: DetalleError[] } } | null)?.error
     if (res.status === 401 && sesion) {
       // Sesión revocada (cambió la contraseña, cuenta desactivada…): aviso neutro en «Acceso».
       if (e?.code === 'SESION_REVOCADA') guardarAvisoAcceso('Tu sesión terminó. Inicia sesión de nuevo para continuar.')

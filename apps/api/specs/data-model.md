@@ -77,3 +77,8 @@ agregan por migración nueva, sin alterar las 13 entidades.
 
 Los dominios de valores (`estado`, `rol`, `especie`, …) se implementan con
 restricciones `CHECK` para no depender de validación solo en la aplicación.
+
+## Migración 016 — inasistencias (QA PR A)
+- **CITA**: `motivo_no_atendida` (`Cliente ausente` | `Profesional no asistió`, CHECK; NULL = visitas anteriores a la política, que devolvían el uso), `nota_no_atendida` (≤500, solo equipo), `excepcion_devolucion` (bool), `excepcion_por` (FK USUARIO), `excepcion_en`, `excepcion_motivo` (≤255, solo Administrador), `motivo_cancelacion` (≤500, el cliente lo ve).
+- **SUSCRIPCION**: `extension_por`, `extension_en`, `extension_motivo` (quién amplió la vigencia y por qué).
+- Regla única de consumo (`suscripciones/uso.js`): una cita consume uso si está Programada/Confirmada/Realizada, o «No atendida» con motivo «Cliente ausente» y sin excepción.

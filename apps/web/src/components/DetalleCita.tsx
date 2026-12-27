@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { Clock, MapPin, Navigation, Phone, Pill, Scissors, Stethoscope, UserRound } from 'lucide-react'
+import { Clock, MapPin, Navigation, Phone, Pill, Scissors, ShieldCheck, Stethoscope, TriangleAlert, UserRound } from 'lucide-react'
 import { esEstetica, textosAtencion } from '../lib/atencion'
 import type { CitaDetalle } from '../lib/types'
-import { fechaCorta, fechaLarga, hora } from '../lib/format'
+import { edad, fechaCorta, fechaLarga, hora } from '../lib/format'
 import { ChipEstado, ProgresoCita, Seccion } from './ui'
 import { IconoEspecie } from './Filas'
 import { EstadoEnCamino } from './Visita'
@@ -13,6 +13,31 @@ const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 /** Búsqueda en Google Maps (la cita no trae ciudad: se acota a Colombia). */
 const urlMapa = (direccion: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${direccion}, Colombia`)}`
+
+/**
+ * Información de seguridad de la mascota para quien entra a la casa (profesional y administrador): alergias y condiciones
+ * médicas, siempre presentes. Sin nada registrado lo dice («Sin condiciones registradas»): así se distingue «no hay» de
+ * «no lo vi». La API la envía aunque el cliente haya retirado la autorización de datos de la mascota.
+ */
+export function AlertaSalud({ mascota, variante = 'ficha' }: { mascota: CitaDetalle['mascota']; variante?: 'ficha' | 'lateral' }) {
+  const condiciones = mascota.condiciones_medicas?.trim()
+  const perfil = [
+    mascota.sexo === 'H' ? 'Hembra' : mascota.sexo === 'M' ? 'Macho' : null,
+    edad(mascota.fecha_nacimiento ?? null),
+    mascota.esterilizado === undefined ? null : mascota.esterilizado ? (mascota.sexo === 'H' ? 'Esterilizada' : 'Esterilizado') : 'Sin esterilizar',
+  ].filter(Boolean).join(' · ')
+  return (
+    <div className={`pc-alerta-salud pc-alerta-salud--${variante}${condiciones ? ' pc-alerta-salud--hay' : ''}`} role="note"
+      aria-label={`Salud de ${mascota.nombre}`}>
+      {condiciones ? <TriangleAlert size={20} aria-hidden="true" /> : <ShieldCheck size={20} aria-hidden="true" />}
+      <div className="pc-alerta-salud__texto">
+        <strong>{condiciones ? 'Condiciones médicas' : 'Sin condiciones registradas'}</strong>
+        {condiciones && <span className="pc-alerta-salud__detalle">{condiciones}</span>}
+        {perfil && <span className="pc-alerta-salud__perfil">{perfil}</span>}
+      </div>
+    </div>
+  )
+}
 
 /** Ficha de la cita compartida por los tres roles; cada rol añade sus acciones. */
 export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: ReactNode }) {
@@ -27,6 +52,8 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
           </div>
           <ChipEstado estado={estadoVisible(cita)} />
         </div>
+        {/* Quien entra a la casa ve primero lo que puede poner en riesgo a la mascota. */}
+        {cita.cliente && <AlertaSalud mascota={cita.mascota} />}
         <ProgresoCita estado={cita.estado} enCamino={!!cita.en_camino_desde} />
         {/* El aviso «en camino» es para quien espera en casa; el profesional lo gestiona en su panel. */}
         {!cita.cliente && cita.estado === 'Confirmada' && cita.en_camino_desde && cita.llegada_estimada && (

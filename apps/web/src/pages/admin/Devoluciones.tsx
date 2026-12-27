@@ -71,7 +71,7 @@ function Fila({ d }: { d: DevolucionAdmin }) {
   )
 }
 
-/** Cola de devoluciones: citas pagadas que se cancelaron. Lo automático se resuelve solo; lo demás lo cierra el administrador. */
+/** Cola de devoluciones: citas pagadas que se cancelaron o no se realizaron por nuestra causa. Lo automático se resuelve solo; lo demás lo cierra el administrador. */
 export default function Devoluciones() {
   const [estado, setEstado] = useState<EstadoDevolucion | ''>('')
   const q = useDevoluciones(estado || undefined)
@@ -80,7 +80,7 @@ export default function Devoluciones() {
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Devoluciones"
-        sub={r ? (r.pendientes === 0 ? 'No hay devoluciones pendientes.' : `${r.pendientes} por resolver, por un total de ${dinero(r.monto_pendiente)}.`) : 'Dinero por devolver de citas pagadas que se cancelaron.'} />
+        sub={r ? (r.pendientes === 0 ? 'No hay devoluciones pendientes.' : `${r.pendientes} por resolver, por un total de ${dinero(r.monto_pendiente)}.`) : 'Dinero por devolver de citas pagadas que se cancelaron o no se realizaron por nuestra causa.'} />
       <div className="pc-filtro-simple">
         <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoDevolucion | '')}>
           <option value="">Todas</option>{ESTADOS.map((e) => <option key={e}>{e}</option>)}
@@ -88,7 +88,7 @@ export default function Devoluciones() {
       </div>
       <Consulta q={q}>
         {(ds) => ds.length === 0 ? (
-          <Vacio icono={Undo2} titulo="No hay devoluciones" texto="Cuando un cliente cancele una cita que pagó, aparecerá aquí." />
+          <Vacio icono={Undo2} titulo="No hay devoluciones" texto="Cuando se cancele una cita pagada, el profesional no asista o autorices una excepción, aparecerá aquí." />
         ) : (
           <ul className="pc-lista-tarjetas" aria-label="Devoluciones">{ds.map((d) => <Fila key={d.id_devolucion} d={d} />)}</ul>
         )}

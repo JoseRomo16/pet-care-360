@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const CARGOS = ['Médico veterinario', 'Auxiliar', 'Estilista', 'Entrenador', 'Cuidador'];
 
-export const idParamSchema = z.object({ id: z.coerce.number().int().positive() });
+export const idParamSchema = z.object({ id: z.coerce.number().int().positive().max(2147483647) });
 
 export const crearPersonalSchema = z.object({
   numero_documento: z.string().min(5).max(20),

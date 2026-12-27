@@ -4,7 +4,7 @@ import * as service from './devoluciones.service.js';
 import { validate } from '../../middleware/validate.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 
-const idSchema = z.object({ id: z.coerce.number().int().positive() });
+const idSchema = z.object({ id: z.coerce.number().int().positive().max(2147483647) });
 const listarSchema = z.object({
   estado: z.enum(['Solicitada', 'Procesada', 'Fallida', 'Pendiente manual']).optional(),
 }).strict();

@@ -115,9 +115,16 @@ export const env = {
   // Secreto del planificador de recordatorios (POST /api/v1/internal/recordatorios). Vacío = apagado.
   // Antelación mínima (minutos) para reprogramar una cita: con menos tiempo ya no se permite.
   citaReprogramarAntelacionMin: Number(process.env.CITA_REPROGRAMAR_ANTELACION_MIN || 120),
-  // Aviso mínimo (horas) para que una cancelación del CLIENTE devuelva el dinero de una cita pagada; 0 = siempre
-  // que la visita no haya comenzado. Cancelaciones del equipo (administrador/personal) siempre se devuelven.
-  reembolsoAntelacionMinHoras: Number(process.env.REEMBOLSO_ANTELACION_MIN_HORAS || 0),
+  // Antelación mínima (minutos) para que el CLIENTE cancele una cita; con menos tiempo ya no puede (CANCELACION_TARDIA).
+  citaCancelarAntelacionMin: Number(process.env.CITA_CANCELAR_ANTELACION_MIN || 120),
+  // Minutos de espera tras la hora de inicio antes de que el profesional pueda marcar «No atendida» (cliente ausente).
+  citaNoAtendidaEsperaMin: Number(process.env.CITA_NO_ATENDIDA_ESPERA_MIN || 15),
+  // Política de inasistencia (informe QA §6.2): «Realizada» desde la hora de inicio, «No atendida» solo tras la espera y con
+  // nota, y el cliente ausente CONSUME el uso o el pago. ACTIVA por defecto (también en producción);
+  // POLITICA_NO_ATENDIDA_ACTIVA=false queda solo como interruptor de emergencia (vuelve al comportamiento anterior).
+  politicaNoAtendidaActiva: (process.env.POLITICA_NO_ATENDIDA_ACTIVA ?? 'true').trim().toLowerCase() !== 'false',
+  // Correo opcional al que se avisa cuando hay que devolver un uso de un plan ya vencido. Vacío = no se envía.
+  adminAvisosCorreo: (process.env.ADMIN_AVISOS_CORREO ?? '').trim(),
   cronSecret: process.env.CRON_SECRET ?? '',
   mailFrom: process.env.MAIL_FROM || 'PetCare 360° <no-responder@petcare360.local>',
 };

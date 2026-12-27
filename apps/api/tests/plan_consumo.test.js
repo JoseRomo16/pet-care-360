@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, loginPersonal } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, llegaElDiaDe } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
@@ -71,7 +71,7 @@ describe('Consumo del plan al agendar', () => {
     expect(s.usos_restantes).toBe(0);
   });
 
-  it('cancelar la cita (o marcarla «No atendida») devuelve la unidad', async () => {
+  it('cancelar la cita (o marcarla «No atendida» por el profesional) devuelve la unidad', async () => {
     const t = await conPlan();
     const c1 = await citaConPlan(t);
     expect(usos(await resumen(t), 1).restantes).toBe(0);
@@ -84,7 +84,11 @@ describe('Consumo del plan al agendar', () => {
     expect(c2.status).toBe(201);
     const admin = await loginAdmin();
     await request(app).patch(`/api/v1/citas/${c2.body.id_cita}/estado`).set(auth(admin)).send({ estado: 'Confirmada' });
-    await request(app).patch(`/api/v1/citas/${c2.body.id_cita}/estado`).set(auth(admin)).send({ estado: 'No atendida' });
+    await llegaElDiaDe(c2.body.id_cita, { minutosDespues: 30 });
+    const na = await request(app).patch(`/api/v1/citas/${c2.body.id_cita}/estado`).set(auth(admin))
+      .send({ estado: 'No atendida', motivo: 'Profesional no asistió', nota: 'El profesional no llegó' });
+    expect(na.status).toBe(200);
+    expect(na.body.plan_uso_devuelto).toBe(true);
     expect(usos(await resumen(t), 1).restantes).toBe(1);
   });
 

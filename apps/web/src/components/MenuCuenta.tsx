@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
-import { Check, LogOut, Monitor, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { Check, LifeBuoy, LogOut, Monitor, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { OPCIONES_TEMA, useTema, type PreferenciaTema } from '../lib/tema'
 import { inicioDeRol, useAuth } from '../lib/auth-context'
 import { nombreCorto } from '../lib/format'
@@ -68,6 +68,9 @@ export function MenuCuenta({ rol }: { rol: Rol }) {
           <div className="pc-menu__separador" role="separator" />
           <Link role="menuitem" className="pc-menu__item" to={`${inicioDeRol(rol)}/perfil`} onClick={() => cerrar(false)}>
             <UserRound size={18} aria-hidden="true" /><span>Mi perfil</span>
+          </Link>
+          <Link role="menuitem" className="pc-menu__item" to="/ayuda" onClick={() => cerrar(false)}>
+            <LifeBuoy size={18} aria-hidden="true" /><span>Ayuda</span>
           </Link>
           <div className="pc-menu__separador" role="separator" />
           <div role="group" aria-labelledby={`${idMenu}-ap`}>

@@ -1,6 +1,6 @@
 import { query } from '../../config/db.js';
 import { ahoraNegocio } from '../../utils/tiempo.js';
-import { ESTADOS_NO_CONSUMEN, estadoEfectivo, vigenciaRestanteDias } from './uso.js';
+import { sqlConsume, estadoEfectivo, vigenciaRestanteDias } from './uso.js';
 
 /**
  * Suscripciones del cliente con su estado EFECTIVO (Vigente · Agotado · Vencido · Pendiente · Cancelada),
@@ -23,7 +23,7 @@ export async function listarDeUsuario(idUsuario) {
   const u = await query(
     `SELECT s.id_suscripcion, ps.id_servicio, sv.nombre, ps.cantidad_incluida::int AS incluidos,
             (SELECT count(*)::int FROM cita c WHERE c.id_suscripcion = s.id_suscripcion
-                AND c.id_servicio = ps.id_servicio AND c.estado NOT IN ${ESTADOS_NO_CONSUMEN}) AS usados
+                AND c.id_servicio = ps.id_servicio AND ${sqlConsume('c')}) AS usados
        FROM suscripcion s
        JOIN plan_servicio ps ON ps.id_plan = s.id_plan
        JOIN servicio sv ON sv.id_servicio = ps.id_servicio
