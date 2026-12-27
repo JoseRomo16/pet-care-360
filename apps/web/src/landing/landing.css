@@ -167,8 +167,8 @@ html:has(.lp) { scroll-behavior: smooth; }
 }
 
 /* Botón de tema dentro de la barra mango (color fijo de marca: el tema no la cambia). */
-.lp .lp-tema { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--lp-sobre-mango); border-radius: var(--pc-radius-pill); background: transparent; color: var(--lp-sobre-mango); cursor: pointer; }
-.lp .lp-tema:hover { background: var(--lp-mango-claro); color: var(--lp-sobre-mango); }
+.lp .lp-tema { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--b-borde, var(--pc-color-text)); border-radius: var(--pc-radius-pill); background: transparent; color: var(--b-fg, var(--pc-color-text)); cursor: pointer; }
+.lp .lp-tema:hover { background: color-mix(in srgb, currentColor 14%, transparent); color: var(--b-fg, var(--pc-color-text)); }
 .lp-plan .lp-btn--pino { border-color: var(--pc-color-on-chrome); }
 
 .lp-mango h2 { color: var(--lp-sobre-mango); }
@@ -182,6 +182,7 @@ html:has(.lp) { scroll-behavior: smooth; }
 @media (min-aspect-ratio: 5/4) { .lp-puerta__escena img { object-position: 70% 50%; } }
 /* Velo: garantiza el contraste AA del texto crema sobre la pared (el dibujo es oscuro a ese lado, el velo asegura el resto). */
 .lp-puerta__velo { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(18, 8, 22, .8) 0, rgba(18, 8, 22, .62) 38%, rgba(18, 8, 22, 0) 62%); }
+.lp-puerta__velo::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 130px; background: linear-gradient(180deg, rgba(18, 8, 22, .6), rgba(18, 8, 22, 0)); }
 @media (min-aspect-ratio: 5/4) { .lp-puerta__velo { background: linear-gradient(90deg, rgba(18, 8, 22, .72) 0, rgba(18, 8, 22, .58) 38%, rgba(18, 8, 22, 0) 68%); } }
 .lp-puerta__texto { position: absolute; z-index: 2; left: 20px; right: 20px; top: 96px; display: grid; gap: var(--pc-space-4); justify-items: start; align-content: start; }
 .lp-puerta__texto > * { animation: lp-entra .7s var(--pc-ease) both; }
@@ -309,3 +310,17 @@ html:has(.lp) { scroll-behavior: smooth; }
 @media (min-width: 900px) { .lp-cierre__fila { grid-template-columns: 1fr auto; gap: 80px; } }
 .lp-pie { border-top: 1px solid var(--pc-color-chrome-raised); }
 .lp .lp-pie .lp-marca svg { color: var(--pc-mango); }
+
+/* Barra en pantallas muy angostas: el selector de tema pasa al menú (no cabe junto a «Crear cuenta»). */
+.lp-menu__tema { display: flex; align-items: center; justify-content: space-between; min-height: 56px; font-weight: 700; }
+.lp .lp-menu .lp-tema { border-color: var(--pc-color-text); color: var(--pc-color-text); }
+@media (max-width: 519px) { .lp .lp-tema--barra { display: none; } .lp-marca { font-size: 1.0625rem; gap: 6px; } .lp-barra .lp-btn { padding-inline: 14px; font-size: .9375rem; } .lp-barra__acciones { gap: 6px; } .lp-barra__fila { gap: 8px; } }
+@media (max-width: 599px) { .lp-puerta__texto { top: 84px; gap: 12px; } .lp-puerta__texto h1 { font-size: clamp(2rem, 8.6vw, 2.5rem); } .lp-puerta__texto p { font-size: 1.0625rem; } }
+@media (min-width: 520px) { .lp-menu__tema { display: none; } }
+/* Tabletas en vertical: el texto ocupa menos para no pisar el dintel de la puerta. */
+@media (min-width: 600px) and (max-aspect-ratio: 5/4) {
+  .lp-puerta__texto { top: 80px; gap: 12px; }
+  .lp-puerta__texto h1 { font-size: clamp(2rem, 5.4vw, 2.75rem); }
+  .lp-puerta__texto p { font-size: 1rem; max-width: none; }
+  .lp-puerta__texto .lp-btn--grande { min-height: 48px; font-size: 1rem; }
+}

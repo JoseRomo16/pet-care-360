@@ -19,16 +19,23 @@ export function Puerta() {
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let limpiar: (() => void) | undefined
     let vivo = true
-    // Se espera a que el navegador termine de pintar el titular antes de pedir GSAP.
+    let pedido = false
+    // GSAP se pide después de la primera pantalla: al primer gesto de la persona o, si no hace nada, pasados 2,5 s.
+    // Así el titular y la imagen se pintan sin competir con el script de animación.
     const arrancar = () => {
+      if (!vivo || pedido) return
+      pedido = true
       import('./puertaAnim').then((m) => { if (vivo) limpiar = m.iniciarPuerta(el) }).catch(() => { /* sin animación: el héroe sigue usable */ })
     }
-    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void }
-    const inactivo = typeof w.requestIdleCallback === 'function'
-    const id = inactivo ? w.requestIdleCallback!(arrancar, { timeout: 1200 }) : window.setTimeout(arrancar, 300)
+    const eventos = ['scroll', 'pointerdown', 'keydown', 'touchstart', 'wheel'] as const
+    const alGesto = () => { quitar(); arrancar() }
+    const quitar = () => eventos.forEach((e) => window.removeEventListener(e, alGesto))
+    eventos.forEach((e) => window.addEventListener(e, alGesto, { passive: true, once: true }))
+    const id = window.setTimeout(alGesto, 2500)
     return () => {
       vivo = false
-      if (inactivo) w.cancelIdleCallback?.(id); else window.clearTimeout(id)
+      quitar()
+      window.clearTimeout(id)
       limpiar?.()
     }
   }, [])

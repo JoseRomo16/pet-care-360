@@ -157,7 +157,7 @@ export default function Landing() {
             <a href="#preguntas">Preguntas</a>
           </nav>
           <div className="lp-barra__acciones">
-            <BotonTema className="lp-tema" />
+            <BotonTema className="lp-tema lp-tema--barra" />
             <Link className="lp-btn lp-btn--linea lp-solo-ancho" to="/acceso">Iniciar sesión</Link>
             <Link className="lp-btn lp-btn--accion" to="/registro">Crear cuenta</Link>
             <button ref={botonMenu} type="button" className="lp-hamburguesa" aria-expanded={menu} aria-controls="lp-menu"
@@ -175,6 +175,7 @@ export default function Landing() {
             <a href="#planes" onClick={cerrar}>Planes</a>
             <a href="#preguntas" onClick={cerrar}>Preguntas</a>
             <Link to="/acceso" onClick={cerrar}>Iniciar sesión</Link>
+            <div className="lp-menu__tema"><span>Apariencia</span><BotonTema className="lp-tema" /></div>
           </div>
         </nav>
       </header>

@@ -10,3 +10,10 @@ perro-espera.webp  "Puppy Animal", Andrew Branch   https://stocksnap.io/photo/pu
 Variantes *-480.webp: reducciones propias (480 px de ancho) de las fotos anteriores, para srcset.
 public/og-petcare360.jpg (1200x630): imagen original de PetCare 360° compuesta con la fuente
 Bricolage Grotesque (SIL OFL), el isotipo propio y la foto CC0 «Close dog nose» (rawpixel).
+
+La puerta (héroe)
+puerta.svg, puerta-escritorio.{webp,avif}, puerta-movil.{webp,avif}: dibujo PROPIO de PetCare 360°, generado por código
+(src/landing/puerta/generar-puerta.mjs) y rasterizado con Chromium (puerta/rasterizar.mjs). No usa fotos ni plantillas de terceros.
+El gato de las preguntas (Gato.tsx) también es un dibujo propio.
+Componentes de terceros: Bento Grid de Magic UI (MIT, ver cabecera de ui/BentoGrid.tsx); GSAP + ScrollTrigger (licencia estándar
+de GSAP, uso comercial gratuito). Las fotos CC0 de arriba se usan en dos tarjetas de servicios (perro-nariz, perro-bano) y en Portada.tsx.
