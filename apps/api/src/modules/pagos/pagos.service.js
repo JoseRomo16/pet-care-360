@@ -167,8 +167,8 @@ function aplicarEnTransaccion(ev, proveedor, despues) {
         [m.rows[0].id_mascota, pago.id_suscripcion, ahoraNegocio().fecha]);
       await client.query(
         `UPDATE suscripcion s SET estado = 'Activa', fecha_inicio = $2::date,
-                fecha_fin = $2::date + (pl.vigencia_dias || ' days')::interval
-           FROM plan pl WHERE pl.id_plan = s.id_plan AND s.id_suscripcion = $1 AND s.estado IN ('Pendiente','Cancelada')`,
+                fecha_fin = $2::date + (s.fecha_fin - s.fecha_inicio)
+           WHERE s.id_suscripcion = $1 AND s.estado IN ('Pendiente','Cancelada')`,
         [pago.id_suscripcion, ahoraNegocio().fecha]);
     } else if (ev.estado === 'Rechazado') {
       await client.query(`UPDATE suscripcion SET estado = 'Cancelada' WHERE id_suscripcion = $1 AND estado = 'Pendiente'`, [pago.id_suscripcion]);

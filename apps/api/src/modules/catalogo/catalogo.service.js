@@ -51,7 +51,7 @@ export async function actualizarServicio(id, data) {
 }
 
 // ───────── Planes ─────────
-const PLAN_COLS = `id_plan, nombre, descripcion, precio, vigencia_dias, estado`;
+const PLAN_COLS = `id_plan, nombre, descripcion, precio, vigencia_dias, estado, periodo, id_plan_base`;
 
 // exec puede ser el pool (por defecto) o un client de transacción, para leer
 // filas aún no confirmadas dentro de la misma transacción.
@@ -138,7 +138,7 @@ export async function catalogoPublico() {
     query(`SELECT id_servicio, nombre, categoria, descripcion, duracion_min,
                   precio_base::int AS precio_base, requiere_veterinario
              FROM servicio WHERE estado = 'Activo' ORDER BY id_servicio`),
-    query(`SELECT id_plan, nombre, descripcion, precio::int AS precio, vigencia_dias
+    query(`SELECT id_plan, nombre, descripcion, precio::int AS precio, vigencia_dias, periodo, id_plan_base
              FROM plan WHERE estado = 'Activo' ORDER BY precio, id_plan`),
     query(`SELECT ps.id_plan, ps.id_servicio, s.nombre, ps.cantidad_incluida, s.precio_base::int AS precio_base
              FROM plan_servicio ps
