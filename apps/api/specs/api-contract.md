@@ -116,7 +116,11 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | PATCH | `/personal/:id` | Administrador | RF-05* | Edita contacto, cargo, tarjeta y estado (sincroniza la cuenta). |
 
 \* Numeración del documento maestro (RF-05 = personal responsable). Spec: `features/07-soporte-frontend.md`.
-| PATCH | `/citas/:id/estado` | personal asignado/admin/dueño | RF-07 | Cambia estado según transiciones válidas para el rol. |
+| PATCH | `/citas/:id/estado` | personal asignado/admin/dueño | RF-07 | `{ estado, nota?, motivo? }`. Cambia estado según transiciones válidas para el rol. `nota` (1‑500) es obligatoria al marcar «No atendida» y al cancelar como Personal/Administrador (el cliente la ve como motivo de la cancelación); `motivo` ∈ `Cliente ausente` (por defecto) · `Profesional no asistió` (solo Administrador). Ver «Inasistencia y cancelación». |
+| GET | `/citas/politicas` | autenticado | QA §6.2/6.3 | `{ cancelar_antelacion_min, no_atendida_espera_min, politica_no_atendida_activa }`: la web muestra estos valores, no los calcula. |
+| GET | `/citas?desde=&hasta=` | según rol | QA P1‑2 | Filtro de rango de fechas (`YYYY-MM-DD`, inclusive) además de `fecha` y `estado`. |
+| PATCH | `/citas/:id/no-atendida` | Administrador | QA §6.2 | `{ motivo?: 'Profesional no asistió'\|'Cliente ausente', excepcion?: true, razon }` (razón 3‑255, al menos motivo o excepción). Corrige el motivo o autoriza una excepción (devuelve el uso/pago una sola vez; `422 YA_DEVUELTA` si ya se devolvió). Queda registrado quién, cuándo y por qué. |
+| PATCH | `/citas/:id/extender-plan` | Administrador | QA §6.2 | `{ fecha_fin, razon }`: amplía la vigencia del plan cuya cita devolvió un uso cuando ya había vencido (se registra). |
 | PATCH | `/citas/:id/reprogramar` | dueño/Admin | RF-07 | `{ fecha, hora }`. Cita Programada/Confirmada con ≥ 2 h de antelación (`CITA_REPROGRAMAR_ANTELACION_MIN`); Confirmada → Programada. Errores 422: `CITA_NO_REPROGRAMABLE`, `REPROGRAMACION_TARDIA`, `FECHA_INVALIDA`, `HORARIO_SIN_CAMBIOS`, `HORARIO_FUERA_DE_JORNADA`, `HORARIO_NO_DISPONIBLE`. Cliente ajeno → 404; Personal → 403. Devuelve la cita. |
 | POST | `/citas/:id/en-camino` | Personal(asignado) | RF-07 | `{ minutos: 5..120 }` (entero). Fija `en_camino_desde = ahora`, `llegada_estimada = ahora + minutos`; repetirlo actualiza la estimación. Cita Confirmada y de hoy (America/Bogota). Devuelve la cita con la forma de `GET /citas/:id`. Cliente/Admin → 403; cita de otro profesional → 404. |
 | POST | `/citas/:id/tratamiento` | Personal(asignado)/Admin | RF-08 | Registra TRATAMIENTO; requiere cita Realizada. `peso_kg` opcional (>0, ≤200, 2 decimales): en la misma transacción actualiza `mascota.peso_kg`. |
@@ -132,8 +136,25 @@ Confirmada → Cancelada | No atendida
 
 Cliente dueño: solo `→ Cancelada` (desde Programada o Confirmada). Personal asignado y
 Administrador: el resto. Transiciones no listadas devuelven 422 `ESTADO_INVALIDO`.
-`→ Realizada` solo se permite el día de la cita o después (zona America/Bogota); antes
-devuelve 422 `FECHA_NO_ALCANZADA`.
+`→ Realizada` se permite desde la **hora de inicio** de la visita (zona America/Bogota); antes devuelve
+422 `VISITA_NO_INICIADA`. Con `POLITICA_NO_ATENDIDA_ACTIVA=false` rige la regla anterior (desde el día de la cita:
+422 `FECHA_NO_ALCANZADA`).
+
+### Inasistencia y cancelación (QA PR A, migración 016)
+- **No atendida por el profesional**: solo desde `Confirmada`, desde inicio + `CITA_NO_ATENDIDA_ESPERA_MIN` (15) minutos
+  (`422 NO_ATENDIDA_PRONTO`), con nota (`422 NOTA_REQUERIDA`); el motivo es siempre «Cliente ausente». El **Administrador**
+  puede saltarse la espera (con nota) y registrar «Profesional no asistió» desde Programada o Confirmada.
+- **Cliente ausente** consume el uso del plan y no devuelve el pago; **Profesional no asistió** devuelve el uso o crea la
+  devolución (forzada). Las visitas anteriores a la política (motivo nulo) conservan la devolución del uso.
+- **Cancelar**: el Cliente hasta `CITA_CANCELAR_ANTELACION_MIN` (120) minutos antes (a las 9:00 sí, a las 9:01 no, para una
+  visita a las 11:00): `422 CANCELACION_TARDIA`; ya iniciada: `422 CITA_YA_INICIADA`. Personal y Administrador deben dejar
+  nota (`422 MOTIVO_REQUERIDO`); el Personal tampoco puede cancelar una visita ya iniciada (`CITA_YA_INICIADA`).
+- `GET /citas/:id` añade `cancelable_hasta`, `reprogramable_hasta` (ISO ‑05:00; nulos con la cita cerrada), `realizable_desde`,
+  `no_atendida_desde` (no para el Cliente), `motivo_no_atendida`, `motivo_cancelacion`, `plan.uso` (`incluido|descontado|devuelto`).
+  Al Cliente nunca se le envían la nota interna, la excepción ni los motivos internos de la devolución (solo estado, método,
+  monto y fechas). Al equipo (no Cliente) se le añaden condiciones médicas, sexo, fecha de nacimiento y esterilización de la
+  mascota, siempre (aunque el cliente retire la autorización de datos de la mascota).
+- Validación: los errores 400 traen `details: [{ campo, etiqueta, mensaje }]` en español.
 Al pasar a `Realizada`, `No atendida` o `Cancelada` se limpian `en_camino_desde` y
 `llegada_estimada` (el aviso "en camino" solo vive mientras la cita está Confirmada).
 Permisos del rol Personal: `features/06-personal.md`.
@@ -157,7 +178,12 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `GOOGLE_NO_CONFIGURADO` | 503 | Falta `GOOGLE_CLIENT_ID`. |
 | `CORREO_NO_CONFIGURADO` | 503 | Producción sin SMTP/`APP_URL`. |
 | `ESTADO_INVALIDO` | 422 | Transición de cita no permitida o acción sobre cita en estado incorrecto (p. ej. "en camino" sin estar Confirmada). |
-| `FECHA_NO_ALCANZADA` | 422 | Se intentó marcar Realizada una cita cuya fecha aún no llega. |
+| `FECHA_NO_ALCANZADA` | 422 | (Política apagada) Se intentó marcar Realizada una cita cuya fecha aún no llega. |
+| `VISITA_NO_INICIADA` | 422 | Se intentó marcar Realizada antes de la hora de inicio. |
+| `NO_ATENDIDA_PRONTO` | 422 | «No atendida» antes de inicio + espera (o antes del inicio para el administrador). |
+| `NOTA_REQUERIDA` / `MOTIVO_REQUERIDO` | 422 | Falta la nota de «No atendida» / el motivo de una cancelación del equipo. |
+| `CANCELACION_TARDIA` | 422 | El Cliente cancela con menos de `CITA_CANCELAR_ANTELACION_MIN` minutos de antelación. |
+| `YA_DEVUELTA` | 422 | La excepción/corrección de «No atendida» ya devolvió el uso o el pago. |
 | `FECHA_NO_ES_HOY` | 422 | Se avisó "en camino" para una cita que no es de hoy (America/Bogota). |
 | `CITA_SOLAPADA` | 422 | El personal ya tiene una cita en ese horario. |
 | `REQUIERE_VETERINARIO` | 422 | Servicio que exige médico veterinario asignado a otro cargo. |

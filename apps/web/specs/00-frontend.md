@@ -98,3 +98,10 @@ completan únicamente en `src/legal/responsable.ts`.
   Vigente/Agotado/Vencido, usos por servicio, vencimiento; Agotado/Vencido ofrece «Comprar {plan} otra vez», «Elegir otro plan» y «Pagar una atención por separado».
 - **Detalle de cita (cliente):** «Cubierta por tu plan» / «Pago de la atención», estado de la devolución; el diálogo de cancelar anuncia qué pasa (uso devuelto, o «Te devolveremos …» /
   «Procesaremos tu devolución …»). **Admin → Devoluciones:** cola con «Reintentar anulación» y «Marcar como devuelta» (nota obligatoria); el Panel muestra las pendientes.
+
+## Visita segura (QA PR A)
+- **Atención (Personal)**: alerta de salud (`AlertaSalud`) arriba de los botones del aside (barra fija en móvil) y dentro del formulario de tratamiento; `FichaCita` la muestra a quien ve al cliente. «Marcar realizada» y «No atendida» se habilitan con `realizable_desde` / `no_atendida_desde` de la API (`useAhora`, sin calcular la regla); «No atendida» pide llamar al cliente y una nota obligatoria.
+- **Agenda (Personal)**: tira de 14 días (+ayer) con marca de visitas, listas «Por confirmar» y «Próximas».
+- **Agendar**: la alerta de error vive fuera del paso 3; los errores del plan solo invalidan `suscripciones`; «Indicaciones» tiene contador (255) y muestra el error en el campo sin perder lo escrito. Avisos de límite de cancelación y de «alguien debe recibir al profesional» desde `GET /citas/politicas`.
+- **Cliente (detalle de cita)**: usa `cancelable_hasta`/`reprogramable_hasta`; con la ventana cerrada reemplaza los botones por «Puedes cancelar o reprogramar hasta las …» y una vía de ayuda. **Administrador**: cancela con motivo obligatorio, registra «Profesional no asistió», corrige/autoriza excepción con razón y amplía la vigencia del plan.
+- **Términos** (nueva versión `2026-12-27`, fecha propia por documento): inasistencia y cancelación según el informe 6.2/6.3; **pendiente de revisión legal**.

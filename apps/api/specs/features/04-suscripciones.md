@@ -103,3 +103,5 @@ antes de la visita); cancela el equipo → siempre.
 - Si en el futuro se cambian las **cantidades** de un plan con suscripciones vigentes, el consumo (que lee `plan_servicio` en vivo) cambiaría
   para ellas: en ese caso crea un plan nuevo y marca el viejo `Inactivo` en vez de editarlo.
 
+## Inasistencia y consumo (migración 016, QA PR A)
+Una visita «No atendida» por **Cliente ausente** consume el uso (el pago individual no se devuelve); por **Profesional no asistió** devuelve el uso o crea la devolución; la excepción del administrador devuelve una sola vez (idempotente por pago). Si el uso vuelve a un plan vencido, la respuesta trae `plan_requiere_extension` y el administrador puede ampliar la vigencia (queda registrado); con `ADMIN_AVISOS_CORREO` se le avisa por correo. La regla de consumo vive solo en `suscripciones/uso.js` (SQL y JS).
