@@ -3,6 +3,8 @@ import { hashPassword, verifyPassword } from '../../utils/password.js';
 import { AppError } from '../../utils/AppError.js';
 import { logSecurityEvent } from '../../utils/logger.js';
 import { MAX_FOTO_BYTES } from './perfil.schema.js';
+import { signToken } from '../../utils/jwt.js';
+import { invalidarSesion } from '../../utils/sesiones.js';
 
 // Preferencias que aplican a cada rol. El Administrador no tiene ninguna.
 const PREFERENCIAS_POR_ROL = {
@@ -103,9 +105,10 @@ export async function guardarPreferencias(id, data) {
 /**
  * Cambia la contraseña; siempre exige la actual. Quien no la tiene (cuenta de Google) la crea
  * demostrando el control del correo (/auth/forgot-password). Los errores usan 422, no 401: la web cierra la sesión ante un 401.
+ * Cierra las demás sesiones (sube sesion_version) y devuelve un token nuevo para esta.
  */
 export async function cambiarContrasena(id, { actual, nueva }) {
-  await withTransaction(async (client) => {
+  const fila = await withTransaction(async (client) => {
     const r = await client.query('SELECT contrasena_hash FROM usuario WHERE id_usuario = $1 FOR UPDATE', [id]);
     if (r.rowCount === 0) throw AppError.noEncontrado('Usuario no encontrado');
     if (!(await verifyPassword(actual, r.rows[0].contrasena_hash))) {
@@ -115,10 +118,16 @@ export async function cambiarContrasena(id, { actual, nueva }) {
     if (actual === nueva) {
       throw AppError.negocio('CONTRASENA_REPETIDA', 'La nueva contraseña debe ser distinta de la actual');
     }
-    await client.query('UPDATE usuario SET contrasena_hash = $1 WHERE id_usuario = $2', [await hashPassword(nueva), id]);
+    const u = await client.query(
+      `UPDATE usuario SET contrasena_hash = $1, sesion_version = sesion_version + 1
+        WHERE id_usuario = $2 RETURNING id_usuario, rol, sesion_version`,
+      [await hashPassword(nueva), id]);
     await client.query('UPDATE password_reset SET usado = TRUE WHERE id_usuario = $1 AND usado = FALSE', [id]);
+    return u.rows[0];
   });
+  invalidarSesion(id);
   logSecurityEvent('cambio_clave', { idUsuario: id });
+  return { token: signToken(fila) };
 }
 
 /** Copia de los datos propios (derecho de consulta, Ley 1581 de 2012). Nunca incluye hashes. */

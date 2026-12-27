@@ -78,6 +78,8 @@ Build Command `npm ci`; Start Command `npm start`. Health check path: `/api/v1/h
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Brevo. **En Render Free usa `SMTP_PORT=2525`**: el 587 se queda sin respuesta (timeout) porque Render Free bloquea ese puerto de salida |
 | `GOOGLE_CLIENT_ID` | el mismo ID de cliente OAuth que usa la web (ver `.env.example`) |
 | `PAGOS_PROVEEDOR`, `WOMPI_*` | ver sección 5 |
+| `EMPRESA_RAZON_SOCIAL`, `EMPRESA_NIT`, `EMPRESA_DIRECCION`, `EMPRESA_CORREO_CONTACTO` | opcionales: pie legal de los correos (lo vacío se omite; no hay valores por defecto) |
+| `SESION_CACHE_TTL_MS` | opcional, `30000`: caché del estado de sesión; un cambio de rol/estado hecho en otra instancia se nota tras este tiempo (`0` = sin caché) |
 
 Comprobación: `https://<petcare-api>.onrender.com/api/v1/health` → `{"status":"ok"}`.
 El servicio Free **se duerme tras 15 min sin tráfico** y la primera petición tarda ~30–60 s en despertarlo.

@@ -128,10 +128,13 @@ describe('Gestión de personal (spec 07 §3)', () => {
     const r = await request(app).post('/api/v1/personal').set(auth(admin)).send({
       numero_documento: `77${uniq}`, nombres: 'Sara', apellidos: 'Luna', cargo: 'Cuidador',
       telefono: '3109998877', correo, zona_cobertura: 'Sur',
-      cuenta: { contrasena: 'Cuida1234', direccion: 'Cll 1', ciudad: 'Pasto', autoriza_datos: true },
+      cuenta: { direccion: 'Cll 1', ciudad: 'Pasto', autoriza_datos: true },
     });
     expect(r.status).toBe(201);
-    expect(r.body).toMatchObject({ cargo: 'Cuidador', estado: 'Disponible', tiene_cuenta: true });
+    expect(r.body).toMatchObject({ cargo: 'Cuidador', estado: 'Disponible', tiene_cuenta: true, activacion_pendiente: true });
+    // La cuenta se activa con el enlace del correo, donde el profesional elige su contraseña.
+    const act = await request(app).post('/api/v1/auth/activar').send({ token: r.body.token_dev, contrasena: 'Cuida1234' });
+    expect(act.status).toBe(200);
 
     const login = await request(app).post('/api/v1/auth/login').send({ correo, contrasena: 'Cuida1234' });
     expect(login.status).toBe(200);
@@ -158,7 +161,7 @@ describe('Gestión de personal (spec 07 §3)', () => {
     expect(dup.status).toBe(409);
     const sinConsent = await request(app).post('/api/v1/personal').set(auth(admin)).send({
       ...base, numero_documento: '5550001', correo: 'nuevo1@vetsur.co', cargo: 'Auxiliar',
-      cuenta: { contrasena: 'Clave1234', direccion: 'Cll 1', ciudad: 'Pasto', autoriza_datos: false },
+      cuenta: { direccion: 'Cll 1', ciudad: 'Pasto', autoriza_datos: false },
     });
     expect(sinConsent.status).toBe(422);
   });

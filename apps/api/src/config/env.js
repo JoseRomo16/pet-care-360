@@ -81,6 +81,9 @@ export const env = {
   dbPoolMax: Number(process.env.DB_POOL_MAX ?? (isProd ? 3 : 10)),
   jwtSecret,
   jwtExpires: process.env.JWT_EXPIRES ?? '1d',
+  // Caché en memoria del estado de sesión (rol, estado, versión) por usuario. 0 = sin caché.
+  // Compromiso: en varias instancias, un cambio hecho en otra se nota como mucho tras este TTL.
+  sesionCacheTtlMs: Number(process.env.SESION_CACHE_TTL_MS ?? 30000),
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS ?? 10),
   // Lista blanca de orígenes CORS (coma-separada). "*" solo permitido fuera de producción.
   corsOrigins: (process.env.CORS_ORIGIN ?? '*').split(',').map((s) => s.trim()).filter(Boolean),

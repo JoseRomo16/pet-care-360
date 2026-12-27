@@ -5,6 +5,7 @@ Cubren los flujos críticos con un navegador real y **correo real** (Mailpit):
 | Archivo | Flujo |
 |---|---|
 | `registro.spec.ts` | Registro con consentimientos obligatorios, activación por el enlace del correo, acceso bloqueado antes de activar, enlace de un solo uso |
+| `profesional.spec.ts` | Profesional creado por la administración: invitación por correo, elige su contraseña (requisitos en vivo, ojo «Mostrar contraseña») y entra |
 | `sesion.spec.ts` | Entrar/salir por rol (admin, cliente, 2 personal), contraseña incorrecta, re-aceptación de documentos legales |
 | `cliente.spec.ts` | Autorización de salud en la primera mascota, agendar cita de punta a punta, pago de un plan con la pasarela simulada hasta «Plan activado» |
 | `personal.spec.ts` | El personal avisa «voy en camino»: lo ve el cliente y llega el correo |

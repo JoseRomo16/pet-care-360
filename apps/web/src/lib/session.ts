@@ -44,6 +44,12 @@ export function guardarSesion(s: Sesion | null) {
   oyentes.forEach((f) => f(s))
 }
 
+// Aviso que «Acceso» muestra una vez cuando la sesión se cierra desde fuera (token revocado).
+const CLAVE_AVISO = 'petcare360.aviso_acceso'
+export const guardarAvisoAcceso = (msg: string) => { try { sessionStorage.setItem(CLAVE_AVISO, msg) } catch { /* sin almacenamiento */ } }
+export const leerAvisoAcceso = (): string | null => { try { return sessionStorage.getItem(CLAVE_AVISO) } catch { return null } }
+export const borrarAvisoAcceso = () => { try { sessionStorage.removeItem(CLAVE_AVISO) } catch { /* sin almacenamiento */ } }
+
 export function suscribirSesion(f: Oyente): () => void {
   oyentes.add(f)
   return () => oyentes.delete(f)

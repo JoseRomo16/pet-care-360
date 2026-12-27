@@ -119,8 +119,9 @@ PASSWORD_RESET (tabla técnica, migración `002_password_reset.sql`; ver data-mo
 ## Activación por correo
 
 - El registro público con contraseña crea la cuenta con `correo_verificado = false`. Las
-  cuentas anteriores, las del seed, las creadas por el administrador y las de Google nacen
-  o quedan verificadas.
+  cuentas anteriores, las del seed y las de Google nacen o quedan verificadas. Las
+  **creadas por el administrador** (profesionales) nacen sin verificar y con
+  `contrasena_pendiente = true` (hash aleatorio inservible): ver «Profesional invitado».
 - Token aleatorio de 32 bytes, solo se guarda su SHA-256 (`ACTIVACION_CUENTA`), vence en
   **24 horas**, un solo uso; emitir uno nuevo anula los anteriores.
 - `POST /auth/activar { token, contrasena }` → 200; inválido, usado, vencido o contraseña distinta a la del registro → 422 `TOKEN_INVALIDO`. La contraseña evita el pre-secuestro: quien registra el correo de otra persona con una clave suya no puede activar la cuenta cuando la víctima abre el enlace.
@@ -131,6 +132,37 @@ PASSWORD_RESET (tabla técnica, migración `002_password_reset.sql`; ver data-mo
 - `POST /auth/reenviar-activacion { correo }` → 200 uniforme. Límite: 5 / 15 min por IP y
   un correo por minuto por cuenta.
 - El login y la recuperación comparan el correo sin distinguir mayúsculas.
+
+## Profesional invitado (cuenta creada por el administrador)
+
+- `POST /personal` con `cuenta { direccion, ciudad, autoriza_datos }` **no lleva contraseña**
+  (el esquema la rechaza). Crea el usuario `Personal` con `correo_verificado=false`,
+  `contrasena_pendiente=true` y envía la invitación (plantilla `activacionProfesional`: cargo y
+  quién invita; enlace `/activar?token=…&modo=crear`, 24 h). Sin activar no hay login.
+- `POST /auth/activar { token, contrasena }` en una cuenta pendiente: `contrasena` es la contraseña
+  **nueva** que elige su dueño (política única); si no la cumple → 400 y el enlace sigue vigente.
+  Las cuentas de autorregistro conservan la comprobación de la contraseña del registro
+  (pre-secuestro). El correo de la ficha lo escribió el administrador, no un tercero.
+- Admin: `POST /personal/:id/reenviar-activacion` (solo pendientes; activa → 422 `CUENTA_YA_ACTIVA`)
+  y `POST /personal/:id/restablecer-contrasena` (solo activas; pendiente → 422 `CUENTA_PENDIENTE`).
+  Respuesta `{ correo_enviado, token_dev? }`. Una cuenta pendiente no se completa con Google.
+- La lista de personal expone `activacion_pendiente` junto a `tiene_cuenta`.
+
+## Política de contraseña y sesiones
+
+- Contraseña nueva: 8–72 caracteres, una letra y un número. Definida una sola vez en
+  `src/utils/politicaContrasena.js`; la web tiene su espejo (`apps/web/src/lib/contrasena.ts`) y
+  `tests/contrasena.test.js` comprueba que coinciden.
+- `usuario.sesion_version` sube al cambiar o restablecer la contraseña, al anular una contraseña por
+  vincular Google y al desactivar al usuario. El JWT lleva `sv`; `requireAuth` consulta
+  `{rol, estado, sesion_version}` (caché en memoria de `SESION_CACHE_TTL_MS`, 30 s por defecto, que se
+  invalida al instante en la instancia que hizo el cambio) y responde 401 `SESION_REVOCADA` si la
+  versión no coincide o el usuario está inactivo. El rol sale de la BD, no del token. Trade-off: con
+  varias instancias, un cambio hecho en otra se nota como mucho tras el TTL (`0` = sin caché, una
+  consulta por PK en cada petición).
+- Duplicados (B13): «Ya existe una cuenta con ese correo / documento». En el registro público ya era
+  posible averiguar si existía un correo o un documento (409 variando un solo dato), así que nombrar
+  el campo no amplía lo averiguable; el freno es el límite de intentos.
 
 ## Continuar con Google
 

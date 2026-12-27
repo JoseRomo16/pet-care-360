@@ -2,11 +2,6 @@ import { z } from 'zod';
 
 const CARGOS = ['Médico veterinario', 'Auxiliar', 'Estilista', 'Entrenador', 'Cuidador'];
 
-// Misma política de contraseña que el registro (auth.schema.js).
-const contrasena = z.string().min(8).max(72)
-  .regex(/[A-Za-z]/, 'Debe contener al menos una letra')
-  .regex(/[0-9]/, 'Debe contener al menos un número');
-
 export const idParamSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export const crearPersonalSchema = z.object({
@@ -20,7 +15,6 @@ export const crearPersonalSchema = z.object({
   zona_cobertura: z.string().max(60).optional(),
   id_empresa: z.number().int().positive().optional(),
   cuenta: z.object({
-    contrasena,
     direccion: z.string().min(1).max(150),
     ciudad: z.string().min(1).max(60),
     autoriza_datos: z.boolean(),

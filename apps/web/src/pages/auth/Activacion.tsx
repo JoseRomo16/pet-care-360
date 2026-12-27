@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { MailCheck } from 'lucide-react'
-import { ApiError, apiFetch } from '../../lib/api'
+import { ApiError, apiFetch, erroresPorCampo } from '../../lib/api'
 import { Alerta, AlertaError, Boton, BotonEnlace, Campo } from '../../components/ui'
+import { contrasenaCumple } from '../../lib/contrasena'
 import { AuthMarco } from './AuthMarco'
 import { EnlaceDePrueba, ReenviarActivacion } from './ReenviarActivacion'
 
@@ -29,6 +30,8 @@ const SIN_TOKEN = new ApiError(0, 'ENLACE_INVALIDO', 'El enlace de activación e
 export default function Activar() {
   const [params] = useSearchParams()
   const token = params.get('token') ?? ''
+  // «crear»: cuenta de profesional creada por la administración; elige su contraseña aquí.
+  const crear = params.get('modo') === 'crear'
   const [error, setError] = useState<unknown>(null)
   const [enviando, setEnviando] = useState(false)
   const [hecho, setHecho] = useState(false)
@@ -60,11 +63,22 @@ export default function Activar() {
           {token ? (
             <>
               <form onSubmit={activar} className="pc-form" noValidate>
-                <p className="pc-texto pc-muted">Confirma que este correo es tuyo escribiendo la contraseña con la que te registraste.</p>
+                <p className="pc-texto pc-muted">
+                  {crear ? 'La administración te creó una cuenta. Elige la contraseña con la que vas a entrar.'
+                    : 'Confirma que este correo es tuyo escribiendo la contraseña con la que te registraste.'}
+                </p>
                 <AlertaError error={error} />
-                <Campo label="Contraseña" type="password" autoComplete="current-password" required
-                  value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
-                <Boton type="submit" bloque cargando={enviando} disabled={!contrasena}>Activar mi cuenta</Boton>
+                {crear ? (
+                  <Campo label="Nueva contraseña" name="contrasena" type="password" autoComplete="new-password" required
+                    value={contrasena} onChange={(e) => setContrasena(e.target.value)} requisitos={contrasena}
+                    error={erroresPorCampo(error).contrasena} />
+                ) : (
+                  <Campo label="Contraseña" type="password" autoComplete="current-password" required
+                    value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
+                )}
+                <Boton type="submit" bloque cargando={enviando} disabled={crear ? !contrasenaCumple(contrasena) : !contrasena}>
+                  {crear ? 'Activar y guardar contraseña' : 'Activar mi cuenta'}
+                </Boton>
               </form>
             </>
           ) : <AlertaError error={SIN_TOKEN} />}

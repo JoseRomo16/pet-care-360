@@ -160,6 +160,8 @@ export interface Personal {
   zona_cobertura: string | null
   estado: 'Disponible' | 'Inactivo'
   tiene_cuenta: boolean
+  /** Cuenta creada por la administración que aún no se activó (el profesional no ha elegido contraseña). */
+  activacion_pendiente: boolean
 }
 
 // ── Historial de salud (GET /mascotas/:id/historial) ─────────────────────
