@@ -178,6 +178,31 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
     expect((await request(app).post(`/api/v1/devoluciones/${dev.id_devolucion}/reintentar`).set(auth(admin))).status).toBe(422);
   });
 
+  it('devolución «Pendiente manual» + VOIDED de la pasarela → Procesada y pago Reembolsado; marcarla a mano después se rechaza (sin doble devolución)', async () => {
+    const t = await citaPagada();
+    const r = await cancelar(t, t.idCita); // pasarela simulada → cola manual
+    expect(r.body.devolucion.estado).toBe('Pendiente manual');
+    await comoWompi(t); // la pasarela real anula el cobro por su cuenta
+    const res = await aplicarResultado({
+      referencia: t.ref, estado: 'Rechazado', estado_pasarela: 'VOIDED', id_transaccion: 'tx-demo',
+      monto_centavos: 6000000, moneda: 'COP', checksum: 'void-manual-1',
+    }, 'wompi');
+    expect(res).toBe('aplicado');
+    const dev = (await devs(t.idCita))[0];
+    expect(dev.estado).toBe('Procesada');
+    expect((await query('SELECT estado FROM pago WHERE id_pago = $1', [t.idPago])).rows[0].estado).toBe('Reembolsado');
+    const admin = await loginAdmin();
+    const x = await request(app).patch(`/api/v1/devoluciones/${dev.id_devolucion}/devuelta`).set(auth(admin)).send({ nota: 'Devuelto a mano' });
+    expect(x.status).toBe(409);
+    // Caso extremo: pago ya Reembolsado con la devolución aún pendiente → tampoco se marca
+    const t2 = await citaPagada();
+    const r2 = await cancelar(t2, t2.idCita);
+    await query(`UPDATE pago SET estado = 'Reembolsado' WHERE id_pago = $1`, [t2.idPago]);
+    const y = await request(app).patch(`/api/v1/devoluciones/${r2.body.devolucion.id_devolucion}/devuelta`).set(auth(admin)).send({ nota: 'Devuelto a mano' });
+    expect(y.status).toBe(409);
+    expect((await devs(t2.idCita))[0].estado).toBe('Pendiente manual');
+  });
+
   it('respuesta sin VOIDED → Fallida («no confirmó»); un evento VOIDED posterior de la pasarela la cierra', async () => {
     const t = await citaPagada();
     await comoWompi(t);

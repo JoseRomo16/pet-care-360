@@ -141,7 +141,7 @@ export async function intentarAutomatica(idDevolucion) {
 export async function confirmarAnulacionPasarela(client, idPago) {
   const r = await client.query(
     `UPDATE devolucion SET estado = 'Procesada', fecha_proceso = now(), nota = COALESCE(nota, 'Anulada en la pasarela')
-      WHERE id_pago = $1 AND estado IN ('Solicitada','Fallida') RETURNING id_devolucion`, [idPago]);
+      WHERE id_pago = $1 AND estado = ANY($2) RETURNING id_devolucion`, [idPago, ESTADOS_PENDIENTES]);
   if (r.rowCount > 0) await cerrarPago(client, idPago);
   return r.rows[0]?.id_devolucion ?? null;
 }
@@ -182,6 +182,11 @@ export async function marcarDevuelta(idAdmin, idDevolucion, nota) {
     const d = r.rows[0];
     if (!d) throw AppError.noEncontrado('Devolución no encontrada');
     if (d.estado === 'Procesada') throw AppError.conflicto('Esta devolución ya está marcada como devuelta');
+    // Si la pasarela ya anuló el cobro, devolver otra vez por fuera sería pagar dos veces.
+    const pago = (await client.query('SELECT estado FROM pago WHERE id_pago = $1 FOR UPDATE', [d.id_pago])).rows[0];
+    if (pago?.estado === 'Reembolsado') {
+      throw AppError.conflicto('El pago ya fue anulado en la pasarela: no lo devuelvas de nuevo por fuera');
+    }
     await client.query(
       `UPDATE devolucion SET estado = 'Procesada', metodo = 'manual', nota = $2, fecha_proceso = now(), id_procesa = $3
         WHERE id_devolucion = $1`, [idDevolucion, nota, idAdmin]);
