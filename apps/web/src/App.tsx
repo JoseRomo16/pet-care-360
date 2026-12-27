@@ -19,6 +19,7 @@ const Terminos = lazy(() => import('./pages/legal/Terminos'))
 const AreaCliente = lazy(() => import('./areas/AreaCliente'))
 const AreaPersonal = lazy(() => import('./areas/AreaPersonal'))
 const AreaAdmin = lazy(() => import('./areas/AreaAdmin'))
+const NoEncontrada = lazy(() => import('./pages/NoEncontrada'))
 
 /** Mientras baja el chunk de una ruta: marco vacío con el color de fondo (sin salto de diseño) y aviso para lectores de pantalla. */
 function CargandoRuta() {
@@ -52,7 +53,7 @@ export default function App() {
           <Route path="/personal/*" element={<AreaPersonal />} />
           <Route path="/admin/*" element={<AreaAdmin />} />
 
-          <Route path="*" element={<Raiz />} />
+          <Route path="*" element={<NoEncontrada />} />
         </Routes>
       </Suspense>
     </>
