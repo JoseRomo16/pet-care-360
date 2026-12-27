@@ -10,6 +10,7 @@ import {
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { FichaCita } from '../../components/DetalleCita'
+import { ReprogramarCita } from '../../components/ReprogramarCita'
 import { Estrellas, EstrellasFijas } from '../../components/Estrellas'
 import { estadoVisible, proximas } from '../../lib/citas'
 
@@ -157,7 +158,8 @@ export function DetalleCitaCliente() {
                   </Seccion>
                   {cancelable && (
                     <div className="pc-tarjeta">
-                      <p className="pc-texto pc-muted">¿Cambiaron tus planes? Puedes cancelar mientras la visita no se haya realizado.</p>
+                      <p className="pc-texto pc-muted">¿Cambiaron tus planes? Puedes reprogramar o cancelar mientras la visita no se haya realizado.</p>
+                      <ReprogramarCita cita={c} />
                       <Boton variante="peligro" icono={XCircle} bloque onClick={() => setConfirmando(true)}>Cancelar cita</Boton>
                     </div>
                   )}

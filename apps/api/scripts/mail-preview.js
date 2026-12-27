@@ -24,10 +24,12 @@ Object.assign(ejemplos, {
   'cita-recordatorio-2h': notif.recordatorioCita({ nombres: 'Laura', cuando: '2h', ...cita, ...g }),
   'cita-en-camino': notif.enCamino({ nombres: 'Laura', profesional: 'Carlos', cargo: 'Médico veterinario', llegada: '9:20 a. m.', direccion: cita.direccion, mascota: cita.mascota, servicio: cita.servicio, ...g }),
   'cita-cancelada': notif.citaCancelada({ nombres: 'Laura', ...cita, url: `${base}/cliente/agendar`, gestion: g.gestion }),
+  'cita-reprogramada': notif.citaReprogramada({ nombres: 'Laura', ...cita, anterior: { fecha: '2026-12-21', hora: '15:00' }, ...g }),
   'salud-vacuna': notif.recordatorioSalud({ nombres: 'Laura', mascota: 'Firulais', esVacuna: true, nombre: 'Vacuna antirrábica', fecha: '2026-12-28', dias: 7, url: `${base}/cliente/agendar`, gestion: g.gestion }),
   'salud-control': notif.recordatorioSalud({ nombres: 'Laura', mascota: 'Misi', esVacuna: false, nombre: 'Control general', fecha: '2026-12-22', dias: 0, url: `${base}/cliente/agendar`, gestion: g.gestion }),
   'agenda-nueva': notif.agendaNueva({ nombres: 'Carlos', ...cita, ...p }),
   'agenda-cancelada': notif.agendaCancelada({ nombres: 'Carlos', ...cita, url: `${base}/personal`, gestion: p.gestion }),
+  'agenda-reprogramada': notif.agendaReprogramada({ nombres: 'Carlos', ...cita, anterior: { fecha: '2026-12-21', hora: '15:00' }, ...p }),
 });
 
 await mkdir(carpeta, { recursive: true });

@@ -7,6 +7,7 @@ import type { Cita, EstadoCita } from '../../lib/types'
 import { AlertaError, Boton, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { FichaCita } from '../../components/DetalleCita'
+import { ReprogramarCita } from '../../components/ReprogramarCita'
 import { AtajosTeclado } from '../../components/AtajosTeclado'
 import { useAtajosTabla } from '../../lib/useAtajosTabla'
 
@@ -249,7 +250,10 @@ export function DetalleCitaAdmin() {
                     <Boton bloque cargando={estado.isPending} onClick={() => estado.mutate('Confirmada', { onSuccess: () => avisar('Cita confirmada') })}>Confirmar cita</Boton>
                   )}
                   {abierta ? (
-                    <Boton variante="secondary" bloque icono={XCircle} onClick={() => setCancelando(true)}>Cancelar cita</Boton>
+                    <>
+                      <ReprogramarCita cita={c} />
+                      <Boton variante="secondary" bloque icono={XCircle} onClick={() => setCancelando(true)}>Cancelar cita</Boton>
+                    </>
                   ) : (
                     <p className="pc-texto pc-muted">Esta cita está {c.estado.toLowerCase()}: ya no admite cambios.</p>
                   )}

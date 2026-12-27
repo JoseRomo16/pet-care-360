@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { CalendarCheck, Check, PawPrint } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
-import { useDisponibilidad, useMascotas, useProgramarCita, useServicios } from '../../lib/queries'
-import { diaDelMes, diaSemanaCorto, dinero, fechaLarga, hoyISO, hora, mesCorto, primerDiaAgendable, sumarDias } from '../../lib/format'
+import { useMascotas, useProgramarCita, useServicios } from '../../lib/queries'
+import { dinero, fechaLarga, hora, primerDiaAgendable } from '../../lib/format'
 import type { Horario } from '../../lib/types'
 import {
-  Alerta, AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, Cargando, Consulta, Datos, Encabezado, ErrorCarga, Vacio,
+  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, Consulta, Datos, Encabezado, Vacio,
 } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
+import { SelectorHorario } from '../../components/SelectorHorario'
 
-const DIAS_VISIBLES = 14
 const PASOS = ['Mascota y servicio', 'Día y hora', 'Confirmar'] as const
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
@@ -66,6 +67,7 @@ export default function Agendar() {
   const servicios = useServicios()
   const programar = useProgramarCita()
   const navegar = useNavigate()
+  const qc = useQueryClient()
   const avisar = useAviso()
 
   const [idElegida, setIdElegida] = useState<number | undefined>(() => Number(params.get('mascota')) || undefined)
@@ -78,11 +80,8 @@ export default function Agendar() {
   // Con una sola mascota activa no hay nada que elegir: queda seleccionada.
   const idMascota = idElegida ?? (mascotas.data?.length === 1 ? mascotas.data[0].id_mascota : undefined)
 
-  const dias = useMemo(() => Array.from({ length: DIAS_VISIBLES }, (_, i) => sumarDias(hoyISO(), i)), [])
-  const disp = useDisponibilidad(idServicio, fecha)
   const servicio = servicios.data?.find((s) => s.id_servicio === idServicio)
   const mascota = mascotas.data?.find((m) => m.id_mascota === idMascota)
-  const libres = disp.data?.horarios.filter((h) => h.disponible).length ?? 0
   const pasoActual = !mascota || !idServicio ? 1 : !horario ? 2 : 3
 
   // Tras cada elección se lleva la vista (y el foco) a lo que acaba de quedar disponible.
@@ -119,7 +118,7 @@ export default function Agendar() {
     }, {
       onSuccess: (c) => { avisar('Cita programada'); navegar(`/cliente/citas/${c.id_cita}`, { replace: true }) },
       // Si alguien tomó el horario entre la consulta y la confirmación, se refresca la lista.
-      onError: () => { setHorario(undefined); void disp.refetch() },
+      onError: () => { setHorario(undefined); void qc.invalidateQueries({ queryKey: ['disponibilidad'] }) },
     })
   }
 
@@ -184,38 +183,8 @@ export default function Agendar() {
 
           {idServicio && (
             <Paso n={2} titulo="Elige el día y la hora">
-              <div className="pc-dias pc-agendar__dias" role="group" aria-label="Día de la cita">
-                {dias.map((d) => (
-                  <button key={d} type="button" className="pc-dia" aria-pressed={fecha === d}
-                    aria-label={fechaLarga(d)} onClick={() => { setFecha(d); setHorario(undefined) }}>
-                    <span>{d === hoyISO() ? 'Hoy' : diaSemanaCorto(d)}</span>
-                    <strong>{diaDelMes(d)}</strong>
-                    <span>{mesCorto(d)}</span>
-                  </button>
-                ))}
-              </div>
-              {disp.isPending ? <Cargando filas={2} etiqueta="Buscando horarios" /> : disp.error ? (
-                <ErrorCarga error={disp.error} reintentar={() => void disp.refetch()} />
-              ) : libres === 0 ? (
-                <Alerta>No quedan horarios para {fechaLarga(fecha)}. Prueba con otro día.</Alerta>
-              ) : (
-                <>
-                  <p className="pc-texto pc-agendar__libres">
-                    <span className="pc-numerico">{libres}</span> horarios libres para {fechaLarga(fecha)}.
-                    {libres < (disp.data?.horarios.length ?? 0) ? ' Los tachados ya están ocupados.' : ''}
-                  </p>
-                  <div className="pc-horas" role="group" aria-label="Hora de inicio">
-                    {disp.data?.horarios.map((h) => (
-                      <button key={h.hora_inicio} type="button" className="pc-hora" disabled={!h.disponible}
-                        aria-pressed={horario?.hora_inicio === h.hora_inicio}
-                        aria-label={`${hora(h.hora_inicio)}${h.disponible ? '' : ', ocupado'}`}
-                        onClick={() => elegirHorario(h)}>
-                        {hora(h.hora_inicio)}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
+              <SelectorHorario idServicio={idServicio} fecha={fecha} horario={horario}
+                onFecha={(d) => { setFecha(d); setHorario(undefined) }} onHorario={elegirHorario} />
             </Paso>
           )}
 

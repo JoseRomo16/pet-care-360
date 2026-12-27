@@ -110,6 +110,8 @@ export const env = {
     },
   },
   // Secreto del planificador de recordatorios (POST /api/v1/internal/recordatorios). Vacío = apagado.
+  // Antelación mínima (minutos) para reprogramar una cita: con menos tiempo ya no se permite.
+  citaReprogramarAntelacionMin: Number(process.env.CITA_REPROGRAMAR_ANTELACION_MIN || 120),
   cronSecret: process.env.CRON_SECRET ?? '',
   mailFrom: process.env.MAIL_FROM || 'PetCare 360° <no-responder@petcare360.local>',
 };

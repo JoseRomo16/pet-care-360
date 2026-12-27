@@ -50,6 +50,24 @@ export function citaProgramada({ nombres, url, gestion, ...cita }) {
   });
 }
 
+const antes = (a) => `${fechaLarga(a.fecha)}, ${horaCorta(a.hora)}`;
+
+/** Cliente: su cita cambió de fecha u hora (la reprogramó el equipo; la cita queda por reconfirmar). */
+export function citaReprogramada({ nombres, url, gestion, anterior, ...cita }) {
+  return componer({
+    asunto: `Cita reprogramada: ${cita.servicio} de ${cita.mascota}`,
+    previo: `Nuevo horario: ${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}.`,
+    titulo: 'Tu cita fue reprogramada',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [
+      `Cambiamos el horario de la visita (antes: ${antes(anterior)}). Te avisaremos cuando quede confirmada.`,
+    ],
+    detalles: detallesCita(cita),
+    boton: { texto: 'Ver mi cita', url },
+    gestion,
+  });
+}
+
 /** Cliente: recordatorio 24 h o 2 h antes. */
 export function recordatorioCita({ nombres, cuando, url, gestion, ...cita }) {
   const anticipo = cuando === '2h' ? 'en unas 2 horas' : 'mañana';
@@ -143,6 +161,20 @@ export function agendaCancelada({ nombres, url, gestion, ...cita }) {
     parrafos: ['Esta visita ya no se realizará; el horario queda libre.'],
     detalles: detallesCita({ ...cita, profesional: null }),
     boton: { texto: 'Ver mi agenda', url },
+    gestion,
+  });
+}
+
+/** Personal: una cita de su agenda cambió de fecha u hora (o le llegó desde otro profesional). */
+export function agendaReprogramada({ nombres, url, gestion, anterior, ...cita }) {
+  return componer({
+    asunto: `Cita reprogramada en tu agenda: ${cita.servicio} (${fechaLarga(cita.fecha)})`,
+    previo: `${cita.mascota}, ${horaCorta(cita.hora)}.`,
+    titulo: 'Cambió el horario de una cita',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [`La visita se movió (antes: ${antes(anterior)}). Revisa tu agenda con el nuevo horario.`],
+    detalles: detallesCita({ ...cita, profesional: null }),
+    boton: { texto: 'Ver en mi agenda', url },
     gestion,
   });
 }

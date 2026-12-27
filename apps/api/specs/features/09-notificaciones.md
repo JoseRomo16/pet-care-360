@@ -10,6 +10,9 @@ Los correos de cuenta (activación, recuperación) y de seguridad no son opciona
 | `cita_programada` | Cliente | recordatorio_cita | al agendar |
 | `cita_programada_personal` | Personal (con cuenta) | agenda | al asignarle una cita |
 | `cita_cancelada` / `_personal` | la otra parte (quien cancela no recibe) | recordatorio_cita / agenda | al pasar a Cancelada |
+| `cita_reprogramada` | Cliente (solo si reprograma el Administrador) | siempre (cambio transaccional: ignora recordatorio_cita; exige cuenta activa y verificada) | `PATCH /citas/:id/reprogramar` |
+| `cita_reprogramada_personal` | Personal (con cuenta) | agenda | al reprogramar (cliente o admin) |
+| `cita_reprogramada_liberada` | Personal anterior, si hubo reasignación | agenda | su horario original queda libre (usa la plantilla de cita cancelada) |
 | `cita_en_camino` | Cliente | recordatorio_cita | `PATCH /citas/:id/en-camino`; una vez por cita (repetir solo actualiza la llegada) |
 | `cita_recordatorio_24h` | Cliente | recordatorio_cita | cita Programada/Confirmada que empieza en (3 h, 24 h] |
 | `cita_recordatorio_2h` | Cliente | recordatorio_cita | cita que empieza en (0, 2 h] |
@@ -26,6 +29,11 @@ Reglas:
 - `notificacion_enviada` (migración 010) es única por `(id_usuario, tipo, id_entidad, ocurrencia)`. El aviso se
   reclama antes de enviarse; si el envío falla, la reclamación se libera y se reintenta en la siguiente ejecución.
   `ocurrencia`: `fecha hora` de la cita (recordatorios) o `hito:fecha` (salud); `1` en los demás.
+- Al reprogramar se borran en la misma transacción las filas de `notificacion_enviada` de esa cita con tipo
+  `cita_recordatorio_24h/2h`, `cita_en_camino(_personal)` y `cita_reprogramada*`: los recordatorios y el aviso
+  «en camino» del nuevo horario se envían de nuevo; los de la fecha anterior no (las consultas usan la fecha vigente).
+  `ocurrencia` de `cita_reprogramada*` = `nuevo`. Si la cita se reprograma dentro de las 24 h previas y ya cumplía la
+  regla de creación, el recordatorio de 24 h puede salir enseguida del siguiente cron.
 - Un fallo de correo nunca rompe la acción principal (agendar, cancelar, en camino).
 - Cada correo lleva el enlace a `/cliente/perfil` (o `/personal/perfil`) para gestionar preferencias.
 

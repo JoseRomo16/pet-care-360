@@ -54,6 +54,10 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
   (Wompi: redirección a su checkout; simulada en desarrollo: botones aprobar/rechazar) → `/cliente/pagos/:ref`:
   Pendiente (sondeo cada 4 s, aviso PSE), Aprobado (comprobante), Rechazado/vencido (reintentar). La web
   nunca da por aprobado un pago por el retorno: lo confirma la API. Historial de pagos en Planes.
+- **Reprogramar:** botón «Reprogramar» junto a «Cancelar» en el detalle de cita (cliente y admin) solo si está
+  Programada/Confirmada. Abre un diálogo con el mismo selector de día y hora de Agendar (`SelectorHorario`,
+  compartido), muestra el cambio y exige «Confirmar nuevo horario». Invalida citas y disponibilidad; los errores de la
+  API (horario ocupado, menos de 2 h, etc.) se muestran en el diálogo. Una Confirmada vuelve a Programada.
 - **Cancelar (CU-06):** solo Programada/Confirmada, con confirmación explícita.
 - **Calificar (CU-07):** solo Realizada y una vez; 1–5 estrellas accesibles por teclado.
 - **Atención (Personal, CU-03):** Confirmar → «Marcar como realizada» → formulario de

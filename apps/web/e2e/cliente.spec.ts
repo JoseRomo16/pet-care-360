@@ -51,6 +51,24 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
     await expect(fila).toBeVisible()
     await expect(fila).toContainText('Programada')
   })
+
+  await test.step('la reprograma a otro día desde el detalle', async () => {
+    await page.getByRole('link').filter({ hasText: mascota }).filter({ hasText: servicio }).click()
+    await expect(page).toHaveURL(/\/cliente\/citas\/\d+$/)
+    await page.getByRole('button', { name: 'Reprogramar' }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Reprogramar cita' })
+    await expect(dialogo).toBeVisible()
+    await dialogo.getByRole('group', { name: 'Día de la cita' }).getByRole('button').nth(3).click()
+    const horas = dialogo.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
+    await expect(horas.first()).toBeVisible()
+    await horas.first().click()
+    await expect(dialogo.getByText(/Nuevo horario:/)).toBeVisible()
+    await dialogo.getByRole('button', { name: 'Confirmar nuevo horario' }).click()
+    await expect(dialogo).toBeHidden()
+    // El aviso aparece en el toast y en la región viva de lectores de pantalla: basta con el primero.
+    await expect(page.getByText('Cita reprogramada').first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: servicio })).toBeVisible()
+  })
 })
 
 test('plan de bienestar: pago con la pasarela simulada hasta quedar activo', async ({ page }) => {
