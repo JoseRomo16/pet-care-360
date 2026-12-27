@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Clock, MapPin, Navigation, Phone, Pill, Stethoscope, UserRound } from 'lucide-react'
+import { Clock, MapPin, Navigation, Phone, Pill, Scissors, Stethoscope, UserRound } from 'lucide-react'
+import { esEstetica, textosAtencion } from '../lib/atencion'
 import type { CitaDetalle } from '../lib/types'
 import { fechaCorta, fechaLarga, hora } from '../lib/format'
 import { ChipEstado, ProgresoCita, Seccion } from './ui'
@@ -68,18 +69,20 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
       </div>
 
       {cita.tratamiento && (
-        <Seccion titulo="Tratamiento registrado">
+        <Seccion titulo={textosAtencion(cita.categoria).registrado}>
           <div className="pc-tarjeta">
             <div className="pc-tarjeta__cabeza">
-              <Stethoscope size={20} aria-hidden="true" className="pc-tarjeta__icono" />
+              {esEstetica(cita.categoria)
+                ? <Scissors size={20} aria-hidden="true" className="pc-tarjeta__icono" />
+                : <Stethoscope size={20} aria-hidden="true" className="pc-tarjeta__icono" />}
               <span className="pc-tarjeta__titulo">{cita.tratamiento.tipo_tratamiento}</span>
             </div>
             <p className="pc-texto">{cita.tratamiento.descripcion}</p>
             <dl className="pc-datos">
-              {cita.tratamiento.medicamentos && (<><dt><Pill size={16} role="img" aria-label="Medicamentos" /></dt>
+              {cita.tratamiento.medicamentos && (<><dt><Pill size={16} role="img" aria-label={esEstetica(cita.categoria) ? 'Productos usados' : 'Medicamentos'} /></dt>
                 <dd>{cita.tratamiento.medicamentos}{cita.tratamiento.dosis ? `, ${cita.tratamiento.dosis}` : ''}</dd></>)}
-              {cita.tratamiento.recomendaciones && (<><dt>Recomendaciones</dt><dd>{cita.tratamiento.recomendaciones}</dd></>)}
-              {cita.tratamiento.proximo_control && (<><dt>Próximo control</dt><dd>{fechaCorta(cita.tratamiento.proximo_control)}</dd></>)}
+              {cita.tratamiento.recomendaciones && (<><dt>{esEstetica(cita.categoria) ? 'Observaciones' : 'Recomendaciones'}</dt><dd>{cita.tratamiento.recomendaciones}</dd></>)}
+              {cita.tratamiento.proximo_control && (<><dt>{textosAtencion(cita.categoria).proximo}</dt><dd>{fechaCorta(cita.tratamiento.proximo_control)}</dd></>)}
             </dl>
           </div>
         </Seccion>

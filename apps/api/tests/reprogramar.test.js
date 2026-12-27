@@ -5,6 +5,7 @@ import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { procesarRecordatorios } from '../src/modules/notificaciones/notificaciones.service.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
+import { nombreFestivo } from '../src/utils/festivos.js';
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 const asuntos = (para) => enviadosEnPruebas.filter((m) => m.to === para).map((m) => m.subject);
@@ -27,7 +28,11 @@ beforeEach(() => { enviadosEnPruebas.length = 0; });
 
 let n = 0;
 /** Día único (2090-2096): el profesional no puede solaparse entre escenarios. */
-const dia = () => { n += 1; return `${2090 + Math.floor(n / 360)}-${String(1 + Math.floor((n % 360) / 28)).padStart(2, '0')}-${String(1 + (n % 28)).padStart(2, '0')}`; };
+const dia = () => {
+  let f;
+  do { n += 1; f = `${2090 + Math.floor(n / 360)}-${String(1 + Math.floor((n % 360) / 28)).padStart(2, '0')}-${String(1 + (n % 28)).padStart(2, '0')}`; } while (nombreFestivo(f)); // sin festivos
+  return f;
+};
 
 async function escenario({ fecha = dia(), hora = '10:00', servicio = 1, personal = 1 } = {}) {
   const { token, usuario } = await registrarCliente();

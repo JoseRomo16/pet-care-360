@@ -69,12 +69,12 @@ describe('Disponibilidad de horarios (spec 07 §1)', () => {
 
   it('el baño solo lo atienden estilistas (422 REQUIERE_ESTILISTA)', async () => {
     const { token, idMascota } = await clienteConMascota();
-    const r = await request(app).get('/api/v1/citas/disponibilidad?id_servicio=3&fecha=2027-08-07').set(auth(token));
+    const r = await request(app).get('/api/v1/citas/disponibilidad?id_servicio=3&fecha=2027-08-10').set(auth(token));
     expect(r.status).toBe(200);
     expect(r.body.horarios.length).toBeGreaterThan(0);
     expect(r.body.horarios.some((h) => h.id_personal === 1)).toBe(false);
     const c = await request(app).post('/api/v1/citas').set(auth(token)).send({
-      id_mascota: idMascota, id_servicio: 3, id_personal: 1, fecha: '2027-08-07', hora_inicio: '09:00',
+      id_mascota: idMascota, id_servicio: 3, id_personal: 1, fecha: '2027-08-10', hora_inicio: '09:00',
     });
     expect(c.status).toBe(422);
     expect(c.body.error.code).toBe('REQUIERE_ESTILISTA');

@@ -108,6 +108,8 @@ export interface Calificacion {
 export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'personal'> {
   mascota: { nombre: string; especie: Especie; raza: string | null }
   duracion_min: number
+  /** Categoría del servicio (p. ej. «Estética» para baño y peluquería). */
+  categoria?: string
   personal: { nombre: string; cargo: string }
   tratamiento: Tratamiento | null
   calificacion: Calificacion | null

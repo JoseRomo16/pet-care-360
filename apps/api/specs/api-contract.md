@@ -100,7 +100,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 ### Citas — `/citas`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 | `?id_servicio&fecha[&excluir_cita]` (la cita excluida no ocupa horario; sirve para reprogramar) → horarios 08:00–18:00 (paso 30 min) con profesional asignado (spec 07 §1). |
+| GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 | `?id_servicio&fecha[&excluir_cita]` (la cita excluida no ocupa horario; sirve para reprogramar) → horarios 08:00–18:00 (paso 30 min) con profesional asignado (spec 07 §1). Incluye `motivo_sin_horarios` (null, `Festivo: <nombre>` o sin profesionales); en festivos de Colombia no hay horarios y `POST /citas` y reprogramar responden 422 `DIA_SIN_ATENCION`. |
 | POST | `/citas` | Cliente(dueño) | RF-06 | Programa una cita (estado Programada). Valida solapamiento del personal y `requiere_veterinario`. |
 | GET | `/citas` | según rol | RF-07 | Cliente: sus citas. Personal: su agenda (se ignora `id_personal` ajeno). Admin: todas. Filtros `?estado&fecha&id_personal&id_mascota`. Incluye `mascota`, `especie`, `servicio`, `personal`, `en_camino_desde`, `llegada_estimada`. |
 | GET | `/citas/:id` | dueño/personal asignado/admin | RF-07 | Detalle con `mascota`, `servicio`, `personal`, tratamiento y calificación, `en_camino_desde` y `llegada_estimada` (ISO-8601 o `null`); Personal/Admin reciben además `cliente` (contacto). Cita ajena → 404. |
