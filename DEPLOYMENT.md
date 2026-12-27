@@ -99,9 +99,35 @@ Settings → Secrets and variables → Actions:
 | `CRON_SECRET` | el mismo valor que `CRON_SECRET` en la API |
 
 Ejecuta *Supabase keep-alive* a mano una vez (Actions → Run workflow) para validarlo.
-GitHub pausa los cron tras 60 días sin commits: reactívalo si ocurre.
+GitHub desactiva los workflows programados tras 60 días sin actividad en el repositorio: reactívalos en la pestaña Actions si ocurre.
 
-**Recordatorios** (`.github/workflows/recordatorios.yml`, cada 30 min + manual): llama a la API para enviar recordatorios de citas (24 h y 2 h antes), controles y vacunas (7 días, 1 día y el mismo día). Es gratis, pero **el cron de GitHub no es exacto**: puede retrasarse minutos (hasta ~1 h en picos) o saltarse un disparo; las ventanas de la API lo toleran y el proceso es idempotente (tabla `notificacion_enviada`), así que repetir o retrasar no duplica correos. Los avisos de salud solo salen entre 7 a. m. y 8 p. m. (Bogotá). Prueba manual: Actions → *Recordatorios* → Run workflow. Local: `npm run recordatorios` en `apps/api`.
+**Recordatorios** (`.github/workflows/recordatorios.yml`, cada 30 min + manual): llama a la API para enviar recordatorios de citas (24 h y 2 h antes), controles y vacunas (7 días, 1 día y el mismo día). Es gratis, pero **el cron de GitHub no es exacto**: puede retrasarse minutos (hasta ~1 h en picos) o saltarse un disparo; las ventanas de la API lo toleran y el proceso es idempotente (tabla `notificacion_enviada`), así que repetir o retrasar no duplica correos. Los avisos de salud solo salen entre 7 a. m. y 8 p. m. (Bogotá). El cron solo corre de 07:00 a 20:59 hora de Bogotá (`*/30 0,1,12-23 * * *` en UTC) para no gastar horas gratuitas de Render de noche; como la agenda atiende de 08:00 a 18:00, ningún recordatorio de cita queda fuera de esa franja (ver el análisis en el comentario del workflow). Prueba manual: Actions → *Recordatorios* → Run workflow. Local: `npm run recordatorios` en `apps/api`.
+
+### 4.1 Catálogo público y precios de la portada
+
+La portada (`/`) muestra precios reales pidiendo `GET /api/v1/catalogo/publico` (sin sesión, solo servicios y
+planes `Activo`, `Cache-Control: public, max-age=300`, sujeta al rate limit global). Pinta primero una copia
+estática y la reemplaza cuando llega la respuesta; si la API tarda más de 5 s avisa que está arrancando, y si
+falla usa el último catálogo guardado en el navegador (indicando la fecha).
+
+**El catálogo de producción debe coincidir con esta tabla oficial.** Se ajusta desde el panel de administrador
+(*Catálogo*), no por SQL. Si se cambia un precio, actualiza también la copia estática de
+`apps/web/src/landing/catalogo.ts`.
+
+| Servicio | Duración | Precio (COP) | Atiende |
+|---|---|---|---|
+| Consulta general | 40 min | $ 60.000 | Médico veterinario |
+| Vacunación | 20 min | $ 45.000 | Médico veterinario |
+| Baño y peluquería | 60 min | $ 50.000 | Estilista |
+| Desparasitación | 20 min | $ 35.000 | Médico veterinario |
+
+| Plan | Precio (COP) | Vigencia | Incluye |
+|---|---|---|---|
+| Plan Básico | $ 90.000 | 30 días | 1 consulta general, 1 baño y peluquería |
+| Plan Integral | $ 240.000 | 90 días | 3 consultas generales, 2 vacunaciones, 3 baños y peluquería, 1 desparasitación |
+
+Los registros de prueba (p. ej. «Plan Básico QA») deben desactivarse o borrarse antes del lanzamiento: lo que esté
+activo se publica en la portada.
 
 ## 5. Pagos con Wompi (Colombia)
 

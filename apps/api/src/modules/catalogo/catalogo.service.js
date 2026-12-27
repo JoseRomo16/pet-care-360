@@ -116,3 +116,25 @@ export async function actualizarPlan(idPlan, data) {
     return plan;
   });
 }
+
+// ───────── Catálogo público (sin sesión; solo registros Activos y columnas no internas) ─────────
+export async function catalogoPublico() {
+  const [sv, pl, ps] = await Promise.all([
+    query(`SELECT id_servicio, nombre, categoria, descripcion, duracion_min,
+                  precio_base::int AS precio_base, requiere_veterinario
+             FROM servicio WHERE estado = 'Activo' ORDER BY id_servicio`),
+    query(`SELECT id_plan, nombre, descripcion, precio::int AS precio, vigencia_dias
+             FROM plan WHERE estado = 'Activo' ORDER BY precio, id_plan`),
+    query(`SELECT ps.id_plan, ps.id_servicio, s.nombre, ps.cantidad_incluida
+             FROM plan_servicio ps
+             JOIN servicio s ON s.id_servicio = ps.id_servicio AND s.estado = 'Activo'
+             JOIN plan p ON p.id_plan = ps.id_plan AND p.estado = 'Activo'
+            ORDER BY ps.id_plan, s.id_servicio`),
+  ]);
+  const planes = pl.rows.map((p) => ({
+    ...p,
+    servicios: ps.rows.filter((x) => x.id_plan === p.id_plan)
+      .map(({ id_servicio, nombre, cantidad_incluida }) => ({ id_servicio, nombre, cantidad_incluida })),
+  }));
+  return { servicios: sv.rows, planes, actualizado_en: new Date().toISOString() };
+}

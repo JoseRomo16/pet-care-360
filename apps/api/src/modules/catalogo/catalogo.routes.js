@@ -10,6 +10,9 @@ import {
 const router = Router();
 const admin = [requireAuth, requireRole('Administrador')];
 
+// Público (sin sesión): precios para la portada
+router.get('/catalogo/publico', controller.catalogoPublico);
+
 // Planes
 router.get('/planes', requireAuth, controller.listarPlanes);
 router.get('/planes/:id', requireAuth, validate(idParamSchema, 'params'), controller.obtenerPlan);
