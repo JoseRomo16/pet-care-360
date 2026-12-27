@@ -2,6 +2,7 @@ import { query, withTransaction } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { ahoraNegocio, aMinutos, aHHMM } from '../../utils/tiempo.js';
+import { exigirDiaAtendible, motivoSinAtencion } from '../../utils/festivos.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
 
 // Jornada de atención a domicilio (spec 07): 08:00–18:00 en pasos de 30 min.
@@ -74,6 +75,7 @@ export async function programar(idUsuario, data) {
   if (m.rowCount === 0) throw AppError.noEncontrado('Mascota no encontrada');
   const direccionUsuario = m.rows[0].direccion;
   exigirFechaFutura(data.fecha, data.hora_inicio);
+  exigirDiaAtendible(data.fecha);
 
   const s = await query(
     `SELECT duracion_min, requiere_veterinario, categoria, estado FROM servicio WHERE id_servicio = $1`,
@@ -196,6 +198,7 @@ export async function reprogramar(user, idCita, { fecha, hora }) {
       `Una cita solo se reprograma con al menos ${ANTELACION_REPROGRAMAR_MIN / 60} horas de anticipación`);
   }
   exigirFechaFutura(fecha, hora);
+  exigirDiaAtendible(fecha);
   if (fecha === fechaActual && hora === horaActual) {
     throw AppError.negocio('HORARIO_SIN_CAMBIOS', 'Elige un horario distinto al actual');
   }
@@ -284,7 +287,7 @@ export async function obtener(user, idCita) {
   const r = await query(
     `SELECT c.*, m.id_usuario AS dueno,
             m.nombre AS m_nombre, m.especie AS m_especie, m.raza AS m_raza,
-            s.nombre AS s_nombre, s.duracion_min AS s_duracion,
+            s.nombre AS s_nombre, s.duracion_min AS s_duracion, s.categoria AS s_categoria,
             p.nombres || ' ' || p.apellidos AS p_nombre, p.cargo AS p_cargo,
             u.nombres AS u_nombres, u.apellidos AS u_apellidos, u.telefono AS u_telefono
        FROM cita c
@@ -307,13 +310,14 @@ export async function obtener(user, idCita) {
   const trat = await query(`SELECT * FROM tratamiento WHERE id_cita = $1`, [idCita]);
   const cal = await query(`SELECT id_calificacion, puntaje, comentario, fecha FROM calificacion WHERE id_cita = $1`, [idCita]);
   const {
-    dueno, m_nombre, m_especie, m_raza, s_nombre, s_duracion, p_nombre, p_cargo,
+    dueno, m_nombre, m_especie, m_raza, s_nombre, s_duracion, s_categoria, p_nombre, p_cargo,
     u_nombres, u_apellidos, u_telefono, ...datos
   } = cita;
   const detalle = {
     ...datos,
     mascota: { nombre: m_nombre, especie: m_especie, raza: m_raza },
     servicio: s_nombre,
+    categoria: s_categoria,
     duracion_min: s_duracion,
     personal: { nombre: p_nombre, cargo: p_cargo },
     tratamiento: trat.rows[0] ?? null,
@@ -448,13 +452,14 @@ export async function disponibilidad({ id_servicio, fecha, excluir_cita: excluir
     [fecha, excluirCita],
   )).rows.map((c) => ({ ...c, ini: aMinutos(c.hora_inicio), fin: aMinutos(c.hora_fin) }));
 
+  const motivoDia = motivoSinAtencion(fecha); // festivo: sin horarios
   const carga = new Map(elegibles.map((p) => [p.id_personal, 0]));
   ocupadas.forEach((c) => { if (carga.has(c.id_personal)) carga.set(c.id_personal, carga.get(c.id_personal) + 1); });
 
   const ahora = ahoraNegocio();
   const esHoy = fecha === ahora.fecha;
   const horarios = [];
-  for (let ini = JORNADA_INICIO; ini + servicio.duracion_min <= JORNADA_FIN; ini += PASO_MIN) {
+  for (let ini = JORNADA_INICIO; !motivoDia && ini + servicio.duracion_min <= JORNADA_FIN; ini += PASO_MIN) {
     if (esHoy && ini <= ahora.minutos) continue;
     const fin = ini + servicio.duracion_min;
     const libres = elegibles.filter((p) => !ocupadas.some(
@@ -468,5 +473,6 @@ export async function disponibilidad({ id_servicio, fecha, excluir_cita: excluir
       horarios.push({ ...base, disponible: true, id_personal: elegido.id_personal, personal: elegido.nombre });
     }
   }
-  return { fecha, id_servicio, duracion_min: servicio.duracion_min, horarios };
+  const motivo = motivoDia ?? (elegibles.length === 0 ? 'Sin profesionales disponibles para este servicio' : null);
+  return { fecha, id_servicio, duracion_min: servicio.duracion_min, horarios, motivo_sin_horarios: motivo };
 }

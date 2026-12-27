@@ -5,6 +5,7 @@ import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { procesarRecordatorios } from '../src/modules/notificaciones/notificaciones.service.js';
 import { env } from '../src/config/env.js';
+import { nombreFestivo } from '../src/utils/festivos.js';
 
 afterAll(closePool);
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
@@ -13,7 +14,11 @@ const asuntos = (para) => enviadosEnPruebas.filter((m) => m.to === para).map((m)
 /** Cliente con mascota y cita (servicio 1, personal 1) a una fecha/hora de Bogotá. */
 let dia = 0;
 /** Fecha única por escenario (el profesional no puede solaparse). */
-const diaUnico = () => { dia += 1; return `2098-${String(1 + Math.floor(dia / 28)).padStart(2, '0')}-${String(1 + (dia % 28)).padStart(2, '0')}`; };
+const diaUnico = () => {
+  let f;
+  do { dia += 1; f = `2098-${String(1 + Math.floor(dia / 28)).padStart(2, '0')}-${String(1 + (dia % 28)).padStart(2, '0')}`; } while (nombreFestivo(f)); // sin festivos
+  return f;
+};
 
 async function escenario({ fecha = diaUnico(), hora = '10:00', personal = 1 } = {}) {
   const { token, usuario } = await registrarCliente();
@@ -72,7 +77,7 @@ describe('Avisos inmediatos', () => {
   });
 
   it('la cancelación avisa a la otra parte y no a quien cancela', async () => {
-    const e = await escenario({ fecha: '2099-01-12' });
+    const e = await escenario({ fecha: '2099-01-14' });
     enviadosEnPruebas.length = 0;
     await request(app).patch(`/api/v1/citas/${e.cita.id_cita}/estado`).set(auth(e.token)).send({ estado: 'Cancelada' });
     expect(asuntos(e.correo)).toEqual([]);

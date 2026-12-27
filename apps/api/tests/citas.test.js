@@ -32,6 +32,36 @@ describe('Citas (RF-06, RF-07, RF-08, RF-12)', () => {
     expect(r.body.error.code).toBe('REQUIERE_VETERINARIO');
   });
 
+  it('festivos de Colombia: sin horarios (con motivo) y no se puede agendar', async () => {
+    const { token } = await registrarCliente();
+    const idMascota = await nuevaMascota(token);
+    // 2027-12-25 Navidad (sábado, festivo fijo); 2027-12-27 es un lunes normal.
+    const disp = await request(app).get('/api/v1/citas/disponibilidad?id_servicio=3&fecha=2027-12-25')
+      .set('Authorization', `Bearer ${token}`);
+    expect(disp.status).toBe(200);
+    expect(disp.body.horarios).toEqual([]);
+    expect(disp.body.motivo_sin_horarios).toBe('Festivo: Navidad');
+
+    const habil = await request(app).get('/api/v1/citas/disponibilidad?id_servicio=3&fecha=2027-12-27')
+      .set('Authorization', `Bearer ${token}`);
+    expect(habil.body.horarios.length).toBeGreaterThan(0);
+    expect(habil.body.motivo_sin_horarios).toBeNull();
+
+    const r = await request(app).post('/api/v1/citas').set('Authorization', `Bearer ${token}`)
+      .send({ id_mascota: idMascota, id_servicio: 3, id_personal: 2, fecha: '2027-12-25', hora_inicio: '09:00' });
+    expect(r.status).toBe(422);
+    expect(r.body.error.code).toBe('DIA_SIN_ATENCION');
+  });
+
+  it('el detalle de la cita expone la categoría del servicio', async () => {
+    const { token } = await registrarCliente();
+    const idMascota = await nuevaMascota(token);
+    const c = await request(app).post('/api/v1/citas').set('Authorization', `Bearer ${token}`)
+      .send({ id_mascota: idMascota, id_servicio: 3, id_personal: 2, fecha: '2027-01-20', hora_inicio: '10:00' });
+    const d = await request(app).get(`/api/v1/citas/${c.body.id_cita}`).set('Authorization', `Bearer ${token}`);
+    expect(d.body.categoria).toBe('Estética');
+  });
+
   it('rechaza solapamiento de horario del mismo personal (422)', async () => {
     const { token } = await registrarCliente();
     const idMascota = await nuevaMascota(token);
@@ -101,7 +131,7 @@ describe('Citas (RF-06, RF-07, RF-08, RF-12)', () => {
     const b = await registrarCliente();
     const idMascota = await nuevaMascota(a.token);
     const cita = await request(app).post('/api/v1/citas').set('Authorization', `Bearer ${a.token}`)
-      .send({ id_mascota: idMascota, id_servicio: 3, id_personal: 2, fecha: '2027-05-01', hora_inicio: '10:00' });
+      .send({ id_mascota: idMascota, id_servicio: 3, id_personal: 2, fecha: '2027-05-04', hora_inicio: '10:00' });
     const r = await request(app).get(`/api/v1/citas/${cita.body.id_cita}`)
       .set('Authorization', `Bearer ${b.token}`);
     expect(r.status).toBe(404);
