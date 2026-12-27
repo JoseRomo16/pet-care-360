@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { useReducedMotion } from 'motion/react'
 import { Link } from 'react-router'
 import { Isotipo } from '../components/ui'
 import { CONTACTO, hayContacto } from './contacto'
 import perroEspera from './img/perro-espera.webp'
 import perroEspera480 from './img/perro-espera-480.webp'
 import { useCatalogo } from './catalogo'
+import { useQuieto } from './ui/useQuieto'
 import { Hero } from './editorial/Hero'
 import { NavFlotante } from './editorial/NavFlotante'
 import { Relato } from './editorial/Relato'
@@ -48,6 +48,7 @@ function Icono({ nombre }: { nombre: string }) {
 function Pegar({ children }: { children: ReactNode }) { return <>{children}</> }
 
 const ETAPAS = 5
+const ANIO = new Date().getFullYear()
 
 function shaderDisponible() {
   if (window.matchMedia('(max-width: 767px)').matches) return false
@@ -65,14 +66,15 @@ const Fondo = lazy(() => import('./editorial/Fondo'))
 const Reserva = lazy(() => import('./editorial/Reserva').then((m) => ({ default: m.Reserva })))
 
 export default function Landing() {
-  const quieto = useReducedMotion()
+  const quieto = useQuieto()
   // El shader solo corre donde sale a cuenta: pantalla ≥ 768 px, WebGL2 por hardware (no un renderizador por software,
   // que ahogaría el hilo principal) y sin «ahorrar datos». En los demás casos queda el degradado CSS.
   const [conShader] = useState(shaderDisponible)
 
   // Scroll con inercia. Con un diálogo abierto no interviene.
   useEffect(() => {
-    if (quieto) return
+    // Scroll nativo en táctiles y pantallas angostas: la inercia no aporta y cuesta JavaScript.
+    if (quieto || window.matchMedia('(pointer: coarse), (max-width: 767px)').matches) return
     let destruir = () => {}
     let vivo = true
     // Se carga en reposo: el scroll con inercia no es necesario para pintar la portada.
@@ -107,6 +109,10 @@ export default function Landing() {
   const [montarReserva, setMontarReserva] = useState(false)
   const reservar = (servicio = '') => { setMontarReserva(true); setReserva(servicio) }
 
+  useEffect(() => {
+    document.documentElement.classList.add('lp-html')
+    return () => document.documentElement.classList.remove('lp-html')
+  }, [])
   useEffect(() => { document.title = 'PetCare 360° · Veterinario y peluquería para mascotas a domicilio' }, [])
 
   // Momento de scroll: las secciones entran al llegar al viewport (solo si no se pidió reducir movimiento).
@@ -127,7 +133,7 @@ export default function Landing() {
   return (
     <div className="lp">
       <a className="pc-skip" href="#contenido">Saltar al contenido</a>
-      <NavFlotante onReservar={() => reservar()} />
+      <NavFlotante onReservar={() => reservar()} montado={lista} />
 
       <main id="contenido" tabIndex={-1}>
         <div className="e-tablado">
@@ -222,7 +228,7 @@ export default function Landing() {
           )}
         </div>
         <div className="lp-ancho lp-pie__base">
-          <p>© {new Date().getFullYear()} PetCare 360°.{c.razonSocial && c.nit ? ` ${c.razonSocial} · NIT ${c.nit}.` : ''}</p>
+          <p>© {ANIO} PetCare 360°.{c.razonSocial && c.nit ? ` ${c.razonSocial} · NIT ${c.nit}.` : ''}</p>
           <p>Fotografías de referencia con licencia CC0: rawpixel, Sabri Tuzcu, Matt Bango y Andrew Branch.</p>
         </div>
       </footer>}

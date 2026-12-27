@@ -53,7 +53,7 @@ test.describe('Planes de la portada', () => {
     await page.goto('/')
     const y = (nombre: string) => page.locator('#planes').getByRole('heading', { level: 3, name: nombre }).evaluate((e) => e.getBoundingClientRect().top)
     expect(await y('Plan Integral')).toBeLessThan(await y('Por visita'))
-    expect(await y('Por visita')).toBeLessThan(await y('Plan Básico'))
+    expect(await y('Plan Básico')).toBeLessThan(await y('Por visita'))
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 

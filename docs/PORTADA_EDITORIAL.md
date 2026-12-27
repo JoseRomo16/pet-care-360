@@ -30,14 +30,14 @@ como acento (no alcanza 4,5:1 con texto pequeño). Bricolage Grotesque (títulos
 
 Los anuales cuestan 15 % menos que comprar el plan 12 o 4 veces ($90.000 × 12 × 0,85 = $918.000; $330.000 × 4 × 0,85 = $1.122.000).
 La API (migración 015, `apps/api/db/migrations/015_planes_anuales.sql`) añade `plan.periodo` e `id_plan_base`; la portada agrupa cada plan por periodo con su anual.
-En móvil las tarjetas se apilan con el Integral primero (`order` CSS: el orden del DOM y del teclado es el de escritorio).
+En móvil las tarjetas se apilan con el Integral primero, también en el DOM y en el orden del teclado.
 **Compras existentes:** la migración no toca `suscripcion` ni `pago` (ver `apps/api/specs/features/04-suscripciones.md`, «Planes anuales»).
 
 ## Librerías
 | Librería | Decisión |
 |---|---|
 | Base UI (MIT) | Incorporada: diálogos, selector de periodo y de servicio (Radio). |
-| Motion Primitives (MIT) | Patrones Tilt y Spotlight adaptados sobre `motion` (MIT). |
+| Motion Primitives (MIT) | Ideas de Tilt y Spotlight reescritas con CSS y variables (sin `motion`, por rendimiento). |
 | lenis (MIT) | Scroll con inercia; apagado con movimiento reducido y con un diálogo abierto. |
 | Paper Shaders (Apache-2.0) | Fondo animado (`editorial/Fondo.tsx`), ~8 KB gzip. **CSP:** la biblioteca inyecta un `<style>` en línea que `style-src 'self'` bloquea (y Chrome marca incluso uno vacío); `Fondo.tsx` hace que su consulta `style[data-paper-shader]` encuentre un nodo suelto y las reglas necesarias viven en `editorial.css`. No exige `unsafe-eval` ni `blob:`. La CSP no se tocó. |
 | shaders.com (MIT) | Alternativa con más efectos (WebGPU). No incorporada. |
@@ -63,15 +63,29 @@ cuberto.com, exoape.com, oryzo.ai y las plantillas de getlayers.ai **no se pudie
 apiladas, navegación flotante, movimiento sutil) sale del encargo, no de una inspección de esos sitios. No se copió nada de ellos ni de Uberdesigner.
 
 ## Rendimiento
-Medido con Lighthouse 12 (móvil, simulado), contra el build de `main` en las mismas condiciones y la API local:
-| | Rendimiento | Accesibilidad | Buenas prácticas | SEO | LCP | TBT | CLS |
+Lighthouse 12, móvil (simulado: CPU 4×, 4G lenta), API local, 3 corridas seguidas de la rama frente al build de `main`:
+| | Rendimiento | A11y | Buenas prácticas | SEO | LCP | TBT | CLS |
 |---|---|---|---|---|---|---|---|
 | `main` | 71 | 100 | 100 | 100 | 5,4 s | 80 ms | 0 |
-| Portada editorial | 42–43 | 100 | 100 | 100 | 5,9–6,0 s | 1,0–1,2 s | 0 |
+| Portada editorial (final) | 67–68 | 100 | 100 | 100 | 5,2–5,4 s | 120–230 ms | 0 |
 
-La portada pesa más que la anterior (motion, scroll con inercia, relato, más CSS) y el TBT sube. Lo ya hecho: el shader no corre en pantallas < 768 px, con
-renderizador por software ni con «ahorrar datos»; los diálogos de Base UI y lenis se cargan al usarse o en reposo; el resto de la página se monta por etapas
-tras el primer pintado. **Pendiente:** `LazyMotion` (domAnimation) en lugar de `motion` completo, y medir en un teléfono real (la simulación de CPU 4× es severa).
+Cambios, uno a uno (rendimiento / TBT; 2–3 corridas cada uno, el ruido de la máquina es de ±5 puntos salvo cuando se indica):
+| Cambio | Resultado |
+|---|---|
+| Punto de partida (motion + Lenis + shader + diálogos de Base UI + montaje por etapas) | 42–43 / 1,0–1,2 s |
+| Quitar la biblioteca `motion` de la portada (reveal, imanes, tilt y entradas con CSS + IntersectionObserver; chunk de la portada 194 → 28 KB) | 65–66 / 200–240 ms |
+| Portada estática en el chunk principal (sin chunk perezoso) | sin mejora clara y engorda las demás rutas: **descartado** |
+| `registerSW.js` diferido | sin mejora (el ruido lo tapa): **descartado** |
+| Montaje de la portada sin etapas | peor (44–58 / 0,5–1,3 s): se **mantienen** las etapas |
+| Precargar solo Bricolage (no Inter) | 65–66, FCP más lento: **descartado** |
+| **Quitar `backdrop-filter` de la navegación** | **67–68 / 120–230 ms**: era la causa de las corridas malas (50–56 / 0,6–0,9 s) |
+
+Además: Lenis solo con puntero fino y ≥ 768 px (scroll nativo en móvil); el shader solo ≥ 768 px, con GPU real, sin «ahorrar datos» y sin movimiento reducido; diálogos de Base UI cargados al usarse;
+`html.lp-html` en lugar de `html:has(.lp)`. Las tarjetas se ordenan en el DOM (Integral primero en pantallas angostas), no con `order` de CSS.
+
+**Por qué el LCP no baja de ~5,2 s:** lo fija la estructura compartida de la app, igual que en `main`: el CSS global (99 KB, bloquea el render ≈ 2 s en esta simulación) y el JS de arranque (React + router) antes de que React pinte la foto. Para bajar de 3 s hay que
+partir `index.css` por áreas (cliente, operación, personal; ≈ 34 KB) sin alterar el orden de la cascada que usan `tema.css`, `a11y.css` y `movil.css`, o prerrenderizar la portada. Ambos tocan toda la app y quedan como siguiente paso.
+Pendiente también: medir en un teléfono real.
 
 ## Validación
 Ver el PR (CI, E2E y Lighthouse). Pendiente de verificar a mano: lector de pantalla, recorrido completo con teclado en un dispositivo real y rendimiento en un teléfono real.

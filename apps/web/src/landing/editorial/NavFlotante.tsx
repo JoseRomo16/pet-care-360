@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { motion } from 'motion/react'
 import { BotonTema } from '../../components/BotonTema'
 const MenuMovil = lazy(() => import('./MenuMovil'))
 import { Isotipo } from '../../components/ui'
@@ -13,7 +12,7 @@ const CAPITULOS = [
 ]
 
 /** Capítulo que cruza la franja central de la pantalla. */
-function useCapitulo() {
+function useCapitulo(montado: boolean) {
   const [activo, setActivo] = useState('')
   useEffect(() => {
     const io = new IntersectionObserver((es) => {
@@ -24,12 +23,13 @@ function useCapitulo() {
     }, { rootMargin: '-45% 0px -50% 0px' })
     CAPITULOS.forEach((c) => { const el = document.getElementById(c.id); if (el) io.observe(el) })
     return () => io.disconnect()
-  }, [])
+  }, [montado])
   return activo
 }
 
-export function NavFlotante({ onReservar }: { onReservar: () => void }) {
-  const activo = useCapitulo()
+/** `montado`: ya existen todas las secciones (la portada se monta por etapas). */
+export function NavFlotante({ onReservar, montado }: { onReservar: () => void; montado: boolean }) {
+  const activo = useCapitulo(montado)
   const [menu, setMenu] = useState(false)
   return (
     <header className="e-nav">
@@ -37,7 +37,6 @@ export function NavFlotante({ onReservar }: { onReservar: () => void }) {
       <nav className="e-nav__enlaces" aria-label="Capítulos">
         {CAPITULOS.map((c) => (
           <a key={c.id} href={`#${c.id}`} aria-current={activo === c.id ? 'location' : undefined}>
-            {activo === c.id && <motion.i layoutId="e-capitulo" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
             <span>{c.texto}</span>
           </a>
         ))}

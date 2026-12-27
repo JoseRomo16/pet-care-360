@@ -1,6 +1,7 @@
 /* Secciones de la portada después del relato: confianza, preguntas, cierre y pie. Colores: tokens --e-* de editorial.css. */
-html:has(.lp) { scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html:has(.lp) { scroll-behavior: auto; } }
+/* Clase en <html> (no :has(.lp)): un selector :has en la raíz se reevalúa con cada cambio del DOM. */
+html.lp-html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html.lp-html { scroll-behavior: auto; } }
 .lp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lp main:focus { outline: none; }
 .lp p { margin: 0; }
