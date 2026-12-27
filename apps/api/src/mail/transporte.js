@@ -35,12 +35,22 @@ export function correoDisponible() {
   return !env.isProd || Boolean(env.smtp.host && env.appUrl);
 }
 
+/** «Nombre» <correo> del buzón de soporte, o '' si no está configurado. */
+export function direccionSoporte() {
+  const { correo, nombre } = env.soporte;
+  return correo ? `"${nombre.replace(/["\\]/g, '')}" <${correo}>` : '';
+}
+
 /**
  * Envía un correo ya compuesto. Nunca lanza: el fallo se registra y se devuelve false,
  * para no romper el flujo ni revelar por el error si una cuenta existe.
+ * `replyTo` opcional; sin él se usa el buzón de soporte (si está configurado).
  */
-export async function enviarCorreo(para, { asunto, html, texto }) {
+export async function enviarCorreo(para, { asunto, html, texto, replyTo }) {
   const mensaje = { from: env.mailFrom, to: para, subject: asunto, html, text: texto };
+  // «Responder a»: el indicado (p. ej. el cliente, en los avisos de soporte) o, por defecto, el buzón de soporte.
+  const responder = replyTo ?? direccionSoporte();
+  if (responder) mensaje.replyTo = responder;
   try {
     if (env.nodeEnv === 'test') {
       enviadosEnPruebas.push(mensaje);
