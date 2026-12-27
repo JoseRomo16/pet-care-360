@@ -62,5 +62,16 @@ Las tarjetas «Ejemplo de reserva» e «Historial de Firulais» del héroe y la 
 cuberto.com, exoape.com, oryzo.ai y las plantillas de getlayers.ai **no se pudieron ver** desde este entorno: la dirección (tipografía grande, foto real en arco, tarjetas
 apiladas, navegación flotante, movimiento sutil) sale del encargo, no de una inspección de esos sitios. No se copió nada de ellos ni de Uberdesigner.
 
+## Rendimiento
+Medido con Lighthouse 12 (móvil, simulado), contra el build de `main` en las mismas condiciones y la API local:
+| | Rendimiento | Accesibilidad | Buenas prácticas | SEO | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|---|
+| `main` | 71 | 100 | 100 | 100 | 5,4 s | 80 ms | 0 |
+| Portada editorial | 42–43 | 100 | 100 | 100 | 5,9–6,0 s | 1,0–1,2 s | 0 |
+
+La portada pesa más que la anterior (motion, scroll con inercia, relato, más CSS) y el TBT sube. Lo ya hecho: el shader no corre en pantallas < 768 px, con
+renderizador por software ni con «ahorrar datos»; los diálogos de Base UI y lenis se cargan al usarse o en reposo; el resto de la página se monta por etapas
+tras el primer pintado. **Pendiente:** `LazyMotion` (domAnimation) en lugar de `motion` completo, y medir en un teléfono real (la simulación de CPU 4× es severa).
+
 ## Validación
-Ver el PR (números de CI, E2E y Lighthouse). Pendiente de verificar a mano: lector de pantalla, recorrido completo con teclado en un dispositivo real y rendimiento en un teléfono real.
+Ver el PR (CI, E2E y Lighthouse). Pendiente de verificar a mano: lector de pantalla, recorrido completo con teclado en un dispositivo real y rendimiento en un teléfono real.

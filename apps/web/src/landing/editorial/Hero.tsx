@@ -23,7 +23,7 @@ export function Hero({ onReservar }: { onReservar: () => void }) {
       </div>
       <motion.div className="e-hero__visual" {...entra(0.25)}>
         <img src={perroNariz} srcSet={`${perroNariz480} 480w, ${perroNariz} 900w`} sizes="(min-width: 900px) 480px, 90vw"
-          width={900} height={962} alt="Perro que acerca la nariz a la cámara, como quien sale a recibir" decoding="async" />
+          width={900} height={962} alt="Perro que acerca la nariz a la cámara, como quien sale a recibir" decoding="async" fetchPriority="high" />
         <motion.div className="e-flota e-flota--a" aria-hidden="true" {...entra(0.7)}>
           <div><small>Ejemplo de reserva</small><strong>Consulta general</strong><span>En tu casa · 40 min</span></div>
         </motion.div>

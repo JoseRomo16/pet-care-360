@@ -54,3 +54,6 @@ html:has(.lp) { scroll-behavior: smooth; }
 /* Scroll: las secciones entran una vez. Solo con JS y sin «reducir movimiento». */
 .lp-anima .lp-revela:not(.lp-visto) { opacity: 0; transform: translateY(24px); }
 .lp-anima .lp-revela { transition: opacity .6s cubic-bezier(.16, 1, .3, 1), transform .6s cubic-bezier(.16, 1, .3, 1); }
+
+/* Reserva el alto mientras se monta el resto de la página, para que la barra de scroll no salte. */
+.e-hueco { min-height: 100svh; }

@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Dialog } from '@base-ui/react/dialog'
 import { motion } from 'motion/react'
 import { BotonTema } from '../../components/BotonTema'
+const MenuMovil = lazy(() => import('./MenuMovil'))
 import { Isotipo } from '../../components/ui'
 
 const CAPITULOS = [
@@ -46,22 +46,11 @@ export function NavFlotante({ onReservar }: { onReservar: () => void }) {
         <BotonTema className="e-icono" />
         <Link className="e-nav__acceso" to="/acceso">Iniciar sesión</Link>
         <button type="button" className="e-btn e-btn--terra e-btn--chico" onClick={onReservar}>Reservar</button>
-        <Dialog.Root open={menu} onOpenChange={setMenu}>
-          <Dialog.Trigger className="e-icono e-solo-angosto" aria-label="Abrir menú">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16" /></svg>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Backdrop className="e-velo" />
-            <Dialog.Popup className="e-menu">
-              <Dialog.Title className="pc-sr">Menú</Dialog.Title>
-              <Dialog.Close className="e-cerrar" aria-label="Cerrar menú">×</Dialog.Close>
-              {CAPITULOS.map((c) => <a key={c.id} href={`#${c.id}`} onClick={() => setMenu(false)}>{c.texto}</a>)}
-              <Link to="/acceso">Iniciar sesión</Link>
-              <Link to="/registro">Crear cuenta</Link>
-              <BotonTema conTexto />
-            </Dialog.Popup>
-          </Dialog.Portal>
-        </Dialog.Root>
+        <button type="button" className="e-icono e-solo-angosto" aria-label="Abrir menú" aria-haspopup="dialog" aria-expanded={menu}
+          onClick={() => setMenu(true)}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16" /></svg>
+        </button>
+        {menu && <Suspense fallback={null}><MenuMovil capitulos={CAPITULOS} onCerrar={() => setMenu(false)} /></Suspense>}
       </div>
     </header>
   )

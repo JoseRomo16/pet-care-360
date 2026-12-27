@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import Lenis from 'lenis'
 import { useReducedMotion } from 'motion/react'
 import { Link } from 'react-router'
 import { Isotipo } from '../components/ui'
@@ -10,7 +9,6 @@ import { useCatalogo } from './catalogo'
 import { Hero } from './editorial/Hero'
 import { NavFlotante } from './editorial/NavFlotante'
 import { Relato } from './editorial/Relato'
-import { Reserva } from './editorial/Reserva'
 import { Planes } from './editorial/Planes'
 import { Servicios } from './editorial/Servicios'
 import './landing.css'
@@ -49,24 +47,65 @@ function Icono({ nombre }: { nombre: string }) {
 
 function Pegar({ children }: { children: ReactNode }) { return <>{children}</> }
 
+const ETAPAS = 5
+
+function shaderDisponible() {
+  if (window.matchMedia('(max-width: 767px)').matches) return false
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return false
+  const gl = document.createElement('canvas').getContext('webgl2')
+  if (!gl) return false
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const motor = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  return !/swiftshader|llvmpipe|software/i.test(motor)
+}
+
 // El shader baja aparte: el texto no espera por el fondo.
 const Fondo = lazy(() => import('./editorial/Fondo'))
+const Reserva = lazy(() => import('./editorial/Reserva').then((m) => ({ default: m.Reserva })))
 
 export default function Landing() {
   const quieto = useReducedMotion()
-  // Sin WebGL2 queda el degradado CSS.
-  const [conShader] = useState(() => !!document.createElement('canvas').getContext('webgl2'))
+  // El shader solo corre donde sale a cuenta: pantalla ≥ 768 px, WebGL2 por hardware (no un renderizador por software,
+  // que ahogaría el hilo principal) y sin «ahorrar datos». En los demás casos queda el degradado CSS.
+  const [conShader] = useState(shaderDisponible)
 
   // Scroll con inercia. Con un diálogo abierto no interviene.
   useEffect(() => {
     if (quieto) return
-    const lenis = new Lenis({ autoRaf: true, anchors: true, lerp: 0.1, prevent: () => !!document.querySelector('[role="dialog"]') })
-    return () => lenis.destroy()
+    let destruir = () => {}
+    let vivo = true
+    // Se carga en reposo: el scroll con inercia no es necesario para pintar la portada.
+    const arrancar = () => import('lenis').then(({ default: Lenis }) => {
+      if (!vivo) return
+      const lenis = new Lenis({ autoRaf: true, anchors: true, lerp: 0.1, prevent: () => !!document.querySelector('[role="dialog"]') })
+      destruir = () => lenis.destroy()
+    })
+    const id = window.setTimeout(() => { void arrancar() }, 600)
+    return () => {
+      vivo = false
+      window.clearTimeout(id)
+      destruir()
+    }
   }, [quieto])
 
   const [reserva, setReserva] = useState<string | null>(null)
   const { catalogo, arrancando, guardadoEl } = useCatalogo()
-  const reservar = (servicio = '') => setReserva(servicio)
+  // Lo que está bajo el relato se monta tras el primer pintado: el titular y la foto no esperan a renderizar toda la página.
+  // Por etapas (relato, servicios, planes, confianza y preguntas, cierre y pie) para que ninguna tarea larga bloquee el hilo.
+  const [etapa, setEtapa] = useState(0)
+  const lista = etapa >= ETAPAS
+  useEffect(() => {
+    if (etapa >= ETAPAS) return
+    const id = window.setTimeout(() => setEtapa((e) => e + 1), etapa === 0 ? 200 : 70)
+    return () => window.clearTimeout(id)
+  }, [etapa])
+  // Un enlace directo como /#planes apunta a algo que aún no existía al cargar: se baja hasta ahí al montarse.
+  useEffect(() => {
+    if (lista && window.location.hash.length > 1) document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView()
+  }, [lista])
+  const [montarReserva, setMontarReserva] = useState(false)
+  const reservar = (servicio = '') => { setMontarReserva(true); setReserva(servicio) }
 
   useEffect(() => { document.title = 'PetCare 360° · Veterinario y peluquería para mascotas a domicilio' }, [])
 
@@ -80,7 +119,7 @@ export default function Landing() {
     }, { rootMargin: '0px 0px -12% 0px' })
     document.querySelectorAll('.lp-revela').forEach((el) => io.observe(el))
     return () => { io.disconnect(); raiz?.classList.remove('lp-anima') }
-  }, [])
+  }, [lista])
 
   const c = CONTACTO
   const redes = Object.entries(c.redes).filter(([, url]) => url)
@@ -94,12 +133,15 @@ export default function Landing() {
         <div className="e-tablado">
           {conShader && <Suspense fallback={null}><Fondo quieto={!!quieto} /></Suspense>}
           <Hero onReservar={() => reservar()} />
-          <Relato />
+          {etapa >= 1 && <Relato />}
         </div>
+        {etapa >= 2 && (
         <Servicios servicios={catalogo.servicios} onReservar={reservar}
-          aviso={arrancando ? 'El servicio está arrancando; la primera consulta puede tardar cerca de un minuto.' : guardadoEl ? `Datos guardados el ${guardadoEl}.` : ''} />
+          aviso={arrancando ? 'El servicio está arrancando; la primera consulta puede tardar cerca de un minuto.' : guardadoEl ? `Datos guardados el ${guardadoEl}.` : ''} />)}
 
-        <Planes servicios={catalogo.servicios} planes={catalogo.planes} onReservar={() => reservar()} />
+        {etapa >= 3 && <Planes servicios={catalogo.servicios} planes={catalogo.planes} onReservar={() => reservar()} />}
+
+        {etapa >= 4 && (<>
 
         <section className="lp-seccion" aria-labelledby="lp-h-confianza">
           <div className="lp-ancho">
@@ -144,9 +186,11 @@ export default function Landing() {
             </div>
           </div>
         </section>
+        </>)}
+        {!lista && <div className="e-hueco" aria-hidden="true" />}
       </main>
 
-      <footer className="lp-pie">
+      {lista && <footer className="lp-pie">
         <div className="lp-ancho lp-pie__cols">
           <div className="lp-pie__marca">
             <p className="lp-marca"><Isotipo size={28} />PetCare 360°</p>
@@ -181,9 +225,13 @@ export default function Landing() {
           <p>© {new Date().getFullYear()} PetCare 360°.{c.razonSocial && c.nit ? ` ${c.razonSocial} · NIT ${c.nit}.` : ''}</p>
           <p>Fotografías de referencia con licencia CC0: rawpixel, Sabri Tuzcu, Matt Bango y Andrew Branch.</p>
         </div>
-      </footer>
+      </footer>}
 
-      <Reserva abierta={reserva !== null} inicial={reserva ?? ''} servicios={catalogo.servicios} onCerrar={() => setReserva(null)} />
+      {montarReserva && (
+        <Suspense fallback={null}>
+          <Reserva abierta={reserva !== null} inicial={reserva ?? ''} servicios={catalogo.servicios} onCerrar={() => setReserva(null)} />
+        </Suspense>
+      )}
     </div>
   )
 }

@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { Dialog } from '@base-ui/react/dialog'
+import { lazy, Suspense, useState } from 'react'
 import { Palabras } from '../ui/Movimiento'
 import { TarjetaViva } from '../ui/TarjetaViva'
 import type { ServicioVista } from '../catalogo'
+
+const DetalleServicio = lazy(() => import('./DetalleServicio'))
 
 export function Servicios({ servicios, onReservar, aviso }: { servicios: ServicioVista[]; onReservar: (nombre: string) => void; aviso: string }) {
   const [abierto, setAbierto] = useState<ServicioVista | null>(null)
@@ -26,18 +27,7 @@ export function Servicios({ servicios, onReservar, aviso }: { servicios: Servici
         <p className="e-nota">Precios en pesos colombianos (COP).</p>
         <p className="e-nota" role="status">{aviso}</p>
       </div>
-      <Dialog.Root open={abierto !== null} onOpenChange={(o) => { if (!o) setAbierto(null) }}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="e-velo" />
-          <Dialog.Popup className="e-modal">
-            <Dialog.Close className="e-cerrar" aria-label="Cerrar">×</Dialog.Close>
-            <Dialog.Title className="e-modal__titulo">{abierto?.nombre}</Dialog.Title>
-            <Dialog.Description>{abierto?.texto}</Dialog.Description>
-            <p>{abierto?.min} minutos · {abierto?.quien} · <strong>{abierto?.precio}</strong></p>
-            <button type="button" className="e-btn e-btn--terra" onClick={() => { const n = abierto!.nombre; setAbierto(null); onReservar(n) }}>Reservar este servicio</button>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {abierto && <Suspense fallback={null}><DetalleServicio servicio={abierto} onCerrar={() => setAbierto(null)} onReservar={onReservar} /></Suspense>}
     </section>
   )
 }

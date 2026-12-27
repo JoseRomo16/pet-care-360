@@ -114,10 +114,14 @@ html.lenis { scroll-behavior: auto !important; }
 .e-planes { background: var(--e-sup); }
 .e-planes__cabeza { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
 .e-planes__cabeza .e-titulo { margin-bottom: 0; }
-.e-selector { display: inline-flex; padding: 4px; border-radius: 99px; background: var(--e-papel-fijo); border: 1px solid var(--e-linea); }
-.e-selector__op { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: none; color: #10201a; font: 700 .95rem/1 'Inter Variable', Inter, sans-serif; cursor: pointer; transition: background .25s, color .25s; }
+.e-selector { display: inline-flex; margin: 0; min-width: 0; padding: 4px; border-radius: 99px; background: var(--e-papel-fijo); border: 1px solid var(--e-linea); }
+.e-selector__op { position: relative; display: inline-flex; }
+.e-selector__op input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.e-selector__op span { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 99px; color: #10201a; font: 700 .95rem/1 'Inter Variable', Inter, sans-serif; transition: background .25s, color .25s; }
 .e-selector__op b { padding: 3px 8px; border-radius: 99px; background: var(--e-salvia); color: #0c271e; font-size: .75rem; }
-.e-selector__op[data-checked] { background: var(--e-pino); color: #f6f1e7; }
+.e-selector__op input:checked + span { background: var(--e-pino); color: #f6f1e7; }
+.e-selector__op input:checked + span b { background: var(--e-salvia); }
+.lp .e-selector__op input:focus-visible + span { outline: 3px solid var(--e-terra-claro); outline-offset: 2px; }
 .e-planes__rejilla { display: grid; gap: 16px; align-items: stretch; }
 .e-plan { border-radius: 32px; background: var(--e-papel-fijo); color: #10201a; border: 1px solid var(--e-linea); display: grid; }
 .e-plan--destacado { background: var(--e-pino); color: #f6f1e7; border-color: transparent; box-shadow: 0 30px 70px rgb(12 39 30 / .35); order: -1; }

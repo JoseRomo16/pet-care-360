@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Radio } from '@base-ui/react/radio'
-import { RadioGroup } from '@base-ui/react/radio-group'
 import { Palabras } from '../ui/Movimiento'
 import { TarjetaViva } from '../ui/TarjetaViva'
 import type { PlanVista, ServicioVista } from '../catalogo'
@@ -30,10 +28,17 @@ export function Planes({ servicios, planes, onReservar }: Props) {
         <div className="e-planes__cabeza">
           <h2 id="e-h-planes" className="e-titulo"><Palabras texto="Planes para no estar pendiente" /></h2>
           {hayAnual && (
-            <RadioGroup className="e-selector" aria-label="Periodo de los planes" value={modo} onValueChange={(v) => setModo(v as Periodo)}>
-              <Radio.Root value="periodo" className="e-selector__op">Por periodo</Radio.Root>
-              <Radio.Root value="anual" className="e-selector__op">Anual <b>−15 %</b></Radio.Root>
-            </RadioGroup>
+            <fieldset className="e-selector">
+              <legend className="lp-sr">Periodo de los planes</legend>
+              <label className="e-selector__op">
+                <input type="radio" name="e-periodo" value="periodo" checked={modo === 'periodo'} onChange={() => setModo('periodo')} />
+                <span>Por periodo</span>
+              </label>
+              <label className="e-selector__op">
+                <input type="radio" name="e-periodo" value="anual" checked={modo === 'anual'} onChange={() => setModo('anual')} />
+                <span>Anual <b>−15 %</b></span>
+              </label>
+            </fieldset>
           )}
         </div>
 
