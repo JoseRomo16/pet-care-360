@@ -120,8 +120,8 @@ function Calificar({ id }: { id: number }) {
 /** Qué hacer cuando ya no se puede cancelar desde la app. Sin canal publicado no se inventa uno. */
 function AyudaCita() {
   return CONTACTO.correo
-    ? <>escríbenos a <a href={`mailto:${CONTACTO.correo}`}>{CONTACTO.correo}</a></>
-    : <>escríbenos respondiendo al correo de tu cita</>
+    ? <><Link to="/ayuda">escríbenos</Link> a <a href={`mailto:${CONTACTO.correo}`}>{CONTACTO.correo}</a></>
+    : <><Link to="/ayuda">revisa la ayuda</Link> y responde al correo de tu cita</>
 }
 
 export function DetalleCitaCliente() {
@@ -200,6 +200,7 @@ export function DetalleCitaCliente() {
                       <p className="pc-texto pc-muted">Ese momento ya pasó, así que no puedes hacerlo desde la app. Si tienes una emergencia, <AyudaCita /> y revisaremos tu caso.</p>
                     </div>
                   )}
+                  <p className="pc-texto pc-muted"><Link to="/ayuda">¿Necesitas ayuda con esta cita?</Link> Cancelaciones, devoluciones y contacto.</p>
                 </aside>
               </div>
               <Confirmar abierto={confirmando} onCerrar={() => setConfirmando(false)} titulo="¿Cancelar esta cita?"

@@ -16,6 +16,7 @@ import { Raiz } from './areas/comun'
 const Landing = lazy(() => import('./landing/Landing'))
 const Privacidad = lazy(() => import('./pages/legal/Privacidad'))
 const Terminos = lazy(() => import('./pages/legal/Terminos'))
+const Ayuda = lazy(() => import('./pages/legal/Ayuda'))
 const AreaCliente = lazy(() => import('./areas/AreaCliente'))
 const AreaPersonal = lazy(() => import('./areas/AreaPersonal'))
 const AreaAdmin = lazy(() => import('./areas/AreaAdmin'))
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="/" element={<Portada />} />
           <Route path="/privacidad" element={<Privacidad />} />
           <Route path="/terminos" element={<Terminos />} />
+          <Route path="/ayuda" element={<Ayuda />} />
           <Route path="/acceso" element={<Acceso />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/registro/google" element={<RegistroGoogle />} />

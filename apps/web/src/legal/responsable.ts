@@ -31,8 +31,6 @@ export const RESPONSABLE = {
   ciudadJurisdiccion: `${P}: ciudad de jurisdicción`,
   /** Ciudades o zonas donde se presta el servicio a domicilio. */
   zonasCobertura: `${P}: ciudades o zonas de cobertura`,
-  /** Política comercial de cancelación y no-show (plazo en horas y cargo, si aplica). */
-  politicaCancelacion: `${P}: plazo de cancelación sin cargo y cargo por inasistencia`,
   /** Pasarela de pagos elegida (la agrega el equipo de pagos al integrarla). */
   pasarelaPagos: `${P}: nombre de la pasarela de pagos`,
   /** Proveedor del correo transaccional. */

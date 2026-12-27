@@ -70,3 +70,13 @@ test.describe('Planes de la portada', () => {
     expect(await page.evaluate(() => localStorage.getItem('petcare.reserva.v1'))).toContain('Vacunación')
   })
 })
+
+test('Ayuda: explica la política sin inventar canales de contacto', async ({ page }) => {
+  await page.goto('/ayuda')
+  await expect(page.getByRole('heading', { level: 1, name: 'Ayuda' })).toBeVisible()
+  await expect(page.getByText(/hasta 2 horas antes/).first()).toBeVisible()
+  await expect(page.getByText(/espera 15 minutos/)).toBeVisible()
+  // Sin datos de contacto configurados en landing/contacto.ts solo se ofrece responder al correo de la cita.
+  await expect(page.getByText('Responde al correo de tu cita.')).toBeVisible()
+  await expect(page.locator('a[href^="mailto:"], a[href^="tel:"], a[href*="wa.me"]')).toHaveCount(0)
+})

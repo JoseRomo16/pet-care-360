@@ -283,7 +283,7 @@ export default function Agendar() {
                         && ' Reservas con poco tiempo: casi no tendrás margen para cancelar.'}
                     </p>
                     {politicas.politica_no_atendida_activa && (
-                      <p>Asegúrate de que alguien reciba al profesional. Si nadie abre tras {politicas.no_atendida_espera_min} minutos de espera, la visita no se reembolsa.</p>
+                      <p>Asegúrate de que alguien reciba al profesional. Si nadie abre tras {politicas.no_atendida_espera_min} minutos de espera, la visita no se devuelve (ni el pago ni el uso del plan).</p>
                     )}
                   </Alerta>
                 </div>
