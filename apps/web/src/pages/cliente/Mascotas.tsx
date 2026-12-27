@@ -144,7 +144,7 @@ export function DetalleMascota() {
                         <Seccion titulo="Vacunas"><TarjetaVacunas vacunas={h.vacunas} nombre={m.nombre} /></Seccion>
                         <Seccion titulo="Peso"><TarjetaPeso pesos={h.pesos} nombre={m.nombre} respaldo={m.peso_kg} /></Seccion>
                       </div>
-                      <Seccion titulo="Tratamientos">
+                      <Seccion titulo="Tratamientos y servicios">
                         <LineaTratamientos tratamientos={h.tratamientos} nombre={m.nombre} enlace={(idCita) => `/cliente/citas/${idCita}`} />
                       </Seccion>
                     </div>
