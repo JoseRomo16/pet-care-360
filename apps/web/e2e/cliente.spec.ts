@@ -90,7 +90,7 @@ test('plan de bienestar: pago con la pasarela simulada hasta quedar activo', asy
   await expect(page).toHaveURL(/\/cliente$/)
 
   await page.goto('/cliente/planes')
-  await page.getByRole('link', { name: 'Elegir Plan Básico' }).click()
+  await page.getByRole('link', { name: 'Elegir Plan Básico', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Plan Básico' })).toBeVisible()
   await expect(page.getByRole('button', { name: new RegExp(`^${mascota}`) })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /^Tarjeta/ }).click()
