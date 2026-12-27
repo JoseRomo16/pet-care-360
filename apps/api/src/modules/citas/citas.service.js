@@ -94,6 +94,9 @@ export async function validarReserva(user, data) {
   const servicio = s.rows[0];
   if (servicio.estado !== 'Activo') throw AppError.negocio('SERVICIO_INACTIVO', 'El servicio no está disponible');
 
+  // La duración la fija el servicio (nunca el cliente) y la visita debe caber en la jornada.
+  exigirDentroDeJornada(data.hora_inicio, servicio.duracion_min);
+
   const per = await query(`SELECT cargo, estado FROM personal WHERE id_personal = $1`, [data.id_personal]);
   if (per.rowCount === 0) throw AppError.noEncontrado('Personal no encontrado');
   const personal = per.rows[0];
@@ -109,7 +112,8 @@ export async function validarReserva(user, data) {
   }
   return {
     servicio, direccionUsuario,
-    horaFin: data.hora_fin ?? sumarMinutos(data.hora_inicio, servicio.duracion_min),
+    // `hora_fin` del cuerpo se ignora siempre: se calcula con la duración del servicio.
+    horaFin: sumarMinutos(data.hora_inicio, servicio.duracion_min),
   };
 }
 
@@ -454,6 +458,11 @@ export async function cambiarEstado(user, idCita, nuevoEstado) {
     const vigente = (await client.query('SELECT estado FROM cita WHERE id_cita = $1 FOR UPDATE', [idCita])).rows[0];
     if (vigente.estado !== cita.estado) {
       throw AppError.negocio('ESTADO_INVALIDO', `La cita ya está ${vigente.estado.toLowerCase()}`);
+    }
+    // El cliente no cancela una visita que ya empezó (ni recupera uso ni dinero). El equipo sí puede
+    // cerrarla, pero sin devolución de dinero (ver `correspondeDevolver`).
+    if (nuevoEstado === 'Cancelada' && user.rol === 'Cliente' && minutosHastaInicio(String(cita.fecha).slice(0, 10), cita.hora_inicio) < 0) {
+      throw AppError.negocio('CITA_YA_INICIADA', 'La visita ya empezó: no se puede cancelar. Escríbenos si hubo un problema');
     }
     // Al cerrar la cita (Realizada, No atendida, Cancelada) el aviso "en camino" deja de
     // tener sentido: se limpia para que ningún cliente vea una llegada estimada obsoleta.

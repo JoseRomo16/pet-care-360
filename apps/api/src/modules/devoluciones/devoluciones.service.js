@@ -24,8 +24,10 @@ function minutosHasta(fecha, hora) {
 
 /** ¿Se devolvería el dinero si `rol` cancelara esta cita pagada ahora? (regla de negocio única). */
 export function correspondeDevolver(rol, { fecha, hora_inicio: hora }) {
-  if (rol !== 'Cliente') return true; // cancela el equipo: el servicio no se presta, siempre se devuelve
-  return minutosHasta(fecha, hora) >= env.reembolsoAntelacionMinHoras * 60 && minutosHasta(fecha, hora) >= 0;
+  const faltan = minutosHasta(fecha, hora);
+  if (faltan < 0) return false; // la visita ya empezó: nunca hay devolución automática (el equipo decide por fuera)
+  if (rol !== 'Cliente') return true; // cancela el equipo antes de la visita: se devuelve siempre
+  return faltan >= env.reembolsoAntelacionMinHoras * 60;
 }
 
 /** Cómo se devolvería un pago: automático por la pasarela o manual. */

@@ -69,7 +69,7 @@ El cliente puede **usar su plan o pagar cada atención por separado**; el plan d
 `POST /pagos/checkout-cita` (Cliente): mismos datos que reservar (sin `id_suscripcion`) + `medio_pago`. En una transacción (mismos bloqueos
 y reglas de horario que `POST /citas`) crea la cita `Pendiente de pago` (**retiene el horario**) y un PAGO `Pendiente` por
 `servicio.precio_base` con `id_cita` (el CHECK `pago_objeto_unico` exige suscripción XOR cita), `expira_en` = `PAGOS_EXPIRA_MIN`.
-Responde `{ pago, cita, checkout }`. Doble envío (misma mascota/servicio/profesional/fecha/hora) reutiliza el pago; máximo 3 reservas por pagar por cliente (409 `DEMASIADAS_RESERVAS_PENDIENTES`).
+Responde `{ pago, cita, checkout }`. Orden de bloqueos: reservas del usuario (`pg_advisory_xact_lock('reservas:<id>')`) → agenda del día → suscripción; el tope de 3 reservas no se salta con solicitudes simultáneas. Doble envío (misma mascota/servicio/profesional/fecha/hora) reutiliza el pago; máximo 3 reservas por pagar por cliente (409 `DEMASIADAS_RESERVAS_PENDIENTES`).
 - `aplicarResultado` (único camino de aprobación, idempotente): `Aprobado` → cita `Programada` y **solo entonces** salen los avisos de cita programada;
   `Rechazado` → cita `Cancelada` («Pago rechazado: horario liberado»). Aprobación tardía tras vencer: se recupera el horario si sigue libre; si no,
   la cita queda `Cancelada` con la nota «requiere devolución» (cola manual del administrador).

@@ -22,7 +22,8 @@ TRATAMIENTO (FK id_cita), CALIFICACION (FK id_cita UQ, id_usuario).
   profesionales del cargo que exige el servicio.
 - El personal no puede tener otra cita que se solape en fecha/hora
   (`[hora_inicio, hora_fin)`) → si se solapa, 422 `CITA_SOLAPADA`.
-- `hora_fin` se calcula como `hora_inicio + SERVICIO.duracion_min` si no se envía.
+- `hora_fin` se calcula SIEMPRE como `hora_inicio + SERVICIO.duracion_min`; si el cuerpo trae `hora_fin` se ignora. La visita debe caber en la jornada
+  08:00–18:00 en pasos de 30 min (422 `HORARIO_FUERA_DE_JORNADA`), también en `POST /citas` y `POST /pagos/checkout-cita`.
 - **El cliente debe enviar `id_suscripcion`** (cita cubierta por plan: consume una unidad del servicio; reglas y códigos `PLAN_VENCIDO`,
   `PLAN_SIN_USOS`, `SERVICIO_FUERA_DEL_PLAN`, `PLAN_FUERA_DE_VIGENCIA`, `SUSCRIPCION_INVALIDA` en `04-suscripciones.md`). Sin plan → 409
   `PAGO_REQUERIDO`: la atención se paga con `POST /pagos/checkout-cita`, que crea la cita en `Pendiente de pago`.
@@ -35,6 +36,7 @@ Transiciones válidas (ver api-contract). Quién puede:
 - Personal asignado / Admin: `Programada→Confirmada`, `Confirmada→Realizada`,
   `Confirmada→No atendida`.
 - Cualquier otra transición → 422 `ESTADO_INVALIDO`. `Pendiente de pago` no admite transiciones manuales (la resuelve el pago o su vencimiento).
+- Una vez pasado el inicio de la cita (fecha+hora, America/Bogota) el Cliente ya no puede cancelarla (422 `CITA_YA_INICIADA`); si la cierra el equipo, **nunca** genera devolución de dinero.
 - Cancelar con plan devuelve la unidad; cancelar una cita pagada crea la devolución (ver 04). La respuesta de la cancelación añade `plan_uso_devuelto` y `devolucion`.
   Dos cancelaciones simultáneas: una responde 200 y la otra 422 (fila bloqueada, estado releído).
 

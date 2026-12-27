@@ -34,7 +34,7 @@ describe('Citas (RF-06, RF-07, RF-08, RF-12)', () => {
     const { token } = await registrarCliente();
     const idMascota = await nuevaMascota(token);
     await agendar(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: '2027-02-01', hora_inicio: '08:00' });
-    const r = await agendar(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: '2027-02-01', hora_inicio: '08:20' });
+    const r = await agendar(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: '2027-02-01', hora_inicio: '08:30' });
     expect(r.status).toBe(422);
     expect(r.body.error.code).toBe('CITA_SOLAPADA');
   });

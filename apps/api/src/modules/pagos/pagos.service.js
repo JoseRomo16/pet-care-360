@@ -302,6 +302,9 @@ export async function crearCheckoutCita(user, { medio_pago, ...data }) {
   const correo = (await query('SELECT correo FROM usuario WHERE id_usuario = $1', [user.id])).rows[0]?.correo;
 
   const { pago, cita } = await withTransaction(async (client) => {
+    // Orden de bloqueos (único lugar que toma ambos): 1) reservas del usuario, 2) agenda del día.
+    // El tope de reservas por pagar no puede saltarse con solicitudes simultáneas.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`reservas:${user.id}`]);
     await bloquearAgendaDelDia(client, data.fecha);
     const previo = await client.query(
       `SELECT ${COLS_PAGO} FROM pago p JOIN cita c ON c.id_cita = p.id_cita
