@@ -82,7 +82,7 @@ PASSWORD_RESET (tabla técnica, migración `002_password_reset.sql`; ver data-mo
 - Caducidad: **30 minutos** desde su emisión.
 - **Un solo uso:** al restablecer, el token se marca `usado` y se invalidan además
   todos los demás tokens pendientes del mismo usuario. Todo en una transacción.
-- La nueva contraseña cumple la misma política que el registro (8–72 caracteres,
+- La nueva contraseña cumple la misma política que el registro (8–15 caracteres,
   al menos una letra y un número) y se guarda como hash bcrypt.
 - Token inexistente, usado o vencido → 422 `TOKEN_INVALIDO` (mismo código para los
   tres casos).
@@ -150,7 +150,7 @@ PASSWORD_RESET (tabla técnica, migración `002_password_reset.sql`; ver data-mo
 
 ## Política de contraseña y sesiones
 
-- Contraseña nueva: 8–72 caracteres, una letra y un número. Definida una sola vez en
+- Contraseña nueva: 8–15 caracteres, una letra y un número. Definida una sola vez en
   `src/utils/politicaContrasena.js`; la web tiene su espejo (`apps/web/src/lib/contrasena.ts`) y
   `tests/contrasena.test.js` comprueba que coinciden.
 - `usuario.sesion_version` sube al cambiar o restablecer la contraseña, al anular una contraseña por

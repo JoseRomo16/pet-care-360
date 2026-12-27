@@ -38,7 +38,7 @@ test('un enlace de restablecimiento ya usado se rechaza', async ({ page }) => {
   await page.getByLabel('Correo electrónico').fill(p.correo)
   await page.getByRole('button', { name: 'Enviar enlace' }).click()
   const enlace = enlaceDelCorreo(await esperarCorreo(p.correo, /Restablece tu contraseña/), '/restablecer')
-  for (const clave of ['PrimeraClave2027a', 'SegundaClave2027b']) {
+  for (const clave of ['Primera2027a', 'Segunda2027b']) {
     await page.goto(enlace)
     await page.getByLabel('Nueva contraseña').fill(clave)
     await page.getByLabel('Confirma la contraseña').fill(clave)
