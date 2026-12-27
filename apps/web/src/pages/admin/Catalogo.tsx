@@ -7,6 +7,7 @@ import type { Plan, Servicio } from '../../lib/types'
 import {
   AlertaError, AreaTexto, Boton, Campo, ChipEstado, Consulta, Encabezado, Pestanas, Selector, Vacio,
 } from '../../components/ui'
+import { BotonIcono, CeldaFila, Tabla } from '../../components/kit'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
 import { AtajosTeclado } from '../../components/AtajosTeclado'
@@ -29,9 +30,7 @@ export function PanelEdicion({ titulo, onCerrar, children }: { titulo: string; o
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCerrar() } }}>
       <div className="pc-edicion__cabeza">
         <h2 className="pc-edicion__titulo" id={id} ref={ref} tabIndex={-1}>{titulo}</h2>
-        <button type="button" className="pc-icon-btn" onClick={onCerrar} aria-label="Cerrar edición">
-          <X size={20} aria-hidden="true" />
-        </button>
+        <BotonIcono etiqueta="Cerrar edición" icono={X} onClick={onCerrar} />
       </div>
       {children}
     </section>
@@ -165,28 +164,19 @@ export default function Catalogo() {
           <Pestanas etiqueta="Catálogo" valor={tab} onCambiar={setTab}
             opciones={[{ valor: 'planes', texto: 'Planes' }, { valor: 'servicios', texto: 'Servicios' }]}>
             {tab === 'planes' ? (
-              <Consulta q={planes}>
+              <Consulta q={planes} esqueleto="tabla" filas={4}>
                 {(ps) => ps.length === 0 ? <Vacio nivel="h2" icono={Tags} titulo="Aún no hay planes" texto="Crea el primero con «Nuevo plan»." /> : (
-                  <div className="pc-tabla-envoltura">
-                    <table className="pc-tabla pc-tabla--compacta">
-                      <caption className="pc-sr">Planes</caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Plan</th>
-                          <th scope="col" className="pc-tabla__num">Precio</th>
-                          <th scope="col" className="pc-tabla__num pc-col-amplia">Vigencia</th>
-                          <th scope="col" className="pc-col-amplia">Incluye</th>
-                          <th scope="col">Estado</th>
-                          <th scope="col"><span className="pc-sr">Acciones</span></th>
-                        </tr>
-                      </thead>
-                      <tbody>
+                  <Tabla etiqueta="Planes" columnas={[
+                    { texto: 'Plan' }, { texto: 'Precio', num: true }, { texto: 'Vigencia', num: true, amplia: true },
+                    { texto: 'Incluye', amplia: true }, { texto: 'Estado' }, { texto: 'Acciones', oculta: true },
+                  ]}>
+
                         {ps.map((p, i) => (
                           <tr key={p.id_plan} {...nav.fila(i)} aria-current={edicion?.tipo === 'plan' && edicion.p?.id_plan === p.id_plan ? 'true' : undefined}>
-                            <td className="pc-catalogo__nombre">
+                            <CeldaFila className="pc-catalogo__nombre">
                               {p.nombre}
                               <span className="pc-tabla__secundario pc-solo-estrecho">Por {p.vigencia_dias} días</span>
-                            </td>
+                            </CeldaFila>
                             <td className="pc-tabla__num">{dinero(p.precio)}</td>
                             <td className="pc-tabla__num pc-col-amplia">{p.vigencia_dias} días</td>
                             <td className="pc-col-amplia">
@@ -200,35 +190,23 @@ export default function Catalogo() {
                             <td className="pc-tabla__accion"><EditarFila nombre={p.nombre} onClick={() => setEdicion({ tipo: 'plan', p })} {...nav.foco(i)} /></td>
                           </tr>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  </Tabla>
                 )}
               </Consulta>
             ) : (
-              <Consulta q={servicios}>
+              <Consulta q={servicios} esqueleto="tabla" filas={4}>
                 {(ss) => ss.length === 0 ? <Vacio nivel="h2" icono={Tags} titulo="Aún no hay servicios" texto="Crea el primero con «Nuevo servicio»." /> : (
-                  <div className="pc-tabla-envoltura">
-                    <table className="pc-tabla pc-tabla--compacta">
-                      <caption className="pc-sr">Servicios</caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Servicio</th>
-                          <th scope="col" className="pc-col-amplia">Categoría</th>
-                          <th scope="col" className="pc-tabla__num pc-col-amplia">Duración</th>
-                          <th scope="col" className="pc-tabla__num">Precio base</th>
-                          <th scope="col" className="pc-col-amplia">Profesional</th>
-                          <th scope="col">Estado</th>
-                          <th scope="col"><span className="pc-sr">Acciones</span></th>
-                        </tr>
-                      </thead>
-                      <tbody>
+                  <Tabla etiqueta="Servicios" columnas={[
+                    { texto: 'Servicio' }, { texto: 'Categoría', amplia: true }, { texto: 'Duración', num: true, amplia: true },
+                    { texto: 'Precio base', num: true }, { texto: 'Profesional', amplia: true }, { texto: 'Estado' }, { texto: 'Acciones', oculta: true },
+                  ]}>
+
                         {ss.map((s, i) => (
                           <tr key={s.id_servicio} {...nav.fila(i)} aria-current={edicion?.tipo === 'servicio' && edicion.s?.id_servicio === s.id_servicio ? 'true' : undefined}>
-                            <td className="pc-catalogo__nombre">
+                            <CeldaFila className="pc-catalogo__nombre">
                               {s.nombre}
                               <span className="pc-tabla__secundario pc-solo-estrecho">{s.categoria}, {s.duracion_min} min</span>
-                            </td>
+                            </CeldaFila>
                             <td className="pc-col-amplia">{s.categoria}</td>
                             <td className="pc-tabla__num pc-col-amplia">{s.duracion_min} min</td>
                             <td className="pc-tabla__num">{dinero(s.precio_base)}</td>
@@ -237,9 +215,7 @@ export default function Catalogo() {
                             <td className="pc-tabla__accion"><EditarFila nombre={s.nombre} onClick={() => setEdicion({ tipo: 'servicio', s })} {...nav.foco(i)} /></td>
                           </tr>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  </Tabla>
                 )}
               </Consulta>
             )}

@@ -3,6 +3,7 @@ import { Mail, Search, Star, UserPlus, Users } from 'lucide-react'
 import { useAccesoPersonal, useGuardarPersonal, usePersonal, type PersonalEntrada } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
 import type { Cargo, Personal } from '../../lib/types'
+import { CeldaFila, Tabla } from '../../components/kit'
 import { Alerta, AlertaError, Avatar, Boton, BotonEnlace, Campo, Chip, ChipEstado, Consulta, Encabezado, Selector, Vacio } from '../../components/ui'
 import { EditarFila, PanelEdicion } from './Catalogo'
 import { datosDeFormulario } from '../../lib/forms'
@@ -146,29 +147,19 @@ export default function PersonalAdmin() {
             <input id="buscar-personal" className="pc-campo__control pc-buscador__control" type="search" placeholder="Buscar por nombre o cargo"
               value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
           </div>
-          <Consulta q={q}>
+          <Consulta q={q} esqueleto="tabla" filas={4}>
             {(ps) => {
               const lista = ps.filter(coincide)
               if (lista.length === 0) return <Vacio icono={Users} titulo={ps.length ? 'Nadie coincide con la búsqueda' : 'Aún no hay profesionales'} />
               return (
-                <div className="pc-tabla-envoltura">
-                  <table className="pc-tabla pc-tabla--compacta">
-                    <caption className="pc-sr">Equipo de profesionales</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Profesional</th>
-                        <th scope="col" className="pc-col-amplia">Cargo</th>
-                        <th scope="col" className="pc-col-amplia">Zona</th>
-                        <th scope="col" className="pc-col-amplia">Celular</th>
-                        <th scope="col" className="pc-col-amplia">Acceso a la app</th>
-                        <th scope="col">Estado</th>
-                        <th scope="col"><span className="pc-sr">Acciones</span></th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                <Tabla etiqueta="Equipo de profesionales" columnas={[
+                  { texto: 'Profesional' }, { texto: 'Cargo', amplia: true }, { texto: 'Zona', amplia: true }, { texto: 'Celular', amplia: true },
+                  { texto: 'Acceso a la app', amplia: true }, { texto: 'Estado' }, { texto: 'Acciones', oculta: true },
+                ]}>
+
                       {lista.map((p, i) => (
                         <tr key={p.id_personal} {...nav.fila(i)} aria-current={edicion?.p?.id_personal === p.id_personal ? 'true' : undefined}>
-                          <td>
+                          <CeldaFila>
                             <span className="pc-persona">
                               <Avatar nombre={`${p.nombres} ${p.apellidos}`} tamano="sm" />
                               <span className="pc-persona__texto">
@@ -177,7 +168,7 @@ export default function PersonalAdmin() {
                                 <span className="pc-tabla__secundario pc-solo-estrecho">{p.cargo}</span>
                               </span>
                             </span>
-                          </td>
+                          </CeldaFila>
                           <td className="pc-col-amplia">{p.cargo}</td>
                           <td className="pc-col-amplia">{p.zona_cobertura ?? <span className="pc-muted">Sin zona</span>}</td>
                           <td className="pc-col-amplia pc-numerico">{p.telefono}</td>
@@ -189,9 +180,7 @@ export default function PersonalAdmin() {
                           <td className="pc-tabla__accion"><EditarFila nombre={`a ${p.nombres} ${p.apellidos}`} onClick={() => setEdicion({ p })} {...nav.foco(i)} /></td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
+                    </Tabla>
               )
             }}
           </Consulta>
