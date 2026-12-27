@@ -126,5 +126,12 @@ export const env = {
   // Correo opcional al que se avisa cuando hay que devolver un uso de un plan ya vencido. Vacío = no se envía.
   adminAvisosCorreo: (process.env.ADMIN_AVISOS_CORREO ?? '').trim(),
   cronSecret: process.env.CRON_SECRET ?? '',
+  // Remitente de TODOS los correos. En producción debe ser un remitente verificado en el proveedor (Brevo).
   mailFrom: process.env.MAIL_FROM || 'PetCare 360° <no-responder@petcare360.local>',
+  // Buzón de soporte: recibe los avisos de «Necesito ayuda» y es el «responder a» de los correos que
+  // salen hacia clientes, para que su contestación llegue ahí. Vacío = sin «responder a» ni avisos.
+  soporte: {
+    correo: (process.env.SOPORTE_CORREO ?? '').trim(),
+    nombre: (process.env.SOPORTE_NOMBRE ?? '').trim() || 'PetCare 360 Soporte',
+  },
 };

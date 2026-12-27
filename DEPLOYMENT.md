@@ -75,7 +75,9 @@ Build Command `npm ci`; Start Command `npm start`. Health check path: `/api/v1/h
 | `DB_POOL_MAX` | `3` (opcional) |
 | `CRON_SECRET` | `openssl rand -hex 32` (≥ 32 caracteres). Habilita `POST /api/v1/internal/recordatorios`; sin él, el endpoint no existe (404) |
 | `APP_URL` | URL de la web (`https://<petcare-web>.onrender.com`): enlaces de los correos y retorno de Wompi |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Brevo. **En Render Free usa `SMTP_PORT=2525`**: el 587 se queda sin respuesta (timeout) porque Render Free bloquea ese puerto de salida |
+| `MAIL_FROM` | Remitente de todos los correos. Valor actual: `"PetCare 360 Soporte" <petcare360.soporte@gmail.com>`; tiene que estar verificado como remitente en Brevo (Senders, domains & dedicated IPs) |
+| `SOPORTE_CORREO`, `SOPORTE_NOMBRE` | Buzón de soporte: destino de los avisos de «Necesito ayuda» y «responder a» de los correos a clientes. Valores: `petcare360.soporte@gmail.com` y `PetCare 360 Soporte`. Con dominio propio solo se cambian estos valores y `MAIL_FROM` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Brevo. **En Render Free usa `SMTP_PORT=2525`**: el 587 se queda sin respuesta (timeout) porque Render Free bloquea ese puerto de salida |
 | `GOOGLE_CLIENT_ID` | el mismo ID de cliente OAuth que usa la web (ver `.env.example`) |
 | `PAGOS_PROVEEDOR`, `WOMPI_*` | ver sección 5 |
 | `EMPRESA_RAZON_SOCIAL`, `EMPRESA_NIT`, `EMPRESA_DIRECCION`, `EMPRESA_CORREO_CONTACTO` | opcionales: pie legal de los correos (lo vacío se omite; no hay valores por defecto) |
