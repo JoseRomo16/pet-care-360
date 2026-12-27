@@ -10,6 +10,7 @@ test('foto de perfil: subir, ver, cambiar de tipo inválido y quitar', async ({ 
   const p = propietarioNuevo('foto')
   await clienteActivo(p)
   await iniciarSesion(page, p.correo, p.contrasena)
+  await expect(page.getByRole('heading', { level: 1, name: /^Hola, / })).toBeVisible()
   await page.goto('/cliente/perfil')
 
   const entrada = page.locator('input[type="file"]')
