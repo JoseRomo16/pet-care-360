@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import { useAuth } from './auth-context'
+import { guardarSesion, leerSesion } from './session'
 import type { Cargo, MedioPago } from './types'
 
 export interface Preferencias {
@@ -78,9 +79,14 @@ export function useGuardarPreferencias() {
   })
 }
 
+/** Cambia la contraseña. La API cierra las demás sesiones y devuelve un token nuevo para esta. */
 export function useCambiarContrasena() {
   return useMutation({
-    mutationFn: (body: { actual: string; nueva: string }) => apiFetch<void>('POST', '/perfil/contrasena', { body }),
+    mutationFn: (body: { actual: string; nueva: string }) => apiFetch<{ token: string }>('POST', '/perfil/contrasena', { body }),
+    onSuccess: ({ token }) => {
+      const sesion = leerSesion()
+      if (sesion) guardarSesion({ ...sesion, token })
+    },
   })
 }
 

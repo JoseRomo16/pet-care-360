@@ -1,5 +1,5 @@
 import { config } from './config'
-import { guardarSesion, leerSesion } from './session'
+import { guardarAvisoAcceso, guardarSesion, leerSesion } from './session'
 
 /** Error uniforme de la API: { error: { code, message, details? } } (api-contract.md). */
 export class ApiError extends Error {
@@ -50,8 +50,12 @@ export async function apiFetch<T>(metodo: Metodo, ruta: string, opts: Opciones =
 
   if (!res.ok) {
     // Token vencido o revocado: se cierra la sesión y la app vuelve a «Acceso».
-    if (res.status === 401 && sesion) guardarSesion(null)
     const e = (data as { error?: { code?: string; message?: string; details?: ApiError['details'] } } | null)?.error
+    if (res.status === 401 && sesion) {
+      // Sesión revocada (cambió la contraseña, cuenta desactivada…): aviso neutro en «Acceso».
+      if (e?.code === 'SESION_REVOCADA') guardarAvisoAcceso('Tu sesión terminó. Inicia sesión de nuevo para continuar.')
+      guardarSesion(null)
+    }
     throw new ApiError(res.status, e?.code ?? 'ERROR_DESCONOCIDO', e?.message ?? `Error ${res.status}`, e?.details)
   }
   return data as T

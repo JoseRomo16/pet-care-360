@@ -14,7 +14,7 @@ test('registro con consentimientos, activación por correo real y primer acceso'
   await page.getByLabel('Celular').fill(p.celular)
   await page.getByRole('textbox', { name: 'Dirección' }).fill(p.direccion)
   await page.getByLabel('Ciudad').fill(p.ciudad)
-  await page.getByLabel('Contraseña').fill(p.contrasena)
+  await page.getByLabel('Contraseña', { exact: true }).fill(p.contrasena)
 
   const terminos = page.getByRole('checkbox', { name: /Acepto los Términos y Condiciones/ })
   const datos = page.getByRole('checkbox', { name: /Autorizo el tratamiento de mis datos personales/ })
@@ -62,7 +62,7 @@ test('registro con consentimientos, activación por correo real y primer acceso'
     const enlace = await activacionDe(p.correo)
     await page.goto(enlace)
     await expect(page.getByRole('heading', { name: 'Activa tu cuenta' })).toBeVisible()
-    await page.getByLabel('Contraseña').fill(p.contrasena)
+    await page.getByLabel('Contraseña', { exact: true }).fill(p.contrasena)
     await page.getByRole('button', { name: 'Activar mi cuenta' }).click()
     await expect(page.getByText('Tu cuenta está activa. Ya puedes iniciar sesión.')).toBeVisible()
     // Llega también el correo de bienvenida.
@@ -71,7 +71,7 @@ test('registro con consentimientos, activación por correo real y primer acceso'
 
   await test.step('el enlace es de un solo uso', async () => {
     await page.goto(await activacionDe(p.correo))
-    await page.getByLabel('Contraseña').fill(p.contrasena)
+    await page.getByLabel('Contraseña', { exact: true }).fill(p.contrasena)
     await page.getByRole('button', { name: 'Activar mi cuenta' }).click()
     await expect(page.getByRole('alert')).toBeVisible()
   })

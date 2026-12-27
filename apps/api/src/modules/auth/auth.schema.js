@@ -1,9 +1,8 @@
 import { z } from 'zod';
+import { contrasenaNueva } from '../../utils/politicaContrasena.js';
 
-// Contraseña: mínimo 8, con al menos una letra y un dígito. Máximo 72 (límite de bcrypt).
-const contrasena = z.string().min(8).max(72)
-  .regex(/[A-Za-z]/, 'Debe contener al menos una letra')
-  .regex(/[0-9]/, 'Debe contener al menos un número');
+// Contraseña nueva: la regla vive en utils/politicaContrasena.js (una sola definición).
+const contrasena = contrasenaNueva;
 
 const datosPropietario = {
   tipo_documento: z.enum(['CC', 'CE', 'PAS']),
@@ -34,6 +33,8 @@ export const googleRegistroSchema = z.object({ credential, ...datosPropietario }
 
 // La contraseña del registro acompaña al token: un clic en el enlace no basta, así quien
 // registró el correo de otra persona con una clave suya no puede activar la cuenta por ella.
+// En cuentas creadas por el administrador (contrasena_pendiente) es la contraseña NUEVA que
+// elige su dueño; la política se valida en el servicio, según el tipo de cuenta.
 export const activarSchema = z.object({
   token: z.string().min(20).max(200),
   contrasena: z.string().min(1).max(72),

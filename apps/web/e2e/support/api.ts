@@ -61,3 +61,15 @@ export async function pagarCita(token: string, d: { id_mascota: number; id_servi
   await llamar('POST', `/pagos/${c.pago.referencia}/simular`, { token, body: { resultado: 'aprobado' } })
   return { idCita: c.cita.id_cita, referencia: c.pago.referencia }
 }
+
+/** El administrador crea un profesional con cuenta: queda pendiente y su invitación llega por correo (sin contraseña). */
+export async function profesionalInvitado(p: Propietario): Promise<void> {
+  const admin = await llamar<{ token: string }>('POST', '/auth/login', { body: { correo: 'admin@petcare360.co', contrasena: 'Admin123*' } })
+  await llamar('POST', '/personal', {
+    token: admin.token,
+    body: {
+      numero_documento: p.documento, nombres: p.nombres, apellidos: p.apellidos, cargo: 'Estilista', telefono: p.celular, correo: p.correo,
+      cuenta: { direccion: p.direccion, ciudad: p.ciudad, autoriza_datos: true },
+    },
+  })
+}

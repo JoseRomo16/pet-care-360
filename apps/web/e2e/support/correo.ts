@@ -27,3 +27,7 @@ export function enlaceDelCorreo(m: Mensaje, ruta: string): string {
 
 export const activacionDe = async (correo: string) =>
   enlaceDelCorreo(await esperarCorreo(correo, /Activa tu cuenta/), '/activar')
+
+/** Invitación a un profesional creado por la administración (enlace con `modo=crear`). */
+export const invitacionDe = async (correo: string) =>
+  enlaceDelCorreo(await esperarCorreo(correo, /Activa tu acceso/), '/activar')

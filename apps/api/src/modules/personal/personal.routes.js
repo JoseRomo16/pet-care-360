@@ -11,5 +11,7 @@ router.use(requireAuth, requireRole('Administrador'));
 router.get('/', controller.listar);
 router.post('/', validate(crearPersonalSchema), controller.crear);
 router.patch('/:id', validate(idParamSchema, 'params'), validate(actualizarPersonalSchema), controller.actualizar);
+router.post('/:id/reenviar-activacion', validate(idParamSchema, 'params'), controller.reenviarActivacion);
+router.post('/:id/restablecer-contrasena', validate(idParamSchema, 'params'), controller.enviarRestablecimiento);
 
 export default router;

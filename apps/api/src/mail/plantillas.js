@@ -1,6 +1,9 @@
 // Plantillas de correo (HTML + texto plano). HTML con tablas y estilos en línea: es lo que
 // entienden los clientes de correo. Toda variable se escapa antes de insertarse.
 
+import { empresa } from '../config/empresa.js';
+import { env } from '../config/env.js';
+
 /**
  * Colores de marca: único lugar donde se definen para el correo. Copia de los primitivos
  * de apps/web/src/styles/tokens.css (los clientes de correo no admiten variables CSS).
@@ -30,7 +33,23 @@ const FUENTE = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Ari
  * Arma el correo completo a partir de textos SIN escapar.
  * @returns {{ asunto: string, html: string, texto: string }}
  */
-export function componer({ asunto, previo, titulo, saludo, parrafos, boton, nota, detalles, gestion }) {
+/**
+ * Pie legal (Ley 1581 de 2012): responsable, enlaces a privacidad y términos y por qué se recibe
+ * el correo. Los datos de la empresa vienen de config/empresa.js; lo que esté vacío se omite.
+ * @returns {{ lineas: string[], enlaces: [string, string][] }}
+ */
+export function pieLegal({ motivo, gestion } = {}) {
+  const responsable = [empresa.razonSocial, empresa.nit && `NIT ${empresa.nit}`, empresa.direccion, empresa.correoContacto]
+    .filter(Boolean).join(' · ');
+  const porQue = motivo ?? (gestion
+    ? 'Recibes este aviso porque tienes una cuenta en PetCare 360° y tienes activado este tipo de avisos.'
+    : 'Recibiste este correo porque se usó esta dirección en una cuenta de PetCare 360°. Si no fuiste tú, puedes ignorarlo.');
+  const enlaces = env.appUrl ? [['Política de privacidad', `${env.appUrl}/privacidad`], ['Términos y condiciones', `${env.appUrl}/terminos`]] : [];
+  return { lineas: [porQue, ...(responsable ? [`Responsable del tratamiento de datos: ${responsable}.`] : [])], enlaces };
+}
+
+export function componer({ asunto, previo, titulo, saludo, parrafos, boton, nota, detalles, gestion, motivo }) {
+  const legal = pieLegal({ motivo, gestion });
   const p = (t, color = MARCA.texto, tam = 16) =>
     `<p style="margin:0 0 16px;font-size:${tam}px;line-height:1.55;color:${color};">${escapar(t)}</p>`;
 
@@ -80,6 +99,7 @@ export function componer({ asunto, previo, titulo, saludo, parrafos, boton, nota
       </td></tr>
       <tr><td align="center" style="padding:20px 16px;font-size:12px;line-height:1.5;color:${MARCA.textoSuave};">
         ${escapar(NOMBRE)} · El cuidado de tu mascota llega a tu puerta.<br>Este es un mensaje automático; no respondas a este correo.${bloqueGestion}
+        <br><br>${legal.lineas.map(escapar).join('<br>')}${legal.enlaces.length ? `<br>${legal.enlaces.map(([t, u]) => `<a href="${escapar(u)}" style="color:${MARCA.enlace};">${escapar(t)}</a>`).join(' · ')}` : ''}
       </td></tr>
     </table>
   </td></tr>
@@ -95,6 +115,7 @@ export function componer({ asunto, previo, titulo, saludo, parrafos, boton, nota
     ...(nota ? [nota, ''] : []),
     '--', `${NOMBRE}. Este es un mensaje automático; no respondas a este correo.`,
     ...(gestion ? [`Gestionar mis preferencias de aviso: ${gestion}`] : []),
+    '', ...legal.lineas, ...legal.enlaces.map(([t, u]) => `${t}: ${u}`),
   ].join('\n');
 
   return { asunto, html, texto };
@@ -113,6 +134,25 @@ export function activacion({ nombres, url, horas }) {
     ],
     boton: { texto: 'Activar mi cuenta', url },
     nota: 'Si no creaste esta cuenta, no la actives e ignora este mensaje: sin activación nadie puede usarla.',
+    motivo: 'Recibiste este correo porque se registró una cuenta de PetCare 360° con esta dirección.',
+  });
+}
+
+/** Invitación a un profesional: la cuenta la creó la administración y él elige su contraseña. */
+export function activacionProfesional({ nombres, cargo, invitadoPor, url, horas }) {
+  return componer({
+    asunto: 'Activa tu acceso a PetCare 360°',
+    previo: 'Te crearon una cuenta de profesional. Falta elegir tu contraseña.',
+    titulo: 'Activa tu acceso',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [
+      `${invitadoPor ? `${invitadoPor} te creó` : 'La administración te creó'} una cuenta de profesional en PetCare 360°${cargo ? ` con el cargo de ${cargo}` : ''}.`,
+      'Para entrar y ver tu agenda, confirma este correo y elige tu contraseña con el botón de abajo.',
+      `El enlace vence en ${horas} horas y solo se puede usar una vez.`,
+    ],
+    boton: { texto: 'Elegir mi contraseña', url },
+    nota: 'Si no esperabas esta invitación, ignora este mensaje: sin activación nadie puede usar la cuenta.',
+    motivo: 'Recibiste este correo porque la administración de PetCare 360° registró esta dirección como cuenta de profesional.',
   });
 }
 
@@ -144,5 +184,6 @@ export function restablecimiento({ nombres, url, minutos }) {
     ],
     boton: { texto: 'Crear contraseña nueva', url },
     nota: 'Si no lo solicitaste, ignora este mensaje: tu contraseña no cambia.',
+    motivo: 'Recibiste este correo porque alguien solicitó restablecer la contraseña de la cuenta de PetCare 360° con esta dirección.',
   });
 }

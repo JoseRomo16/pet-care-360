@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Search, UserPlus, Users } from 'lucide-react'
-import { useGuardarPersonal, usePersonal, type PersonalEntrada } from '../../lib/queries'
+import { Mail, Search, UserPlus, Users } from 'lucide-react'
+import { useAccesoPersonal, useGuardarPersonal, usePersonal, type PersonalEntrada } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
 import type { Cargo, Personal } from '../../lib/types'
-import { AlertaError, Avatar, Boton, Campo, ChipEstado, Consulta, Encabezado, Selector, Vacio } from '../../components/ui'
+import { Alerta, AlertaError, Avatar, Boton, Campo, Chip, ChipEstado, Consulta, Encabezado, Selector, Vacio } from '../../components/ui'
 import { EditarFila, PanelEdicion } from './Catalogo'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
@@ -28,10 +28,18 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
       : {
           numero_documento: d.numero_documento, nombres: d.nombres, apellidos: d.apellidos, cargo, correo: d.correo,
           telefono: d.telefono, zona_cobertura: d.zona_cobertura, tarjeta_profesional: d.tarjeta_profesional,
-          cuenta: conCuenta ? { contrasena: d.contrasena, direccion: d.direccion, ciudad: d.ciudad, autoriza_datos: consiente } : undefined,
+          cuenta: conCuenta ? { direccion: d.direccion, ciudad: d.ciudad, autoriza_datos: consiente } : undefined,
         }
     Object.keys(body).forEach((k) => body[k as keyof PersonalEntrada] === undefined && delete body[k as keyof PersonalEntrada])
-    guardar.mutate(body, { onSuccess: () => { avisar(p ? 'Cambios guardados' : 'Profesional creado'); onListo() } })
+    guardar.mutate(body, {
+      onSuccess: (r) => {
+        avisar(p ? 'Cambios guardados'
+          : !conCuenta ? 'Profesional creado'
+            : r.correo_enviado ? `Profesional creado. Enviamos la activación a ${r.correo}`
+              : 'Profesional creado, pero no pudimos enviar el correo. Reenvíalo desde su ficha.')
+        onListo()
+      },
+    })
   }
 
   return (
@@ -70,8 +78,10 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
           </label>
           {conCuenta && (
             <>
-              <Campo label="Contraseña inicial" name="contrasena" type="password" autoComplete="new-password" minLength={8} maxLength={72}
-                ayuda="Compártela por un canal seguro. Mínimo 8 caracteres, con letras y números." error={campos['cuenta.contrasena']} />
+              <Alerta>
+                Enviaremos un correo de activación a la dirección del profesional. Él elige su propia contraseña con ese enlace
+                (vence en 24 horas); tú no la ves ni la escribes.
+              </Alerta>
               <div className="pc-form__fila">
                 <Campo label="Dirección" name="direccion" maxLength={150} />
                 <Campo label="Ciudad" name="ciudad" maxLength={60} />
@@ -84,11 +94,34 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
           )}
         </>
       )}
+      {p?.tiene_cuenta && <AccesoPersonal p={p} />}
       <div className="pc-edicion__acciones">
         <Boton type="submit" cargando={guardar.isPending}>{p ? 'Guardar cambios' : 'Crear profesional'}</Boton>
         <Boton variante="secondary" onClick={onListo}>Cancelar</Boton>
       </div>
     </form>
+  )
+}
+
+/** Estado del acceso a la app y acciones para recuperarlo. */
+function AccesoPersonal({ p }: { p: Personal }) {
+  const pendiente = p.activacion_pendiente
+  const accion = useAccesoPersonal(p.id_personal, pendiente ? 'reenviar-activacion' : 'restablecer-contrasena')
+  const avisar = useAviso()
+  return (
+    <div className="pc-campo">
+      <p className="pc-campo__label">Acceso a la app: {pendiente ? 'Pendiente de activación' : 'Con acceso'}</p>
+      <p className="pc-campo__ayuda">
+        {pendiente
+          ? `${p.correo} aún no activó la cuenta ni eligió su contraseña. El enlace vence en 24 horas.`
+          : `Si ${p.nombres} olvidó su contraseña, envíale un enlace a ${p.correo} para crear una nueva.`}
+      </p>
+      <AlertaError error={accion.error} titulo="No se pudo enviar el correo" />
+      <Boton variante="secondary" icono={Mail} cargando={accion.isPending}
+        onClick={() => accion.mutate(undefined, { onSuccess: (r) => avisar(r.correo_enviado === false ? 'No pudimos enviar el correo. Inténtalo de nuevo.' : `Correo enviado a ${p.correo}`) })}>
+        {pendiente ? 'Reenviar activación' : 'Enviar enlace para restablecer contraseña'}
+      </Boton>
+    </div>
   )
 }
 
@@ -148,7 +181,10 @@ export default function PersonalAdmin() {
                           <td className="pc-col-amplia">{p.cargo}</td>
                           <td className="pc-col-amplia">{p.zona_cobertura ?? <span className="pc-muted">Sin zona</span>}</td>
                           <td className="pc-col-amplia pc-numerico">{p.telefono}</td>
-                          <td className="pc-col-amplia">{p.tiene_cuenta ? 'Con acceso' : <span className="pc-muted">Sin cuenta</span>}</td>
+                          <td className="pc-col-amplia">
+                            {!p.tiene_cuenta ? <span className="pc-muted">Sin cuenta</span>
+                              : p.activacion_pendiente ? <Chip tono="aviso">Pendiente de activación</Chip> : 'Con acceso'}
+                          </td>
                           <td><ChipEstado estado={p.estado} /></td>
                           <td className="pc-tabla__accion"><EditarFila nombre={`a ${p.nombres} ${p.apellidos}`} onClick={() => setEdicion({ p })} {...nav.foco(i)} /></td>
                         </tr>

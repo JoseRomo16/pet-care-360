@@ -34,13 +34,13 @@ test('contraseña incorrecta: mensaje claro y sin sesión', async ({ page }) => 
   await iniciarSesion(page, DEMO.cliente.correo, 'ClaveEquivocada9')
   await expect(page.getByRole('alert')).toContainText('Credenciales inválidas')
   await expect(page).toHaveURL(/\/acceso$/)
-  await expect(page.getByLabel('Contraseña')).toBeVisible()
+  await expect(page.getByLabel('Contraseña', { exact: true })).toBeVisible()
 })
 
 test('campos vacíos: valida en el cliente sin llamar a la API', async ({ page }) => {
   await page.goto('/acceso')
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
-  await expect(page.getByLabel('Contraseña')).toHaveAccessibleDescription(/Escribe tu contraseña/)
+  await expect(page.getByLabel('Contraseña', { exact: true })).toHaveAccessibleDescription(/Escribe tu contraseña/)
   await expect(page).toHaveURL(/\/acceso$/)
 })
 

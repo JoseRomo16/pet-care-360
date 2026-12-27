@@ -6,10 +6,11 @@ import {
 } from 'react'
 import { Link } from 'react-router'
 import {
-  AlertCircle, ArrowLeft, Car, Check, CheckCircle2, Info, RotateCw, SearchX, TriangleAlert, X, type LucideIcon,
+  AlertCircle, ArrowLeft, Car, Check, CheckCircle2, Circle, Eye, EyeOff, Info, RotateCw, SearchX, TriangleAlert, X, type LucideIcon,
 } from 'lucide-react'
 import { ApiError, erroresPorCampo, mensajeDeError } from '../lib/api'
 import type { EstadoCita } from '../lib/types'
+import { REQUISITOS_CONTRASENA } from '../lib/contrasena'
 import { diaDelMes, iniciales, mesCorto } from '../lib/format'
 
 // ── Marca ────────────────────────────────────────────────────────────────
@@ -73,13 +74,14 @@ function useCampo(error?: string, ayuda?: string) {
   return { id, descr }
 }
 
-function Envoltura({ id, label, opcional, error, ayuda, children }: CampoBase & { id: string; children: ReactNode }) {
+function Envoltura({ id, label, opcional, error, ayuda, despues, children }: CampoBase & { id: string; children: ReactNode; despues?: ReactNode }) {
   return (
     <div className="pc-campo">
       <label className="pc-campo__label" htmlFor={id}>
         {label} {opcional && <span className="pc-campo__opcional">(opcional)</span>}
       </label>
       {children}
+      {despues}
       {ayuda && <p className="pc-campo__ayuda" id={`${id}-a`}>{ayuda}</p>}
       {error && (
         <p className="pc-campo__error" id={`${id}-e`}>
@@ -90,12 +92,54 @@ function Envoltura({ id, label, opcional, error, ayuda, children }: CampoBase & 
   )
 }
 
-export function Campo({ label, error, ayuda, opcional, ...rest }: CampoBase & InputHTMLAttributes<HTMLInputElement>) {
-  const { id, descr } = useCampo(error, ayuda)
+/**
+ * Requisitos de la contraseña nueva, en vivo. Cada uno lleva icono (marca o círculo) y texto
+ * «cumplido»/«pendiente» para lectores de pantalla: el estado no depende solo del color. La región
+ * es `aria-live="polite"` y el texto de estado solo cambia cuando el requisito cambia, así que se
+ * anuncia únicamente lo que se va cumpliendo, no cada pulsación.
+ */
+export function RequisitosContrasena({ id, valor }: { id?: string; valor: string }) {
   return (
-    <Envoltura id={id} label={label} error={error} ayuda={ayuda} opcional={opcional}>
-      <input id={id} className="pc-campo__control" aria-invalid={!!error || undefined} aria-describedby={descr}
-        required={!opcional} {...rest} />
+    <ul className="pc-requisitos" id={id} aria-live="polite" aria-label="Requisitos de la contraseña">
+      {REQUISITOS_CONTRASENA.map((r) => {
+        const ok = r.cumple(valor)
+        return (
+          <li key={r.id} className={`pc-requisitos__item${ok ? ' pc-requisitos__item--ok' : ''}`}>
+            {ok ? <Check size={16} aria-hidden="true" /> : <Circle size={16} aria-hidden="true" />}
+            <span>{r.texto}<span className="pc-sr"> — {ok ? 'cumplido' : 'pendiente'}</span></span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/**
+ * Campo de texto. Con `type="password"` añade el botón «Mostrar/Ocultar contraseña» (una sola
+ * implementación para toda la app). Con `requisitos` (el valor actual de una contraseña NUEVA)
+ * muestra la lista de requisitos en vivo; el padre controla el valor del campo.
+ */
+export function Campo({ label, error, ayuda, opcional, requisitos, ...rest }: CampoBase & { requisitos?: string } & InputHTMLAttributes<HTMLInputElement>) {
+  const { id, descr } = useCampo(error, ayuda)
+  const [visible, setVisible] = useState(false)
+  const esClave = rest.type === 'password'
+  const idReq = requisitos !== undefined ? `${id}-r` : undefined
+  const describedBy = [descr, idReq].filter(Boolean).join(' ') || undefined
+  const control = (
+    <input id={id} className={`pc-campo__control${esClave ? ' pc-campo__control--clave' : ''}`} aria-invalid={!!error || undefined}
+      aria-describedby={describedBy} required={!opcional} {...rest} type={esClave && visible ? 'text' : rest.type} />
+  )
+  return (
+    <Envoltura id={id} label={label} error={error} ayuda={ayuda} opcional={opcional} despues={idReq && <RequisitosContrasena id={idReq} valor={requisitos ?? ''} />}>
+      {esClave ? (
+        <div className="pc-campo__clave">
+          {control}
+          <button type="button" className="pc-campo__ojo" aria-pressed={visible} aria-controls={id}
+            aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setVisible((v) => !v)}>
+            {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+          </button>
+        </div>
+      ) : control}
     </Envoltura>
   )
 }

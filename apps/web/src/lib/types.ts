@@ -118,6 +118,8 @@ export interface Calificacion {
 export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'personal'> {
   mascota: { nombre: string; especie: Especie; raza: string | null }
   duracion_min: number
+  /** Categoría del servicio (p. ej. «Estética» para baño y peluquería). */
+  categoria?: string
   personal: { nombre: string; cargo: string }
   tratamiento: Tratamiento | null
   calificacion: Calificacion | null
@@ -209,6 +211,8 @@ export interface Personal {
   zona_cobertura: string | null
   estado: 'Disponible' | 'Inactivo'
   tiene_cuenta: boolean
+  /** Cuenta creada por la administración que aún no se activó (el profesional no ha elegido contraseña). */
+  activacion_pendiente: boolean
 }
 
 // ── Historial de salud (GET /mascotas/:id/historial) ─────────────────────
