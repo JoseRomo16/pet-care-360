@@ -195,13 +195,14 @@ export default function Agendar() {
                   <div className="pc-opciones pc-opciones--2">
                     {ss.map((s) => (
                       <button key={s.id_servicio} type="button" className="pc-opcion" aria-pressed={idServicio === s.id_servicio}
-                        onClick={() => elegirServicio(s.id_servicio)}>
+                        disabled={s.atendible === false} onClick={() => elegirServicio(s.id_servicio)}>
                         <span className="pc-opcion__texto">
                           <span className="pc-opcion__titulo">{s.nombre}</span>
                           <span className="pc-opcion__meta">
                             {s.duracion_min} min, desde <span className="pc-numerico">{dinero(s.precio_base)}</span>
                             {s.requiere_veterinario ? ', con veterinario' : ''}
                           </span>
+                          {s.atendible === false && <span className="pc-opcion__meta">Por ahora no hay un profesional disponible para este servicio.</span>}
                         </span>
                         {idServicio === s.id_servicio && <Check className="pc-opcion__marca" size={22} aria-hidden="true" />}
                       </button>

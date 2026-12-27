@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Mail, Search, UserPlus, Users } from 'lucide-react'
+import { Mail, Search, Star, UserPlus, Users } from 'lucide-react'
 import { useAccesoPersonal, useGuardarPersonal, usePersonal, type PersonalEntrada } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
 import type { Cargo, Personal } from '../../lib/types'
-import { Alerta, AlertaError, Avatar, Boton, Campo, Chip, ChipEstado, Consulta, Encabezado, Selector, Vacio } from '../../components/ui'
+import { Alerta, AlertaError, Avatar, Boton, BotonEnlace, Campo, Chip, ChipEstado, Consulta, Encabezado, Selector, Vacio } from '../../components/ui'
 import { EditarFila, PanelEdicion } from './Catalogo'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
@@ -137,7 +137,7 @@ export default function PersonalAdmin() {
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Personal" sub="Quién atiende las visitas. Inactivo deja de recibir citas y no puede iniciar sesión."
-        acciones={<><AtajosTeclado /><Boton icono={UserPlus} onClick={() => setEdicion({})}>Nuevo profesional</Boton></>} />
+        acciones={<><AtajosTeclado /><BotonEnlace variante="secondary" icono={Star} to="/admin/personal/calificaciones">Calificaciones</BotonEnlace><Boton icono={UserPlus} onClick={() => setEdicion({})}>Nuevo profesional</Boton></>} />
       <div className={`pc-gestion${edicion ? ' pc-gestion--editando' : ''}`}>
         <div className="pc-gestion__principal">
           <div className="pc-buscador">
