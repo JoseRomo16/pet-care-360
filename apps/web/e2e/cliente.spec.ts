@@ -196,6 +196,8 @@ test('Agendar: un texto demasiado largo en Indicaciones conserva lo escrito y ex
   await expect(page.getByRole('heading', { name: 'Confirma los detalles' })).toBeVisible()
   const largo = 'Timbre dañado, golpear la reja. '.repeat(12) // 384 caracteres
   const campo = page.getByLabel(/Indicaciones para el profesional/)
+  // El navegador ya limita a 255; se quita el tope para comprobar también lo que responde la API (otro cliente, pegado, etc.).
+  await campo.evaluate((el) => el.removeAttribute('maxlength'))
   await campo.fill(largo)
   await page.getByRole('button', { name: /^Continuar al pago/ }).click()
   const alerta = page.getByRole('alert').filter({ hasText: /Indicaciones/ })

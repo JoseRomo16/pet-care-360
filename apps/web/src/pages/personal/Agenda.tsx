@@ -225,7 +225,9 @@ export default function Agenda() {
   const abiertas = (rango.data ?? []).filter((c) => c.estado === 'Programada' || c.estado === 'Confirmada')
   const visitasPorDia = new Map<string, number>()
   abiertas.forEach((c) => visitasPorDia.set(c.fecha, (visitasPorDia.get(c.fecha) ?? 0) + 1))
-  const proximas = abiertas.filter((c) => c.fecha >= hoy).sort(porFechaYHora)
+  // Lo del día elegido ya está en la ruta de arriba: las listas no lo repiten.
+  const proximas = abiertas.filter((c) => c.fecha >= hoy && c.fecha !== fecha).sort(porFechaYHora)
+  const porConfirmar = (sinConfirmar.data ?? []).filter((c) => c.fecha !== fecha).sort(porFechaYHora)
 
   const nombre = nombreCorto(usuario?.nombres ?? '')
   return (
@@ -264,9 +266,9 @@ export default function Agenda() {
         }}
       </Consulta>
       {/* Toda visita futura asignada se alcanza desde aquí en un toque, sin importar el día. */}
-      {(sinConfirmar.data?.length ?? 0) > 0 && (
-        <Seccion titulo={`Por confirmar (${sinConfirmar.data!.length})`}>
-          <ul className="pc-lista">{[...sinConfirmar.data!].sort(porFechaYHora).map((c) => <FilaVisita key={c.id_cita} cita={c} />)}</ul>
+      {porConfirmar.length > 0 && (
+        <Seccion titulo={`Por confirmar (${porConfirmar.length})`}>
+          <ul className="pc-lista">{porConfirmar.map((c) => <FilaVisita key={c.id_cita} cita={c} />)}</ul>
         </Seccion>
       )}
       {proximas.length > 0 && (
