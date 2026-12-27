@@ -98,7 +98,7 @@ export function Restablecer() {
           <AlertaError error={error} />
           <Campo label="Nueva contraseña" name="contrasena" type="password" autoComplete="new-password"
             value={clave} onChange={(e) => setClave(e.target.value)} requisitos={clave} error={campos.contrasena} />
-          <Campo label="Confirma la contraseña" name="confirmacion" type="password" autoComplete="new-password" maxLength={72} error={campos.confirmacion} />
+          <Campo label="Confirma la contraseña" name="confirmacion" type="password" autoComplete="new-password" error={campos.confirmacion} />
           <Boton type="submit" bloque cargando={enviando}>Guardar contraseña</Boton>
         </form>
       )}

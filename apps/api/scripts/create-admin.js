@@ -5,14 +5,14 @@
 //   ADMIN_NOMBRES=Ana ADMIN_APELLIDOS=Pérez ADMIN_TELEFONO=3000000000 \
 //   ADMIN_DIRECCION='Cra 1 #1-01' ADMIN_CIUDAD=Pasto npm run admin:create
 //
-// La contraseña cumple la misma política que el registro (8–72, letra y número).
+// La contraseña cumple la misma política que el registro (8–15, letra y número).
 import { z } from 'zod';
 import { pool, closePool } from '../src/config/db.js';
 import { hashPassword } from '../src/utils/password.js';
 
 const schema = z.object({
   ADMIN_CORREO: z.string().email().max(100),
-  ADMIN_CONTRASENA: z.string().min(8).max(72).regex(/[A-Za-z]/).regex(/[0-9]/),
+  ADMIN_CONTRASENA: z.string().min(8).max(15).regex(/[A-Za-z]/).regex(/[0-9]/),
   ADMIN_NUMERO_DOCUMENTO: z.string().min(5).max(20),
   ADMIN_TIPO_DOCUMENTO: z.enum(['CC', 'CE', 'PAS']).default('CC'),
   ADMIN_NOMBRES: z.string().min(1).max(60),
