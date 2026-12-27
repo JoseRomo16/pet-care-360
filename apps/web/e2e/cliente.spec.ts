@@ -125,8 +125,13 @@ test('plan: se compra, se usa al agendar (consume un uso) y se muestra lo que qu
     await page.goto('/cliente/agendar')
     await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
     await page.getByRole('button', { name: new RegExp(`^${servicio}`) }).click()
-    await page.getByRole('group', { name: 'Día de la cita' }).getByRole('button').nth(movil ? 7 : 6).click()
+    // Un día cercano puede ser festivo (sin horarios): se avanza hasta el primero con horas libres.
     const horas = page.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
+    const dias = page.getByRole('group', { name: 'Día de la cita' }).getByRole('button')
+    for (let i = movil ? 7 : 6; i < 20; i += 1) {
+      await dias.nth(i).click()
+      if (await horas.first().waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) break
+    }
     await expect(horas.first()).toBeVisible()
     await horas.nth(movil ? 2 : 1).click()
     const usar = page.getByRole('radio', { name: /Usar mi plan Plan Básico/ })
