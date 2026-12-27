@@ -18,6 +18,7 @@ function usoDelPlan(c: CitaDetalle): string {
  */
 function QuePaso({ cita, espera }: { cita: CitaDetalle; espera: number }) {
   const conPlan = !!cita.plan
+  const conPago = !!cita.cobro
   const ayuda = 'Si crees que hubo un error o tuviste una emergencia, escríbenos y revisaremos tu caso.'
   if (cita.estado === 'Cancelada') {
     const motivo = cita.motivo_cancelacion ? ` Motivo: ${cita.motivo_cancelacion}.` : ''
@@ -26,18 +27,18 @@ function QuePaso({ cita, espera }: { cita: CitaDetalle; espera: number }) {
   }
   if (cita.estado !== 'No atendida') return null
   if (cita.excepcion_devolucion) {
-    return <p className="pc-texto" role="status"><strong>La administración autorizó una excepción.</strong> {conPlan ? 'El uso volvió a tu plan.' : 'Te devolvemos el valor pagado.'}</p>
+    return <p className="pc-texto" role="status"><strong>La administración autorizó una excepción.</strong> {conPlan ? 'El uso volvió a tu plan.' : conPago ? 'Te devolvemos el valor pagado.' : 'Quedó registrado en tu historial.'}</p>
   }
   if (cita.motivo_no_atendida === 'Cliente ausente') {
     return (
       <p className="pc-texto" role="status">
-        <strong>{conPlan ? 'Se descontó 1 uso de tu plan.' : 'No se devuelve el valor pagado.'}</strong>{' '}
+        <strong>{conPlan ? 'Se descontó 1 uso de tu plan.' : conPago ? 'No se devuelve el valor pagado.' : 'La visita no se realizó.'}</strong>{' '}
         El profesional llegó en el horario acordado, esperó {espera} minutos y no fue posible realizar la visita. {ayuda}
       </p>
     )
   }
   if (cita.motivo_no_atendida === 'Profesional no asistió') {
-    return <p className="pc-texto" role="status"><strong>Nuestro profesional no pudo asistir.</strong> {conPlan ? 'El uso volvió a tu plan.' : 'Te devolvemos el valor pagado.'}</p>
+    return <p className="pc-texto" role="status"><strong>Nuestro profesional no pudo asistir.</strong> {conPlan ? 'El uso volvió a tu plan.' : conPago ? 'Te devolvemos el valor pagado.' : 'Quedó registrado en tu historial.'}</p>
   }
   // Visitas anteriores a la política: el uso se devolvía.
   return conPlan ? <p className="pc-texto" role="status"><strong>El uso volvió a tu plan.</strong></p> : null
@@ -46,9 +47,10 @@ function QuePaso({ cita, espera }: { cita: CitaDetalle; espera: number }) {
 /** «Cómo se cubre»: plan (usa un uso) o pago individual, y el efecto de una cancelación o de una visita no atendida. */
 export function CoberturaCita({ cita }: { cita: CitaDetalle }) {
   const politicas = usePoliticas().data
-  if (!cita.plan && !cita.cobro && !cita.devolucion) return null
+  const cerrada = (cita.estado === 'Cancelada' && !!cita.motivo_cancelacion) || cita.estado === 'No atendida'
+  if (!cita.plan && !cita.cobro && !cita.devolucion && !cerrada) return null
   return (
-    <Seccion titulo={cita.plan ? 'Cubierta por tu plan' : 'Pago de la atención'}>
+    <Seccion titulo={cita.plan ? 'Cubierta por tu plan' : cita.cobro ? 'Pago de la atención' : 'Qué pasó con esta visita'}>
       <div className="pc-tarjeta pc-datos-en-linea">
         {cita.plan && (
           <Datos items={[
