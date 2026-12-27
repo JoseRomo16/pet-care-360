@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { preload } from 'react-dom'
 import { Link } from 'react-router'
+import { Bath, Bug, PawPrint, Stethoscope, Syringe } from 'lucide-react'
 import { BotonTema } from '../components/BotonTema'
 import { Isotipo } from '../components/ui'
 import { CONTACTO, hayContacto } from './contacto'
 import perroNariz from './img/perro-nariz.webp'
-import perroNariz480 from './img/perro-nariz-480.webp'
-import gatoSofa from './img/gato-sofa.webp'
-import gatoSofa480 from './img/gato-sofa-480.webp'
 import perroBano from './img/perro-bano.webp'
-import perroBano480 from './img/perro-bano-480.webp'
-import perroEspera from './img/perro-espera.webp'
-import perroEspera480 from './img/perro-espera-480.webp'
-import { useCatalogo } from './catalogo'
+import { useCatalogo, type ServicioVista } from './catalogo'
+import { Gato } from './Gato'
+import { Portada } from './Portada'
+import { Puerta } from './Puerta'
+import { Recorrido } from './Recorrido'
+import { BentoCard, BentoGrid } from './ui/BentoGrid'
+import './tailwind.css'
 import './landing.css'
+
+/** Héroe activo. 'portada' vuelve a la foto anterior (componente Portada) sin tocar nada más. */
+const HEROE: 'puerta' | 'portada' = 'puerta'
 
 const PASOS = [
   { titulo: 'Crea tu cuenta', texto: 'Regístrate con tu correo y autoriza el tratamiento de tus datos.' },
@@ -23,10 +26,18 @@ const PASOS = [
 ]
 
 const CONFIANZA = [
-  { icono: 'puerta', titulo: 'Atención a domicilio', texto: 'La visita ocurre en tu casa: tu mascota no se estresa con el transporte ni la sala de espera.' },
-  { icono: 'libro', titulo: 'Historial de cada visita', texto: 'Hallazgos, medicamentos, dosis, peso y próximo control quedan escritos y tú los consultas cuando quieras.' },
-  { icono: 'persona', titulo: 'El profesional que corresponde', texto: 'Consultas, vacunas y desparasitación las atiende un médico veterinario; el baño y la peluquería, un estilista.' },
-  { icono: 'escudo', titulo: 'Tus datos, con tu autorización', texto: 'Pedimos tu consentimiento de forma expresa, conforme a la Ley 1581 de 2012, antes de crear la cuenta.' },
+  { icono: 'puerta', clase: 'mango', titulo: 'Atención a domicilio', texto: 'La visita ocurre en tu casa: tu mascota no se estresa con el transporte ni la sala de espera.' },
+  { icono: 'libro', clase: 'pino', titulo: 'Historial de cada visita', texto: 'Hallazgos, medicamentos, dosis, peso y próximo control quedan escritos y tú los consultas cuando quieras.' },
+  { icono: 'persona', clase: 'bugambilia', titulo: 'El profesional que corresponde', texto: 'Consultas, vacunas y desparasitación las atiende un médico veterinario; el baño y la peluquería, un estilista.' },
+  { icono: 'escudo', clase: 'turquesa', titulo: 'Tus datos, con tu autorización', texto: 'Pedimos tu consentimiento de forma expresa, conforme a la Ley 1581 de 2012, antes de crear la cuenta.' },
+]
+
+const REGISTRO = [
+  ['Visita', 'Consulta de control'],
+  ['Hallazgo', 'Buen estado de salud, piel y oídos sanos'],
+  ['Peso', '12,5 kg'],
+  ['Recomendación', 'Mantener la dieta y los paseos diarios'],
+  ['Próximo control', 'Dentro de seis meses'],
 ]
 
 const PREGUNTAS = [
@@ -54,23 +65,42 @@ function Icono({ nombre }: { nombre: string }) {
 
 function Pegar({ children }: { children: ReactNode }) { return <>{children}</> }
 
+/** Ícono y composición de cada servicio del catálogo (por nombre, porque los ids de la API son numéricos). */
+function iconoDe(s: ServicioVista) {
+  const n = s.nombre.toLowerCase()
+  if (/vacun/.test(n)) return Syringe
+  if (/ba[ñn]o|peluq/.test(n)) return Bath
+  if (/desparas/.test(n)) return Bug
+  if (/consulta/.test(n)) return Stethoscope
+  return PawPrint
+}
+const TONOS = ['pino', 'claro', 'claro', 'mango'] as const
+const ANCHOS = ['tw:md:col-span-2', '', '', 'tw:md:col-span-2']
+
+function fondoDe(s: ServicioVista, i: number) {
+  const n = s.nombre.toLowerCase()
+  const foto = /consulta/.test(n) ? perroNariz : /ba[ñn]o|peluq/.test(n) ? perroBano : null
+  if (foto) {
+    return <img src={foto} alt="" loading="lazy" decoding="async" className="lp-bento__foto" />
+  }
+  const Icon = iconoDe(s)
+  return <Icon className="lp-bento__marca" strokeWidth={1.2} aria-hidden="true" data-i={i} />
+}
+
 export default function Landing() {
   const [menu, setMenu] = useState(false)
   const [scroll, setScroll] = useState(false)
+  const [empuja, setEmpuja] = useState(false)
   const botonMenu = useRef<HTMLButtonElement>(null)
+  const temporizador = useRef(0)
   const { catalogo, arrancando, guardadoEl } = useCatalogo()
-
-  // Precarga de la imagen LCP (React hoistea el <link rel="preload"> al <head>).
-  preload(perroNariz, {
-    as: 'image', fetchPriority: 'high',
-    imageSrcSet: `${perroNariz480} 480w, ${perroNariz} 900w`, imageSizes: '(min-width: 900px) 460px, 90vw',
-  })
 
   useEffect(() => { document.title = 'PetCare 360° · Veterinario y peluquería para mascotas a domicilio' }, [])
 
-  // Barra: sombra al hacer scroll.
+  // Barra: transparente sobre el héroe, crema al bajar.
   useEffect(() => {
-    const f = () => setScroll(window.scrollY > 8)
+    const f = () => setScroll(window.scrollY > 24)
+    f()
     window.addEventListener('scroll', f, { passive: true })
     return () => window.removeEventListener('scroll', f)
   }, [])
@@ -83,7 +113,7 @@ export default function Landing() {
     return () => document.removeEventListener('keydown', f)
   }, [menu])
 
-  // Momento de scroll: las secciones entran al llegar al viewport (solo si no se pidió reducir movimiento).
+  // Las secciones entran al llegar al viewport; el historial se «escribe» campo por campo (solo sin reducir movimiento).
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return
     const raiz = document.querySelector('.lp')
@@ -95,6 +125,21 @@ export default function Landing() {
     return () => { io.disconnect(); raiz?.classList.remove('lp-anima') }
   }, [])
 
+  useEffect(() => () => window.clearTimeout(temporizador.current), [])
+
+  // Al abrir una pregunta el gato empuja la tarjeta (nada de esto corre con «reducir movimiento»).
+  const alAbrir = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
+    const d = e.currentTarget
+    if (!d.open || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    setEmpuja(false)
+    d.classList.remove('lp-empujada')
+    window.clearTimeout(temporizador.current)
+    requestAnimationFrame(() => {
+      setEmpuja(true); d.classList.add('lp-empujada')
+      temporizador.current = window.setTimeout(() => { setEmpuja(false); d.classList.remove('lp-empujada') }, 1300)
+    })
+  }
+
   const cerrar = () => setMenu(false)
   const c = CONTACTO
   const redes = Object.entries(c.redes).filter(([, url]) => url)
@@ -102,7 +147,7 @@ export default function Landing() {
   return (
     <div className="lp">
       <a className="pc-skip" href="#contenido">Saltar al contenido</a>
-      <header className={`lp-barra${scroll ? ' lp-barra--scroll' : ''}`}>
+      <header className={`lp-barra${scroll || menu ? ' lp-barra--scroll' : ''}`}>
         <div className="lp-ancho lp-barra__fila">
           <a className="lp-marca" href="#inicio" onClick={cerrar}><Isotipo size={32} />PetCare 360°</a>
           <nav className="lp-nav" aria-label="Secciones">
@@ -114,7 +159,7 @@ export default function Landing() {
           <div className="lp-barra__acciones">
             <BotonTema className="lp-tema" />
             <Link className="lp-btn lp-btn--linea lp-solo-ancho" to="/acceso">Iniciar sesión</Link>
-            <Link className="lp-btn lp-btn--pino" to="/registro">Crear cuenta</Link>
+            <Link className="lp-btn lp-btn--accion" to="/registro">Crear cuenta</Link>
             <button ref={botonMenu} type="button" className="lp-hamburguesa" aria-expanded={menu} aria-controls="lp-menu"
               aria-label={menu ? 'Cerrar menú' : 'Abrir menú'} onClick={() => setMenu((m) => !m)}>
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -135,55 +180,31 @@ export default function Landing() {
       </header>
 
       <main id="contenido" tabIndex={-1}>
-        <section className="lp-heroe" id="inicio" aria-labelledby="lp-h1">
-          <div className="lp-ancho lp-heroe__fila">
-            <div className="lp-heroe__texto">
-              <h1 id="lp-h1">El veterinario toca a tu puerta.</h1>
-              <p>Consultas, vacunas, desparasitación, baño y peluquería para tu mascota, en tu casa y a la hora que elijas. Cada visita queda registrada en su historial.</p>
-              <div className="lp-acciones">
-                <Link className="lp-btn lp-btn--accion lp-btn--grande" to="/registro">Crear cuenta</Link>
-                <a className="lp-enlace" href="#servicios">Ver servicios y precios</a>
-              </div>
-              <ul className="lp-datos" aria-label="En breve">
-                <li>A domicilio</li>
-                <li>08:00 a 18:00</li>
-                <li>Franjas de 30 min</li>
-              </ul>
-            </div>
-            <div className="lp-puerta">
-              <img src={perroNariz} srcSet={`${perroNariz480} 480w, ${perroNariz} 900w`} sizes="(min-width: 900px) 460px, 90vw"
-                width={900} height={962} alt="Perro que acerca la nariz a la cámara, como quien sale a recibir" fetchPriority="high" decoding="async" />
-            </div>
-          </div>
-        </section>
+        {HEROE === 'puerta' ? <Puerta /> : <Portada />}
 
-        <section className="lp-seccion" id="servicios" aria-labelledby="lp-h-servicios">
-          <div className="lp-ancho lp-servicios">
-            <div className="lp-revela">
+        <section className="lp-seccion lp-lienzo" id="servicios" aria-labelledby="lp-h-servicios">
+          <div className="lp-ancho">
+            <div className="lp-revela lp-cabeza">
               <h2 id="lp-h-servicios">Lo que llega a tu casa</h2>
-              <ul className="lp-lista">
-                {catalogo.servicios.map((s) => (
-                  <li key={s.id}>
-                    <div>
-                      <h3>{s.nombre}</h3>
-                      <p>{s.texto}</p>
-                      <p className="lp-meta">{s.min} minutos · {s.quien}</p>
-                    </div>
-                    <strong className="lp-precio"><span className="lp-sr">Precio: </span>{s.precio}</strong>
-                  </li>
-                ))}
-              </ul>
+              <p>Cada servicio lo hace la persona que corresponde, en tu sala y a la hora que elijas.</p>
+            </div>
+            <div className="lp-revela">
+              <BentoGrid aria-label="Servicios y precios">
+                {catalogo.servicios.map((s, i) => {
+                  const tono = TONOS[i % TONOS.length]
+                  return (
+                    <BentoCard key={s.id} nombre={s.nombre} Icon={iconoDe(s)} descripcion={s.texto}
+                      detalle={`${s.min} minutos · ${s.quien}`} precio={s.precio} tono={tono}
+                      className={ANCHOS[i % ANCHOS.length]} fondo={fondoDe(s, i)}
+                      accion={<Link className={`lp-btn lp-btn--chico ${tono === 'pino' ? 'lp-btn--mango' : tono === 'mango' ? 'lp-btn--pino' : 'lp-btn--accion'}`} to="/registro">Agendar<span className="lp-sr">: {s.nombre}</span></Link>} />
+                  )
+                })}
+              </BentoGrid>
               <p className="lp-nota">Precios en pesos colombianos (COP).</p>
               <p className="lp-nota" role="status">
                 {arrancando && 'El servicio está arrancando; la primera consulta puede tardar cerca de un minuto.'}
                 {!arrancando && guardadoEl && `Datos guardados el ${guardadoEl}.`}
               </p>
-            </div>
-            <div className="lp-fotos lp-revela">
-              <img className="lp-fotos__alta" src={perroBano} srcSet={`${perroBano480} 480w, ${perroBano} 800w`} sizes="(min-width: 900px) 440px, 90vw"
-                width={800} height={532} loading="lazy" decoding="async" alt="Perro pequeño recibiendo un baño" />
-              <img src={gatoSofa} srcSet={`${gatoSofa480} 480w, ${gatoSofa} 960w`} sizes="(min-width: 900px) 440px, 90vw"
-                width={960} height={640} loading="lazy" decoding="async" alt="Gato dormido sobre el brazo de un sofá amarillo" />
             </div>
           </div>
         </section>
@@ -191,59 +212,51 @@ export default function Landing() {
         <section className="lp-seccion lp-pino" id="como-funciona" aria-labelledby="lp-h-pasos">
           <div className="lp-ancho">
             <h2 id="lp-h-pasos" className="lp-revela">De tu teléfono a tu sala</h2>
-            <ol className="lp-pasos">
-              {PASOS.map((p, i) => (
-                <li key={p.titulo} className="lp-revela" style={{ transitionDelay: `${i * 80}ms` }}>
-                  <span className="lp-pasos__num" aria-hidden="true">{i + 1}</span>
-                  <h3>{p.titulo}</h3>
-                  <p>{p.texto}</p>
-                </li>
-              ))}
-            </ol>
+            <Recorrido pasos={PASOS} />
           </div>
         </section>
 
-        <section className="lp-seccion" aria-labelledby="lp-h-historial">
+        <section className="lp-seccion lp-lienzo" aria-labelledby="lp-h-historial">
           <div className="lp-ancho lp-historial">
             <div className="lp-revela">
               <h2 id="lp-h-historial">Cada visita queda escrita</h2>
               <p>Qué se hizo, qué medicamento y en qué dosis, las recomendaciones, el peso y cuándo toca el próximo control. Tú lo consultas cuando quieras y calificas la atención.</p>
             </div>
-            <figure className="lp-ficha lp-revela" aria-label="Ejemplo de un registro de visita">
+            <figure className="lp-ficha lp-escribe lp-revela" aria-label="Ejemplo de un registro de visita">
               <figcaption><strong>Firulais</strong><span>Ejemplo de registro</span></figcaption>
               <dl>
-                <div><dt>Visita</dt><dd>Consulta de control</dd></div>
-                <div><dt>Hallazgo</dt><dd>Buen estado de salud, piel y oídos sanos</dd></div>
-                <div><dt>Peso</dt><dd>12,5 kg</dd></div>
-                <div><dt>Recomendación</dt><dd>Mantener la dieta y los paseos diarios</dd></div>
+                {REGISTRO.map(([t, v], i) => (
+                  <div key={t} style={{ '--i': i } as React.CSSProperties}><dt>{t}</dt><dd><span>{v}</span></dd></div>
+                ))}
               </dl>
             </figure>
           </div>
         </section>
 
-        <section className="lp-seccion lp-mango" id="planes" aria-labelledby="lp-h-planes">
+        <section className="lp-seccion lp-lienzo lp-lienzo--plan" id="planes" aria-labelledby="lp-h-planes">
           <div className="lp-ancho">
             <h2 id="lp-h-planes" className="lp-revela">Planes para no estar pendiente</h2>
             <div className="lp-planes">
               {catalogo.planes.map((p) => (
                 <article key={p.id} className={`lp-plan lp-revela${p.destacado ? ' lp-plan--destacado' : ''}`}>
+                  {p.destacado && <p className="lp-plan__sello">El más completo</p>}
                   <h3>{p.nombre}</h3>
                   <p className="lp-plan__precio"><strong>{p.precio}</strong> por {p.vigencia}</p>
                   <ul>{p.incluye.map((x) => <li key={x}>{x}</li>)}</ul>
-                  <Link className="lp-btn lp-btn--pino" to="/registro">Crear cuenta para contratar<span className="lp-sr"> {p.nombre}</span></Link>
+                  <Link className={`lp-btn ${p.destacado ? 'lp-btn--mango' : 'lp-btn--pino'}`} to="/registro">Crear cuenta para contratar<span className="lp-sr"> {p.nombre}</span></Link>
                 </article>
               ))}
             </div>
-            <p className="lp-nota lp-nota--mango">Precios en pesos colombianos (COP). Contratas el plan desde tu cuenta.</p>
+            <p className="lp-nota">Precios en pesos colombianos (COP). Contratas el plan desde tu cuenta.</p>
           </div>
         </section>
 
-        <section className="lp-seccion" aria-labelledby="lp-h-confianza">
+        <section className="lp-seccion lp-lienzo" aria-labelledby="lp-h-confianza">
           <div className="lp-ancho">
             <h2 id="lp-h-confianza" className="lp-revela">Por qué confiar tu mascota a PetCare 360°</h2>
             <ul className="lp-confianza">
               {CONFIANZA.map((x, i) => (
-                <li key={x.titulo} className="lp-revela" style={{ transitionDelay: `${i * 60}ms` }}>
+                <li key={x.titulo} className={`lp-revela lp-confianza--${x.clase}`} style={{ transitionDelay: `${i * 60}ms` }}>
                   <Icono nombre={x.icono} />
                   <h3>{x.titulo}</h3>
                   <p>{x.texto}</p>
@@ -256,9 +269,10 @@ export default function Landing() {
         <section className="lp-seccion lp-faq" id="preguntas" aria-labelledby="lp-h-faq">
           <div className="lp-ancho lp-faq__fila">
             <h2 id="lp-h-faq" className="lp-revela">Preguntas frecuentes</h2>
-            <div className="lp-revela">
+            <div className="lp-faq__lista">
+              <Gato empuja={empuja} />
               {PREGUNTAS.map((q) => (
-                <details key={q.p}>
+                <details key={q.p} onToggle={alAbrir}>
                   <summary>{q.p}</summary>
                   <p>{q.r}{q.enlace && <Pegar> <Link to="/privacidad">Ver política de privacidad</Link>.</Pegar>}</p>
                 </details>
@@ -268,16 +282,14 @@ export default function Landing() {
         </section>
 
         <section className="lp-seccion lp-cierre" aria-labelledby="lp-h-cierre">
-          <div className="lp-ancho lp-cierre__fila">
-            <img src={perroEspera} srcSet={`${perroEspera480} 480w, ${perroEspera} 800w`} sizes="(min-width: 900px) 540px, 90vw"
-              width={800} height={533} loading="lazy" decoding="async" alt="Perro asomado sobre el respaldo de un sillón, esperando" />
-            <div className="lp-revela">
+          <div className="lp-ancho lp-cierre__fila lp-revela">
+            <div>
               <h2 id="lp-h-cierre">Alguien ya está esperando visita</h2>
               <p>Crea la cuenta, agrega a tu mascota y agenda la primera.</p>
-              <div className="lp-acciones">
-                <Link className="lp-btn lp-btn--mango lp-btn--grande" to="/registro">Crear cuenta</Link>
-                <Link className="lp-btn lp-btn--clara lp-btn--grande" to="/acceso">Ya tengo cuenta</Link>
-              </div>
+            </div>
+            <div className="lp-acciones">
+              <Link className="lp-btn lp-btn--mango" to="/registro">Crear cuenta</Link>
+              <Link className="lp-btn lp-btn--clara" to="/acceso">Ya tengo cuenta</Link>
             </div>
           </div>
         </section>
@@ -316,7 +328,7 @@ export default function Landing() {
         </div>
         <div className="lp-ancho lp-pie__base">
           <p>© {new Date().getFullYear()} PetCare 360°.{c.razonSocial && c.nit ? ` ${c.razonSocial} · NIT ${c.nit}.` : ''}</p>
-          <p>Fotografías de referencia con licencia CC0: rawpixel, Sabri Tuzcu, Matt Bango y Andrew Branch.</p>
+          <p>Fotografías de referencia con licencia CC0: rawpixel y Matt Bango. La puerta y el gato son dibujos propios.</p>
         </div>
       </footer>
     </div>
