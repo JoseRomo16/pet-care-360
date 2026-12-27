@@ -5,7 +5,7 @@
 export interface Requisito { id: string; texto: string; cumple: (v: string) => boolean }
 
 export const CONTRASENA_MIN = 8
-export const CONTRASENA_MAX = 72
+export const CONTRASENA_MAX = 15
 
 export const REQUISITOS_CONTRASENA: Requisito[] = [
   { id: 'largo_min', texto: `Al menos ${CONTRASENA_MIN} caracteres`, cumple: (v) => v.length >= CONTRASENA_MIN },

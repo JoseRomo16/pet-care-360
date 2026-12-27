@@ -1,4 +1,5 @@
 import { ApiError } from '../../lib/api'
+import { CONTRASENA_MAX, CONTRASENA_MIN } from '../../lib/contrasena'
 
 /** Regla de un campo: devuelve el mensaje de error o nada si el valor es válido. */
 export type Regla = (valor: string, form: FormData) => string | undefined
@@ -14,7 +15,8 @@ export const correo: Regla = (v) => {
 
 export const contrasenaNueva: Regla = (v) => {
   if (!v) return 'Escribe una contraseña.'
-  if (v.length < 8) return 'Usa al menos 8 caracteres.'
+  if (v.length < CONTRASENA_MIN) return `Usa al menos ${CONTRASENA_MIN} caracteres.`
+  if (v.length > CONTRASENA_MAX) return `Usa máximo ${CONTRASENA_MAX} caracteres.`
   return /[A-Za-z]/.test(v) && /\d/.test(v) ? undefined : 'Incluye al menos una letra y un número.'
 }
 

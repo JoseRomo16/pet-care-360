@@ -45,10 +45,10 @@ export function Contrasena({ correo, usaGoogle }: { correo: string; usaGoogle: b
         )}
         {/* Ayuda a los gestores de contraseñas a asociar la cuenta. */}
         <input type="email" autoComplete="username" value={correo} readOnly hidden />
-        <Campo label="Contraseña actual" name="actual" type="password" autoComplete="current-password" maxLength={72} error={campos.actual} />
+        <Campo label="Contraseña actual" name="actual" type="password" autoComplete="current-password" error={campos.actual} />
         <Campo label="Nueva contraseña" name="nueva" type="password" autoComplete="new-password"
           value={nueva} onChange={(e) => setNueva(e.target.value)} requisitos={nueva} error={campos.nueva} />
-        <Campo label="Repite la nueva contraseña" name="confirmacion" type="password" autoComplete="new-password" maxLength={72} error={repetida} />
+        <Campo label="Repite la nueva contraseña" name="confirmacion" type="password" autoComplete="new-password" error={repetida} />
         <Boton type="submit" bloque cargando={cambiar.isPending}>Cambiar contraseña</Boton>
       </form>
     </Seccion>

@@ -4,7 +4,10 @@
 import { z } from 'zod';
 
 export const CONTRASENA_MIN = 8;
-export const CONTRASENA_MAX = 72; // límite de bcrypt
+// Tope bajo decidido por el dueño (antes 72, límite de bcrypt). Solo aplica a contraseñas NUEVAS:
+// el inicio de sesión y la "contraseña actual" siguen aceptando hasta 72 para no dejar fuera
+// cuentas creadas con la política anterior.
+export const CONTRASENA_MAX = 15;
 
 /** Criterios en el orden en que se muestran al usuario. */
 export const REGLAS_CONTRASENA = [
@@ -17,6 +20,8 @@ export const REGLAS_CONTRASENA = [
 export const contrasenaValida = (v) => REGLAS_CONTRASENA.every((r) => r.cumple(v));
 
 /** Esquema zod de una contraseña NUEVA (registro, restablecer, cambiar, activación de profesional). */
-export const contrasenaNueva = z.string().min(CONTRASENA_MIN).max(CONTRASENA_MAX)
+export const contrasenaNueva = z.string()
+  .min(CONTRASENA_MIN, `Usa al menos ${CONTRASENA_MIN} caracteres`)
+  .max(CONTRASENA_MAX, `Usa máximo ${CONTRASENA_MAX} caracteres`)
   .regex(/[A-Za-z]/, 'Debe contener al menos una letra')
   .regex(/[0-9]/, 'Debe contener al menos un número');
