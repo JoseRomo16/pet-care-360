@@ -1,0 +1,25 @@
+/*
+ * Tailwind v4 SOLO para la portada. Sin Preflight (no se importa «tailwindcss/preflight»): el CSS de la app no se toca.
+ * Solo utilidades, con prefijo «tw:» (p. ej. tw:grid) y escaneo limitado a esta carpeta. El tema se enlaza a los
+ * tokens --pc-* de styles/tokens.css, así el modo oscuro funciona sin duplicar valores.
+ */
+@import 'tailwindcss/theme.css' layer(theme) prefix(tw);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './';
+
+@theme {
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --spacing: 0.25rem;
+  --color-pino: var(--pc-pino);
+  --color-mango: var(--pc-mango);
+  --color-bugambilia: var(--pc-bugambilia);
+  --color-lienzo: var(--pc-color-bg);
+  --color-superficie: var(--pc-color-bg-elevated);
+  --color-tinta: var(--pc-color-text);
+  --color-tinta-suave: var(--pc-color-text-secondary);
+  --color-borde: var(--pc-color-border);
+  --radius-xl: var(--pc-radius-xl);
+  --font-titulo: var(--pc-font-heading);
+}

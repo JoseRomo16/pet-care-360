@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -41,18 +42,15 @@ function precargaRuta(): Plugin {
         cliente: recursos(/^assets\/AreaCliente-[\w-]+\.js$/),
         personal: recursos(/^assets\/AreaPersonal-[\w-]+\.js$/),
         admin: recursos(/^assets\/AreaAdmin-[\w-]+\.js$/),
-        heroe: asset(/^assets\/perro-nariz-[\w-]+\.webp$/) && asset(/^assets\/perro-nariz-480-[\w-]+\.webp$/)
-          ? { grande: asset(/^assets\/perro-nariz-(?!480)[\w-]+\.webp$/), chico: asset(/^assets\/perro-nariz-480-[\w-]+\.webp$/) } : null,
-        // En escritorio la foto del baño (sección «Servicios») ya entra en la primera pantalla y puede ser el LCP.
-        bano: { grande: asset(/^assets\/perro-bano-(?!480)[\w-]+\.webp$/), chico: asset(/^assets\/perro-bano-480-[\w-]+\.webp$/) },
+        heroe: { movil: asset(/^assets\/puerta-movil-[\w-]+\.avif$/), escritorio: asset(/^assets\/puerta-escritorio-[\w-]+\.avif$/) },
       }
       const codigo = `(function(){var M=${JSON.stringify(mapa)},p=location.pathname,h=document.head,s=null;
 try{s=JSON.parse(localStorage.getItem('petcare360.sesion')||'null')}catch(e){}
 function l(a){var e=document.createElement('link');for(var k in a)e.setAttribute(k,a[k]);h.appendChild(e)}
 function r(x){if(!x)return;l({rel:'modulepreload',href:x.js});x.css.forEach(function(c){l({rel:'preload',as:'style',href:c})})}
 if(p==='/'&&!s&&!matchMedia('(display-mode: standalone)').matches){r(M.landing);
-if(M.heroe&&M.heroe.chico&&M.heroe.grande)l({rel:'preload',as:'image',href:M.heroe.grande,imagesrcset:M.heroe.chico+' 480w, '+M.heroe.grande+' 900w',imagesizes:'(min-width: 900px) 460px, 90vw',fetchpriority:'high'});
-if(M.bano.chico&&M.bano.grande)l({rel:'preload',as:'image',media:'(min-width: 900px)',href:M.bano.grande,imagesrcset:M.bano.chico+' 480w, '+M.bano.grande+' 800w',imagesizes:'440px'})}
+if(M.heroe.movil)l({rel:'preload',as:'image',type:'image/avif',media:'not (min-aspect-ratio: 5/4)',href:M.heroe.movil,fetchpriority:'high'});
+if(M.heroe.escritorio)l({rel:'preload',as:'image',type:'image/avif',media:'(min-aspect-ratio: 5/4)',href:M.heroe.escritorio,fetchpriority:'high'});}
 else if(p.indexOf('/cliente')===0)r(M.cliente);else if(p.indexOf('/personal')===0)r(M.personal);else if(p.indexOf('/admin')===0)r(M.admin)})();`
       this.emitFile({ type: 'asset', fileName: 'precarga.js', source: codigo })
     },
@@ -85,6 +83,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       react(),
+      tailwindcss(), // solo procesa CSS con directivas de Tailwind (src/landing/tailwind.css); sin Preflight
       precargaFuentes(),
       precargaRuta(),
       VitePWA({
