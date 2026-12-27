@@ -53,15 +53,18 @@ const SECCIONES: SeccionLegal[] = [
     ),
   },
   {
+    // ⚠️ REVISIÓN LEGAL PENDIENTE (Ley 1480 de 2011, Estatuto del Consumidor): las reglas de inasistencia (sin devolución, el uso del
+    // plan se descuenta) y de cancelación a 2 horas fueron decididas por el negocio (QA PR A) y deben validarlas antes de activar
+    // POLITICA_NO_ATENDIDA_ACTIVA en producción (ver DEPLOYMENT.md).
     id: 'cancelaciones', titulo: 'Cancelaciones, reprogramación e inasistencia',
     contenido: (
       <>
         <ul>
-          <li>Puedes cancelar o reprogramar una cita desde la app mientras no haya sido realizada. Hazlo con la mayor antelación posible para que otra persona pueda usar ese horario.</li>
-          <li><strong>Inasistencia (no-show):</strong> si no estás en la dirección en el horario acordado, no es posible contactarte o no permites la atención, la cita puede marcarse como <em>No atendida</em>. En ese caso podremos cobrar, hasta el valor máximo y según las condiciones informadas en la app o en el plan al agendar, el costo del desplazamiento o del tiempo reservado del profesional. Cualquier cargo se informa antes de que confirmes la cita.</li>
-          <li>Si somos nosotros quienes debemos cancelar o reprogramar (por ejemplo, por una emergencia del profesional), te avisaremos y podrás elegir un nuevo horario o la devolución del valor pagado por esa cita.</li>
-          <li><strong>Atención pagada por separado:</strong> si cancelas una cita Programada o Confirmada que pagaste individualmente, registramos la devolución del valor pagado. Cuando el pago fue con tarjeta intentamos anularlo en la pasarela; en los demás casos nuestro equipo procesa la devolución y te avisa por correo. El banco puede tardar unos días en reflejarla. Una cita cancelada por falta de pago no genera cobro.</li>
-          <li><strong>Atención cubierta por un plan:</strong> si cancelas una cita que usaba un plan, el uso se devuelve al plan mientras este siga vigente por fecha. No se devuelve dinero del plan.</li>
+          <li><strong>Cancelar o reprogramar:</strong> puedes hacerlo desde la app hasta 2 horas antes de la hora de inicio de la visita. Con menos de 2 horas de antelación ya no es posible desde la app, porque el profesional ya está organizando su ruta; si tienes una emergencia, escríbenos y revisaremos tu caso.</li>
+          <li><strong>Inasistencia (no-show):</strong> el profesional llega a la hora acordada y, si nadie recibe la visita, espera 15 minutos y te llama. Si pasado ese tiempo no es posible realizar la visita, queda registrada como <em>No atendida</em> por ausencia del cliente: no se devuelve el valor pagado y, si la visita estaba cubierta por un plan, se descuenta ese uso del plan. No se cobra ningún valor adicional. Si crees que hubo un error o tuviste una emergencia, escríbenos y la administración podrá revisar tu caso.</li>
+          <li>Si somos nosotros quienes debemos cancelar o reprogramar, o si el profesional no asiste, te avisaremos con el motivo y podrás elegir un nuevo horario o la devolución del valor pagado por esa cita (o del uso de tu plan).</li>
+          <li><strong>Atención pagada por separado:</strong> si cancelas a tiempo (hasta 2 horas antes) una cita Programada o Confirmada que pagaste individualmente, registramos la devolución del valor pagado. Cuando el pago fue con tarjeta intentamos anularlo en la pasarela; en los demás casos nuestro equipo procesa la devolución y te avisa por correo. El banco puede tardar unos días en reflejarla. Una cita cancelada por falta de pago no genera cobro.</li>
+          <li><strong>Atención cubierta por un plan:</strong> si cancelas a tiempo una cita que usaba un plan, o si el profesional no asiste, el uso se devuelve al plan mientras este siga vigente por fecha (si ya venció, la administración puede ampliar su vigencia). Si el cliente no está en la visita, el uso se descuenta. No se devuelve dinero del plan.</li>
           <li>Las condiciones de cancelación de planes y suscripciones están en la sección de pagos.</li>
         </ul>
         <p>Detalle de plazos y cargos aplicables: <Dato de="politicaCancelacion" />.</p>
@@ -144,6 +147,7 @@ export default function Terminos() {
   return (
     <LegalPagina
       titulo="Términos y Condiciones"
+      documento="terminos"
       resumen="Las reglas para usar PetCare 360°: tu cuenta, cómo funcionan las visitas a domicilio, los pagos, las cancelaciones y hasta dónde llega nuestra responsabilidad."
       secciones={SECCIONES}
       otro={{ to: '/privacidad', texto: 'Leer también la Política de Tratamiento de Datos Personales' }}
