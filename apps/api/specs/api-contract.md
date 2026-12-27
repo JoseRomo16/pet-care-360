@@ -86,11 +86,12 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 ### Suscripciones — `/suscripciones`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| GET | `/suscripciones` | Cliente | RF-05 | Suscripciones de las mascotas del usuario (incluye `Pendiente` mientras se confirma el pago). |
+| GET | `/suscripciones` | Cliente | RF-05 | Suscripciones de las mascotas del usuario (incluye `Pendiente` mientras se confirma el pago) con `estado_efectivo` (`Vigente\|Agotado\|Vencido\|Pendiente\|Cancelada`), `usos_por_servicio` y `vigencia_restante_dias`. |
 
 ### Pagos — `/pagos`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
+| POST | `/pagos/checkout-cita` | Cliente(dueño) | RF-06, RF-11 | Compra individual: crea la cita `Pendiente de pago` (retiene el horario) + PAGO `Pendiente` por `servicio.precio_base` y devuelve `{ pago, cita, checkout }`. Mismas validaciones de horario que `POST /citas` (+ 409 `DEMASIADAS_RESERVAS_PENDIENTES`). Al aprobarse → cita `Programada`; rechazado/vencido → `Cancelada`. |
 | POST | `/pagos/checkout` | Cliente(dueño) | RF-05, RF-11 | Crea SUSCRIPCION y PAGO `Pendiente` (referencia única, atómico) y devuelve `{ pago, checkout }`. Doble envío: reutiliza el pago pendiente vigente. 409 `PLAN_YA_ACTIVO` si la mascota ya tiene ese plan activo o un pago suyo en curso; un plan distinto es un cambio de plan (al aprobarse cierra el anterior). |
 | GET | `/pagos` | Cliente | RF-11 | Historial de pagos/recibos propios. |
 | GET | `/pagos/:referencia[?id=<tx>]` | Cliente(dueño) | RF-11 | Estado del pago. Con `id` (retorno de Wompi) se contrasta con la API de Wompi. |
@@ -101,7 +102,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
 | GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 | `?id_servicio&fecha[&excluir_cita]` (la cita excluida no ocupa horario; sirve para reprogramar) → horarios 08:00–18:00 (paso 30 min) con profesional asignado (spec 07 §1). Incluye `motivo_sin_horarios` (null, `Festivo: <nombre>` o sin profesionales); en festivos de Colombia no hay horarios y `POST /citas` y reprogramar responden 422 `DIA_SIN_ATENCION`. |
-| POST | `/citas` | Cliente(dueño) | RF-06 | Programa una cita (estado Programada). Valida solapamiento del personal y `requiere_veterinario`. |
+| POST | `/citas` | Cliente(dueño)/Admin | RF-06 | Programa una cita `Programada`. Cliente: **requiere `id_suscripcion`** (consume 1 uso; 422 `PLAN_VENCIDO`/`PLAN_SIN_USOS`/`SERVICIO_FUERA_DEL_PLAN`/`PLAN_FUERA_DE_VIGENCIA`/`SUSCRIPCION_INVALIDA`); sin plan → 409 `PAGO_REQUERIDO`. Admin: para cualquier cliente, sin cobro. Valida solapamiento del personal y `requiere_veterinario`. |
 | GET | `/citas` | según rol | RF-07 | Cliente: sus citas. Personal: su agenda (se ignora `id_personal` ajeno). Admin: todas. Filtros `?estado&fecha&id_personal&id_mascota`. Incluye `mascota`, `especie`, `servicio`, `personal`, `en_camino_desde`, `llegada_estimada`. |
 | GET | `/citas/:id` | dueño/personal asignado/admin | RF-07 | Detalle con `mascota`, `servicio`, `personal`, tratamiento y calificación, `en_camino_desde` y `llegada_estimada` (ISO-8601 o `null`); Personal/Admin reciben además `cliente` (contacto). Cita ajena → 404. |
 
@@ -171,3 +172,12 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `REGLA_VIOLADA` | 422 | La BD rechazó la operación por una restricción `CHECK`. |
 | `DEMASIADAS_PETICIONES` | 429 | Límite de peticiones superado. |
 | `ERROR_INTERNO` | 500 | Error no controlado (sin stack trace en producción). |
+
+### Devoluciones — `/devoluciones` (solo Administrador)
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/devoluciones[?estado]` | Cola de devoluciones (pendientes primero) con cliente, cita y referencia del pago. |
+| GET | `/devoluciones/resumen` | `{ pendientes, monto_pendiente, procesadas }`. |
+| PATCH | `/devoluciones/:id/devuelta` | `{ nota }` (3–500): marca como devuelta por fuera de la plataforma; 409 si ya estaba procesada. |
+| POST | `/devoluciones/:id/reintentar` | Reintenta la anulación automática (solo `pasarela` en `Fallida`/`Solicitada`). |

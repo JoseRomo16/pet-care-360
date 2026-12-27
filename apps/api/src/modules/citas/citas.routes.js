@@ -14,8 +14,8 @@ router.use(requireAuth);
 router.get('/disponibilidad', requireRole('Cliente', 'Administrador'),
   validate(disponibilidadQuerySchema, 'query'), controller.disponibilidad);
 
-// Cliente
-router.post('/', requireRole('Cliente'), validate(programarSchema), controller.programar);
+// Cliente (con su plan) o Administrador (sin cobro)
+router.post('/', requireRole('Cliente', 'Administrador'), validate(programarSchema), controller.programar);
 router.post('/:id/calificacion', requireRole('Cliente'),
   validate(idParamSchema, 'params'), validate(calificacionSchema), controller.calificar);
 

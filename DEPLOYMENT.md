@@ -203,6 +203,15 @@ El proveedor se elige con `PAGOS_PROVEEDOR`. **En producción debe ser `wompi`**
   (c) cerrar la pestaña tras pagar y volver: el estado se actualiza por webhook; (d) PSE pendiente muestra
   «Estamos confirmando tu pago»; (e) repetir el webhook desde el panel de Wompi no duplica nada.
 
+### 5.2 bis Atenciones individuales y devoluciones (migraciones 012 y 013)
+- Aplica `npm run db:migrate` (012: pago por cita y estado «Pendiente de pago»; 013: tabla `devolucion`). Son aditivas e idempotentes.
+- El horario de una atención por pagar se retiene `PAGOS_EXPIRA_MIN` minutos; se libera al consultar disponibilidad y en el cron
+  (`POST /internal/recordatorios`), así que conviene mantener ese cron activo.
+- `REEMBOLSO_ANTELACION_MIN_HORAS` (opcional, 0 por defecto): horas de aviso mínimas para que una cancelación del cliente devuelva el dinero.
+- Devoluciones: con tarjeta en Wompi se intenta `POST /v1/transactions/{id}/void` (solo está confirmado en la documentación oficial que existe y que aplica a tarjetas;
+  el resto —cuerpo, plazos, sandbox— no está documentado: **pruébalo en sandbox antes de producción**). Si falla, o si el pago fue PSE/Nequi, queda en
+  *Admin → Devoluciones* para devolverlo desde el panel de Wompi/banco y marcarla «devuelta».
+
 ### 5.3 Probar el webhook en local
 Wompi no puede llamar a `localhost`. Las pruebas automáticas (`apps/api/tests/pagos.test.js`) usan eventos
 firmados calculados con la misma fórmula. Para una prueba real con el sandbox, expón la API con un túnel gratuito

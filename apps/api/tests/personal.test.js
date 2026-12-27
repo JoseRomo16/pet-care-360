@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginPersonal, llegaElDiaDe } from './helpers.js';
+import { app, registrarCliente, loginPersonal, llegaElDiaDe, agendar } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 
 afterAll(closePool);
@@ -17,8 +17,7 @@ async function citaPara(idPersonal, fecha, hora) {
   const { token } = await registrarCliente();
   const m = await request(app).post('/api/v1/mascotas').set(auth(token))
     .send({ nombre: 'Agenda', especie: 'Felino', sexo: 'H' });
-  const c = await request(app).post('/api/v1/citas').set(auth(token))
-    .send({ id_mascota: m.body.id_mascota, id_servicio: idServicio, id_personal: idPersonal, fecha, hora_inicio: hora });
+  const c = await agendar(token, { id_mascota: m.body.id_mascota, id_servicio: idServicio, id_personal: idPersonal, fecha, hora_inicio: hora });
   expect(c.status).toBe(201);
   return c.body.id_cita;
 }
@@ -88,8 +87,7 @@ describe('Personal (RF-07, RF-08 · CP-06, CP-08)', () => {
 
   it('no puede hacer acciones de cliente ni escribir el catálogo (403)', async () => {
     const tok = await loginPersonal(CARLOS);
-    const cita = await request(app).post('/api/v1/citas').set(auth(tok))
-      .send({ id_mascota: 1, id_servicio: 3, id_personal: 1, fecha: '2027-06-04', hora_inicio: '08:00' });
+    const cita = await request(app).post('/api/v1/citas').set(auth(tok)).send({ id_mascota: 1, id_servicio: 3, id_personal: 1, fecha: '2027-06-04', hora_inicio: '08:00' });
     expect(cita.status).toBe(403);
     expect((await request(app).get('/api/v1/mascotas').set(auth(tok))).status).toBe(403);
     expect((await request(app).get('/api/v1/suscripciones').set(auth(tok))).status).toBe(403);

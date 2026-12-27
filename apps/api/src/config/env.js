@@ -115,6 +115,9 @@ export const env = {
   // Secreto del planificador de recordatorios (POST /api/v1/internal/recordatorios). Vacío = apagado.
   // Antelación mínima (minutos) para reprogramar una cita: con menos tiempo ya no se permite.
   citaReprogramarAntelacionMin: Number(process.env.CITA_REPROGRAMAR_ANTELACION_MIN || 120),
+  // Aviso mínimo (horas) para que una cancelación del CLIENTE devuelva el dinero de una cita pagada; 0 = siempre
+  // que la visita no haya comenzado. Cancelaciones del equipo (administrador/personal) siempre se devuelven.
+  reembolsoAntelacionMinHoras: Number(process.env.REEMBOLSO_ANTELACION_MIN_HORAS || 0),
   cronSecret: process.env.CRON_SECRET ?? '',
   mailFrom: process.env.MAIL_FROM || 'PetCare 360° <no-responder@petcare360.local>',
 };

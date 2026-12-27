@@ -11,6 +11,9 @@ const ref = (req) => {
 export const checkout = async (req, res, next) => {
   try { res.status(201).json(await service.crearCheckout(req.user.id, req.body)); } catch (e) { next(e); }
 };
+export const checkoutCita = async (req, res, next) => {
+  try { res.status(201).json(await service.crearCheckoutCita(req.user, req.body)); } catch (e) { next(e); }
+};
 export const listar = async (req, res, next) => {
   try { res.json(await service.listar(req.user.id)); } catch (e) { next(e); }
 };

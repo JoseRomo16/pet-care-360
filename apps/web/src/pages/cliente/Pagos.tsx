@@ -1,9 +1,13 @@
 import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, CalendarPlus, CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, CalendarPlus, CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react'
 import { usePago, useSimularPago, type Pago } from '../../lib/pagos'
-import { dinero, fechaCorta } from '../../lib/format'
-import { Alerta, Boton, BotonEnlace, ChipEstado, Consulta, Datos, Seccion } from '../../components/ui'
+import { dinero, fechaCorta, fechaLarga, hora } from '../../lib/format'
+import { Alerta, Boton, BotonEnlace, ChipEstado, EstadoDevolucionCliente, Consulta, Datos, Seccion } from '../../components/ui'
+
+/** Hora (Bogotá) hasta la que se retiene el horario de una cita por pagar. */
+const horaVence = (iso: string) => new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Bogota' })
+  .format(new Date(iso)).replace(/[\u00a0\u202f]/g, ' ')
 
 function Recibo({ p }: { p: Pago }) {
   return (
@@ -11,11 +15,17 @@ function Recibo({ p }: { p: Pago }) {
       <div className="pc-tarjeta pc-datos-en-linea pc-comprobante__datos">
         <Datos items={[
           { etiqueta: 'Referencia', valor: <span className="pc-numerico">{p.referencia}</span> },
-          { etiqueta: 'Plan', valor: `${p.plan} · ${p.mascota}` },
+          p.tipo === 'cita'
+            ? { etiqueta: 'Atención', valor: `${p.servicio} · ${p.mascota}` }
+            : { etiqueta: 'Plan', valor: `${p.plan} · ${p.mascota}` },
+          ...(p.tipo === 'cita' && p.fecha_cita && p.hora_cita
+            ? [{ etiqueta: 'Cita', valor: `${fechaLarga(p.fecha_cita)}, ${hora(p.hora_cita)}` }] : []),
           { etiqueta: 'Valor', valor: <strong>{dinero(p.valor)}</strong> },
           { etiqueta: 'Medio', valor: p.medio_pago },
           { etiqueta: 'Estado', valor: <ChipEstado estado={p.estado} /> },
-          ...(p.estado === 'Aprobado' ? [{ etiqueta: 'Vigencia', valor: `${fechaCorta(p.fecha_inicio)} a ${fechaCorta(p.fecha_fin)}` }] : []),
+          ...(p.tipo === 'plan' && p.estado === 'Aprobado' && p.fecha_inicio && p.fecha_fin
+            ? [{ etiqueta: 'Vigencia', valor: `${fechaCorta(p.fecha_inicio)} a ${fechaCorta(p.fecha_fin)}` }] : []),
+          ...(p.estado_devolucion ? [{ etiqueta: 'Devolución', valor: <EstadoDevolucionCliente estado={p.estado_devolucion} /> }] : []),
         ]} />
       </div>
     </Seccion>
@@ -46,9 +56,10 @@ export function ResultadoPago() {
   const [sp] = useSearchParams()
   const q = usePago(referencia, sp.get('id') ?? undefined)
   const estado = q.data?.estado
+  const tipo = q.data?.tipo
   useEffect(() => {
-    document.title = `${estado === 'Aprobado' ? 'Plan activado' : estado === 'Rechazado' ? 'Pago no completado' : 'Pago en proceso'} · PetCare 360°`
-  }, [estado])
+    document.title = `${estado === 'Aprobado' ? (tipo === 'cita' ? 'Cita confirmada' : 'Plan activado') : estado === 'Rechazado' ? 'Pago no completado' : 'Pago en proceso'} · PetCare 360°`
+  }, [estado, tipo])
 
   return (
     <div className="pc-pantalla">
@@ -60,8 +71,10 @@ export function ResultadoPago() {
             {p.estado === 'Aprobado' && (
               <div className="pc-comprobante">
                 <div className="pc-comprobante__icono"><CheckCircle2 size={28} aria-hidden="true" /></div>
-                <h1 className="pc-comprobante__titulo">Plan activado</h1>
-                <p className="pc-texto pc-muted">{p.plan} ya cubre a {p.mascota}.</p>
+                <h1 className="pc-comprobante__titulo">{p.tipo === 'cita' ? 'Pago recibido: tu cita está confirmada' : 'Plan activado'}</h1>
+                <p className="pc-texto pc-muted">
+                  {p.tipo === 'cita' ? `${p.servicio} para ${p.mascota}: te enviamos los datos por correo.` : `${p.plan} ya cubre a ${p.mascota}.`}
+                </p>
               </div>
             )}
             {p.estado === 'Pendiente' && (
@@ -69,7 +82,9 @@ export function ResultadoPago() {
                 <div className="pc-comprobante__icono pc-comprobante__icono--aviso"><Clock size={28} aria-hidden="true" /></div>
                 <h1 className="pc-comprobante__titulo">Estamos confirmando tu pago</h1>
                 <p className="pc-texto pc-muted">
-                  Con PSE puede tardar unos minutos. Puedes salir de esta página: activaremos el plan apenas el banco confirme.
+                  Esto puede tardar unos minutos (con PSE, hasta que el banco confirme). Puedes salir de esta página: {p.tipo === 'cita'
+                    ? <>tu horario queda apartado hasta las {horaVence(p.expira_en)} y confirmaremos la cita apenas se confirme el pago.</>
+                    : 'activaremos el plan apenas se confirme el pago.'}
                 </p>
                 <Boton variante="secondary" icono={RefreshCw} cargando={q.isFetching} onClick={() => q.refetch()}>Actualizar estado</Boton>
               </div>
@@ -78,16 +93,26 @@ export function ResultadoPago() {
               <div className="pc-comprobante">
                 <div className="pc-comprobante__icono pc-comprobante__icono--error"><XCircle size={28} aria-hidden="true" /></div>
                 <h1 className="pc-comprobante__titulo">{p.estado_pasarela === 'EXPIRED' ? 'El pago venció' : 'El pago no se completó'}</h1>
-                <p className="pc-texto pc-muted">No se activó el plan ni se te cobró. Puedes intentarlo de nuevo.</p>
+                <p className="pc-texto pc-muted">
+                  {p.estado === 'Reembolsado' ? 'Este pago fue devuelto.'
+                    : p.tipo === 'cita' ? 'No se te cobró y el horario se liberó. Puedes elegir otro horario y volver a intentarlo.'
+                    : 'No se activó el plan ni se te cobró. Puedes intentarlo de nuevo.'}
+                </p>
               </div>
             )}
             </div>
             <PanelSimulacion p={p} />
             <Recibo p={p} />
             <div className="pc-acciones">
-              {p.estado === 'Aprobado' && <BotonEnlace to="/cliente/agendar" icono={CalendarPlus}>Programar una cita</BotonEnlace>}
-              {p.estado === 'Rechazado' && <BotonEnlace to={`/cliente/planes/${p.id_plan}`}>Intentar de nuevo</BotonEnlace>}
-              <BotonEnlace to="/cliente/planes" variante="secondary" icono={ArrowLeft}>Volver a planes</BotonEnlace>
+              {p.tipo === 'cita' && p.id_cita && p.estado !== 'Rechazado' && (
+                <BotonEnlace to={`/cliente/citas/${p.id_cita}`} icono={CalendarCheck}>Ver mi cita</BotonEnlace>
+              )}
+              {p.tipo === 'plan' && p.estado === 'Aprobado' && <BotonEnlace to="/cliente/agendar" icono={CalendarPlus}>Programar una cita</BotonEnlace>}
+              {p.tipo === 'plan' && p.estado === 'Rechazado' && <BotonEnlace to={`/cliente/planes/${p.id_plan}`}>Intentar de nuevo</BotonEnlace>}
+              {p.tipo === 'cita' && p.estado === 'Rechazado' && <BotonEnlace to="/cliente/agendar" icono={CalendarPlus}>Elegir otro horario</BotonEnlace>}
+              <BotonEnlace to={p.tipo === 'cita' ? '/cliente/citas' : '/cliente/planes'} variante="secondary" icono={ArrowLeft}>
+                {p.tipo === 'cita' ? 'Mis citas' : 'Volver a planes'}
+              </BotonEnlace>
             </div>
           </>
         )}

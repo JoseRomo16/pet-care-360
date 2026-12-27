@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, loginPersonal } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, agendar } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
 
@@ -37,7 +37,7 @@ describe('Disponibilidad de horarios (spec 07 §1)', () => {
     expect(ultimo.hora_fin <= '18:00').toBe(true);
 
     const slot = r1.body.horarios.find((h) => h.hora_inicio === '10:00');
-    const cita = await request(app).post('/api/v1/citas').set(auth(token)).send({
+    const cita = await agendar(token, {
       id_mascota: idMascota, id_servicio: 1, id_personal: slot.id_personal, fecha, hora_inicio: '10:00',
     });
     expect(cita.status).toBe(201);
@@ -60,7 +60,7 @@ describe('Disponibilidad de horarios (spec 07 §1)', () => {
     const fecha = '2027-08-03';
     const r1 = await request(app).get(`/api/v1/citas/disponibilidad?id_servicio=3&fecha=${fecha}`).set(auth(token));
     const primero = r1.body.horarios.find((h) => h.hora_inicio === '08:00').id_personal;
-    await request(app).post('/api/v1/citas').set(auth(token)).send({
+    await agendar(token, {
       id_mascota: idMascota, id_servicio: 3, id_personal: primero, fecha, hora_inicio: '08:00',
     });
     const r2 = await request(app).get(`/api/v1/citas/disponibilidad?id_servicio=3&fecha=${fecha}`).set(auth(token));
@@ -73,7 +73,7 @@ describe('Disponibilidad de horarios (spec 07 §1)', () => {
     expect(r.status).toBe(200);
     expect(r.body.horarios.length).toBeGreaterThan(0);
     expect(r.body.horarios.some((h) => h.id_personal === 1)).toBe(false);
-    const c = await request(app).post('/api/v1/citas').set(auth(token)).send({
+    const c = await agendar(token, {
       id_mascota: idMascota, id_servicio: 3, id_personal: 1, fecha: '2027-08-10', hora_inicio: '09:00',
     });
     expect(c.status).toBe(422);
@@ -85,7 +85,7 @@ describe('Disponibilidad de horarios (spec 07 §1)', () => {
     const r = await request(app).get(`/api/v1/citas/disponibilidad?id_servicio=3&fecha=${ayer()}`).set(auth(token));
     expect(r.status).toBe(422);
     expect(r.body.error.code).toBe('FECHA_INVALIDA');
-    const c = await request(app).post('/api/v1/citas').set(auth(token)).send({
+    const c = await agendar(token, {
       id_mascota: idMascota, id_servicio: 3, id_personal: 2, fecha: ayer(), hora_inicio: '10:00',
     });
     expect(c.status).toBe(422);
@@ -102,7 +102,7 @@ describe('Disponibilidad de horarios (spec 07 §1)', () => {
 describe('Lectura enriquecida de citas (spec 07 §2)', () => {
   it('el listado trae personal y especie, filtra por mascota, y solo Personal/Admin ven el contacto', async () => {
     const { token, idMascota } = await clienteConMascota();
-    const c = await request(app).post('/api/v1/citas').set(auth(token)).send({
+    const c = await agendar(token, {
       id_mascota: idMascota, id_servicio: 3, id_personal: 2, fecha: '2027-08-05', hora_inicio: '15:00',
     });
     const lista = await request(app).get(`/api/v1/citas?id_mascota=${idMascota}`).set(auth(token));
@@ -175,7 +175,7 @@ describe('Gestión de personal (spec 07 §3)', () => {
     });
     await request(app).patch(`/api/v1/personal/${p.body.id_personal}`).set(auth(admin)).send({ estado: 'Inactivo' });
     const { token, idMascota } = await clienteConMascota();
-    const c = await request(app).post('/api/v1/citas').set(auth(token)).send({
+    const c = await agendar(token, {
       id_mascota: idMascota, id_servicio: 3, id_personal: p.body.id_personal, fecha: '2027-08-06', hora_inicio: '09:00',
     });
     expect(c.status).toBe(422);

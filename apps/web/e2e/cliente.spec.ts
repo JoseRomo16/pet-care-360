@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { clienteActivo, registrarMascota } from './support/api'
+import { clienteActivo, comprarPlan, registrarMascota } from './support/api'
 import { nombreMascota, propietarioNuevo } from './support/datos'
 import { iniciarSesion } from './support/sesion'
 
@@ -31,7 +31,7 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
 
   // Servicios y personal distintos por proyecto: el escritorio y el móvil corren en paralelo y no deben competir por el mismo horario.
   const servicio = movil ? 'Consulta general' : 'Baño y peluquería'
-  await test.step('agenda la cita en tres pasos', async () => {
+  await test.step('sin plan: paga solo esta atención con la pasarela simulada y la cita queda confirmada', async () => {
     await page.goto('/cliente/agendar')
     await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
     await page.getByRole('button', { name: new RegExp(`^${servicio}`) }).click()
@@ -39,9 +39,19 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
     await expect(horas.first()).toBeVisible()
     await (movil ? horas.last() : horas.first()).click()
     await expect(page.getByRole('heading', { name: 'Confirma los detalles' })).toBeVisible()
-    await page.getByRole('button', { name: 'Confirmar cita' }).click()
+    // Sin plan solo hay una forma de cubrirla: pagarla. Se invita al plan que la incluye.
+    await expect(page.getByRole('radio', { name: /Pagar solo esta atención/ })).toBeChecked()
+    await expect(page.getByRole('radio', { name: /Usar mi plan/ })).toHaveCount(0)
+    await expect(page.getByText(/cada .* te saldría en ≈/)).toBeVisible()
+    await page.getByRole('button', { name: /^Continuar al pago/ }).click()
+    await expect(page).toHaveURL(/\/cliente\/pagos\/[\w-]+/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Estamos confirmando tu pago' })).toBeVisible()
+    await page.getByRole('button', { name: 'Simular pago aprobado' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pago recibido: tu cita está confirmada' })).toBeVisible()
+    await page.getByRole('link', { name: 'Ver mi cita' }).click()
     await expect(page).toHaveURL(/\/cliente\/citas\/\d+$/)
     await expect(page.getByRole('heading', { level: 1, name: servicio })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Pago de la atención' })).toBeVisible()
   })
 
   await test.step('la cita aparece en «Mis citas» como programada', async () => {
@@ -97,4 +107,46 @@ test('plan de bienestar: pago con la pasarela simulada hasta quedar activo', asy
   await expect(page.getByRole('heading', { name: 'Tus planes' })).toBeVisible()
   await expect(page.getByText(`Plan Básico para ${mascota}`)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Historial de pagos' })).toBeVisible()
+})
+
+test('plan: se compra, se usa al agendar (consume un uso) y se muestra lo que queda', async ({ page }, info) => {
+  const movil = info.project.name === 'movil'
+  const p = propietarioNuevo('usoplan')
+  const mascota = nombreMascota()
+  const { token } = await clienteActivo(p)
+  const idMascota = await registrarMascota(token, mascota)
+  await comprarPlan(token, idMascota, 1)
+  await iniciarSesion(page, p.correo, p.contrasena)
+  await expect(page).toHaveURL(/\/cliente$/)
+
+  // Escritorio y móvil corren a la vez: servicios y días distintos para no competir por el mismo horario.
+  const servicio = movil ? 'Consulta general' : 'Baño y peluquería'
+  await test.step('Agendar ofrece el plan como opción seleccionada, con lo que queda', async () => {
+    await page.goto('/cliente/agendar')
+    await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
+    await page.getByRole('button', { name: new RegExp(`^${servicio}`) }).click()
+    // Un día cercano puede ser festivo (sin horarios): se avanza hasta el primero con horas libres.
+    const horas = page.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
+    const dias = page.getByRole('group', { name: 'Día de la cita' }).getByRole('button')
+    for (let i = movil ? 7 : 6; i < 20; i += 1) {
+      await dias.nth(i).click()
+      if (await horas.first().waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) break
+    }
+    await expect(horas.first()).toBeVisible()
+    await horas.nth(movil ? 2 : 1).click()
+    const usar = page.getByRole('radio', { name: /Usar mi plan Plan Básico/ })
+    await expect(usar).toBeChecked()
+    await expect(page.getByText(/Te quedan 1 de 1/)).toBeVisible()
+    await expect(page.getByRole('radio', { name: /Pagar solo esta atención/ })).not.toBeChecked()
+    await page.getByRole('button', { name: 'Confirmar cita con mi plan' }).click()
+    await expect(page).toHaveURL(/\/cliente\/citas\/\d+$/)
+    await expect(page.getByRole('heading', { name: 'Cubierta por tu plan' })).toBeVisible()
+  })
+
+  await test.step('Planes muestra el uso consumido y el ahorro', async () => {
+    await page.goto('/cliente/planes')
+    await expect(page.getByText(`Plan Básico para ${mascota}`)).toBeVisible()
+    await expect(page.getByText(new RegExp(`${servicio}: 1 de 1 usada`))).toBeVisible()
+    await expect(page.getByText('Ahorras $ 20.000 (18 %)').first()).toBeVisible()
+  })
 })

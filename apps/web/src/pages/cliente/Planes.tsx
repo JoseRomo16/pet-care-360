@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Building2, Check, CreditCard, Receipt, ShieldCheck, Star, Wallet, type LucideIcon } from 'lucide-react'
+import { Building2, CalendarPlus, Check, CreditCard, Receipt, RefreshCw, ShieldCheck, Star, Wallet, type LucideIcon } from 'lucide-react'
 import { useMascotas, usePlan, usePlanes, useSuscripciones } from '../../lib/queries'
 import { irACheckout, useIniciarPago, usePagos } from '../../lib/pagos'
 import { usePerfil } from '../../lib/perfil'
-import { dinero, fechaCorta } from '../../lib/format'
-import type { MedioPago, Plan, Suscripcion } from '../../lib/types'
+import { dinero, fechaCorta, fechaLarga } from '../../lib/format'
+import type { MedioPago, Plan, Suscripcion, UsoServicio } from '../../lib/types'
 import { Alerta, AlertaError, Avatar, Boton, BotonEnlace, Chip, ChipEstado, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { IconoEspecie } from '../../components/Filas'
 
@@ -16,7 +16,13 @@ function Incluye({ plan }: { plan: Plan }) {
       {plan.servicios.map((s) => (
         <li key={s.id_servicio} className="pc-incluye__item">
           <Check size={18} aria-hidden="true" className="pc-incluye__marca" />
-          <span>{s.nombre}</span>
+          <span>
+            {s.nombre}
+            <span className="pc-incluye__equivale">
+              Cada uso equivale a <span className="pc-numerico">{dinero(s.equivale_a)}</span>
+              {s.equivale_a < s.valor_lista && <> (precio normal <span className="pc-numerico">{dinero(s.valor_lista)}</span>)</>}
+            </span>
+          </span>
           <span className="pc-incluye__cantidad pc-numerico">{s.cantidad_incluida} {s.cantidad_incluida === 1 ? 'vez' : 'veces'}</span>
         </li>
       ))}
@@ -24,25 +30,20 @@ function Incluye({ plan }: { plan: Plan }) {
   )
 }
 
-const hoyISO = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-/** Plan vigente de una mascota (misma regla que la API: Activa y sin pasar de fecha_fin). */
-const esVigente = (s: Suscripcion) => s.estado === 'Activa' && s.fecha_fin.slice(0, 10) >= hoyISO()
+/** Plan utilizable de una mascota: Vigente (a tiempo y con usos). Es el estado que calcula la API. */
+const esVigente = (s: Suscripcion) => s.estado_efectivo === 'Vigente'
 
 const totalServicios = (p: Plan) => p.servicios.reduce((n, s) => n + s.cantidad_incluida, 0)
 
-/** Equivalencias derivadas del precio: por servicio incluido y, si dura más de un mes, por mes. */
-function Equivalencia({ plan }: { plan: Plan }) {
-  const total = totalServicios(plan)
-  const precio = Number(plan.precio)
-  const partes = [
-    total > 0 && `${dinero(precio / total)} por servicio`,
-    plan.vigencia_dias > 31 && `${dinero((precio * 30) / plan.vigencia_dias)} al mes`,
-  ].filter(Boolean)
-  if (partes.length === 0) return null
-  return <p className="pc-texto pc-plan__equivale pc-numerico">Equivale a {partes.join(', ')}</p>
+/** Cuánto se ahorra frente a pagar cada servicio por separado (la API lo calcula con los precios del catálogo). */
+function Ahorro({ plan }: { plan: Plan }) {
+  if (plan.ahorro <= 0) return null
+  return (
+    <p className="pc-texto pc-plan__ahorro">
+      Ahorras <span className="pc-numerico">{dinero(plan.ahorro)}</span> ({plan.ahorro_pct} %) frente a pagar cada servicio por separado
+      <span className="pc-incluye__equivale">Por separado serían <span className="pc-numerico">{dinero(plan.valor_por_separado)}</span>; el plan cuesta <span className="pc-numerico">{dinero(plan.precio)}</span>.</span>
+    </p>
+  )
 }
 
 function Precio({ plan }: { plan: Plan }) {
@@ -61,32 +62,90 @@ function idRecomendado(ps: Plan[]): number | undefined {
   return [...ps].sort((a, b) => totalServicios(b) - totalServicios(a) || porServicio(a) - porServicio(b))[0].id_plan
 }
 
+const TEXTO_USO = (u: UsoServicio) => `${u.nombre}: ${u.usados} de ${u.incluidos} usada${u.incluidos === 1 ? '' : 's'}`
+
+/** Por qué un plan ya no se puede usar, en llano. */
+function motivoDePlan(s: Suscripcion): string | null {
+  if (s.estado_efectivo === 'Vencido') return `Tu plan venció el ${fechaLarga(s.fecha_fin)}.`
+  if (s.estado_efectivo === 'Agotado') {
+    const total = s.usos_por_servicio.reduce((n, u) => n + u.incluidos, 0)
+    return `Ya usaste los ${total} servicios incluidos.`
+  }
+  return null
+}
+
+/** Un plan contratado: estado, usos por servicio, vigencia y qué hacer a continuación. */
+function PlanContratado({ s }: { s: Suscripcion }) {
+  const vigente = s.estado_efectivo === 'Vigente'
+  const motivo = motivoDePlan(s)
+  return (
+    <li className="pc-tarjeta pc-plan-suscrito">
+      <div className="pc-plan-suscrito__cabeza">
+        <h3 className="pc-tarjeta__titulo">{s.plan} para {s.mascota}</h3>
+        <ChipEstado estado={s.estado_efectivo} />
+      </div>
+      <p className="pc-texto pc-muted">
+        {vigente
+          ? <>Vence el {fechaLarga(s.fecha_fin)} · quedan <span className="pc-numerico">{s.vigencia_restante_dias}</span> {s.vigencia_restante_dias === 1 ? 'día' : 'días'}</>
+          : motivo}
+      </p>
+      <ul className="pc-usos" aria-label={`Usos de ${s.plan} para ${s.mascota}`}>
+        {s.usos_por_servicio.map((u) => (
+          <li key={u.id_servicio} className={`pc-usos__item${u.restantes === 0 ? ' pc-usos__item--agotado' : ''}`}>
+            <span>{TEXTO_USO(u)}</span>
+            <span className="pc-numerico">{u.restantes === 0 ? 'Sin usos' : `Quedan ${u.restantes}`}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="pc-plan-suscrito__acciones">
+        {vigente ? (
+          <BotonEnlace to={`/cliente/agendar?mascota=${s.id_mascota}`} icono={CalendarPlus}>Programar con mi plan</BotonEnlace>
+        ) : (
+          <>
+            <BotonEnlace to={`/cliente/planes/${s.id_plan}`} icono={RefreshCw}>Comprar {s.plan} otra vez</BotonEnlace>
+            <a className="pc-btn pc-btn--secondary" href="#elige-un-plan">Elegir otro plan</a>
+            <BotonEnlace to={`/cliente/agendar?mascota=${s.id_mascota}`} variante="secondary" icono={CalendarPlus}>Pagar una atención por separado</BotonEnlace>
+          </>
+        )}
+      </div>
+    </li>
+  )
+}
+
+/** Por mascota: sus planes vigentes y, si no tiene ninguno, el último que terminó (vencido o agotado). */
+function planesAMostrar(ss: Suscripcion[]): Suscripcion[] {
+  const visibles = ss.filter((s) => s.estado_efectivo !== 'Cancelada' && s.estado_efectivo !== 'Pendiente')
+  const porMascota = new Map<number, Suscripcion[]>()
+  visibles.forEach((s) => porMascota.set(s.id_mascota, [...(porMascota.get(s.id_mascota) ?? []), s]))
+  return [...porMascota.values()].flatMap((l) => {
+    const vigentes = l.filter(esVigente)
+    return vigentes.length > 0 ? vigentes : [[...l].sort((a, b) => b.fecha_fin.localeCompare(a.fecha_fin))[0]]
+  })
+}
+
 export function ListaPlanes() {
   const planes = usePlanes()
   const subs = useSuscripciones()
   const mascotas = useMascotas()
   const vigentes = (subs.data ?? []).filter(esVigente)
+  const terminados = (subs.data ?? []).filter((s) => s.estado_efectivo === 'Agotado' || s.estado_efectivo === 'Vencido')
   const nMascotas = mascotas.data?.length ?? 0
   return (
     <div className="pc-pantalla">
-      <Encabezado titulo="Planes de bienestar" sub="Paga una vez y usa los servicios incluidos durante la vigencia." />
+      <Encabezado titulo="Planes de bienestar" sub="Con un plan pagas menos por cada servicio. También puedes pagar cada atención por separado." />
       <Consulta q={subs} filas={1}>
-        {(ss) => ss.filter((s) => s.estado !== 'Cancelada').length > 0 && (
-          <Seccion titulo="Tus planes">
-            <ul className="pc-lista">
-              {ss.filter((s) => s.estado !== 'Cancelada').map((s) => (
-                <li key={s.id_suscripcion} className="pc-fila">
-                  <span className="pc-fila__cuerpo">
-                    <span className="pc-fila__titulo">{s.plan} para {s.mascota}</span>
-                    <span className="pc-fila__meta"><span>Vigente hasta {fechaCorta(s.fecha_fin)}</span></span>
-                  </span>
-                  <ChipEstado estado={s.estado} />
-                </li>
-              ))}
-            </ul>
-          </Seccion>
-        )}
+        {(ss) => {
+          const lista = planesAMostrar(ss)
+          return lista.length > 0 && (
+            <Seccion titulo="Tus planes">
+              <ul className="pc-lista-tarjetas">
+                {lista.map((s) => <PlanContratado key={s.id_suscripcion} s={s} />)}
+              </ul>
+            </Seccion>
+          )
+        }}
       </Consulta>
+      <div id="elige-un-plan" tabIndex={-1} />
       <Seccion titulo="Elige un plan">
         <Consulta q={planes}>
           {(ps) => {
@@ -99,6 +158,7 @@ export function ListaPlanes() {
                   const conEste = new Set(vigentes.filter((s) => s.id_plan === p.id_plan).map((s) => s.id_mascota)).size
                   const actual = conEste > 0 && conEste >= nMascotas // todas las mascotas ya lo tienen
                   const cambia = !actual && vigentes.some((s) => s.id_plan !== p.id_plan)
+                  const recompra = !actual && !cambia && terminados.some((s) => s.id_plan === p.id_plan)
                   return (
                     <article key={p.id_plan} className={`pc-tarjeta pc-plan${destacado ? ' pc-plan--recomendado' : ''}`}>
                       <div className="pc-plan__cabeza">
@@ -107,13 +167,13 @@ export function ListaPlanes() {
                         {conEste > 0 && <Chip tono="exito" icono={Check}>Plan actual{nMascotas > 1 ? ` (${conEste} de ${nMascotas} mascotas)` : ''}</Chip>}
                       </div>
                       <Precio plan={p} />
-                      <Equivalencia plan={p} />
+                      <Ahorro plan={p} />
                       <p className="pc-texto pc-plan__descripcion">{p.descripcion}</p>
                       <hr className="pc-separador" />
                       <Incluye plan={p} />
                       {!actual && (
                         <BotonEnlace to={`/cliente/planes/${p.id_plan}`} variante={destacado ? 'primary' : 'secondary'} className="pc-tarjeta__pie">
-                          {cambia ? 'Cambiar a este plan' : `Elegir ${p.nombre}`}
+                          {cambia ? 'Cambiar a este plan' : recompra ? `Comprar ${p.nombre} otra vez` : `Elegir ${p.nombre}`}
                         </BotonEnlace>
                       )}
                     </article>
@@ -141,14 +201,14 @@ function HistorialPagos() {
               <li key={p.referencia}>
                 <Link to={`/cliente/pagos/${p.referencia}`} className="pc-fila pc-pago-fila">
                   <span className="pc-fila__cuerpo">
-                    <span className="pc-fila__titulo">{p.plan} · {p.mascota}</span>
+                    <span className="pc-fila__titulo">{p.tipo === 'cita' ? `${p.servicio} · ${p.mascota}` : `${p.plan} · ${p.mascota}`}</span>
                     <span className="pc-fila__meta">
                       <span className="pc-numerico">{dinero(p.valor)}</span>
                       <span>{fechaCorta(p.fecha_actualizacion)}</span>
                       <span className="pc-numerico">{p.referencia}</span>
                     </span>
                   </span>
-                  <ChipEstado estado={p.estado} />
+                  <ChipEstado estado={p.estado_devolucion ? 'Reembolsado' : p.estado} />
                 </Link>
               </li>
             ))}
@@ -271,7 +331,7 @@ export function DetallePlan() {
                 <div className="pc-tarjeta">
                   <h2 className="pc-tarjeta__titulo">Resumen</h2>
                   <Precio plan={p} />
-                  <Equivalencia plan={p} />
+                  <Ahorro plan={p} />
                   <hr className="pc-separador" />
                   <Incluye plan={p} />
                 </div>

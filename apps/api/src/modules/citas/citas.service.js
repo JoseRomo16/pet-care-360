@@ -1,7 +1,10 @@
 import { query, withTransaction } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
-import { ahoraNegocio, aMinutos, aHHMM } from '../../utils/tiempo.js';
+import { ahoraNegocio, aMinutos, aHHMM, fechaLarga } from '../../utils/tiempo.js';
+import { usadosDeServicio } from '../suscripciones/uso.js';
+import { liberarReservasVencidas } from './retencion.js';
+import * as devoluciones from '../devoluciones/devoluciones.service.js';
 import { exigirDiaAtendible, motivoSinAtencion } from '../../utils/festivos.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
 
@@ -65,25 +68,36 @@ function sumarMinutos(hhmm, min) {
   return `${hh}:${mm}`;
 }
 
-/** Programa una cita para una mascota del cliente autenticado. */
-export async function programar(idUsuario, data) {
-  const m = await query(
-    `SELECT u.direccion FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
-      WHERE m.id_mascota = $1 AND m.id_usuario = $2 AND m.estado = 'Activa'`,
-    [data.id_mascota, idUsuario],
-  );
+/**
+ * Valida todo lo que no depende de la concurrencia para reservar un horario: mascota (del cliente, o
+ * cualquiera si quien reserva es el administrador), fecha, servicio y profesional. Devuelve el contexto
+ * que usan `programar` (con plan) y el checkout de una atención individual (con pago).
+ */
+export async function validarReserva(user, data) {
+  const m = user.rol === 'Administrador'
+    ? await query(
+      `SELECT u.direccion FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
+        WHERE m.id_mascota = $1 AND m.estado = 'Activa'`, [data.id_mascota])
+    : await query(
+      `SELECT u.direccion FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
+        WHERE m.id_mascota = $1 AND m.id_usuario = $2 AND m.estado = 'Activa'`,
+      [data.id_mascota, user.id],
+    );
   if (m.rowCount === 0) throw AppError.noEncontrado('Mascota no encontrada');
   const direccionUsuario = m.rows[0].direccion;
   exigirFechaFutura(data.fecha, data.hora_inicio);
   exigirDiaAtendible(data.fecha);
 
   const s = await query(
-    `SELECT duracion_min, requiere_veterinario, categoria, estado FROM servicio WHERE id_servicio = $1`,
+    `SELECT nombre, duracion_min, requiere_veterinario, categoria, estado, precio_base FROM servicio WHERE id_servicio = $1`,
     [data.id_servicio],
   );
   if (s.rowCount === 0) throw AppError.noEncontrado('Servicio no encontrado');
   const servicio = s.rows[0];
   if (servicio.estado !== 'Activo') throw AppError.negocio('SERVICIO_INACTIVO', 'El servicio no está disponible');
+
+  // La duración la fija el servicio (nunca el cliente) y la visita debe caber en la jornada.
+  exigirDentroDeJornada(data.hora_inicio, servicio.duracion_min);
 
   const per = await query(`SELECT cargo, estado FROM personal WHERE id_personal = $1`, [data.id_personal]);
   if (per.rowCount === 0) throw AppError.noEncontrado('Personal no encontrado');
@@ -98,47 +112,117 @@ export async function programar(idUsuario, data) {
   if (cargo === 'Estilista' && personal.cargo !== cargo) {
     throw AppError.negocio('REQUIERE_ESTILISTA', 'Este servicio debe ser atendido por un estilista');
   }
+  return {
+    servicio, direccionUsuario,
+    // `hora_fin` del cuerpo se ignora siempre: se calcula con la duración del servicio.
+    horaFin: sumarMinutos(data.hora_inicio, servicio.duracion_min),
+  };
+}
 
-  // Suscripción opcional: debe ser de la misma mascota y estar activa.
-  if (data.id_suscripcion != null) {
-    const sus = await query(
-      `SELECT 1 FROM suscripcion WHERE id_suscripcion = $1 AND id_mascota = $2 AND estado = 'Activa'`,
-      [data.id_suscripcion, data.id_mascota],
-    );
-    if (sus.rowCount === 0) throw AppError.negocio('SUSCRIPCION_INVALIDA', 'La suscripción no es válida para esta mascota');
+/**
+ * Comprueba y reserva (bajo bloqueo de fila de la suscripción) una unidad del plan para un servicio:
+ * el plan es de la mascota, está Activa, vigente a la fecha de la cita e incluye el servicio con
+ * unidades disponibles. Debe llamarse dentro de la transacción que inserta/mueve la cita.
+ */
+async function exigirUsoDePlan(client, { idSuscripcion, idMascota, idServicio, fecha, idCitaActual = null }) {
+  const sus = await client.query(
+    `SELECT s.estado, s.fecha_fin, pl.nombre AS plan
+       FROM suscripcion s JOIN plan pl ON pl.id_plan = s.id_plan
+      WHERE s.id_suscripcion = $1 AND s.id_mascota = $2 FOR UPDATE OF s`,
+    [idSuscripcion, idMascota],
+  );
+  if (sus.rowCount === 0) throw AppError.negocio('SUSCRIPCION_INVALIDA', 'La suscripción no es válida para esta mascota');
+  const { estado, fecha_fin: fechaFin, plan } = sus.rows[0];
+  if (estado === 'Pendiente' || estado === 'Cancelada') {
+    throw AppError.negocio('SUSCRIPCION_INVALIDA', `Tu plan ${plan} ya no está activo. Puedes comprar otro plan o pagar esta atención por separado`);
   }
+  if (estado === 'Vencida' || fechaFin < ahoraNegocio().fecha) {
+    throw AppError.negocio('PLAN_VENCIDO',
+      `Tu plan ${plan} venció el ${fechaLarga(fechaFin)}. Puedes comprar otro plan o pagar esta atención por separado`);
+  }
+  if (fecha > fechaFin) {
+    throw AppError.negocio('PLAN_FUERA_DE_VIGENCIA',
+      `Tu plan ${plan} vence el ${fechaLarga(fechaFin)}: elige una fecha hasta ese día o paga esta atención por separado`);
+  }
+  const inc = await client.query(
+    `SELECT ps.cantidad_incluida::int AS n, sv.nombre FROM plan_servicio ps
+       JOIN servicio sv ON sv.id_servicio = ps.id_servicio
+       JOIN suscripcion s ON s.id_plan = ps.id_plan
+      WHERE s.id_suscripcion = $1 AND ps.id_servicio = $2`,
+    [idSuscripcion, idServicio],
+  );
+  if (inc.rowCount === 0) {
+    const sv = await client.query('SELECT nombre FROM servicio WHERE id_servicio = $1', [idServicio]);
+    throw AppError.negocio('SERVICIO_FUERA_DEL_PLAN',
+      `Tu plan ${plan} no incluye ${sv.rows[0]?.nombre ?? 'este servicio'}. Puedes pagarlo por separado`);
+  }
+  let usados = await usadosDeServicio(client, idSuscripcion, idServicio);
+  if (idCitaActual != null) { // al mover una cita del plan, ella misma ya cuenta
+    const propia = await client.query(
+      `SELECT 1 FROM cita WHERE id_cita = $1 AND id_suscripcion = $2 AND id_servicio = $3
+          AND estado NOT IN ('Cancelada','No atendida')`, [idCitaActual, idSuscripcion, idServicio]);
+    if (propia.rowCount > 0) usados -= 1;
+  }
+  if (usados >= inc.rows[0].n) {
+    const n = inc.rows[0].n;
+    throw AppError.negocio('PLAN_SIN_USOS',
+      `Ya usaste las ${n} atenciones de «${inc.rows[0].nombre}» incluidas en tu plan ${plan} (${n} de ${n}). Puedes comprar otro plan o pagar esta atención por separado`);
+  }
+}
 
-  const horaFin = data.hora_fin ?? sumarMinutos(data.hora_inicio, servicio.duracion_min);
+/**
+ * Inserta la cita bajo el bloqueo de agenda del día (dos peticiones simultáneas no pueden tomar el
+ * mismo horario). `estado`: 'Programada' (con plan, sin cobro del administrador) o 'Pendiente de pago'
+ * (retiene el horario mientras se paga). Con `idSuscripcion` consume una unidad del plan.
+ */
+export async function insertarReserva(client, ctx, data, { estado, idSuscripcion = null }) {
+  await bloquearAgendaDelDia(client, data.fecha);
+  if (idSuscripcion != null) {
+    await exigirUsoDePlan(client, {
+      idSuscripcion, idMascota: data.id_mascota, idServicio: data.id_servicio, fecha: data.fecha,
+    });
+  }
+  const overlap = await client.query(
+    `SELECT 1 FROM cita
+      WHERE id_personal = $1 AND fecha = $2 AND estado NOT IN ('Cancelada','No atendida')
+        AND hora_inicio < $4::time AND hora_fin > $3::time`,
+    [data.id_personal, data.fecha, data.hora_inicio, ctx.horaFin],
+  );
+  if (overlap.rowCount > 0) throw AppError.negocio('CITA_SOLAPADA', 'El personal ya tiene una cita en ese horario');
+  const r = await client.query(
+    `INSERT INTO cita
+       (id_mascota, id_servicio, id_personal, id_suscripcion, fecha, hora_inicio, hora_fin,
+        direccion_atencion, observaciones, estado)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+     RETURNING ${CITA_COLS}`,
+    [data.id_mascota, data.id_servicio, data.id_personal, idSuscripcion,
+     data.fecha, data.hora_inicio, ctx.horaFin,
+     data.direccion_atencion ?? ctx.direccionUsuario, data.observaciones ?? null, estado],
+  );
+  return r.rows[0];
+}
 
-  // Solapamiento + inserción bajo el mismo bloqueo de agenda que `reprogramar`: dos peticiones
-  // simultáneas no pueden tomar el mismo horario.
-  const fila = await withTransaction(async (client) => {
-    await bloquearAgendaDelDia(client, data.fecha);
-    const overlap = await client.query(
-      `SELECT 1 FROM cita
-        WHERE id_personal = $1 AND fecha = $2 AND estado NOT IN ('Cancelada','No atendida')
-          AND hora_inicio < $4::time AND hora_fin > $3::time`,
-      [data.id_personal, data.fecha, data.hora_inicio, horaFin],
-    );
-    if (overlap.rowCount > 0) throw AppError.negocio('CITA_SOLAPADA', 'El personal ya tiene una cita en ese horario');
-    const r = await client.query(
-      `INSERT INTO cita
-         (id_mascota, id_servicio, id_personal, id_suscripcion, fecha, hora_inicio, hora_fin,
-          direccion_atencion, observaciones, estado)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'Programada')
-       RETURNING ${CITA_COLS}`,
-      [data.id_mascota, data.id_servicio, data.id_personal, data.id_suscripcion ?? null,
-       data.fecha, data.hora_inicio, horaFin,
-       data.direccion_atencion ?? direccionUsuario, data.observaciones ?? null],
-    );
-    return r.rows[0];
-  });
+/**
+ * Programa una cita. El cliente la agenda con su PLAN (id_suscripcion: consume una unidad); sin plan
+ * debe pagarla por /pagos/checkout-cita, así que aquí se rechaza (PAGO_REQUERIDO). El administrador
+ * puede crearla para un cliente sin cobro (cortesía/atención ya cobrada fuera de la plataforma).
+ */
+export async function programar(user, data) {
+  const esAdmin = user.rol === 'Administrador';
+  if (!esAdmin && data.id_suscripcion == null) {
+    throw new AppError('PAGO_REQUERIDO', 409,
+      'Para agendar sin plan debes pagar la atención: usa el pago individual del servicio');
+  }
+  await liberarReservasVencidas();
+  const ctx = await validarReserva(user, data);
+  const fila = await withTransaction((client) =>
+    insertarReserva(client, ctx, data, { estado: 'Programada', idSuscripcion: data.id_suscripcion ?? null }));
   await avisos.citaProgramada(fila.id_cita); // nunca lanza: el correo no rompe el agendamiento
   return fila;
 }
 
 /** Bloquea (hasta el fin de la transacción) la agenda de una fecha: serializa quienes toman horarios ese día. */
-const bloquearAgendaDelDia = (client, fecha) =>
+export const bloquearAgendaDelDia = (client, fecha) =>
   client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`agenda:${fecha}`]);
 
 /** La hora debe caer en la cuadrícula de la jornada (08:00–18:00, pasos de 30 min) y terminar antes del cierre. */
@@ -218,6 +302,14 @@ export async function reprogramar(user, idCita, { fecha, hora }) {
     if (!['Programada', 'Confirmada'].includes(vigente.estado)) {
       throw AppError.negocio('CITA_NO_REPROGRAMABLE', `Una cita ${vigente.estado.toLowerCase()} no se puede reprogramar`);
     }
+    // Una cita cubierta por un plan no puede quedar fuera de la vigencia de ese plan.
+    const plan = (await client.query(
+      `SELECT s.fecha_fin, pl.nombre FROM cita c JOIN suscripcion s ON s.id_suscripcion = c.id_suscripcion
+         JOIN plan pl ON pl.id_plan = s.id_plan WHERE c.id_cita = $1`, [idCita])).rows[0];
+    if (plan && fecha > plan.fecha_fin) {
+      throw AppError.negocio('PLAN_FUERA_DE_VIGENCIA',
+        `Esta cita está cubierta por tu plan ${plan.nombre}, que vence el ${fechaLarga(plan.fecha_fin)}: elige una fecha hasta ese día`);
+    }
     const idPersonal = await profesionalParaHorario(client, {
       servicio, fecha, ini: aMinutos(hora), fin: aMinutos(horaFin), idCita, idPersonalActual: vigente.id_personal,
     });
@@ -262,6 +354,13 @@ export async function listar(user, filtros = {}) {
     params.push(await idPersonalDe(user));
     filtros = { ...filtros, id_personal: undefined };
   }
+  if (user.rol !== 'Cliente') {
+    // Una reserva por pagar aún no es una atención: ni la agenda del personal ni los conteos del
+    // administrador la incluyen (el administrador la ve solo si la pide por estado).
+    if (!(user.rol === 'Administrador' && filtros.estado === 'Pendiente de pago')) cond.push(`c.estado <> 'Pendiente de pago'`);
+  } else {
+    await liberarReservasVencidas();
+  }
   if (filtros.estado) { cond.push(`c.estado = $${i++}`); params.push(filtros.estado); }
   if (filtros.fecha) { cond.push(`c.fecha = $${i++}`); params.push(filtros.fecha); }
   if (filtros.id_personal) { cond.push(`c.id_personal = $${i++}`); params.push(filtros.id_personal); }
@@ -303,10 +402,16 @@ export async function obtener(user, idCita) {
   if (user.rol === 'Cliente' && cita.dueno !== user.id) {
     throw AppError.noEncontrado('Cita no encontrada');
   }
-  if (user.rol === 'Personal' && cita.id_personal !== await idPersonalDe(user)) {
+  if (user.rol === 'Personal' && (cita.id_personal !== await idPersonalDe(user) || cita.estado === 'Pendiente de pago')) {
     throw AppError.noEncontrado('Cita no encontrada');
   }
 
+  const pagoCita = await devoluciones.pagoAprobadoDeCita({ query }, idCita);
+  const devolucion = await devoluciones.deCita({ query }, idCita);
+  const plan = cita.id_suscripcion
+    ? (await query(`SELECT pl.nombre FROM suscripcion s JOIN plan pl ON pl.id_plan = s.id_plan WHERE s.id_suscripcion = $1`,
+      [cita.id_suscripcion])).rows[0]
+    : null;
   const trat = await query(`SELECT * FROM tratamiento WHERE id_cita = $1`, [idCita]);
   const cal = await query(`SELECT id_calificacion, puntaje, comentario, fecha FROM calificacion WHERE id_cita = $1`, [idCita]);
   const {
@@ -320,6 +425,15 @@ export async function obtener(user, idCita) {
     categoria: s_categoria,
     duracion_min: s_duracion,
     personal: { nombre: p_nombre, cargo: p_cargo },
+    // Cómo se cubre la atención: con un plan (cada cita usa una unidad) o con un pago individual.
+    plan: plan ? { id_suscripcion: cita.id_suscripcion, nombre: plan.nombre } : null,
+    cobro: pagoCita ? {
+      valor: pagoCita.valor, referencia: pagoCita.referencia, medio_pago: pagoCita.medio_pago,
+      // Qué pasaría si el cliente cancelara ahora (la web lo anuncia antes de confirmar).
+      devolucion_si_cancela: devoluciones.correspondeDevolver('Cliente', cita) && pagoCita.estado === 'Aprobado',
+      devolucion_metodo: devoluciones.metodoDe(pagoCita),
+    } : null,
+    devolucion,
     tratamiento: trat.rows[0] ?? null,
     calificacion: cal.rows[0] ?? null,
   };
@@ -342,17 +456,39 @@ export async function cambiarEstado(user, idCita, nuevoEstado) {
     throw AppError.negocio('FECHA_NO_ALCANZADA',
       'Solo puedes marcar la cita como realizada el día de la cita o después');
   }
-  // Al cerrar la cita (Realizada, No atendida, Cancelada) el aviso "en camino" deja de
-  // tener sentido: se limpia para que ningún cliente vea una llegada estimada obsoleta.
-  const r = await query(
-    `UPDATE cita SET estado = $1,
-            en_camino_desde  = CASE WHEN $3 THEN NULL ELSE en_camino_desde  END,
-            llegada_estimada = CASE WHEN $3 THEN NULL ELSE llegada_estimada END
-      WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
-    [nuevoEstado, idCita, nuevoEstado !== 'Confirmada'],
-  );
+  // La fila se bloquea y el estado se relee: dos cancelaciones simultáneas no pueden crear dos
+  // devoluciones (la segunda ve la cita ya cancelada y recibe ESTADO_INVALIDO).
+  const { fila, devolucion } = await withTransaction(async (client) => {
+    const vigente = (await client.query('SELECT estado FROM cita WHERE id_cita = $1 FOR UPDATE', [idCita])).rows[0];
+    if (vigente.estado !== cita.estado) {
+      throw AppError.negocio('ESTADO_INVALIDO', `La cita ya está ${vigente.estado.toLowerCase()}`);
+    }
+    // El cliente no cancela una visita que ya empezó (ni recupera uso ni dinero). El equipo sí puede
+    // cerrarla, pero sin devolución de dinero (ver `correspondeDevolver`).
+    if (nuevoEstado === 'Cancelada' && user.rol === 'Cliente' && minutosHastaInicio(String(cita.fecha).slice(0, 10), cita.hora_inicio) < 0) {
+      throw AppError.negocio('CITA_YA_INICIADA', 'La visita ya empezó: no se puede cancelar. Escríbenos si hubo un problema');
+    }
+    // Al cerrar la cita (Realizada, No atendida, Cancelada) el aviso "en camino" deja de
+    // tener sentido: se limpia para que ningún cliente vea una llegada estimada obsoleta.
+    const r = await client.query(
+      `UPDATE cita SET estado = $1,
+              en_camino_desde  = CASE WHEN $3 THEN NULL ELSE en_camino_desde  END,
+              llegada_estimada = CASE WHEN $3 THEN NULL ELSE llegada_estimada END
+        WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
+      [nuevoEstado, idCita, nuevoEstado !== 'Confirmada'],
+    );
+    // Cancelar una atención pagada individualmente genera su devolución (en la misma transacción).
+    const dev = nuevoEstado === 'Cancelada'
+      ? await devoluciones.solicitarEnTransaccion(client, cita, { rol: user.rol, idUsuario: user.id })
+      : null;
+    return { fila: r.rows[0], devolucion: dev };
+  });
   if (nuevoEstado === 'Cancelada') await avisos.citaCancelada(idCita, user.rol);
-  return r.rows[0];
+  await devoluciones.despuesDeSolicitar(devolucion);
+  if (nuevoEstado !== 'Cancelada') return fila;
+  // Lo que ocurrió con el cobro/uso, para que el cliente lo vea de inmediato.
+  const dev = devolucion ? await devoluciones.deCita({ query }, idCita) : null;
+  return { ...fila, devolucion: dev, plan_uso_devuelto: cita.id_suscripcion != null };
 }
 
 /**
@@ -430,6 +566,7 @@ export async function calificar(user, idCita, data) {
  */
 export async function disponibilidad({ id_servicio, fecha, excluir_cita: excluirCita = 0 }) {
   exigirFechaFutura(fecha);
+  await liberarReservasVencidas(); // una reserva sin pagar a tiempo devuelve su horario
 
   const s = await query(
     'SELECT duracion_min, requiere_veterinario, categoria, estado FROM servicio WHERE id_servicio = $1',

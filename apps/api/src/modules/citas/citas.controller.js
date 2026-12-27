@@ -1,7 +1,7 @@
 import * as service from './citas.service.js';
 
 export async function programar(req, res, next) {
-  try { res.status(201).json(await service.programar(req.user.id, req.body)); }
+  try { res.status(201).json(await service.programar(req.user, req.body)); }
   catch (e) { next(e); }
 }
 

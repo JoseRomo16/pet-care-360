@@ -3,9 +3,19 @@ import { query, withTransaction } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { proveedorActivo, wompi } from './pasarelas/index.js';
+import { ahoraNegocio } from '../../utils/tiempo.js';
+import { validarReserva, insertarReserva, bloquearAgendaDelDia } from '../citas/citas.service.js';
+import { liberarReservasVencidas, OBS_PAGO_RECHAZADO } from '../citas/retencion.js';
+import { SQL_TIENE_USOS } from '../suscripciones/uso.js';
+import * as devoluciones from '../devoluciones/devoluciones.service.js';
+import * as avisos from '../notificaciones/notificaciones.service.js';
+
+// Reservas por pagar que un mismo cliente puede mantener a la vez (evita acaparar horarios sin pagar).
+const MAX_RESERVAS_PENDIENTES = 3;
+const OBS_PAGO_TARDIO = 'Pago aprobado cuando el horario ya no estaba disponible: devolución pendiente';
 
 const COLS_PAGO = `p.id_pago, p.referencia, p.proveedor, p.valor, p.medio_pago, p.estado, p.estado_pasarela,
-  p.id_transaccion, p.fecha_pago, p.fecha_actualizacion, p.expira_en, p.id_suscripcion`;
+  p.id_transaccion, p.fecha_pago, p.fecha_actualizacion, p.expira_en, p.id_suscripcion, p.id_cita`;
 
 const nuevaReferencia = () => `PC-${randomBytes(8).toString('hex').toUpperCase()}`;
 const centavos = (valor) => Math.round(Number(valor) * 100);
@@ -41,12 +51,14 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
 
   const pago = await withTransaction(async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`pago:${id_mascota}:${id_plan}`]);
-    // Mismo plan ya vigente para esta mascota: no se vende dos veces (cambiar a OTRO plan sí se permite).
+    // Mismo plan ya utilizable para esta mascota (Activa, no vencido y con unidades por usar): no se vende
+    // dos veces. Uno agotado o vencido sí se puede volver a comprar; cambiar a OTRO plan siempre se permite.
     const activo = await client.query(
-      `SELECT 1 FROM suscripcion WHERE id_mascota = $1 AND id_plan = $2 AND estado = 'Activa' AND fecha_fin >= CURRENT_DATE LIMIT 1`,
-      [id_mascota, id_plan],
+      `SELECT 1 FROM suscripcion s WHERE s.id_mascota = $1 AND s.id_plan = $2 AND s.estado = 'Activa'
+          AND s.fecha_fin >= $3::date AND ${SQL_TIENE_USOS} LIMIT 1`,
+      [id_mascota, id_plan, ahoraNegocio().fecha],
     );
-    if (activo.rowCount > 0) throw new AppError('PLAN_YA_ACTIVO', 409, 'Esta mascota ya tiene este plan activo');
+    if (activo.rowCount > 0) throw new AppError('PLAN_YA_ACTIVO', 409, 'Esta mascota ya tiene este plan activo y aún le quedan usos');
     const previo = await client.query(
       `SELECT ${COLS_PAGO} FROM pago p JOIN suscripcion s ON s.id_suscripcion = p.id_suscripcion
         WHERE s.id_mascota = $1 AND s.id_plan = $2 AND p.estado = 'Pendiente' AND p.proveedor = $3
@@ -66,9 +78,9 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
 
     const sus = await client.query(
       `INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
-       VALUES ($1, $2, CURRENT_DATE, CURRENT_DATE + ($3 || ' days')::interval, 'Pendiente')
+       VALUES ($1, $2, $4::date, $4::date + ($3 || ' days')::interval, 'Pendiente')
        RETURNING id_suscripcion`,
-      [id_mascota, id_plan, plan.vigencia_dias],
+      [id_mascota, id_plan, plan.vigencia_dias, ahoraNegocio().fecha],
     );
     const r = await client.query(
       `INSERT INTO pago (id_suscripcion, valor, medio_pago, estado, referencia, proveedor, expira_en)
@@ -88,6 +100,16 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
  * Devuelve un código de resultado: aplicado | duplicado | desconocido | monto_invalido | ya_final | sin_cambio.
  */
 export async function aplicarResultado(ev, proveedor) {
+  const despues = { citaProgramada: null, devolucionProcesada: null, devolucionSolicitada: null };
+  const resultado = await aplicarEnTransaccion(ev, proveedor, despues);
+  // Los avisos de la reserva salen solo cuando el pago se aprobó (y una sola vez: replays no llegan aquí).
+  if (despues.citaProgramada) await avisos.citaProgramada(despues.citaProgramada); // nunca lanza
+  if (despues.devolucionProcesada) await avisos.devolucionProcesada(despues.devolucionProcesada);
+  if (despues.devolucionSolicitada) await devoluciones.despuesDeSolicitar(despues.devolucionSolicitada); // nunca lanza
+  return resultado;
+}
+
+function aplicarEnTransaccion(ev, proveedor, despues) {
   return withTransaction(async (client) => {
     if (ev.checksum) {
       const ins = await client.query(
@@ -101,7 +123,7 @@ export async function aplicarResultado(ev, proveedor) {
       'UPDATE pago_evento SET resultado = $3 WHERE proveedor = $1 AND checksum = $2', [proveedor, ev.checksum, resultado]);
 
     const r = await client.query(
-      `SELECT p.id_pago, p.valor, p.estado, p.estado_pasarela, p.id_transaccion, p.id_suscripcion, p.proveedor
+      `SELECT p.id_pago, p.valor, p.estado, p.estado_pasarela, p.id_transaccion, p.id_suscripcion, p.id_cita, p.proveedor
          FROM pago p WHERE p.referencia = $1 FOR UPDATE`, [ev.referencia]);
     if (r.rowCount === 0) { await reg('desconocido'); return 'desconocido'; }
     const pago = r.rows[0];
@@ -110,6 +132,13 @@ export async function aplicarResultado(ev, proveedor) {
       await reg('monto_invalido');
       console.warn(`[pagos] monto/moneda no coincide en ${ev.referencia}`);
       return 'monto_invalido';
+    }
+    // Anulación (void) confirmada por la pasarela de un pago ya aprobado: cierra su devolución automática.
+    if (pago.estado === 'Aprobado' && ev.estado_pasarela === 'VOIDED') {
+      const idDev = await devoluciones.confirmarAnulacionPasarela(client, pago.id_pago);
+      await reg(idDev ? 'anulado' : 'ya_final');
+      if (idDev) despues.devolucionProcesada = idDev;
+      return idDev ? 'aplicado' : 'ya_final';
     }
     // Estados finales no retroceden. Excepción: pago vencido localmente que la pasarela sí aprobó.
     const vencidoLocal = pago.estado === 'Rechazado' && pago.estado_pasarela === 'EXPIRED';
@@ -126,25 +155,69 @@ export async function aplicarResultado(ev, proveedor) {
         WHERE id_pago = $1`,
       [pago.id_pago, ev.estado, ev.id_transaccion ?? null, ev.estado_pasarela ?? null, ev.medio_pago ?? null],
     );
-    if (ev.estado === 'Aprobado') {
+    if (pago.id_cita) {
+      await aplicarACita(client, pago.id_cita, ev.estado, despues);
+    } else if (ev.estado === 'Aprobado') {
       // Cambio de plan: serializa por mascota y cierra el plan anterior en la misma transacción.
       const m = await client.query('SELECT id_mascota FROM suscripcion WHERE id_suscripcion = $1', [pago.id_suscripcion]);
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-mascota:${m.rows[0].id_mascota}`]);
       await client.query(
-        `UPDATE suscripcion SET estado = CASE WHEN fecha_fin < CURRENT_DATE THEN 'Vencida' ELSE 'Cancelada' END
+        `UPDATE suscripcion SET estado = CASE WHEN fecha_fin < $3::date THEN 'Vencida' ELSE 'Cancelada' END
           WHERE id_mascota = $1 AND estado = 'Activa' AND id_suscripcion <> $2`,
-        [m.rows[0].id_mascota, pago.id_suscripcion]);
+        [m.rows[0].id_mascota, pago.id_suscripcion, ahoraNegocio().fecha]);
       await client.query(
-        `UPDATE suscripcion s SET estado = 'Activa', fecha_inicio = CURRENT_DATE,
-                fecha_fin = CURRENT_DATE + (pl.vigencia_dias || ' days')::interval
+        `UPDATE suscripcion s SET estado = 'Activa', fecha_inicio = $2::date,
+                fecha_fin = $2::date + (pl.vigencia_dias || ' days')::interval
            FROM plan pl WHERE pl.id_plan = s.id_plan AND s.id_suscripcion = $1 AND s.estado IN ('Pendiente','Cancelada')`,
-        [pago.id_suscripcion]);
+        [pago.id_suscripcion, ahoraNegocio().fecha]);
     } else if (ev.estado === 'Rechazado') {
       await client.query(`UPDATE suscripcion SET estado = 'Cancelada' WHERE id_suscripcion = $1 AND estado = 'Pendiente'`, [pago.id_suscripcion]);
     }
     await reg('aplicado');
     return 'aplicado';
   });
+}
+
+/**
+ * Efecto de un pago sobre su cita. Aprobado: «Pendiente de pago» → «Programada» (y se avisa). Si la reserva
+ * ya se había liberado por vencimiento y la pasarela aprobó después, se intenta recuperar el horario; si ya
+ * lo tomó otra persona, la cita queda cancelada con una nota para que soporte devuelva el dinero.
+ * Rechazado: la cita se cancela y el horario queda libre.
+ */
+async function aplicarACita(client, idCita, estadoPago, despues) {
+  const c = (await client.query(
+    `SELECT id_cita, estado, id_personal, fecha, hora_inicio, hora_fin FROM cita WHERE id_cita = $1 FOR UPDATE`,
+    [idCita])).rows[0];
+  if (!c) return;
+  if (estadoPago === 'Aprobado') {
+    if (c.estado === 'Pendiente de pago') {
+      if (devoluciones.yaInicio(c)) {
+        // El pago llegó cuando el horario ya pasó: no se agenda; el dinero queda en la cola de devoluciones.
+        await client.query(`UPDATE cita SET estado = 'Cancelada', observaciones = $2 WHERE id_cita = $1`, [idCita, OBS_PAGO_TARDIO]);
+        despues.devolucionSolicitada = await devoluciones.devolverPagoSinCita(client, idCita, OBS_PAGO_TARDIO);
+      } else {
+        await client.query(`UPDATE cita SET estado = 'Programada' WHERE id_cita = $1`, [idCita]);
+        despues.citaProgramada = idCita;
+      }
+    } else if (c.estado === 'Cancelada') {
+      await bloquearAgendaDelDia(client, String(c.fecha).slice(0, 10));
+      const ocupado = await client.query(
+        `SELECT 1 FROM cita WHERE id_personal = $1 AND fecha = $2 AND id_cita <> $3
+            AND estado NOT IN ('Cancelada','No atendida') AND hora_inicio < $5::time AND hora_fin > $4::time`,
+        [c.id_personal, c.fecha, idCita, c.hora_inicio, c.hora_fin]);
+      if (ocupado.rowCount === 0 && !devoluciones.yaInicio(c)) {
+        await client.query(`UPDATE cita SET estado = 'Programada', observaciones = NULL WHERE id_cita = $1`, [idCita]);
+        despues.citaProgramada = idCita;
+      } else {
+        await client.query(
+          `UPDATE cita SET observaciones = $2 WHERE id_cita = $1`, [idCita, OBS_PAGO_TARDIO]);
+        despues.devolucionSolicitada = await devoluciones.devolverPagoSinCita(client, idCita, OBS_PAGO_TARDIO);
+        console.warn(`[pagos] pago aprobado tardío sin horario disponible (cita ${idCita}): devolución pendiente`);
+      }
+    }
+  } else if (estadoPago === 'Rechazado' && c.estado === 'Pendiente de pago') {
+    await client.query(`UPDATE cita SET estado = 'Cancelada', observaciones = $2 WHERE id_cita = $1`, [idCita, OBS_PAGO_RECHAZADO]);
+  }
 }
 
 /** Webhook de Wompi: la firma se valida en el adaptador; devuelve el resultado para el log. */
@@ -156,6 +229,7 @@ export async function procesarWebhookWompi(body, headers) {
 
 /** Vence los pagos pendientes sin transacción cuyo enlace caducó. */
 async function vencerCaducados(idUsuario) {
+  await liberarReservasVencidas();
   await withTransaction(async (client) => {
     const r = await client.query(
       `UPDATE pago p SET estado = 'Rechazado', estado_pasarela = 'EXPIRED', fecha_actualizacion = now()
@@ -170,10 +244,19 @@ async function vencerCaducados(idUsuario) {
   });
 }
 
-const SELECT_VISTA = `SELECT ${COLS_PAGO}, pl.nombre AS plan, m.nombre AS mascota, s.estado AS estado_suscripcion, s.id_plan, s.id_mascota,
-         s.fecha_inicio, s.fecha_fin
-    FROM pago p JOIN suscripcion s ON s.id_suscripcion = p.id_suscripcion
-    JOIN mascota m ON m.id_mascota = s.id_mascota JOIN plan pl ON pl.id_plan = s.id_plan`;
+const SELECT_VISTA = `SELECT ${COLS_PAGO},
+         CASE WHEN p.id_cita IS NULL THEN 'plan' ELSE 'cita' END AS tipo,
+         pl.nombre AS plan, m.nombre AS mascota, s.estado AS estado_suscripcion, s.id_plan, m.id_mascota,
+         s.fecha_inicio, s.fecha_fin,
+         dv.estado AS estado_devolucion, dv.monto AS monto_devolucion,
+         sv.nombre AS servicio, c.fecha AS fecha_cita, to_char(c.hora_inicio, 'HH24:MI') AS hora_cita, c.estado AS estado_cita
+    FROM pago p
+    LEFT JOIN suscripcion s ON s.id_suscripcion = p.id_suscripcion
+    LEFT JOIN plan pl ON pl.id_plan = s.id_plan
+    LEFT JOIN cita c ON c.id_cita = p.id_cita
+    LEFT JOIN servicio sv ON sv.id_servicio = c.id_servicio
+    LEFT JOIN devolucion dv ON dv.id_pago = p.id_pago
+    JOIN mascota m ON m.id_mascota = COALESCE(s.id_mascota, c.id_mascota)`;
 
 export async function listar(idUsuario) {
   await vencerCaducados(idUsuario);
@@ -211,4 +294,49 @@ export async function simular(idUsuario, referencia, resultado) {
     monto_centavos: centavos(pago.valor), moneda: 'COP',
   }, 'simulada');
   return obtener(idUsuario, referencia);
+}
+
+/**
+ * Compra individual de una atención. Crea la cita «Pendiente de pago» (retiene el horario con las mismas
+ * reglas y bloqueos que una reserva normal) y un pago «Pendiente» por el precio del servicio, con los datos
+ * de checkout de la pasarela. El horario se libera si el pago se rechaza o caduca (PAGOS_EXPIRA_MIN).
+ * Doble envío: la misma reserva (mascota, servicio, profesional, fecha y hora) reutiliza su pago pendiente.
+ */
+export async function crearCheckoutCita(user, { medio_pago, ...data }) {
+  await liberarReservasVencidas();
+  const ctx = await validarReserva(user, data);
+  const valor = Number(ctx.servicio.precio_base);
+  if (centavos(valor) <= 0) throw AppError.negocio('SERVICIO_SIN_PRECIO', 'El servicio no tiene un precio cobrable');
+  const correo = (await query('SELECT correo FROM usuario WHERE id_usuario = $1', [user.id])).rows[0]?.correo;
+
+  const { pago, cita } = await withTransaction(async (client) => {
+    // Orden de bloqueos (único lugar que toma ambos): 1) reservas del usuario, 2) agenda del día.
+    // El tope de reservas por pagar no puede saltarse con solicitudes simultáneas.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`reservas:${user.id}`]);
+    await bloquearAgendaDelDia(client, data.fecha);
+    const previo = await client.query(
+      `SELECT ${COLS_PAGO} FROM pago p JOIN cita c ON c.id_cita = p.id_cita
+        WHERE c.id_mascota = $1 AND c.id_servicio = $2 AND c.id_personal = $3 AND c.fecha = $4
+          AND c.hora_inicio = $5::time AND c.estado = 'Pendiente de pago'
+          AND p.estado = 'Pendiente' AND p.proveedor = $6 AND p.expira_en > now() AND p.id_transaccion IS NULL
+        ORDER BY p.id_pago DESC LIMIT 1`,
+      [data.id_mascota, data.id_servicio, data.id_personal, data.fecha, data.hora_inicio, env.pagos.proveedor]);
+    if (previo.rowCount > 0) return { pago: previo.rows[0], cita: null };
+    const pendientes = await client.query(
+      `SELECT count(*)::int AS n FROM cita c JOIN mascota m ON m.id_mascota = c.id_mascota
+        WHERE m.id_usuario = $1 AND c.estado = 'Pendiente de pago'`, [user.id]);
+    if (pendientes.rows[0].n >= MAX_RESERVAS_PENDIENTES) {
+      throw new AppError('DEMASIADAS_RESERVAS_PENDIENTES', 409,
+        'Ya tienes varias reservas esperando pago. Termina o espera a que venzan antes de apartar otra');
+    }
+    const cita = await insertarReserva(client, ctx, data, { estado: 'Pendiente de pago' });
+    const r = await client.query(
+      `INSERT INTO pago (id_cita, valor, medio_pago, estado, referencia, proveedor, expira_en)
+       VALUES ($1, $2, $3, 'Pendiente', $4, $5, now() + ($6 || ' minutes')::interval)
+       RETURNING id_pago, referencia, proveedor, valor, medio_pago, estado, estado_pasarela, id_transaccion,
+                 fecha_pago, fecha_actualizacion, expira_en, id_suscripcion, id_cita`,
+      [cita.id_cita, valor, medio_pago, nuevaReferencia(), env.pagos.proveedor, env.pagos.wompi.expiraMin]);
+    return { pago: r.rows[0], cita };
+  });
+  return { pago, cita, checkout: await checkoutDe(pago, correo) };
 }

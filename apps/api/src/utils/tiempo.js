@@ -26,3 +26,17 @@ export function aMinutos(hhmm) {
 export function aHHMM(min) {
   return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 }
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
+  'octubre', 'noviembre', 'diciembre'];
+
+/** 'YYYY-MM-DD' → '26 de diciembre de 2026' (sin pasar por Date: una fecha de calendario no tiene zona). */
+export function fechaLarga(ymd) {
+  const [a, m, d] = String(ymd).slice(0, 10).split('-').map(Number);
+  return `${d} de ${MESES[m - 1]} de ${a}`;
+}
+
+/** Días de calendario entre dos 'YYYY-MM-DD' (hasta − desde). */
+export function diasEntre(desde, hasta) {
+  return Math.round((Date.parse(`${String(hasta).slice(0, 10)}T00:00:00Z`) - Date.parse(`${String(desde).slice(0, 10)}T00:00:00Z`)) / 86400000);
+}

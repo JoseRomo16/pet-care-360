@@ -72,3 +72,29 @@ export async function llegaElDiaDe(idCita) {
   const { ahoraNegocio } = await import('../src/utils/tiempo.js');
   await query('UPDATE cita SET fecha = $1 WHERE id_cita = $2', [ahoraNegocio().fecha, idCita]);
 }
+
+/**
+ * Agenda una cita como cliente usando un plan de pruebas. Sin plan, `POST /citas` del cliente exige pago
+ * (PAGO_REQUERIDO): las pruebas que no se ocupan del cobro piden una suscripción «Activa» de un plan
+ * inactivo con unidades de sobra. Devuelve la respuesta de `POST /api/v1/citas`.
+ */
+export async function agendar(token, body) {
+  const { query } = await import('../src/config/db.js');
+  let plan = (await query(`SELECT id_plan FROM plan WHERE nombre = 'Plan de pruebas (inactivo)'`)).rows[0];
+  if (!plan) {
+    plan = (await query(
+      `INSERT INTO plan (nombre, descripcion, precio, vigencia_dias, estado)
+       VALUES ('Plan de pruebas (inactivo)', 'Solo para pruebas', 1000, 36500, 'Inactivo') RETURNING id_plan`)).rows[0];
+    await query(`INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida)
+                 SELECT $1, id_servicio, 100000 FROM servicio`, [plan.id_plan]);
+  }
+  let sus = (await query(
+    `SELECT id_suscripcion FROM suscripcion WHERE id_mascota = $1 AND id_plan = $2`, [body.id_mascota, plan.id_plan])).rows[0];
+  if (!sus) {
+    sus = (await query(
+      `INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
+       VALUES ($1, $2, CURRENT_DATE, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [body.id_mascota, plan.id_plan])).rows[0];
+  }
+  return request(app).post('/api/v1/citas').set('Authorization', `Bearer ${token}`)
+    .send({ ...body, id_suscripcion: sus.id_suscripcion });
+}

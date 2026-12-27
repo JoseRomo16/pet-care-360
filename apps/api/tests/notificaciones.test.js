@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginPersonal, loginAdmin, llegaElDiaDe } from './helpers.js';
+import { app, registrarCliente, loginPersonal, loginAdmin, llegaElDiaDe, agendar } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { procesarRecordatorios } from '../src/modules/notificaciones/notificaciones.service.js';
@@ -25,8 +25,7 @@ async function escenario({ fecha = diaUnico(), hora = '10:00', personal = 1 } = 
   const masc = await request(app).post('/api/v1/mascotas').set(auth(token))
     .send({ nombre: 'Rocky', especie: 'Canino', sexo: 'M' });
   enviadosEnPruebas.length = 0; // fuera los correos de activación
-  const cita = await request(app).post('/api/v1/citas').set(auth(token))
-    .send({ id_mascota: masc.body.id_mascota, id_servicio: 1, id_personal: personal, fecha, hora_inicio: hora });
+  const cita = await agendar(token, { id_mascota: masc.body.id_mascota, id_servicio: 1, id_personal: personal, fecha, hora_inicio: hora });
   if (!cita.body.id_cita) throw new Error('cita no creada: ' + JSON.stringify(cita.body) + JSON.stringify(masc.body));
   return { token, correo: usuario.correo, idMascota: masc.body.id_mascota, cita: cita.body };
 }
@@ -54,8 +53,7 @@ describe('Avisos inmediatos', () => {
     const { token, correo } = await registrarCliente();
     await request(app).patch('/api/v1/perfil/preferencias').set(auth(token)).send({ correo_recordatorio_cita: false });
     const masc = await request(app).post('/api/v1/mascotas').set(auth(token)).send({ nombre: 'Luna', especie: 'Felino', sexo: 'H' });
-    await request(app).post('/api/v1/citas').set(auth(token))
-      .send({ id_mascota: masc.body.id_mascota, id_servicio: 1, id_personal: 1, fecha: '2099-01-11', hora_inicio: '11:00' });
+    await agendar(token, { id_mascota: masc.body.id_mascota, id_servicio: 1, id_personal: 1, fecha: '2099-01-11', hora_inicio: '11:00' });
     expect(asuntos(correo)).toEqual([]);
   });
 
@@ -188,8 +186,7 @@ describe('Recordatorios programados (reloj inyectado)', () => {
 
     // Un control posterior del mismo tipo para la misma mascota reemplaza al anterior.
     const viejo = await conTratamiento({ proximo: '2099-08-10', tipo: 'Control dental' });
-    const c2 = await request(app).post('/api/v1/citas').set(auth(viejo.token))
-      .send({ id_mascota: viejo.idMascota, id_servicio: 1, id_personal: 1, fecha: diaUnico(), hora_inicio: '09:00' });
+    const c2 = await agendar(viejo.token, { id_mascota: viejo.idMascota, id_servicio: 1, id_personal: 1, fecha: diaUnico(), hora_inicio: '09:00' });
     await query("UPDATE cita SET estado = 'Realizada' WHERE id_cita = $1", [c2.body.id_cita]);
     await query(`INSERT INTO tratamiento (id_cita, tipo_tratamiento, descripcion, proximo_control) VALUES ($1,'Control dental','x','2099-12-01')`, [c2.body.id_cita]);
     enviadosEnPruebas.length = 0;

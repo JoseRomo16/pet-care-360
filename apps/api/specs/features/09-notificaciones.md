@@ -7,7 +7,7 @@ Los correos de cuenta (activación, recuperación) y de seguridad no son opciona
 ## Avisos
 | Tipo (`notificacion_enviada.tipo`) | Destinatario | Preferencia | Cuándo |
 |---|---|---|---|
-| `cita_programada` | Cliente | recordatorio_cita | al agendar |
+| `cita_programada` | Cliente | recordatorio_cita | al agendar con plan; en una compra individual, **solo cuando el pago se aprueba** (una cita `Pendiente de pago` no genera avisos ni recordatorios) |
 | `cita_programada_personal` | Personal (con cuenta) | agenda | al asignarle una cita |
 | `cita_cancelada` / `_personal` | la otra parte (quien cancela no recibe) | recordatorio_cita / agenda | al pasar a Cancelada |
 | `cita_reprogramada` | Cliente (solo si reprograma el Administrador) | siempre (cambio transaccional: ignora recordatorio_cita; exige cuenta activa y verificada) | `PATCH /citas/:id/reprogramar` |
@@ -43,3 +43,9 @@ Reglas:
   Cuerpo opcional `{ "limite": n }` (1–500 por tipo, defecto 100). Respuesta: conteos `enviados`/`fallidos` por tipo.
 - `npm run recordatorios` (local). `.github/workflows/recordatorios.yml`: cada 30 min + manual
   (secretos `API_URL`, `CRON_SECRET`). El cron de GitHub no es exacto (retrasos de minutos a ~1 h, disparos omitidos).
+
+## Devoluciones (transaccionales: se envían siempre, sin preferencia)
+| Tipo | Destinatario | Cuándo |
+|---|---|---|
+| `devolucion_solicitada` | Cliente | al cancelar una cita pagada (texto distinto si es automática por la pasarela o manual) |
+| `devolucion_procesada` | Cliente | cuando la devolución queda `Procesada` (anulación en la pasarela o marcada por el administrador) |

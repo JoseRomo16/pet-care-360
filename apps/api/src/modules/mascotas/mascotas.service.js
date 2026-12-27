@@ -100,7 +100,7 @@ async function exigirAccesoHistorial(user, idMascota) {
   } else if (user.rol === 'Personal') {
     r = await query(
       `SELECT 1 FROM cita c JOIN personal p ON p.id_personal = c.id_personal
-        WHERE c.id_mascota = $1 AND p.id_usuario = $2 LIMIT 1`,
+        WHERE c.id_mascota = $1 AND p.id_usuario = $2 AND c.estado <> 'Pendiente de pago' LIMIT 1`,
       [idMascota, user.id],
     );
   } else {

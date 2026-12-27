@@ -34,7 +34,7 @@ const PREGUNTAS = [
   { p: '¿Cómo se elige quién me atiende?', r: 'Tú eliges el servicio, el día y la hora. El sistema asigna al profesional con menos carga entre quienes pueden hacer ese servicio: un médico veterinario para salud, un estilista para estética.' },
   { p: '¿En qué horario atienden?', r: 'Las visitas se agendan entre las 08:00 y las 18:00, en franjas de 30 minutos.' },
   { p: '¿Qué queda registrado de cada visita?', r: 'Lo que se hizo, medicamento y dosis, recomendaciones, el peso y cuándo toca el siguiente control. Lo ves en el historial de tu mascota y puedes calificar la atención.' },
-  { p: '¿Qué incluye un plan?', r: 'Un plan agrupa visitas por adelantado a un precio cerrado y tiene una vigencia: 30 días el Plan Básico y 90 días el Plan Integral. Los servicios incluidos están detallados en cada plan.' },
+  { p: '¿Qué incluye un plan?', r: 'Un plan agrupa visitas por adelantado a un precio menor que pagar cada servicio por separado y tiene una vigencia: 30 días el Plan Básico y 90 días el Plan Integral. Cada servicio incluido se usa un número de veces; al terminarse las veces o la fecha, puedes comprar otro plan. También puedes pagar una sola atención sin plan.' },
   { p: '¿Cómo cuidan mis datos y los de mi mascota?', r: 'Solo los usamos para prestarte el servicio y pedimos tu autorización al registrarte. Puedes leer la política completa en la página de privacidad.', enlace: true },
 ]
 
