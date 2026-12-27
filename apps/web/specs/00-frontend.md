@@ -36,12 +36,13 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 | `/cliente/planes`, `/:id` | Cliente | 08, 09 | `GET /planes`, `POST /pagos/checkout`, `GET /pagos` |
 | `/cliente/pagos/:referencia` | Cliente | Resultado | `GET /pagos/:ref` (sondeo mientras Pendiente) |
 | `/cliente/citas`, `/:id` | Cliente | 11, 12 | `GET /citas`, `GET /citas/:id`, calificar, cancelar |
-| `/cliente/agendar` | Cliente | 10, 15 | `GET /servicios`, `GET /citas/disponibilidad`, `POST /citas` |
+| `/cliente/agendar` | Cliente | 10, 15 | `GET /servicios`, `GET /planes`, `GET /suscripciones`, `GET /citas/disponibilidad`, `POST /citas` (con plan) o `POST /pagos/checkout-cita` (pago individual) |
 | `/{rol}/perfil` | todos | 13 | `GET/PATCH /auth/me`, `/perfil/*` (foto, contraseña, preferencias, datos) |
 | `/personal` | Personal | 17 Agenda | `GET /citas?fecha` |
 | `/personal/citas/:id` | Personal | 17–18 | `GET /citas/:id`, `PATCH estado`, `POST tratamiento` |
 | `/admin` | Admin | Panel | `GET /citas`, `/planes`, `/personal` |
 | `/admin/citas` | Admin | — | `GET /citas` con filtros |
+| `/admin/devoluciones` | Admin | — | `GET /devoluciones`, `/devoluciones/resumen`, `PATCH /devoluciones/:id/devuelta`, `POST /devoluciones/:id/reintentar` |
 | `/admin/catalogo` | Admin | 19 | `/planes`, `/servicios` (`?todos=true`) |
 | `/admin/personal` | Admin | 20 | `/personal` |
 
@@ -84,3 +85,14 @@ Ver `apps/api/specs/features/09-legal-consentimientos.md`. Rutas públicas `/pri
 marcar en el registro (términos + datos) y en la primera mascota (datos de salud); pantalla bloqueante de reaceptación por rol;
 «Mis autorizaciones» en el perfil. Estilos en `styles/legal.css` (solo variables de tokens). Los datos de la empresa se
 completan únicamente en `src/legal/responsable.ts`.
+
+## Plan o pago individual (Agendar y Planes)
+- **Agendar, paso «Pago y confirmación»:** con mascota+servicio+día elegidos se muestra `<fieldset>` de radios: «Usar mi plan {nombre} — te quedan N de M {servicio}, vence {fecha}»
+  (seleccionado por defecto, solo si el plan está Vigente, incluye el servicio, tiene usos y la fecha cae en su vigencia) y siempre «Pagar solo esta atención — {precio}».
+  Si hay plan pero no sirve se explica en texto (venció el …, ya usaste las N …, no incluye …, vence el … elige un día anterior) con enlace a Planes; sin plan, invitación con el
+  plan más barato que incluye el servicio y lo que cuesta cada uso (`equivale_a`). Plan → `POST /citas` con `id_suscripcion`; pago → `POST /pagos/checkout-cita` → Wompi o
+  `/cliente/pagos/:ref` (sondeo cada 4 s, nota PSE, botones simulados en desarrollo, «Ver mi cita»).
+- **Planes:** cada tarjeta muestra «Ahorras $X (Y %) frente a pagar cada servicio por separado» y, por servicio, «Cada uso equivale a …» (datos de la API). «Tus planes»: chip
+  Vigente/Agotado/Vencido, usos por servicio, vencimiento; Agotado/Vencido ofrece «Comprar {plan} otra vez», «Elegir otro plan» y «Pagar una atención por separado».
+- **Detalle de cita (cliente):** «Cubierta por tu plan» / «Pago de la atención», estado de la devolución; el diálogo de cancelar anuncia qué pasa (uso devuelto, o «Te devolveremos …» /
+  «Procesaremos tu devolución …»). **Admin → Devoluciones:** cola con «Reintentar anulación» y «Marcar como devuelta» (nota obligatoria); el Panel muestra las pendientes.

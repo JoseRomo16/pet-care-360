@@ -30,13 +30,15 @@ Capa agnóstica `src/modules/pagos/` con adaptadores en `pasarelas/`: `simulada`
   `DECLINED|VOIDED|ERROR` → PAGO `Rechazado`, SUSCRIPCION `Cancelada`. `PENDING` (p. ej. PSE) → sigue `Pendiente`.
 - Enlace vencido sin transacción en curso → `Rechazado` con `estado_pasarela = EXPIRED`.
 - Doble envío: mismo cliente, mascota y plan con pago pendiente vigente **sin transacción** → se devuelve el mismo pago (201).
-- **Sin plan duplicado:** si la mascota ya tiene ese plan `Activa` (y `fecha_fin >= hoy`), o hay un pago `Pendiente`
+- **Sin plan duplicado:** si la mascota ya tiene ese plan utilizable (`Activa`, `fecha_fin >= hoy` **y con al menos una unidad por usar**), o hay un pago `Pendiente`
   vigente con transacción ya en curso en la pasarela, el checkout responde **409 `PLAN_YA_ACTIVO`** y no crea nada.
+  Un plan **agotado o vencido** sí se puede volver a comprar (el mismo u otro); al aprobarse, el anterior se cierra.
+  «Hoy» es la fecha en America/Bogota (también para `fecha_inicio`/`fecha_fin`).
 - **Cambio de plan:** comprar un plan DISTINTO para la misma mascota está permitido. Al aprobarse ese pago
   (misma transacción y bloqueo por mascota que `aplicarResultado`), la suscripción `Activa` anterior de la mascota pasa a
   `Cancelada` (`Vencida` si ya había pasado su `fecha_fin`). Pago rechazado/vencido/pendiente no toca el plan anterior.
   Reglas por defecto (a confirmar por el dueño): sin prorrateo, sin reembolso, los usos restantes se pierden.
-- `GET /suscripciones` devuelve `usos_incluidos` (suma de `plan_servicio.cantidad_incluida`) y `usos_restantes`
+- `GET /suscripciones` devuelve además el estado **efectivo** (ver «Consumo del plan»); `usos_incluidos` (suma de `plan_servicio.cantidad_incluida`) y `usos_restantes`
   (por servicio: incluido − citas vinculadas a la suscripción no `Cancelada`/`No atendida`, mínimo 0, sumado).
 
 ## Escenarios de aceptación
@@ -46,3 +48,45 @@ Capa agnóstica `src/modules/pagos/` con adaptadores en `pasarelas/`: `simulada`
 - Mismo plan activo → 409 `PLAN_YA_ACTIVO`; otro plan aprobado → el anterior queda `Cancelada`; rechazado → el anterior sigue `Activa`.
 - Pago `PENDING` no se vence por tiempo; luego `DECLINED` lo rechaza y cancela la suscripción.
 - Un cliente no ve pagos ajenos (404).
+
+## Consumo del plan (migración 012+)
+El cliente puede **usar su plan o pagar cada atención por separado**; el plan debe salir más barato (la API calcula el ahorro:
+`GET /planes`, `GET /catalogo/publico` incluyen `valor_por_separado`, `ahorro`, `ahorro_pct` y por servicio `valor_lista` y
+`equivale_a` = precio del plan × precio de lista / suma de precios de lista; es un reparto, no un precio aparte).
+- `POST /citas` con `id_suscripcion` consume una unidad **del servicio de la cita** y valida, con `SELECT … FOR UPDATE` de la
+  suscripción dentro de la transacción de reserva (después del bloqueo de agenda del día): la suscripción es de la mascota
+  (422 `SUSCRIPCION_INVALIDA`), está `Activa` y no venció (422 `PLAN_VENCIDO`: «Tu plan … venció el …»), la cita cae
+  `<= fecha_fin` (422 `PLAN_FUERA_DE_VIGENCIA`), el servicio está en `plan_servicio` (422 `SERVICIO_FUERA_DEL_PLAN`) y quedan
+  unidades (422 `PLAN_SIN_USOS`). Usadas = citas de esa suscripción y servicio con estado distinto de `Cancelada`/`No atendida`:
+  **cancelar o «No atendida» devuelve la unidad** (se deriva, no hay contador que reponer).
+- `PATCH /citas/:id/reprogramar` de una cita cubierta por plan: la nueva fecha no puede pasar de `fecha_fin` (422 `PLAN_FUERA_DE_VIGENCIA`).
+- `GET /suscripciones` añade `estado_efectivo` (`Vigente | Agotado | Vencido | Pendiente | Cancelada`),
+  `usos_por_servicio[{id_servicio,nombre,incluidos,usados,restantes}]` y `vigencia_restante_dias`. `Agotado` = todos los servicios sin unidades;
+  `Vencido` = estado `Vencida` o `fecha_fin` pasada.
+- Un cliente **no puede** crear una cita sin plan con `POST /citas` (409 `PAGO_REQUERIDO`): paga con `POST /pagos/checkout-cita`.
+
+## Compra individual de una atención (migración 012)
+`POST /pagos/checkout-cita` (Cliente): mismos datos que reservar (sin `id_suscripcion`) + `medio_pago`. En una transacción (mismos bloqueos
+y reglas de horario que `POST /citas`) crea la cita `Pendiente de pago` (**retiene el horario**) y un PAGO `Pendiente` por
+`servicio.precio_base` con `id_cita` (el CHECK `pago_objeto_unico` exige suscripción XOR cita), `expira_en` = `PAGOS_EXPIRA_MIN`.
+Responde `{ pago, cita, checkout }`. Doble envío (misma mascota/servicio/profesional/fecha/hora) reutiliza el pago; máximo 3 reservas por pagar por cliente (409 `DEMASIADAS_RESERVAS_PENDIENTES`).
+- `aplicarResultado` (único camino de aprobación, idempotente): `Aprobado` → cita `Programada` y **solo entonces** salen los avisos de cita programada;
+  `Rechazado` → cita `Cancelada` («Pago rechazado: horario liberado»). Aprobación tardía tras vencer: se recupera el horario si sigue libre; si no,
+  la cita queda `Cancelada` con la nota «requiere devolución» (cola manual del administrador).
+- Liberación de reservas vencidas (`liberarReservasVencidas`): perezosa (disponibilidad, reservar, listar/consultar pagos y citas del cliente) y en el procesador
+  de `POST /internal/recordatorios` (`reservasLiberadas`). Un pago con transacción en curso conserva el horario hasta resolverse.
+- Las citas `Pendiente de pago` no salen en la agenda del personal ni en el listado del administrador (salvo `?estado=Pendiente de pago`), ni generan
+  recordatorios, avisos «en camino», calificaciones ni historial; sí bloquean la disponibilidad.
+- El **administrador** puede crear la cita de un cliente con `POST /citas` sin cobro ni plan (queda `Programada`).
+
+## Devoluciones (migración 013)
+Cancelar una cita `Programada`/`Confirmada` **pagada individualmente** crea (en la misma transacción, bajo `FOR UPDATE` de la cita) una DEVOLUCION por el valor
+pagado (`id_pago` UNIQUE: una por pago). Una cita cubierta por plan no genera devolución (la unidad vuelve sola); tampoco la `Pendiente de pago`
+(no se cobró), `Realizada`/`No atendida` ni `reprogramar`. Regla por defecto: cancela el cliente → devolución si faltan ≥ `REEMBOLSO_ANTELACION_MIN_HORAS` (0 = siempre
+antes de la visita); cancela el equipo → siempre.
+- `metodo = pasarela` (Wompi + tarjeta + transacción): tras confirmar la cancelación se intenta la **anulación** `POST /v1/transactions/{id}/void` (llave privada);
+  `VOIDED` → `Procesada` y pago `Reembolsado`; error o respuesta sin `VOIDED` → `Fallida` (nota) para reintento/cierre manual. Un evento `VOIDED` posterior también la cierra.
+  La documentación de Wompi solo confirma el endpoint y que aplica a tarjetas en ciertos estados; **no** especifica cuerpo, plazo, parcial ni sandbox: sin verificar contra Wompi real.
+- `metodo = manual` (PSE, simulada, etc.): `Pendiente manual`. El administrador la cierra con `PATCH /devoluciones/:id/devuelta { nota }`.
+- Admin: `GET /devoluciones[?estado]`, `GET /devoluciones/resumen`, `PATCH /devoluciones/:id/devuelta`, `POST /devoluciones/:id/reintentar` (solo `pasarela` en `Fallida`/`Solicitada`).
+- Correos transaccionales al cliente (siempre): `devolucion_solicitada` y `devolucion_procesada`.
