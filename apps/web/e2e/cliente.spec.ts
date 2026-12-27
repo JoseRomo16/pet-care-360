@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { clienteActivo, comprarPlan, registrarMascota } from './support/api'
+import { citaConfirmadaEn } from './support/bd'
 import { nombreMascota, propietarioNuevo } from './support/datos'
 import { iniciarSesion } from './support/sesion'
 
@@ -157,4 +158,49 @@ test('plan: se compra, se usa al agendar (consume un uso) y se muestra lo que qu
     await expect(page.getByText(new RegExp(`${servicio}: 1 de 1 usada`))).toBeVisible()
     await expect(page.getByText('Ahorras $ 20.000 (18 %)').first()).toBeVisible()
   })
+})
+
+test('el cliente no puede cancelar ni reprogramar dentro de las 2 horas previas: la app dice hasta cuándo pudo hacerlo', async ({ page }) => {
+  const p = propietarioNuevo('tarde')
+  const mascota = nombreMascota()
+  const { token } = await clienteActivo(p)
+  const idMascota = await registrarMascota(token, mascota)
+  const idCita = await citaConfirmadaEn(idMascota, p.direccion, { minutos: 45 })
+  await iniciarSesion(page, p.correo, p.contrasena)
+  await expect(page).toHaveURL(/\/cliente$/)
+  await page.goto(`/cliente/citas/${idCita}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Consulta general' })).toBeVisible()
+  await expect(page.getByText(/Puedes cancelar o reprogramar hasta/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cancelar cita' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Reprogramar' })).toHaveCount(0)
+})
+
+test('Agendar: un texto demasiado largo en Indicaciones conserva lo escrito y explica el error en español', async ({ page }) => {
+  const p = propietarioNuevo('largo')
+  const mascota = nombreMascota()
+  const { token } = await clienteActivo(p)
+  await registrarMascota(token, mascota)
+  await iniciarSesion(page, p.correo, p.contrasena)
+  await expect(page).toHaveURL(/\/cliente$/)
+  await page.goto('/cliente/agendar')
+  await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
+  await page.getByRole('button', { name: /^Consulta general/ }).click()
+  const horas = page.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
+  const dias = page.getByRole('group', { name: 'Día de la cita' }).getByRole('button')
+  for (let i = 9; i < 20; i += 1) {
+    await dias.nth(i).click()
+    await expect(page.getByRole('group', { name: 'Hora de inicio' }).or(page.locator('.pc-alerta--aviso'))).toBeVisible()
+    if (await horas.count() > 0) break
+  }
+  await horas.first().click()
+  await expect(page.getByRole('heading', { name: 'Confirma los detalles' })).toBeVisible()
+  const largo = 'Timbre dañado, golpear la reja. '.repeat(12) // 384 caracteres
+  const campo = page.getByLabel(/Indicaciones para el profesional/)
+  await campo.fill(largo)
+  await page.getByRole('button', { name: /^Continuar al pago/ }).click()
+  const alerta = page.getByRole('alert').filter({ hasText: /Indicaciones/ })
+  await expect(alerta).toBeVisible()
+  await expect(alerta).toContainText(/255/)
+  await expect(campo).toHaveValue(largo) // no se pierde lo escrito
+  await expect(page.getByRole('heading', { name: 'Confirma los detalles' })).toBeVisible() // sigue en el mismo paso
 })
