@@ -69,10 +69,12 @@ export async function pagoAprobadoDeCita(exec, idCita, forUpdate = false) {
  * Dentro de la transacción que cancela la cita: crea la devolución si corresponde. Idempotente
  * (ON CONFLICT id_pago). Devuelve la fila creada o null (no pagada, fuera de política o ya existente).
  */
-export async function solicitarEnTransaccion(client, cita, { rol, idUsuario, motivo }) {
+export async function solicitarEnTransaccion(client, cita, { rol, idUsuario, motivo, forzar = false }) {
   const pago = await pagoAprobadoDeCita(client, cita.id_cita, true);
   if (!pago || pago.estado !== 'Aprobado') return null;
-  if (!correspondeDevolver(rol, cita)) {
+  // `forzar`: «Profesional no asistió» o excepción del administrador. La visita ya empezó (o pasó) y aun así el dinero
+  // se devuelve, con su método normal (automático o manual), sin pasar por la regla de tiempo. Sigue siendo idempotente.
+  if (!forzar && !correspondeDevolver(rol, cita)) {
     // El equipo cancela una visita que ya empezó: nunca se devuelve en automático ni se pierde en silencio;
     // queda en la cola manual para que el administrador decida (devolver o no) con la nota correspondiente.
     if (rol !== 'Cliente' && yaInicio(cita)) {
