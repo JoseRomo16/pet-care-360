@@ -125,6 +125,7 @@ export const citaProgramada = (idCita) => avisarCita(idCita, {
   cliente: (c) => plantillas.citaProgramada({
     nombres: c.u_nombres, ...datosCita(c), profesional: nombreCompleto(c),
     limite: limiteCancelacion(c.fecha, c.hora), pocoMargen: pocoMargenParaCancelar(c),
+    espera: env.politicaNoAtendidaActiva ? env.citaNoAtendidaEsperaMin : 0,
     url: enlace(`/cliente/citas/${c.id_cita}`), gestion: gestionCliente(),
   }),
   personal: (c) => plantillas.agendaNueva({

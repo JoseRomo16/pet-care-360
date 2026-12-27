@@ -229,6 +229,18 @@ describe('POST /internal/recordatorios', () => {
   });
 });
 
+describe('Coherencia de la política en los correos', () => {
+  it('con la política apagada la confirmación no promete la regla de inasistencia', async () => {
+    env.politicaNoAtendidaActiva = false;
+    try {
+      const e = await escenario({ fecha: diaUnico(), hora: '11:00' });
+      const conf = enviadosEnPruebas.find((m) => m.to === e.correo && m.subject.startsWith('Cita programada'));
+      expect(conf.text).not.toContain('alguien reciba al profesional');
+      expect(conf.text).toContain('cancelar o reprogramar desde la app');
+    } finally { env.politicaNoAtendidaActiva = true; }
+  });
+});
+
 describe('Aviso del límite para cancelar (QA §6.3)', () => {
   it('la confirmación y el recordatorio de 24 h dicen hasta cuándo puede cancelar o reprogramar desde la app', async () => {
     const fecha = diaUnico();

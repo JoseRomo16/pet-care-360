@@ -50,7 +50,8 @@ export function correspondeDevolver(rol, { fecha, hora_inicio: hora }) {
   const faltan = minutosHasta(fecha, hora);
   if (faltan < 0) return false; // la visita ya empezó: nunca hay devolución automática (el equipo decide por fuera)
   if (rol !== 'Cliente') return true; // cancela el equipo antes de la visita: se devuelve siempre
-  return faltan >= env.reembolsoAntelacionMinHoras * 60;
+  // El cliente solo puede cancelar con la antelación mínima (CITA_CANCELAR_ANTELACION_MIN): dentro de esa ventana siempre se devuelve.
+  return faltan >= env.citaCancelarAntelacionMin;
 }
 
 /** Cómo se devolvería un pago: automático por la pasarela o manual. */

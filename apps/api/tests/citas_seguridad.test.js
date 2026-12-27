@@ -10,7 +10,7 @@ import { nombreFestivo } from '../src/utils/festivos.js';
 import { usadosDeServicio, SQL_TIENE_USOS, sqlConsume } from '../src/modules/suscripciones/uso.js';
 
 afterAll(closePool);
-beforeEach(() => { enviadosEnPruebas.length = 0; env.reembolsoAntelacionMinHoras = 0; env.politicaNoAtendidaActiva = true; });
+beforeEach(() => { enviadosEnPruebas.length = 0; env.politicaNoAtendidaActiva = true; });
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -639,6 +639,46 @@ describe('Revisión de seguridad: lo interno no llega al cliente y el profesiona
       expect((await filaCita(c.idCita)).estado).toBe('Confirmada');
       const adm = await estado(await loginAdmin(), c.idCita, 'Cancelada', { nota: 'Cierre administrativo' });
       expect(adm.status).toBe(200);
+    } finally { restaurar(); }
+  });
+});
+
+describe('Política de devolución coherente (una sola regla)', () => {
+  it('correspondeDevolver: el cliente dentro de la ventana, el equipo siempre antes de empezar, nunca con la visita iniciada', async () => {
+    const { correspondeDevolver } = await import('../src/modules/devoluciones/devoluciones.service.js');
+    const hoy = ahoraNegocio().fecha;
+    const restaurar = await congelarAhora('09:00');
+    try {
+      expect(correspondeDevolver('Cliente', { fecha: hoy, hora_inicio: '11:00' })).toBe(true);
+      expect(correspondeDevolver('Cliente', { fecha: hoy, hora_inicio: '11:01' })).toBe(true);
+      expect(correspondeDevolver('Cliente', { fecha: hoy, hora_inicio: '10:59' })).toBe(false);
+      expect(correspondeDevolver('Administrador', { fecha: hoy, hora_inicio: '09:30' })).toBe(true);
+      expect(correspondeDevolver('Personal', { fecha: hoy, hora_inicio: '09:30' })).toBe(true);
+      expect(correspondeDevolver('Administrador', { fecha: hoy, hora_inicio: '08:30' })).toBe(false);
+    } finally { restaurar(); }
+  });
+
+  it('reprogramar conserva el uso del plan y el pago (no crea devolución ni consume)', async () => {
+    const c = await conPlan();
+    const nueva = diaNuevo();
+    const r = await request(app).patch(`/api/v1/citas/${c.idCita}/reprogramar`).set(auth(c.token)).send({ fecha: nueva, hora: '10:00' });
+    expect(r.status).toBe(200);
+    expect((await resumenPlan(c)).usos_restantes).toBe(0); // sigue ocupando su único uso
+    expect(await devs(c.idCita)).toHaveLength(0);
+    const p = await conPago();
+    const r2 = await request(app).patch(`/api/v1/citas/${p.idCita}/reprogramar`).set(auth(p.token)).send({ fecha: diaNuevo(), hora: '10:00' });
+    expect(r2.status).toBe(200);
+    expect(await devs(p.idCita)).toHaveLength(0);
+  });
+
+  it('la reprogramación del cliente se cierra en la misma ventana que la cancelación (2 h)', async () => {
+    const c = await conPago();
+    await hoyA(c.idCita, '11:00', '11:40');
+    const restaurar = await congelarAhora('09:30');
+    try {
+      const r = await request(app).patch(`/api/v1/citas/${c.idCita}/reprogramar`).set(auth(c.token)).send({ fecha: diaNuevo(), hora: '10:00' });
+      expect(r.status).toBe(422);
+      expect(r.body.error.code).toBe('REPROGRAMACION_TARDIA');
     } finally { restaurar(); }
   });
 });

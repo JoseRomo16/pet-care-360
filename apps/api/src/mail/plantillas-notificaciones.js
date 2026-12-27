@@ -37,7 +37,7 @@ const detallesCita = ({ mascota, servicio, fecha, hora, direccion, profesional }
 ];
 
 /** Cliente: la cita quedó programada. */
-export function citaProgramada({ nombres, url, gestion, limite, pocoMargen, ...cita }) {
+export function citaProgramada({ nombres, url, gestion, limite, pocoMargen, espera, ...cita }) {
   return componer({
     asunto: `Cita programada: ${cita.servicio} para ${cita.mascota}`,
     previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}.`,
@@ -45,8 +45,9 @@ export function citaProgramada({ nombres, url, gestion, limite, pocoMargen, ...c
     saludo: `Hola, ${nombres}:`,
     parrafos: [
       'Agendamos la visita a domicilio. Estos son los datos:',
-      ...(limite ? [`Puedes cancelar o reprogramar desde la app hasta ${limite}. Después de ese momento ya no podrás hacerlo desde la app: escríbenos y revisaremos tu caso.${pocoMargen ? ' Reservaste con poco tiempo: casi no tendrás margen para cancelar.' : ''}`] : []),
-      'Asegúrate de que alguien reciba al profesional: si nadie abre tras la espera, la visita no se reembolsa.',
+      ...(limite ? [`Puedes cancelar o reprogramar desde la app hasta ${limite}. Después de ese momento ya no podrás hacerlo desde la app: escríbenos desde Ayuda (o responde a este correo) y revisaremos tu caso.${pocoMargen ? ' Reservaste con poco tiempo: casi no tendrás margen para cancelar.' : ''}`] : []),
+      // Solo con la política de inasistencia activa (espera = minutos de espera del profesional).
+      ...(espera ? [`Asegúrate de que alguien reciba al profesional: si nadie abre tras ${espera} minutos de espera y una llamada, la visita no se devuelve (ni el pago ni el uso del plan).`] : []),
     ],
     detalles: detallesCita(cita),
     boton: { texto: 'Ver mi cita', url },
@@ -194,11 +195,11 @@ const pesos = (v) => new Intl.NumberFormat('es-CO', { style: 'currency', currenc
 export function devolucionSolicitada({ nombres, monto, automatica, servicio, mascota, fecha, hora, url }) {
   return componer({
     asunto: `Devolución en proceso: ${servicio} de ${mascota}`,
-    previo: `Devolución de ${pesos(monto)} por tu cita cancelada.`,
+    previo: `Devolución de ${pesos(monto)} por tu cita.`,
     titulo: 'Estamos procesando tu devolución',
     saludo: `Hola, ${nombres}:`,
     parrafos: [
-      `Cancelaste la cita de ${servicio} para ${mascota} (${fechaLarga(fecha)}, ${horaCorta(hora)}) y registramos la devolución de ${pesos(monto)}.`,
+      `Registramos la devolución de ${pesos(monto)} por tu cita de ${servicio} para ${mascota} (${fechaLarga(fecha)}, ${horaCorta(hora)}).`,
       automatica
         ? 'Se devuelve por el mismo medio de pago; según tu banco puede tardar unos días en verse reflejada.'
         : 'Procesaremos tu devolución y te avisaremos por este medio cuando esté lista.',
@@ -214,7 +215,7 @@ export function devolucionProcesada({ nombres, monto, servicio, mascota, url }) 
     previo: `Devolvimos ${pesos(monto)}.`,
     titulo: 'Tu devolución fue procesada',
     saludo: `Hola, ${nombres}:`,
-    parrafos: [`Procesamos la devolución de ${pesos(monto)} por la cita cancelada de ${servicio} para ${mascota}. Según tu banco puede tardar unos días en verse reflejada.`],
+    parrafos: [`Procesamos la devolución de ${pesos(monto)} por tu cita de ${servicio} para ${mascota}. Según tu banco puede tardar unos días en verse reflejada.`],
     boton: { texto: 'Ver mi cita', url },
   });
 }
