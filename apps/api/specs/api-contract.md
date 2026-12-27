@@ -91,7 +91,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 ### Pagos — `/pagos`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| POST | `/pagos/checkout` | Cliente(dueño) | RF-05, RF-11 | Crea SUSCRIPCION y PAGO `Pendiente` (referencia única, atómico) y devuelve `{ pago, checkout }`. Doble envío: reutiliza el pago pendiente vigente. |
+| POST | `/pagos/checkout` | Cliente(dueño) | RF-05, RF-11 | Crea SUSCRIPCION y PAGO `Pendiente` (referencia única, atómico) y devuelve `{ pago, checkout }`. Doble envío: reutiliza el pago pendiente vigente. 409 `PLAN_YA_ACTIVO` si la mascota ya tiene ese plan activo o un pago suyo en curso; un plan distinto es un cambio de plan (al aprobarse cierra el anterior). |
 | GET | `/pagos` | Cliente | RF-11 | Historial de pagos/recibos propios. |
 | GET | `/pagos/:referencia[?id=<tx>]` | Cliente(dueño) | RF-11 | Estado del pago. Con `id` (retorno de Wompi) se contrasta con la API de Wompi. |
 | POST | `/pagos/:referencia/simular` | Cliente(dueño) | — | Solo con `PAGOS_PROVEEDOR=simulada` fuera de producción; en otro caso 404. |
@@ -161,6 +161,7 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `FECHA_INVALIDA` | 422 | Fecha/hora anterior al momento actual (zona America/Bogota). |
 | `PERSONAL_NO_DISPONIBLE` | 422 | Se agenda con un profesional Inactivo. |
 | `PLAN_INACTIVO` | 422 | Se contrata un plan inactivo. |
+| `PLAN_YA_ACTIVO` | 409 | La mascota ya tiene ese plan activo (o un pago de él en curso). |
 | `SUSCRIPCION_INVALIDA` | 422 | Suscripción ajena a la mascota o no activa. |
 | `YA_CALIFICADA` | 422 | La cita ya tiene calificación. |
 | `REGLA_VIOLADA` | 422 | La BD rechazó la operación por una restricción `CHECK`. |

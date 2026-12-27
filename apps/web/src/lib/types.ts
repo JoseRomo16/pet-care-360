@@ -138,6 +138,8 @@ export interface Suscripcion {
   fecha_inicio: string
   fecha_fin: string
   estado: 'Pendiente' | 'Activa' | 'Vencida' | 'Cancelada'
+  usos_incluidos: number
+  usos_restantes: number
 }
 
 export type MedioPago = 'Tarjeta' | 'PSE' | 'Efectivo' | 'Otro'

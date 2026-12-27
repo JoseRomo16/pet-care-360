@@ -1010,6 +1010,7 @@ li.pc-progreso__paso + li.pc-progreso__paso::before {
 }
 .pc-opcion:hover { border-color: var(--pc-color-border-strong); }
 .pc-opcion[aria-pressed='true'], .pc-opcion[aria-checked='true'] { border-color: var(--pc-color-primary); background: var(--pc-color-primary-tint); }
+.pc-opcion:disabled { opacity: 0.6; cursor: not-allowed; }
 .pc-opcion__texto { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .pc-opcion__titulo { font-weight: 600; }
 .pc-opcion__meta { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }

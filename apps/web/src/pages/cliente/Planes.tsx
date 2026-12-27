@@ -5,8 +5,8 @@ import { useMascotas, usePlan, usePlanes, useSuscripciones } from '../../lib/que
 import { irACheckout, useIniciarPago, usePagos } from '../../lib/pagos'
 import { usePerfil } from '../../lib/perfil'
 import { dinero, fechaCorta } from '../../lib/format'
-import type { MedioPago, Plan } from '../../lib/types'
-import { AlertaError, Avatar, Boton, BotonEnlace, Chip, ChipEstado, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
+import type { MedioPago, Plan, Suscripcion } from '../../lib/types'
+import { Alerta, AlertaError, Avatar, Boton, BotonEnlace, Chip, ChipEstado, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { IconoEspecie } from '../../components/Filas'
 
 function Incluye({ plan }: { plan: Plan }) {
@@ -23,6 +23,13 @@ function Incluye({ plan }: { plan: Plan }) {
     </ul>
   )
 }
+
+const hoyISO = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+/** Plan vigente de una mascota (misma regla que la API: Activa y sin pasar de fecha_fin). */
+const esVigente = (s: Suscripcion) => s.estado === 'Activa' && s.fecha_fin.slice(0, 10) >= hoyISO()
 
 const totalServicios = (p: Plan) => p.servicios.reduce((n, s) => n + s.cantidad_incluida, 0)
 
@@ -57,6 +64,9 @@ function idRecomendado(ps: Plan[]): number | undefined {
 export function ListaPlanes() {
   const planes = usePlanes()
   const subs = useSuscripciones()
+  const mascotas = useMascotas()
+  const vigentes = (subs.data ?? []).filter(esVigente)
+  const nMascotas = mascotas.data?.length ?? 0
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Planes de bienestar" sub="Paga una vez y usa los servicios incluidos durante la vigencia." />
@@ -86,20 +96,26 @@ export function ListaPlanes() {
               <div className="pc-planes">
                 {ps.map((p) => {
                   const destacado = p.id_plan === recomendado
+                  const conEste = new Set(vigentes.filter((s) => s.id_plan === p.id_plan).map((s) => s.id_mascota)).size
+                  const actual = conEste > 0 && conEste >= nMascotas // todas las mascotas ya lo tienen
+                  const cambia = !actual && vigentes.some((s) => s.id_plan !== p.id_plan)
                   return (
                     <article key={p.id_plan} className={`pc-tarjeta pc-plan${destacado ? ' pc-plan--recomendado' : ''}`}>
                       <div className="pc-plan__cabeza">
                         <h3 className="pc-plan__nombre">{p.nombre}</h3>
-                        {destacado && <Chip tono="info" icono={Star}>Recomendado</Chip>}
+                        {destacado && !actual && <Chip tono="info" icono={Star}>Recomendado</Chip>}
+                        {conEste > 0 && <Chip tono="exito" icono={Check}>Plan actual{nMascotas > 1 ? ` (${conEste} de ${nMascotas} mascotas)` : ''}</Chip>}
                       </div>
                       <Precio plan={p} />
                       <Equivalencia plan={p} />
                       <p className="pc-texto pc-plan__descripcion">{p.descripcion}</p>
                       <hr className="pc-separador" />
                       <Incluye plan={p} />
-                      <BotonEnlace to={`/cliente/planes/${p.id_plan}`} variante={destacado ? 'primary' : 'secondary'} className="pc-tarjeta__pie">
-                        Elegir {p.nombre}
-                      </BotonEnlace>
+                      {!actual && (
+                        <BotonEnlace to={`/cliente/planes/${p.id_plan}`} variante={destacado ? 'primary' : 'secondary'} className="pc-tarjeta__pie">
+                          {cambia ? 'Cambiar a este plan' : `Elegir ${p.nombre}`}
+                        </BotonEnlace>
+                      )}
                     </article>
                   )
                 })}
@@ -155,6 +171,7 @@ export function DetallePlan() {
   const id = Number(useParams().id)
   const plan = usePlan(id)
   const mascotas = useMascotas()
+  const subs = useSuscripciones()
   const contratar = useIniciarPago()
   const navegar = useNavigate()
   const [idElegida, setIdElegida] = useState<number>()
@@ -162,7 +179,15 @@ export function DetallePlan() {
   const preferido = usePerfil().data?.preferencias.medio_pago_preferido
   const medio: MedioPago = medioElegido ?? (MEDIOS.some((m) => m.valor === preferido) ? preferido : undefined) ?? 'Tarjeta'
   // Con una sola mascota activa queda seleccionada.
-  const idMascota = idElegida ?? (mascotas.data?.length === 1 ? mascotas.data[0].id_mascota : undefined)
+  const vigentes = (subs.data ?? []).filter(esVigente)
+  const vigenteDe = (idM: number) => vigentes.find((s) => s.id_mascota === idM)
+  // Mascotas que ya tienen ESTE plan no pueden volver a comprarlo; con una sola mascota libre queda seleccionada.
+  const libres = (mascotas.data ?? []).filter((m) => vigenteDe(m.id_mascota)?.id_plan !== id)
+  const elegidaOk = idElegida !== undefined && libres.some((m) => m.id_mascota === idElegida)
+  const idMascota = elegidaOk ? idElegida : libres.length === 1 ? libres[0].id_mascota : undefined
+  const reemplaza = idMascota ? vigenteDe(idMascota) : undefined // plan actual que se cerraría
+  const [confirmado, setConfirmado] = useState<number>() // id de la suscripción cuyo cierre se confirmó
+  const falta = reemplaza !== undefined && confirmado !== reemplaza.id_suscripcion
 
   const pagar = (idPlan: number) => {
     if (!idMascota) return
@@ -189,13 +214,19 @@ export function DetallePlan() {
                         accion={<BotonEnlace to="/cliente/mascotas/nueva">Registrar mascota</BotonEnlace>} />
                     ) : (
                       <div className="pc-opciones pc-opciones--2">
-                        {ms.map((m) => (
-                          <button key={m.id_mascota} type="button" className="pc-opcion" aria-pressed={idMascota === m.id_mascota} onClick={() => setIdElegida(m.id_mascota)}>
+                        {ms.map((m) => {
+                          const ya = vigenteDe(m.id_mascota)?.id_plan === id
+                          return (
+                          <button key={m.id_mascota} type="button" className="pc-opcion" aria-pressed={idMascota === m.id_mascota} disabled={ya} onClick={() => setIdElegida(m.id_mascota)}>
                             <Avatar><IconoEspecie especie={m.especie} /></Avatar>
-                            <span className="pc-opcion__texto"><span className="pc-opcion__titulo">{m.nombre}</span></span>
+                            <span className="pc-opcion__texto">
+                              <span className="pc-opcion__titulo">{m.nombre}</span>
+                              {ya && <span className="pc-opcion__meta">Plan actual</span>}
+                            </span>
                             {idMascota === m.id_mascota && <Check className="pc-opcion__marca" size={22} aria-hidden="true" />}
                           </button>
-                        ))}
+                          )
+                        })}
                       </div>
                     )}
                   </Consulta>
@@ -214,10 +245,25 @@ export function DetallePlan() {
                     <ShieldCheck size={18} aria-hidden="true" /> Pagas en la página segura de la pasarela de pagos; PetCare 360° no guarda datos de tu tarjeta.
                   </p>
                 </Seccion>
+                {reemplaza && (
+                  <>
+                    <Alerta tipo="aviso">
+                      <strong>Vas a cambiar de plan</strong>
+                      <p>
+                        Al cambiar de plan se cierra tu plan actual ({reemplaza.plan}) y sus usos restantes (<span className="pc-numerico">{reemplaza.usos_restantes}</span>) dejan
+                        de estar disponibles. No se devuelve dinero ni se descuenta lo ya pagado.
+                      </p>
+                    </Alerta>
+                    <label className="pc-check">
+                      <input type="checkbox" checked={!falta} onChange={(e) => setConfirmado(e.target.checked ? reemplaza.id_suscripcion : undefined)} />
+                      <span className="pc-check__texto">Entiendo que mi plan actual se cierra y pierdo sus usos restantes.</span>
+                    </label>
+                  </>
+                )}
                 <AlertaError error={contratar.error} titulo="No se pudo iniciar el pago" />
                 <div className="pc-barra-accion">
-                  <Boton bloque disabled={!idMascota || contratar.isSuccess} cargando={contratar.isPending} onClick={() => pagar(id)}>
-                    Pagar {dinero(p.precio)}
+                  <Boton bloque disabled={!idMascota || falta || contratar.isSuccess} cargando={contratar.isPending} onClick={() => pagar(id)}>
+                    {reemplaza ? 'Cambiar de plan y pagar' : 'Pagar'} {dinero(p.precio)}
                   </Boton>
                 </div>
               </div>

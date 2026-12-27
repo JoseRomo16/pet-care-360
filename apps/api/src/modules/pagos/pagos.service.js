@@ -41,6 +41,12 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
 
   const pago = await withTransaction(async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`pago:${id_mascota}:${id_plan}`]);
+    // Mismo plan ya vigente para esta mascota: no se vende dos veces (cambiar a OTRO plan sí se permite).
+    const activo = await client.query(
+      `SELECT 1 FROM suscripcion WHERE id_mascota = $1 AND id_plan = $2 AND estado = 'Activa' AND fecha_fin >= CURRENT_DATE LIMIT 1`,
+      [id_mascota, id_plan],
+    );
+    if (activo.rowCount > 0) throw new AppError('PLAN_YA_ACTIVO', 409, 'Esta mascota ya tiene este plan activo');
     const previo = await client.query(
       `SELECT ${COLS_PAGO} FROM pago p JOIN suscripcion s ON s.id_suscripcion = p.id_suscripcion
         WHERE s.id_mascota = $1 AND s.id_plan = $2 AND p.estado = 'Pendiente' AND p.proveedor = $3
@@ -48,7 +54,15 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
         ORDER BY p.id_pago DESC LIMIT 1`,
       [id_mascota, id_plan, env.pagos.proveedor],
     );
-    if (previo.rowCount > 0) return previo.rows[0];
+    if (previo.rowCount > 0) return previo.rows[0]; // doble envío: se reutiliza el mismo pago pendiente
+    // Pago ya en curso en la pasarela (con transacción) y aún vigente: tampoco se abre otro igual.
+    const enCurso = await client.query(
+      `SELECT 1 FROM pago p JOIN suscripcion s ON s.id_suscripcion = p.id_suscripcion
+        WHERE s.id_mascota = $1 AND s.id_plan = $2 AND p.estado = 'Pendiente' AND p.expira_en > now()
+          AND p.id_transaccion IS NOT NULL LIMIT 1`,
+      [id_mascota, id_plan],
+    );
+    if (enCurso.rowCount > 0) throw new AppError('PLAN_YA_ACTIVO', 409, 'Ya hay un pago en proceso para este plan y esta mascota');
 
     const sus = await client.query(
       `INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
@@ -113,6 +127,13 @@ export async function aplicarResultado(ev, proveedor) {
       [pago.id_pago, ev.estado, ev.id_transaccion ?? null, ev.estado_pasarela ?? null, ev.medio_pago ?? null],
     );
     if (ev.estado === 'Aprobado') {
+      // Cambio de plan: serializa por mascota y cierra el plan anterior en la misma transacción.
+      const m = await client.query('SELECT id_mascota FROM suscripcion WHERE id_suscripcion = $1', [pago.id_suscripcion]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-mascota:${m.rows[0].id_mascota}`]);
+      await client.query(
+        `UPDATE suscripcion SET estado = CASE WHEN fecha_fin < CURRENT_DATE THEN 'Vencida' ELSE 'Cancelada' END
+          WHERE id_mascota = $1 AND estado = 'Activa' AND id_suscripcion <> $2`,
+        [m.rows[0].id_mascota, pago.id_suscripcion]);
       await client.query(
         `UPDATE suscripcion s SET estado = 'Activa', fecha_inicio = CURRENT_DATE,
                 fecha_fin = CURRENT_DATE + (pl.vigencia_dias || ' days')::interval
