@@ -1,5 +1,6 @@
 import { query, withTransaction } from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
+import { conAhorro } from './ahorro.js';
 
 // ───────── Servicios ─────────
 const SERV_COLS = `id_servicio, nombre, categoria, descripcion, duracion_min,
@@ -42,7 +43,7 @@ const PLAN_COLS = `id_plan, nombre, descripcion, precio, vigencia_dias, estado`;
 // filas aún no confirmadas dentro de la misma transacción.
 async function serviciosDePlan(idPlan, exec = { query }) {
   const r = await exec.query(
-    `SELECT ps.id_servicio, s.nombre, s.categoria, ps.cantidad_incluida
+    `SELECT ps.id_servicio, s.nombre, s.categoria, ps.cantidad_incluida, s.precio_base::int AS precio_base
        FROM plan_servicio ps JOIN servicio s ON s.id_servicio = ps.id_servicio
       WHERE ps.id_plan = $1 ORDER BY s.nombre`,
     [idPlan],
@@ -55,7 +56,7 @@ export async function listarPlanes({ soloActivos = true } = {}) {
   const r = await query(`SELECT ${PLAN_COLS} FROM plan ${where} ORDER BY precio`);
   const planes = r.rows;
   for (const p of planes) p.servicios = await serviciosDePlan(p.id_plan);
-  return planes;
+  return planes.map(conAhorro);
 }
 
 export async function obtenerPlan(idPlan) {
@@ -63,7 +64,7 @@ export async function obtenerPlan(idPlan) {
   if (r.rowCount === 0) throw AppError.noEncontrado('Plan no encontrado');
   const plan = r.rows[0];
   plan.servicios = await serviciosDePlan(idPlan);
-  return plan;
+  return conAhorro(plan);
 }
 
 export async function crearPlan(data) {
@@ -125,16 +126,16 @@ export async function catalogoPublico() {
              FROM servicio WHERE estado = 'Activo' ORDER BY id_servicio`),
     query(`SELECT id_plan, nombre, descripcion, precio::int AS precio, vigencia_dias
              FROM plan WHERE estado = 'Activo' ORDER BY precio, id_plan`),
-    query(`SELECT ps.id_plan, ps.id_servicio, s.nombre, ps.cantidad_incluida
+    query(`SELECT ps.id_plan, ps.id_servicio, s.nombre, ps.cantidad_incluida, s.precio_base::int AS precio_base
              FROM plan_servicio ps
              JOIN servicio s ON s.id_servicio = ps.id_servicio AND s.estado = 'Activo'
              JOIN plan p ON p.id_plan = ps.id_plan AND p.estado = 'Activo'
             ORDER BY ps.id_plan, s.id_servicio`),
   ]);
-  const planes = pl.rows.map((p) => ({
+  const planes = pl.rows.map((p) => conAhorro({
     ...p,
     servicios: ps.rows.filter((x) => x.id_plan === p.id_plan)
-      .map(({ id_servicio, nombre, cantidad_incluida }) => ({ id_servicio, nombre, cantidad_incluida })),
+      .map(({ id_servicio, nombre, cantidad_incluida, precio_base }) => ({ id_servicio, nombre, cantidad_incluida, precio_base })),
   }));
   return { servicios: sv.rows, planes, actualizado_en: new Date().toISOString() };
 }

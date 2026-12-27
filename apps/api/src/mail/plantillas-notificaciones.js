@@ -178,3 +178,34 @@ export function agendaReprogramada({ nombres, url, gestion, anterior, ...cita })
     gestion,
   });
 }
+
+const pesos = (v) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(v));
+
+/** Cliente: se registró la devolución de una atención pagada y cancelada (transaccional). */
+export function devolucionSolicitada({ nombres, monto, automatica, servicio, mascota, fecha, hora, url }) {
+  return componer({
+    asunto: `Devolución en proceso: ${servicio} de ${mascota}`,
+    previo: `Devolución de ${pesos(monto)} por tu cita cancelada.`,
+    titulo: 'Estamos procesando tu devolución',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [
+      `Cancelaste la cita de ${servicio} para ${mascota} (${fechaLarga(fecha)}, ${horaCorta(hora)}) y registramos la devolución de ${pesos(monto)}.`,
+      automatica
+        ? 'Se devuelve por el mismo medio de pago; según tu banco puede tardar unos días en verse reflejada.'
+        : 'Procesaremos tu devolución y te avisaremos por este medio cuando esté lista.',
+    ],
+    boton: { texto: 'Ver mi cita', url },
+  });
+}
+
+/** Cliente: la devolución quedó procesada (transaccional). */
+export function devolucionProcesada({ nombres, monto, servicio, mascota, url }) {
+  return componer({
+    asunto: `Devolución procesada: ${servicio} de ${mascota}`,
+    previo: `Devolvimos ${pesos(monto)}.`,
+    titulo: 'Tu devolución fue procesada',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [`Procesamos la devolución de ${pesos(monto)} por la cita cancelada de ${servicio} para ${mascota}. Según tu banco puede tardar unos días en verse reflejada.`],
+    boton: { texto: 'Ver mi cita', url },
+  });
+}

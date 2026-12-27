@@ -11,6 +11,7 @@ import { enviarCorreo } from '../../mail/transporte.js';
 import { logSecurityEvent } from '../../utils/logger.js';
 import { ahoraNegocio } from '../../utils/tiempo.js';
 import * as plantillas from '../../mail/plantillas-notificaciones.js';
+import { liberarReservasVencidas } from '../citas/retencion.js';
 
 const ZONA = "'America/Bogota'";
 const enlace = (ruta) => `${env.appUrl}${ruta}`;
@@ -291,10 +292,41 @@ async function recordatoriosSalud({ ahora, limite }) {
  * puede ejecutar cuantas veces se quiera. `ahora` se inyecta en las pruebas.
  */
 export async function procesarRecordatorios({ ahora = new Date(), limite = 100 } = {}) {
+  const reservasLiberadas = await liberarReservasVencidas(); // horarios de pagos que caducaron
   const tope = Math.min(Math.max(Number(limite) || 100, 1), 500);
   const ctx = { ahora: ahora.toISOString(), limite: tope };
   const cita24h = await recordatoriosCita({ ...ctx, etiqueta: '24h', desdeHoras: 3, hastaHoras: 24 });
   const cita2h = await recordatoriosCita({ ...ctx, etiqueta: '2h', desdeHoras: 0, hastaHoras: 2 });
   const salud = await recordatoriosSalud({ ahora, limite: tope });
-  return { ahora: ctx.ahora, cita24h, cita2h, salud };
+  return { ahora: ctx.ahora, cita24h, cita2h, salud, reservasLiberadas };
 }
+
+// ── Devoluciones (transaccionales: se envían siempre, sin depender de las preferencias del perfil) ──
+
+async function avisarDevolucion(idDevolucion, tipo, compone) {
+  try {
+    const r = await query(
+      `SELECT d.id_devolucion, d.monto, d.metodo, d.id_cita, u.id_usuario, u.nombres, u.correo,
+              s.nombre AS servicio, m.nombre AS mascota,
+              to_char(c.fecha,'YYYY-MM-DD') AS fecha, to_char(c.hora_inicio,'HH24:MI') AS hora
+         FROM devolucion d JOIN cita c ON c.id_cita = d.id_cita
+         JOIN mascota m ON m.id_mascota = c.id_mascota JOIN usuario u ON u.id_usuario = m.id_usuario
+         JOIN servicio s ON s.id_servicio = c.id_servicio WHERE d.id_devolucion = $1`, [idDevolucion]);
+    const d = r.rows[0];
+    if (!d) return;
+    await enviarUnaVez({
+      idUsuario: d.id_usuario, correo: d.correo, tipo, idEntidad: idDevolucion,
+      compone: () => compone({ ...d, url: enlace(`/cliente/citas/${d.id_cita}`) }),
+    });
+  } catch (err) {
+    logSecurityEvent('notificacion_fallida', { tipo, idEntidad: idDevolucion, error: err.code ?? err.message });
+  }
+}
+
+/** Se registró la devolución de una cita cancelada y pagada. */
+export const devolucionSolicitada = (id) => avisarDevolucion(id, 'devolucion_solicitada',
+  (d) => plantillas.devolucionSolicitada({ nombres: d.nombres, monto: d.monto, automatica: d.metodo === 'pasarela', servicio: d.servicio, mascota: d.mascota, fecha: d.fecha, hora: d.hora, url: d.url }));
+
+/** La devolución se completó. */
+export const devolucionProcesada = (id) => avisarDevolucion(id, 'devolucion_procesada',
+  (d) => plantillas.devolucionProcesada({ nombres: d.nombres, monto: d.monto, servicio: d.servicio, mascota: d.mascota, url: d.url }));

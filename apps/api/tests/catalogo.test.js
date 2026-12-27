@@ -47,7 +47,7 @@ describe('Catálogo (RF-04, RF-10)', () => {
 
   describe('GET /catalogo/publico (sin sesión)', () => {
     const CLAVES_SERV = ['categoria', 'descripcion', 'duracion_min', 'id_servicio', 'nombre', 'precio_base', 'requiere_veterinario'];
-    const CLAVES_PLAN = ['descripcion', 'id_plan', 'nombre', 'precio', 'servicios', 'vigencia_dias'];
+    const CLAVES_PLAN = ['ahorro', 'ahorro_pct', 'descripcion', 'id_plan', 'nombre', 'precio', 'servicios', 'valor_por_separado', 'vigencia_dias'];
 
     it('responde 200 sin token, con la forma acordada y Cache-Control público', async () => {
       const r = await request(app).get('/api/v1/catalogo/publico');
@@ -64,11 +64,15 @@ describe('Catálogo (RF-04, RF-10)', () => {
       for (const p of r.body.planes) {
         expect(Object.keys(p).sort()).toEqual(CLAVES_PLAN);
         expect(Number.isInteger(p.precio)).toBe(true);
-        for (const x of p.servicios) expect(Object.keys(x).sort()).toEqual(['cantidad_incluida', 'id_servicio', 'nombre']);
+        for (const x of p.servicios) expect(Object.keys(x).sort()).toEqual(['cantidad_incluida', 'equivale_a', 'id_servicio', 'nombre', 'precio_base', 'valor_lista']);
       }
       const basico = r.body.planes.find((p) => p.nombre === 'Plan Básico');
       expect(basico.precio).toBe(90000);
       expect(basico.servicios.map((x) => x.nombre).sort()).toEqual(['Baño y peluquería', 'Consulta general']);
+      // Ahorro calculado con el catálogo (no escrito a mano): 90.000 frente a 60.000 + 50.000.
+      expect([basico.valor_por_separado, basico.ahorro, basico.ahorro_pct]).toEqual([110000, 20000, 18]);
+      const integral = r.body.planes.find((p) => p.nombre === 'Plan Integral');
+      expect([integral.valor_por_separado, integral.ahorro, integral.ahorro_pct]).toEqual([455000, 215000, 47]); // incluye 1 desparasitación (35.000) además de lo que se listó a mano
     });
 
     it('solo incluye servicios y planes activos, y no filtra el estado', async () => {

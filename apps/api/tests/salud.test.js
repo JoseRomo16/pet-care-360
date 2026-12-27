@@ -1,8 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
 import {
-  app, registrarCliente, loginAdmin, loginClienteDemo, loginPersonal, llegaElDiaDe,
-} from './helpers.js';
+  app, registrarCliente, loginAdmin, loginClienteDemo, loginPersonal, llegaElDiaDe, agendar } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 import { estadoVacuna } from '../src/modules/mascotas/mascotas.service.js';
 
@@ -22,7 +21,7 @@ async function clienteConMascota(nombre = 'Salud') {
 }
 
 async function nuevaCita(token, idMascota, { servicio = 3, personal = 2, fecha, hora }) {
-  const c = await request(app).post('/api/v1/citas').set(auth(token)).send({
+  const c = await agendar(token, {
     id_mascota: idMascota, id_servicio: servicio, id_personal: personal, fecha, hora_inicio: hora,
   });
   expect(c.status).toBe(201);

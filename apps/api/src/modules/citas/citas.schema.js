@@ -47,7 +47,7 @@ export const calificacionSchema = z.object({
 }).strict();
 
 export const listarQuerySchema = z.object({
-  estado: z.enum(['Programada', 'Confirmada', 'Realizada', 'Cancelada', 'No atendida']).optional(),
+  estado: z.enum(['Pendiente de pago', 'Programada', 'Confirmada', 'Realizada', 'Cancelada', 'No atendida']).optional(),
   fecha: z.string().date().optional(),
   id_personal: z.coerce.number().int().positive().optional(),
   id_mascota: z.coerce.number().int().positive().optional(),

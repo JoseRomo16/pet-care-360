@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin } from './helpers.js';
+import { app, registrarCliente, loginAdmin, agendar } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { procesarRecordatorios } from '../src/modules/notificaciones/notificaciones.service.js';
@@ -33,8 +33,7 @@ async function escenario({ fecha = dia(), hora = '10:00', servicio = 1, personal
   const { token, usuario } = await registrarCliente();
   const masc = await request(app).post('/api/v1/mascotas').set(auth(token))
     .send({ nombre: 'Rocky', especie: 'Canino', sexo: 'M' });
-  const cita = await request(app).post('/api/v1/citas').set(auth(token))
-    .send({ id_mascota: masc.body.id_mascota, id_servicio: servicio, id_personal: personal, fecha, hora_inicio: hora });
+  const cita = await agendar(token, { id_mascota: masc.body.id_mascota, id_servicio: servicio, id_personal: personal, fecha, hora_inicio: hora });
   if (!cita.body.id_cita) throw new Error(JSON.stringify(cita.body));
   enviadosEnPruebas.length = 0;
   return { token, correo: usuario.correo, id: cita.body.id_cita, fecha, hora, idMascota: masc.body.id_mascota };
