@@ -2,7 +2,7 @@
 // sustancialmente: a todos los usuarios se les pedirá aceptar la nueva en su próximo ingreso.
 // Debe coincidir con VERSION_LEGAL de apps/web/src/legal/responsable.ts (lo que ve el usuario).
 export const VERSIONES = Object.freeze({
-  terminos: '2026-12-21',          // Términos y Condiciones + lectura de la Política de Tratamiento
+  terminos: '2026-12-27',          // Términos y Condiciones + lectura de la Política de Tratamiento (QA PR A: inasistencia y cancelación)
   datos_personales: '2026-12-21',  // autorización de tratamiento de datos personales (finalidades)
   datos_mascota: '2026-12-21',     // datos de salud de la mascota, fotos y dirección de la visita
 });

@@ -513,6 +513,11 @@ export async function obtener(user, idCita) {
     delete detalle.excepcion_por;
     delete detalle.excepcion_en;
     delete detalle.excepcion_motivo;
+    // La devolución se proyecta a lo que el cliente necesita saber: nada de motivos internos ni de notas del equipo.
+    if (detalle.devolucion) {
+      const { id_devolucion, estado, metodo, monto, fecha_solicitud, fecha_proceso } = detalle.devolucion;
+      detalle.devolucion = { id_devolucion, estado, metodo, monto, fecha_solicitud, fecha_proceso };
+    }
   }
   return detalle;
 }
@@ -582,8 +587,15 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
     }
   }
   const inasistencia = nuevoEstado === 'No atendida' && politica ? validarInasistencia(user.rol, cita, extra) : null;
-  if (nuevoEstado === 'Cancelada' && user.rol === 'Administrador' && !extra.nota) {
+  // Quien cancela por el cliente (administrador o profesional) deja el motivo: el cliente lo ve en su cita.
+  const cancelaEquipo = nuevoEstado === 'Cancelada' && user.rol !== 'Cliente';
+  if (cancelaEquipo && !extra.nota) {
     throw AppError.negocio('MOTIVO_REQUERIDO', 'Escribe el motivo de la cancelación: el cliente lo verá');
+  }
+  // El profesional no cancela una visita que ya empezó: usa «No atendida» o avisa a un administrador.
+  if (nuevoEstado === 'Cancelada' && user.rol === 'Personal' && minutosHastaInicio(fechaCita, cita.hora_inicio) < 0) {
+    throw AppError.negocio('CITA_YA_INICIADA',
+      'La visita ya empezó: no se puede cancelar. Si nadie atendió, márcala como no atendida; si no, avisa a la administración');
   }
   // La fila se bloquea y el estado se relee: dos cancelaciones simultáneas no pueden crear dos
   // devoluciones (la segunda ve la cita ya cancelada y recibe ESTADO_INVALIDO).
@@ -615,7 +627,7 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
               motivo_cancelacion = COALESCE($6, motivo_cancelacion)
         WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
       [nuevoEstado, idCita, nuevoEstado !== 'Confirmada', inasistencia?.motivo ?? null, inasistencia?.nota ?? null,
-        nuevoEstado === 'Cancelada' && user.rol === 'Administrador' ? extra.nota : null],
+        cancelaEquipo ? extra.nota : null],
     );
     // Cancelar una atención pagada individualmente genera su devolución (en la misma transacción); también
     // cuando el profesional no asistió: la visita ya empezó, pero el dinero se devuelve igual (única vía forzada).
@@ -623,7 +635,7 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
     if (nuevoEstado === 'Cancelada') {
       dev = await devoluciones.solicitarEnTransaccion(client, cita, {
         rol: user.rol, idUsuario: user.id,
-        motivo: user.rol === 'Administrador' ? `Cita cancelada por administrador: ${extra.nota}`.slice(0, 255) : undefined,
+        motivo: cancelaEquipo ? `Cita cancelada por el equipo: ${extra.nota}`.slice(0, 255) : undefined,
       });
     } else if (inasistencia?.motivo === 'Profesional no asistió') {
       dev = await devoluciones.solicitarEnTransaccion(client, cita, {
@@ -632,12 +644,16 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
     }
     return { fila: r.rows[0], devolucion: dev };
   });
-  if (nuevoEstado === 'Cancelada') await avisos.citaCancelada(idCita, user.rol, user.rol === 'Administrador' ? extra.nota : null);
+  if (nuevoEstado === 'Cancelada') await avisos.citaCancelada(idCita, user.rol, cancelaEquipo ? extra.nota : null);
   if (inasistencia) await avisos.citaNoAtendida(idCita, inasistencia.motivo);
   await devoluciones.despuesDeSolicitar(devolucion);
   if (nuevoEstado !== 'Cancelada' && nuevoEstado !== 'No atendida') return fila;
   // Lo que ocurrió con el cobro/uso, para que el cliente lo vea de inmediato.
-  const dev = devolucion ? await devoluciones.deCita({ query }, idCita) : null;
+  let dev = devolucion ? await devoluciones.deCita({ query }, idCita) : null;
+  if (dev && user.rol === 'Cliente') {
+    const { id_devolucion, estado, metodo, monto, fecha_solicitud, fecha_proceso } = dev;
+    dev = { id_devolucion, estado, metodo, monto, fecha_solicitud, fecha_proceso };
+  }
   const consume = consumeUso({ ...fila, estado: nuevoEstado, excepcion_devolucion: false });
   const resp = {
     ...fila, devolucion: dev,
@@ -694,7 +710,8 @@ export async function corregirNoAtendida(user, idCita, { motivo, excepcion, razo
     const dev = devuelve
       ? await devoluciones.solicitarEnTransaccion(client, cita, {
         rol: user.rol, idUsuario: user.id, forzar: true,
-        motivo: excepcion ? `Excepción autorizada: ${razon}`.slice(0, 255) : 'El profesional no asistió',
+        // Texto genérico: la razón detallada queda solo en cita.excepcion_motivo (visible solo al administrador).
+        motivo: excepcion ? 'Excepción autorizada' : 'El profesional no asistió',
       })
       : null;
     return { devolucion: dev };

@@ -586,3 +586,59 @@ describe('§6.3 Cancelación: el cliente hasta 2 horas antes', () => {
     try { expect((await estado(a.token, a.idCita, 'Cancelada')).status).toBe(200); } finally { restaurar(); env.citaCancelarAntelacionMin = 120; }
   });
 });
+
+
+describe('Revisión de seguridad: lo interno no llega al cliente y el profesional cancela con las mismas reglas', () => {
+  it('la excepción autorizada guarda un motivo genérico en la devolución y el cliente solo ve campos seguros', async () => {
+    const c = await conPago();
+    const personal = await loginPersonal();
+    const restaurar = await visitaDeHoy(c, '10:20');
+    try { expect((await estado(personal, c.idCita, 'No atendida', { nota: 'Nadie abrió; hablé con el portero' })).status).toBe(200); } finally { restaurar(); }
+    const admin = await loginAdmin();
+    const razon = 'El cliente tuvo una urgencia médica familiar (dato interno)';
+    const ex = await request(app).patch(`/api/v1/citas/${c.idCita}/no-atendida`).set(auth(admin)).send({ excepcion: true, razon });
+    expect(ex.status).toBe(200);
+    const [dev] = await devs(c.idCita);
+    expect(dev.motivo).toBe('Excepción autorizada');
+    expect(JSON.stringify(dev)).not.toContain('urgencia');
+    expect((await filaCita(c.idCita)).excepcion_motivo).toBe(razon); // la razón detallada vive solo aquí
+    // Cliente: devolución proyectada y sin datos internos
+    const det = (await request(app).get(`/api/v1/citas/${c.idCita}`).set(auth(c.token))).body;
+    expect(Object.keys(det.devolucion).sort()).toEqual(['estado', 'fecha_proceso', 'fecha_solicitud', 'id_devolucion', 'metodo', 'monto']);
+    const texto = JSON.stringify(det);
+    for (const privado of ['urgencia', 'portero', 'excepcion_motivo', 'nota_no_atendida']) expect(texto).not.toContain(privado);
+    // El administrador sí ve la razón
+    const a = (await request(app).get(`/api/v1/citas/${c.idCita}`).set(auth(admin))).body;
+    expect(a.excepcion_motivo).toBe(razon);
+    expect(a.devolucion).toHaveProperty('id_devolucion');
+  });
+
+  it('el profesional que cancela debe dejar una nota (MOTIVO_REQUERIDO) y el cliente la ve', async () => {
+    const c = await conPago();
+    const personal = await loginPersonal();
+    const sin = await estado(personal, c.idCita, 'Cancelada');
+    expect(sin.status).toBe(422);
+    expect(sin.body.error.code).toBe('MOTIVO_REQUERIDO');
+    expect((await filaCita(c.idCita)).estado).toBe('Programada');
+    const ok = await estado(personal, c.idCita, 'Cancelada', { nota: 'Tuve una emergencia con otro paciente' });
+    expect(ok.status).toBe(200);
+    const det = (await request(app).get(`/api/v1/citas/${c.idCita}`).set(auth(c.token))).body;
+    expect(det.motivo_cancelacion).toBe('Tuve una emergencia con otro paciente');
+  });
+
+  it('el profesional no puede cancelar una visita que ya empezó (CITA_YA_INICIADA); el administrador sí, con motivo', async () => {
+    const c = await conPago();
+    const personal = await loginPersonal();
+    await estado(personal, c.idCita, 'Confirmada');
+    await hoyA(c.idCita, '10:00', '10:40');
+    const restaurar = await congelarAhora('10:30');
+    try {
+      const r = await estado(personal, c.idCita, 'Cancelada', { nota: 'No llego' });
+      expect(r.status).toBe(422);
+      expect(r.body.error.code).toBe('CITA_YA_INICIADA');
+      expect((await filaCita(c.idCita)).estado).toBe('Confirmada');
+      const adm = await estado(await loginAdmin(), c.idCita, 'Cancelada', { nota: 'Cierre administrativo' });
+      expect(adm.status).toBe(200);
+    } finally { restaurar(); }
+  });
+});
