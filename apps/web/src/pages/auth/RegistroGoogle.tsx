@@ -18,18 +18,19 @@ export default function RegistroGoogle() {
   const [enviando, setEnviando] = useState(false)
   const [terminos, setTerminos] = useState(false)
   const [consiente, setConsiente] = useState(false)
+  const [mayor, setMayor] = useState(false)
   if (usuario) return <Navigate to={inicioDeRol(usuario.rol)} replace />
   if (!google) return <Navigate to="/registro" replace />
   const campos = erroresPorCampo(error)
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const local = validar(e.currentTarget, REGLAS_PROPIETARIO, sinConsentimiento(terminos, consiente))
+    const local = validar(e.currentTarget, REGLAS_PROPIETARIO, sinConsentimiento(terminos, consiente, mayor))
     setError(local)
     if (local) return
     setEnviando(true)
     try {
-      const body = { ...datosDeFormulario(e.currentTarget), autoriza_datos: consiente, acepta_terminos: terminos, credential: google!.credential }
+      const body = { ...datosDeFormulario(e.currentTarget), autoriza_datos: consiente, acepta_terminos: terminos, declara_mayor_edad: mayor, credential: google!.credential }
       abrirSesion(await apiFetch<Sesion>('POST', '/auth/google/registro', { body, anonimo: true }))
     } catch (err) {
       setError(err)
@@ -44,7 +45,7 @@ export default function RegistroGoogle() {
         <AlertaError error={error} titulo="Revisa los datos" />
         <CamposIdentidad errores={campos} nombres={google.perfil.nombres} apellidos={google.perfil.apellidos} />
         <CamposContacto errores={campos} />
-        <Consentimientos terminos={terminos} datos={consiente} onTerminos={setTerminos} onDatos={setConsiente} errores={campos} />
+        <Consentimientos terminos={terminos} datos={consiente} mayor={mayor} onTerminos={setTerminos} onDatos={setConsiente} onMayor={setMayor} errores={campos} />
         <Boton type="submit" bloque cargando={enviando}>Crear cuenta</Boton>
       </form>
       <p className="pc-auth__pie"><Link className="pc-auth__enlace" to="/registro">Usar otro método</Link></p>

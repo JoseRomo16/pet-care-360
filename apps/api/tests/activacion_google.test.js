@@ -31,7 +31,7 @@ let seq = 0;
 const unico = () => `${Date.now()}${(seq += 1)}`.slice(-10);
 const datos = (extra = {}) => ({
   tipo_documento: 'CC', numero_documento: unico(), nombres: 'Ana', apellidos: 'Ruiz',
-  telefono: '3001234567', direccion: 'Calle 1', ciudad: 'Pasto', autoriza_datos: true, acepta_terminos: true, ...extra,
+  telefono: '3001234567', direccion: 'Calle 1', ciudad: 'Pasto', autoriza_datos: true, acepta_terminos: true, declara_mayor_edad: true, ...extra,
 });
 const registrar = (correo, extra) => post('/register', datos({ correo, contrasena: 'Secreta123', ...extra }));
 const credencial = (extra = {}) => Buffer.from(JSON.stringify({
@@ -131,6 +131,12 @@ describe('Continuar con Google', () => {
 
     const sin = await post('/google/registro', datos({ credential: c, autoriza_datos: false }));
     expect(sin.body.error.code).toBe('CONSENTIMIENTO_REQUERIDO');
+
+    for (const extra of [{ declara_mayor_edad: undefined }, { declara_mayor_edad: false }, { tipo_documento: 'TI' }]) {
+      const menor = await post('/google/registro', datos({ credential: c, ...extra }));
+      expect(menor.status).toBe(400);
+      expect(menor.body.error.code).toBe('VALIDATION_ERROR');
+    }
 
     const paso2 = await post('/google/registro', datos({ credential: c }));
     expect(paso2.status).toBe(201);

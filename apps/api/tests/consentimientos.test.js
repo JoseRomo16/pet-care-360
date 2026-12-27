@@ -18,6 +18,23 @@ describe('Consentimientos (Ley 1581)', () => {
     expect(falta.res.status).toBe(400);
   });
 
+  it('solo mayores de edad: sin la declaración, con false o con tipo TI el registro se rechaza (400)', async () => {
+    for (const extra of [{ declara_mayor_edad: undefined }, { declara_mayor_edad: false }, { declara_mayor_edad: 'true' }, { tipo_documento: 'TI' }]) {
+      const { res } = await registrarCliente(extra);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    }
+    const sin = await registrarCliente({ declara_mayor_edad: undefined });
+    expect(sin.res.body.error.details.map((d) => d.campo)).toContain('declara_mayor_edad');
+  });
+
+  it('un adulto con CC, CE o PAS se registra', async () => {
+    for (const tipo_documento of ['CC', 'CE', 'PAS']) {
+      const { res } = await registrarCliente({ tipo_documento });
+      expect(res.status).toBe(201);
+    }
+  });
+
   it('el registro deja constancia versionada de términos y datos personales', async () => {
     const { usuario } = await registrarCliente({}, { conConsentimientoMascota: false });
     const r = await query(

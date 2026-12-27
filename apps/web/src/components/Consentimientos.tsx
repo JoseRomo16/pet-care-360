@@ -11,6 +11,7 @@ import { AlertaError, Boton, Cargando, Seccion } from './ui'
 import '../styles/legal.css'
 
 export const SIN_TERMINOS = 'Acepta los Términos y Condiciones para continuar.'
+export const SIN_MAYOR_EDAD = 'Debes declarar que eres mayor de 18 años para crear la cuenta.'
 export const SIN_AUTORIZACION = 'Necesitamos tu autorización para continuar.'
 export const SIN_AUTORIZACION_MASCOTA = 'Necesitamos tu autorización para registrar a tu mascota.'
 
@@ -41,6 +42,14 @@ export function CasillaTerminos(p: { marcado: boolean; onCambio: (v: boolean) =>
     <Casilla nombre="acepta_terminos" {...p}>
       Acepto los <Aparte to="/terminos">Términos y Condiciones</Aparte> y he leído
       la <Aparte to="/privacidad">Política de Tratamiento de Datos Personales</Aparte>.
+    </Casilla>
+  )
+}
+
+export function CasillaMayorEdad(p: { marcado: boolean; onCambio: (v: boolean) => void; error?: string }) {
+  return (
+    <Casilla nombre="declara_mayor_edad" {...p}>
+      Declaro ser mayor de 18 años.
     </Casilla>
   )
 }

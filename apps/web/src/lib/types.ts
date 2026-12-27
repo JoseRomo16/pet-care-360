@@ -5,7 +5,7 @@ export type Rol = 'Cliente' | 'Personal' | 'Administrador'
 
 export interface Usuario {
   id_usuario: number
-  tipo_documento: 'CC' | 'CE' | 'TI' | 'PAS'
+  tipo_documento: 'CC' | 'CE' | 'PAS'
   numero_documento: string
   nombres: string
   apellidos: string

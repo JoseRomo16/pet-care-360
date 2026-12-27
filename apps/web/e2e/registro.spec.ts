@@ -18,26 +18,35 @@ test('registro con consentimientos, activación por correo real y primer acceso'
 
   const terminos = page.getByRole('checkbox', { name: /Acepto los Términos y Condiciones/ })
   const datos = page.getByRole('checkbox', { name: /Autorizo el tratamiento de mis datos personales/ })
+  const mayor = page.getByRole('checkbox', { name: /Declaro ser mayor de 18 años/ })
   const crear = page.getByRole('button', { name: 'Crear cuenta' })
 
   await test.step('sin marcar las casillas no se puede crear la cuenta', async () => {
     await expect(terminos).not.toBeChecked()
     await expect(datos).not.toBeChecked()
+    await expect(mayor).not.toBeChecked()
     await crear.click()
     await expect(terminos).toHaveAccessibleDescription(/Acepta los Términos y Condiciones para continuar/)
     await expect(datos).toHaveAccessibleDescription(/Necesitamos tu autorización para continuar/)
+    await expect(mayor).toHaveAccessibleDescription(/mayor de 18 años/)
     await expect(page).toHaveURL(/\/registro$/)
   })
 
-  await test.step('con solo una casilla tampoco', async () => {
+  await test.step('con alguna casilla sin marcar tampoco', async () => {
     await terminos.check()
+    await datos.check()
+    await crear.click()
+    await expect(mayor).toHaveAccessibleDescription(/mayor de 18 años/)
+    await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toHaveCount(0)
+    await datos.uncheck()
     await crear.click()
     await expect(datos).toHaveAccessibleDescription(/Necesitamos tu autorización para continuar/)
     await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toHaveCount(0)
   })
 
-  await test.step('con ambas se crea y pide revisar el correo', async () => {
+  await test.step('con las tres se crea y pide revisar el correo', async () => {
     await datos.check()
+    await mayor.check()
     await crear.click()
     await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible()
     await expect(page.getByText(p.correo)).toBeVisible()

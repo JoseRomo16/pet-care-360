@@ -17,6 +17,10 @@ USUARIO (ver data-model). El rol por defecto en registro es `Cliente`.
 - La contraseña se guarda solo como hash bcrypt; nunca se devuelve.
 - `correo` y `numero_documento` únicos; duplicado → 409 `CONFLICTO`.
 - `autoriza_datos` debe ser `true`; si no → 422 `CONSENTIMIENTO_REQUERIDO`.
+- **Solo mayores de edad**: `declara_mayor_edad` es obligatorio y debe ser exactamente `true` (registro normal y
+  `/auth/google/registro`); si falta o es `false` → 400 `VALIDATION_ERROR` con el campo `declara_mayor_edad`.
+  `tipo_documento` admite solo `CC`, `CE` o `PAS` (la tarjeta de identidad, `TI`, se retiró; migración 011). La
+  declaración es un campo obligatorio validado, no un evento de `consentimiento` (no se registra fecha ni versión).
 - `estado` del usuario inicia en `Activo`. Un usuario `Inactivo` no puede iniciar sesión.
 - El token JWT incluye `{ sub, rol }` y expira según configuración.
 

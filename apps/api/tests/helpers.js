@@ -46,6 +46,7 @@ export async function registrarCliente(overrides = {}, opciones = {}) {
     contrasena: 'Secreta123',
     autoriza_datos: true,
     acepta_terminos: true,
+    declara_mayor_edad: true,
     ...overrides,
   };
   const r = await request(app).post('/api/v1/auth/register').send(body);

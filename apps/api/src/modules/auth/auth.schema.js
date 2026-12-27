@@ -6,7 +6,7 @@ const contrasena = z.string().min(8).max(72)
   .regex(/[0-9]/, 'Debe contener al menos un número');
 
 const datosPropietario = {
-  tipo_documento: z.enum(['CC', 'CE', 'TI', 'PAS']),
+  tipo_documento: z.enum(['CC', 'CE', 'PAS']),
   numero_documento: z.string().min(5).max(20),
   nombres: z.string().min(1).max(60),
   apellidos: z.string().min(1).max(60),
@@ -15,6 +15,8 @@ const datosPropietario = {
   ciudad: z.string().min(1).max(60),
   autoriza_datos: z.boolean(),
   acepta_terminos: z.boolean(),
+  // Solo mayores de edad: la declaración es obligatoria y debe ser exactamente `true` (si falta o es false, 400).
+  declara_mayor_edad: z.literal(true, { message: 'Debes declarar que eres mayor de 18 años para crear la cuenta' }),
 };
 
 export const registerSchema = z.object({
