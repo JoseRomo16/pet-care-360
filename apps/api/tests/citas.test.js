@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, llegaElDiaDe, agendar } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, llegaElDiaDe, agendar } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 
 afterAll(closePool);
@@ -81,11 +81,11 @@ describe('Citas (RF-06, RF-07, RF-08, RF-12)', () => {
 
     await request(app).patch(`/api/v1/citas/${id}/estado`).set('Authorization', `Bearer ${adminTok}`).send({ estado: 'Confirmada' });
 
-    // Antes del día de la cita no se puede marcar Realizada
+    // Antes de la hora de inicio no se puede marcar Realizada
     const antes = await request(app).patch(`/api/v1/citas/${id}/estado`)
       .set('Authorization', `Bearer ${adminTok}`).send({ estado: 'Realizada' });
     expect(antes.status).toBe(422);
-    expect(antes.body.error.code).toBe('FECHA_NO_ALCANZADA');
+    expect(antes.body.error.code).toBe('VISITA_NO_INICIADA'); // desde la hora de inicio, no desde el día
 
     await llegaElDiaDe(id);
     const real = await request(app).patch(`/api/v1/citas/${id}/estado`)
@@ -126,5 +126,76 @@ describe('Citas (RF-06, RF-07, RF-08, RF-12)', () => {
     const r = await request(app).get(`/api/v1/citas/${cita.body.id_cita}`)
       .set('Authorization', `Bearer ${b.token}`);
     expect(r.status).toBe(404);
+  });
+});
+
+describe('La visita segura: lo que el profesional necesita saber (QA P1-1, P1-2)', () => {
+  const auth = (t) => ({ Authorization: `Bearer ${t}` });
+
+  it('P1-1 el profesional y el administrador reciben alergias, sexo, edad y esterilización; el cliente no se las reenvía', async () => {
+    const { token } = await registrarCliente();
+    const m = await request(app).post('/api/v1/mascotas').set(auth(token)).send({
+      nombre: 'Alergia', especie: 'Canino', sexo: 'H', fecha_nacimiento: '2020-03-10', esterilizado: true,
+      condiciones_medicas: 'Alérgica a la penicilina' });
+    const c = await agendar(token, { id_mascota: m.body.id_mascota, id_servicio: 1, id_personal: 1, fecha: '2027-06-01', hora_inicio: '08:00' });
+    const personal = await loginPersonal();
+    const d = await request(app).get(`/api/v1/citas/${c.body.id_cita}`).set(auth(personal));
+    expect(d.status).toBe(200);
+    expect(d.body.mascota).toMatchObject({
+      nombre: 'Alergia', condiciones_medicas: 'Alérgica a la penicilina', sexo: 'H', fecha_nacimiento: '2020-03-10', esterilizado: true });
+    const admin = await request(app).get(`/api/v1/citas/${c.body.id_cita}`).set(auth(await loginAdmin()));
+    expect(admin.body.mascota.condiciones_medicas).toBe('Alérgica a la penicilina');
+    // El cliente ve su propia cita sin esos campos (ya los conoce y no hay por qué reenviarlos)
+    const propia = await request(app).get(`/api/v1/citas/${c.body.id_cita}`).set(auth(token));
+    expect(propia.body.mascota).not.toHaveProperty('condiciones_medicas');
+    // Otro profesional (sin la cita) sigue recibiendo 404
+    const otro = await request(app).get(`/api/v1/citas/${c.body.id_cita}`).set(auth(await loginPersonal('diana.estetica@vetsur.co')));
+    expect(otro.status).toBe(404);
+  });
+
+  it('P1-1 la alergia sigue visible para el profesional aunque el cliente retire el consentimiento de datos de la mascota', async () => {
+    const { token } = await registrarCliente();
+    const m = await request(app).post('/api/v1/mascotas').set(auth(token)).send({
+      nombre: 'Retiro', especie: 'Felino', sexo: 'M', condiciones_medicas: 'Asma felina' });
+    const c = await agendar(token, { id_mascota: m.body.id_mascota, id_servicio: 1, id_personal: 1, fecha: '2027-06-02', hora_inicio: '08:00' });
+    const retiro = await request(app).delete('/api/v1/consentimientos/datos_mascota').set(auth(token));
+    expect(retiro.status).toBeLessThan(300);
+    const d = await request(app).get(`/api/v1/citas/${c.body.id_cita}`).set(auth(await loginPersonal()));
+    expect(d.body.mascota.condiciones_medicas).toBe('Asma felina');
+  });
+
+  it('P1-1 sin condiciones registradas el campo llega vacío (la web escribe «Sin condiciones registradas»)', async () => {
+    const { token } = await registrarCliente();
+    const m = await request(app).post('/api/v1/mascotas').set(auth(token)).send({ nombre: 'Sana', especie: 'Canino', sexo: 'M' });
+    const c = await agendar(token, { id_mascota: m.body.id_mascota, id_servicio: 1, id_personal: 1, fecha: '2027-06-03', hora_inicio: '08:00' });
+    const d = await request(app).get(`/api/v1/citas/${c.body.id_cita}`).set(auth(await loginPersonal()));
+    expect(d.body.mascota.condiciones_medicas).toBeNull();
+  });
+
+  it('P1-2 la agenda se filtra por rango de fechas (desde/hasta) y solo trae las visitas del profesional', async () => {
+    const { token } = await registrarCliente();
+    const m = await request(app).post('/api/v1/mascotas').set(auth(token)).send({ nombre: 'Rango', especie: 'Canino', sexo: 'M' });
+    const dentro = await agendar(token, { id_mascota: m.body.id_mascota, id_servicio: 1, id_personal: 1, fecha: '2027-07-10', hora_inicio: '09:00' });
+    const fuera = await agendar(token, { id_mascota: m.body.id_mascota, id_servicio: 1, id_personal: 1, fecha: '2027-07-25', hora_inicio: '09:00' });
+    const personal = await loginPersonal();
+    const r = await request(app).get('/api/v1/citas').query({ desde: '2027-07-05', hasta: '2027-07-18' }).set(auth(personal));
+    expect(r.status).toBe(200);
+    const ids = r.body.map((x) => x.id_cita);
+    expect(ids).toContain(dentro.body.id_cita);
+    expect(ids).not.toContain(fuera.body.id_cita);
+    // «Por confirmar»: todas las Programadas sin importar la fecha
+    const todas = await request(app).get('/api/v1/citas').query({ estado: 'Programada' }).set(auth(personal));
+    expect(todas.body.map((x) => x.id_cita)).toEqual(expect.arrayContaining([dentro.body.id_cita, fuera.body.id_cita]));
+    // La agenda de otro profesional no incluye estas visitas
+    const diana = await request(app).get('/api/v1/citas').query({ desde: '2027-07-05', hasta: '2027-07-30' }).set(auth(await loginPersonal('diana.estetica@vetsur.co')));
+    expect(diana.body.map((x) => x.id_cita)).not.toContain(dentro.body.id_cita);
+  });
+
+  it('las políticas de tiempo viajan de la API (la web no repite los números)', async () => {
+    const { token } = await registrarCliente();
+    const r = await request(app).get('/api/v1/citas/politicas').set(auth(token));
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({
+      cancelar_antelacion_min: 120, reprogramar_antelacion_min: 120, no_atendida_espera_min: 15, politica_no_atendida_activa: true });
   });
 });

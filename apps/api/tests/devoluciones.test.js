@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach, vi } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, loginPersonal } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, llegaElDiaDe } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { env } from '../src/config/env.js';
@@ -26,7 +26,8 @@ async function citaPagada() {
   enviadosEnPruebas.length = 0;
   return { token, correo: usuario.correo, idCita: r.body.cita.id_cita, ref: r.body.pago.referencia, idPago: r.body.pago.id_pago };
 }
-const cancelar = (t, id, token = t.token) => request(app).patch(`/api/v1/citas/${id}/estado`).set(auth(token)).send({ estado: 'Cancelada' });
+// El administrador debe dar el motivo de la cancelación (el cliente lo ve); para el cliente la nota se ignora.
+const cancelar = (t, id, token = t.token) => request(app).patch(`/api/v1/citas/${id}/estado`).set(auth(token)).send({ estado: 'Cancelada', nota: 'Cancelación de prueba' });
 const devs = async (idCita) => (await query('SELECT * FROM devolucion WHERE id_cita = $1', [idCita])).rows;
 
 describe('Devolución al cancelar una atención pagada', () => {
@@ -63,7 +64,11 @@ describe('Devolución al cancelar una atención pagada', () => {
     const t = await citaPagada();
     const admin = await loginAdmin();
     await request(app).patch(`/api/v1/citas/${t.idCita}/estado`).set(auth(admin)).send({ estado: 'Confirmada' });
-    await request(app).patch(`/api/v1/citas/${t.idCita}/estado`).set(auth(admin)).send({ estado: 'No atendida' });
+    await llegaElDiaDe(t.idCita, { minutosDespues: 30 }); // la visita ya empezó y pasó la espera
+    const na = await request(app).patch(`/api/v1/citas/${t.idCita}/estado`).set(auth(admin))
+      .send({ estado: 'No atendida', nota: 'Nadie abrió; se llamó dos veces' });
+    expect(na.status).toBe(200);
+    expect(na.body.devolucion).toBeNull(); // Cliente ausente: el pago no se devuelve
     expect((await cancelar(t, t.idCita)).status).toBe(422); // ya cerrada
     expect(await devs(t.idCita)).toHaveLength(0);
     // Cita creada por el administrador sin cobro

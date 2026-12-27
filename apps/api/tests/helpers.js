@@ -64,13 +64,39 @@ export async function registrarCliente(overrides = {}, opciones = {}) {
 }
 
 /**
- * Simula que llegó el día de la cita: la API no deja crear citas en el pasado, así que
- * las pruebas mueven la fecha directamente en la base (hoy, en la zona del negocio).
+ * Simula que llegó el día de la cita: la API no deja crear citas en el pasado, así que las pruebas mueven la
+ * fecha directamente en la base (hoy, en la zona del negocio). La hora de inicio se fija en 00:00 (ya pasada
+ * a cualquier hora del día) para que «Realizada» —que se permite desde la hora de inicio— no dependa de la
+ * hora en que corre la prueba. Con `minutosDespues` la visita empezó hace esos minutos (para «No atendida»).
  */
-export async function llegaElDiaDe(idCita) {
+export async function llegaElDiaDe(idCita, { minutosDespues = null } = {}) {
   const { query } = await import('../src/config/db.js');
+  const { ahoraNegocio, aHHMM } = await import('../src/utils/tiempo.js');
+  const ahora = ahoraNegocio();
+  if (minutosDespues == null) {
+    await query(`UPDATE cita SET fecha = $1, hora_inicio = '00:00', hora_fin = '00:30' WHERE id_cita = $2`, [ahora.fecha, idCita]);
+    return;
+  }
+  // Empezó hace `minutosDespues` minutos (si es muy temprano, ayer a la misma hora: sigue siendo «hace N minutos» de sobra).
+  const ini = ahora.minutos - minutosDespues;
+  if (ini >= 0) {
+    await query('UPDATE cita SET fecha = $1, hora_inicio = $3, hora_fin = $4 WHERE id_cita = $2',
+      [ahora.fecha, idCita, aHHMM(ini), aHHMM(Math.min(ini + 30, 1439))]);
+  } else {
+    await query(`UPDATE cita SET fecha = ($1::date - 1), hora_inicio = '00:00', hora_fin = '00:30' WHERE id_cita = $2`, [ahora.fecha, idCita]);
+  }
+}
+
+/**
+ * Fija la hora «ahora» (zona del negocio) para la API: solo congela `Date` (los temporizadores siguen reales).
+ * `hhmm` es la hora de Bogotá de HOY. Devuelve una función que restaura el reloj.
+ */
+export async function congelarAhora(hhmm) {
+  const { vi } = await import('vitest');
   const { ahoraNegocio } = await import('../src/utils/tiempo.js');
-  await query('UPDATE cita SET fecha = $1 WHERE id_cita = $2', [ahoraNegocio().fecha, idCita]);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${ahoraNegocio().fecha}T${hhmm}:00-05:00`));
+  return () => vi.useRealTimers();
 }
 
 /**

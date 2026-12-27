@@ -82,8 +82,11 @@ describe('Avisos inmediatos', () => {
     expect(asuntos('carlos.vet@vetsur.co').some((a) => a.startsWith('Cita cancelada'))).toBe(true);
     const e2 = await escenario({ fecha: '2099-01-13' });
     enviadosEnPruebas.length = 0;
-    await request(app).patch(`/api/v1/citas/${e2.cita.id_cita}/estado`).set(auth(await loginAdmin())).send({ estado: 'Cancelada' });
+    await request(app).patch(`/api/v1/citas/${e2.cita.id_cita}/estado`).set(auth(await loginAdmin()))
+      .send({ estado: 'Cancelada', nota: 'El profesional tuvo una urgencia' });
     expect(asuntos(e2.correo).some((a) => a.startsWith('Cita cancelada'))).toBe(true);
+    // El cliente ve el motivo que escribió el administrador
+    expect(enviadosEnPruebas.find((m) => m.to === e2.correo && m.subject.startsWith('Cita cancelada')).text).toContain('El profesional tuvo una urgencia');
   });
 });
 
@@ -223,5 +226,40 @@ describe('POST /internal/recordatorios', () => {
     const bearer = await request(app).post('/api/v1/internal/recordatorios').set('Authorization', `Bearer ${'s'.repeat(40)}`);
     expect(bearer.status).toBe(200);
     env.cronSecret = previo;
+  });
+});
+
+describe('Aviso del límite para cancelar (QA §6.3)', () => {
+  it('la confirmación y el recordatorio de 24 h dicen hasta cuándo puede cancelar o reprogramar desde la app', async () => {
+    const fecha = diaUnico();
+    const e = await escenario({ fecha, hora: '11:00' });
+    const conf = enviadosEnPruebas.find((m) => m.to === e.correo && m.subject.startsWith('Cita programada'));
+    expect(conf.text).toContain('cancelar o reprogramar desde la app hasta 9:00 a. m.'); // 11:00 − 2 h, leído de la configuración
+    expect(conf.text).toContain('Asegúrate de que alguien reciba al profesional');
+    await envejecer(e.cita.id_cita);
+    enviadosEnPruebas.length = 0;
+    await procesarRecordatorios({ ahora: horas(bogota(fecha, '11:00'), -12) });
+    const rec = enviadosEnPruebas.find((m) => m.to === e.correo);
+    expect(rec.text).toContain('hasta 9:00 a. m.');
+    env.citaCancelarAntelacionMin = 180;
+    try {
+      const e2 = await escenario({ fecha: diaUnico(), hora: '11:00' });
+      expect(enviadosEnPruebas.find((m) => m.to === e2.correo && m.subject.startsWith('Cita programada')).text).toContain('hasta 8:00 a. m.');
+    } finally { env.citaCancelarAntelacionMin = 120; }
+  });
+
+  it('reservar con poco más de 2 horas de margen avisa que casi no habrá tiempo para cancelar; con margen de sobra, no', async () => {
+    const { citaProgramada } = await import('../src/modules/notificaciones/notificaciones.service.js');
+    const avisoDe = async (margenMin) => {
+      const e = await escenario({ fecha: diaUnico(), hora: '11:00' });
+      await query(`UPDATE cita SET fecha_creacion = ((fecha + hora_inicio) AT TIME ZONE 'America/Bogota') - make_interval(mins => $2)
+                    WHERE id_cita = $1`, [e.cita.id_cita, margenMin]);
+      await query('DELETE FROM notificacion_enviada WHERE id_entidad = $1', [e.cita.id_cita]);
+      enviadosEnPruebas.length = 0;
+      await citaProgramada(e.cita.id_cita);
+      return enviadosEnPruebas.find((m) => m.to === e.correo).text;
+    };
+    expect(await avisoDe(150)).toContain('casi no tendrás margen para cancelar');
+    expect(await avisoDe(60 * 24)).not.toContain('casi no tendrás margen');
   });
 });
