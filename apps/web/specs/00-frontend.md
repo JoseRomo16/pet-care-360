@@ -44,7 +44,7 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 | `/personal/citas/:id` | Personal | 17–18 | `GET /citas/:id`, `PATCH estado`, `POST tratamiento` |
 | `/admin` | Admin | Panel | `GET /citas`, `/planes`, `/personal` |
 | `/admin/citas` | Admin | — | `GET /citas` con filtros |
-| `/admin/finanzas` | Admin | — | `GET /finanzas/resumen`, `/finanzas/movimientos`, `/finanzas/movimientos.csv`, `/finanzas/planes`. Pestañas Resumen · Movimientos · Planes vendidos; la pestaña, el periodo (`periodo`, `desde`, `hasta`) y los filtros viven en la URL |
+| `/admin/finanzas` | Admin | — | `GET /finanzas/resumen`, `/finanzas/movimientos`, `/finanzas/movimientos.csv`, `/finanzas/planes`, `/finanzas/profesionales[/:id]`, `/finanzas/liquidaciones` (`POST` registra un pago). Pestañas Resumen · Movimientos · Planes vendidos · Profesionales (tabla comparativa y, con `prof` en la URL, el detalle de uno con «Registrar pago» e historial; alertas de profesionales sin porcentaje y de visitas sin cobro; «Sin definir» cuando no hay porcentaje, nunca $0); la pestaña, el periodo (`periodo`, `desde`, `hasta`) y los filtros viven en la URL |
 | `/admin/devoluciones` | Admin | — | `GET /devoluciones`, `/devoluciones/resumen`, `PATCH /devoluciones/:id/devuelta`, `POST /devoluciones/:id/reintentar` |
 | `/admin/catalogo` | Admin | 19 | `/planes`, `/servicios` (`?todos=true`) |
 | `/admin/personal` | Admin | 20 | `/personal` |

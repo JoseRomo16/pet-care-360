@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "admin:create": "node scripts/create-admin.js",
     "mail:preview": "node scripts/mail-preview.js",
-    "recordatorios": "node scripts/recordatorios.js"
+    "recordatorios": "node scripts/recordatorios.js",
+    "finanzas:rellenar": "node scripts/finanzas-rellenar.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

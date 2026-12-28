@@ -5,6 +5,10 @@ import { ahoraNegocio, diasEntre } from '../../utils/tiempo.js';
 import { estadoEfectivo, vigenciaRestanteDias } from '../suscripciones/uso.js';
 import { usosPorSuscripcion } from '../suscripciones/suscripciones.service.js';
 import { aCsv, celdaNumero, celdaTexto } from './csv.js';
+import { resolverPeriodo } from './periodo.js';
+import { aporteAlResumen } from './profesionales.js';
+
+export { resolverPeriodo };
 
 // Finanzas (spec features/10-finanzas.md). Medida «cobrado»: dinero que entró, por fecha de pago, en America/Bogota.
 // Solo cuenta lo del modo activo (pagos de prueba o reales): ver env.pagos.modoPrueba y la migración 019.
@@ -12,23 +16,12 @@ const DIA_PAGO = `((p.fecha_pago AT TIME ZONE 'America/Bogota')::date)`;
 const DIA_DEVOLUCION = `((d.fecha_proceso AT TIME ZONE 'America/Bogota')::date)`;
 const ESTADOS_INGRESO = ['Aprobado', 'Reembolsado'];
 const ESTADOS_POR_DEVOLVER = ['Solicitada', 'Fallida', 'Pendiente manual'];
-const MAX_DIAS = 366;
 const MAX_FILAS_CSV = 10000;
 
 const num = (v) => Number(v ?? 0);
 /** Resta de dinero sin los restos de la coma flotante (los montos tienen 2 decimales). */
 const neto = (bruto, devoluciones) => Math.round((bruto - devoluciones) * 100) / 100;
 const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
-
-/** Periodo pedido (inclusivo) o, por defecto, del día 1 del mes en curso a hoy. Máximo 366 días. */
-export function resolverPeriodo({ desde, hasta } = {}) {
-  const hoy = ahoraNegocio().fecha;
-  const h = hasta ?? hoy;
-  const d = desde ?? (hasta ? `${h.slice(0, 8)}01` : `${hoy.slice(0, 8)}01`);
-  if (d > h) throw AppError.validation('La fecha «desde» no puede ser posterior a «hasta»');
-  if (diasEntre(d, h) + 1 > MAX_DIAS) throw AppError.validation(`El periodo no puede pasar de ${MAX_DIAS} días`);
-  return { desde: d, hasta: h };
-}
 
 async function totales(desde, hasta) {
   const modo = env.pagos.modoPrueba;
@@ -85,7 +78,7 @@ export async function resumen(filtros) {
   const dias = diasEntre(desde, hasta) + 1;
   const hastaPrev = sumarDias(desde, -1);
   const desdePrev = sumarDias(hastaPrev, -(dias - 1));
-  const [actual, previo, s, medios] = await Promise.all([
+  const [actual, previo, s, medios, aporte] = await Promise.all([
     totales(desde, hasta),
     totales(desdePrev, hastaPrev),
     serie(desde, hasta),
@@ -94,10 +87,14 @@ export async function resumen(filtros) {
         WHERE p.es_prueba = $1 AND p.estado = ANY($2) AND ${DIA_PAGO} BETWEEN $3 AND $4
         GROUP BY p.medio_pago ORDER BY SUM(p.valor) DESC, p.medio_pago`,
       [env.pagos.modoPrueba, ESTADOS_INGRESO, desde, hasta]),
+    aporteAlResumen(desde, hasta),
   ]);
   return {
     desde, hasta, modo_prueba: env.pagos.modoPrueba,
     totales: actual.totales,
+    // Producción (Finanzas PR 2): valor de las visitas hechas en el periodo y plata de planes vigentes aún sin prestar.
+    producido: aporte.producido,
+    por_prestar: aporte.por_prestar,
     desglose: { por_origen: actual.por_origen, por_medio: medios.rows.map((m) => ({ medio_pago: m.medio_pago, bruto: num(m.bruto) })) },
     anterior: { desde: desdePrev, hasta: hastaPrev, ...previo.totales },
     granularidad: s.granularidad,

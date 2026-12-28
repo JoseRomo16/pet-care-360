@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Pagina, TipoPeriodo } from '../../../lib/finanzas'
 import type { usePeriodo } from './estado-url'
 import { fechaCorta } from '../../../lib/format'
+import type { ReactNode } from 'react'
 import { Alerta, Boton, Campo, Selector } from '../../../components/ui'
 
 export function SelectorPeriodo({ p }: { p: ReturnType<typeof usePeriodo> }) {
@@ -49,5 +50,18 @@ export function Paginacion({ meta, onIr, cargando }: { meta: Pagina; onIr: (pag:
         Siguiente<ChevronRight size={18} aria-hidden="true" />
       </Boton>
     </nav>
+  )
+}
+
+/** Una cifra de la fila de resumen (no es un enlace). */
+export function Cifra({ label, valor, contexto }: { label: string; valor: string; contexto?: ReactNode }) {
+  return (
+    <li className="pc-resumen__celda">
+      <div className="pc-resumen__item pc-fin-cifra">
+        <span className="pc-resumen__label">{label}</span>
+        <span className="pc-resumen__valor pc-numerico">{valor}</span>
+        {contexto && <span className="pc-resumen__contexto">{contexto}</span>}
+      </div>
+    </li>
   )
 }

@@ -32,4 +32,6 @@ export const actualizarPersonalSchema = z.object({
   cargo: z.enum(CARGOS).optional(),
   tarjeta_profesional: z.string().min(1).max(20).optional(),
   estado: z.enum(['Disponible', 'Inactivo']).optional(),
+  // % del valor de cada visita que se le paga (Finanzas). null = «sin definir». Hasta 2 decimales.
+  porcentaje_pago: z.number().min(0).max(100).refine((v) => Math.round(v * 100) / 100 === v, 'Máximo 2 decimales').nullable().optional(),
 }).strict().refine((o) => Object.keys(o).length > 0, { message: 'Nada que actualizar' });

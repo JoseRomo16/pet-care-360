@@ -4,19 +4,7 @@ import { dinero, fechaCorta } from '../../../lib/format'
 import { comparar, useResumenFinanzas, type Rango, type ResumenFinanzas } from '../../../lib/finanzas'
 import { Alerta, Consulta, Seccion, Vacio } from '../../../components/ui'
 import { Grafica, TablaSerie } from './Grafica'
-import { AvisoPrueba } from './comun'
-
-function Cifra({ label, valor, contexto }: { label: string; valor: string; contexto?: string }) {
-  return (
-    <li className="pc-resumen__celda">
-      <div className="pc-resumen__item pc-fin-cifra">
-        <span className="pc-resumen__label">{label}</span>
-        <span className="pc-resumen__valor pc-numerico">{valor}</span>
-        {contexto && <span className="pc-resumen__contexto">{contexto}</span>}
-      </div>
-    </li>
-  )
-}
+import { AvisoPrueba, Cifra } from './comun'
 
 function ResumenListo({ r }: { r: ResumenFinanzas }) {
   const t = r.totales
@@ -31,6 +19,16 @@ function ResumenListo({ r }: { r: ResumenFinanzas }) {
         <Cifra label="Neto" valor={dinero(t.neto)} contexto={comparar(t, r.anterior)} />
         <Cifra label="Planes vendidos" valor={dinero(r.desglose.por_origen.plan)} contexto={`Atenciones sueltas: ${dinero(r.desglose.por_origen.cita)}`} />
       </ul>
+      <Seccion titulo="Servicio prestado">
+        <dl className="pc-datos pc-datos--filas pc-tarjeta">
+          <div className="pc-datos__fila"><dt>Valor de las visitas hechas en el periodo</dt><dd>{dinero(r.producido)}</dd></div>
+          <div className="pc-datos__fila"><dt>Pagado por planes vigentes y aún sin prestar (hoy)</dt><dd>{dinero(r.por_prestar)}</dd></div>
+        </dl>
+        <p className="pc-texto pc-muted">
+          Una visita hecha, o con el cliente ausente, vale lo que se pagó por ella (en un plan, su parte del precio). No depende de cuándo se cobró.
+          Lo «por prestar» no es ingreso perdido: es plata de planes que todavía tienen visitas por hacer.
+        </p>
+      </Seccion>
       {t.por_devolver > 0 && (
         <Alerta tipo="info">
           Hay <strong className="pc-numerico">{dinero(t.por_devolver)}</strong> por devolver que todavía no se resta del neto.{' '}

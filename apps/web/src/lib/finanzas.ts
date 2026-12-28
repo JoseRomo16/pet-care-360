@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import { dinero, diaDelMes, diaSemanaCorto, fechaDeCalendario, hoyISO, mesCorto, sumarDias } from './format'
 
@@ -41,6 +41,10 @@ export interface ResumenFinanzas {
   anterior: Totales & Rango
   granularidad: 'dia' | 'mes'
   serie: PuntoSerie[]
+  /** Valor de las visitas hechas en el periodo (por fecha de la visita). */
+  producido: number
+  /** Hoy: lo pagado por planes vigentes menos lo ya producido de cada uno. */
+  por_prestar: number
 }
 
 export interface Movimiento {
@@ -145,3 +149,124 @@ export function comparar(actual: Totales, anterior: Totales): string {
   }
   return `${dinero(Math.abs(delta))} ${delta > 0 ? 'más' : 'menos'} que el periodo anterior`
 }
+
+// ── Profesionales: producción y pagos registrados ────────────────────────────────────────────────
+
+export interface FilaProfesional {
+  id_personal: number
+  nombre: string
+  cargo: string
+  estado: string
+  /** `null` = sin definir: no se calcula su pago. */
+  porcentaje: number | null
+  realizadas: number
+  canceladas: number
+  clientes_ausentes: number
+  inasistencias_profesional: number
+  producido: number
+  visitas_sin_cobro: number
+  /** `null` = todas sus visitas del periodo están sin monto (porcentaje sin definir). */
+  ganado: number | null
+  visitas_sin_monto: number
+  calificacion: { promedio: number | null; cantidad: number }
+  /** Saldo por pagar: NO depende del periodo. */
+  saldo: { monto: number | null; visitas: number; sin_definir: number }
+  /** Sus visitas del periodo que aún no se liquidaron: lo que «Registrar pago» pagaría para este periodo. */
+  por_pagar_periodo: { monto: number | null; visitas: number; sin_definir: number }
+}
+export interface AlertasProfesionales {
+  sin_porcentaje: { id_personal: number; nombre: string }[]
+  sin_cobro: { total: number; visitas: { id_cita: number; fecha: string; tipo: string; profesional: string; servicio: string }[] }
+}
+export interface TablaProfesionales {
+  desde: string
+  hasta: string
+  modo_prueba: boolean
+  profesionales: FilaProfesional[]
+  totales: { realizadas: number; producido: number; ganado: number; visitas_sin_monto: number; saldo: number }
+  alertas: AlertasProfesionales
+}
+export interface VisitaProfesional {
+  id_cita: number
+  fecha: string
+  hora_inicio: string
+  estado: string
+  motivo: string | null
+  servicio: string
+  mascota: string
+  cliente: string
+  tipo: 'realizada' | 'ausencia' | null
+  origen: 'individual' | 'plan' | 'sin_cobro' | null
+  valor_producido: number | null
+  porcentaje: number | null
+  /** `null` con `tipo` = sin definir. */
+  monto: number | null
+  liquidada: boolean
+  id_liquidacion: number | null
+}
+export interface DetalleProfesional {
+  desde: string
+  hasta: string
+  modo_prueba: boolean
+  profesional: FilaProfesional
+  data: VisitaProfesional[]
+  meta: Pagina
+}
+export interface Liquidacion {
+  id_liquidacion: number
+  id_personal: number
+  profesional: string
+  desde: string
+  hasta: string
+  total: number
+  medio_pago: string
+  nota: string | null
+  es_prueba: boolean
+  fecha_registro: string
+  registrada_por: string
+  visitas: number
+}
+export interface LiquidacionesRespuesta { modo_prueba: boolean; data: Liquidacion[]; meta: Pagina }
+export interface PagoRegistrado extends Rango { id_liquidacion: number; id_personal: number; total: number; visitas: number; medio_pago: string }
+export interface EntradaPago { id_personal: number; desde: string; hasta: string; medio_pago: string; nota?: string; total_esperado: number }
+
+export const useProfesionales = (r: Rango, activo = true) =>
+  useQuery({
+    queryKey: ['finanzas', 'profesionales', r.desde, r.hasta],
+    queryFn: ({ signal }) => apiFetch<TablaProfesionales>('GET', `/finanzas/profesionales${consulta({ ...r })}`, { signal }),
+    enabled: activo,
+    placeholderData: keepPreviousData,
+  })
+
+export const useDetalleProfesional = (id: number, r: Rango, page: number, activo = true) =>
+  useQuery({
+    queryKey: ['finanzas', 'profesional', id, r.desde, r.hasta, page],
+    queryFn: ({ signal }) => apiFetch<DetalleProfesional>('GET', `/finanzas/profesionales/${id}${consulta({ ...r, page, limit: 25 })}`, { signal }),
+    enabled: activo,
+    placeholderData: keepPreviousData,
+  })
+
+export const useLiquidaciones = (idPersonal: number, page: number) =>
+  useQuery({
+    queryKey: ['finanzas', 'liquidaciones', idPersonal, page],
+    queryFn: ({ signal }) => apiFetch<LiquidacionesRespuesta>('GET', `/finanzas/liquidaciones${consulta({ id_personal: idPersonal, page, limit: 10 })}`, { signal }),
+    placeholderData: keepPreviousData,
+  })
+
+/** Registra el pago a un profesional (solo lo anota: la app no mueve dinero). Refresca todo Finanzas al terminar. */
+export function useRegistrarPago() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: EntradaPago) => apiFetch<PagoRegistrado>('POST', '/finanzas/liquidaciones', { body }),
+    // También si falla (p. ej. «el total cambió»): lo que se ve se vuelve a pedir.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['finanzas'] }),
+  })
+}
+
+/** «Sin definir» cuando el dato no se puede calcular (nunca $0). */
+export const dineroODefinir = (v: number | null): string => (v === null ? 'Sin definir' : dinero(v))
+
+export const textoPorcentaje = (p: number | null): string => (p === null ? 'Sin definir' : `${String(p).replace('.', ',')} %`)
+const unaDecimal = (n: number) => n.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+export const textoCalificacion = (c: { promedio: number | null; cantidad: number }): string =>
+  c.promedio === null ? 'Sin calificaciones' : `${unaDecimal(c.promedio)} (${c.cantidad})`

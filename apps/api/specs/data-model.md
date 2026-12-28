@@ -79,6 +79,13 @@ agregan por migración nueva, sin alterar las 13 entidades.
 Los dominios de valores (`estado`, `rol`, `especie`, …) se implementan con
 restricciones `CHECK` para no depender de validación solo en la aplicación.
 
+## Migración 020 — producción y pago a profesionales (Finanzas PR 2)
+Aditiva e idempotente (`IF NOT EXISTS`; las restricciones se crean solo si faltan). Las tablas nuevas llevan RLS activo (lo verifica `tests/security.test.js`); tras aplicarla hay que volver a ejecutar `db/security/02_supabase_app_role.sql`.
+- **PERSONAL**: `porcentaje_pago` `NUMERIC(5,2)` opcional, entre 0 y 100 (`NULL` = sin definir).
+- **SUSCRIPCION_VALOR** (`id_suscripcion`, `id_servicio` PK; `cantidad` > 0; `valor_lista`; `valor_unitario`): lo que vale cada servicio de un plan, congelado al comprarlo.
+- **LIQUIDACION** (`id_liquidacion`; `id_personal`; `desde`, `hasta` con `hasta >= desde`; `total` ≥ 0; `medio_pago`; `nota`; `es_prueba`; `fecha_registro`; `id_registra`): un pago registrado a un profesional.
+- **PRODUCCION** (`id_cita` PK; `id_personal`; `id_servicio`; `fecha`; `tipo` realizada|ausencia; `origen` individual|plan|sin_cobro; `valor_lista`; `valor_producido`; `porcentaje`; `monto_profesional`; `es_prueba`; `id_liquidacion` — `NULL` = por pagar). Restricción: `monto_profesional` solo con `porcentaje`. Índices `(id_personal, fecha)` y parcial por `id_personal` donde `id_liquidacion IS NULL`.
+
 ## Migración 019 — pagos de prueba (Finanzas PR 1)
 - **PAGO**: `es_prueba` `BOOLEAN NOT NULL`. La migración lo agrega **solo si la columna no existe**: los pagos que ya había quedan como prueba (`TRUE`; el propietario solo ha usado el sandbox) y el valor por defecto pasa a `FALSE`. Volver a ejecutarla no reclasifica nada. La API escribe `es_prueba = env.pagos.modoPrueba` al crear cada checkout (proveedor `simulada` o llave `pub_test_…` de Wompi). Finanzas solo muestra los pagos del modo activo.
 - Índices por expresión `idx_pago_dia_bogota` (`fecha_pago`) e `idx_devolucion_dia_bogota` (`fecha_proceso`), ambos sobre `(col AT TIME ZONE 'America/Bogota')::date` (`IF NOT EXISTS`): la misma expresión que usan los reportes de Finanzas.

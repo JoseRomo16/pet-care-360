@@ -35,3 +35,28 @@ export const planesSchema = z.object({
   page: entero(100000).default(1),
   limit: entero(100).default(50),
 }).strict();
+
+// ── Profesionales y pagos registrados ─────────────────────────────────────────────────────────────
+export const idPersonalParamSchema = z.object({ id: entero(2147483647) }).strict();
+
+export const detalleProfesionalSchema = z.object({
+  ...periodoSchema.shape,
+  page: entero(100000).default(1),
+  limit: entero(100).default(50),
+}).strict();
+
+export const liquidacionesSchema = z.object({
+  id_personal: entero(2147483647).optional(),
+  page: entero(100000).default(1),
+  limit: entero(100).default(50),
+}).strict();
+
+const dineroEntero2 = z.number().min(0).max(999999999).refine((v) => Math.round(v * 100) / 100 === v, 'Máximo 2 decimales');
+export const crearLiquidacionSchema = z.object({
+  id_personal: z.number().int().min(1).max(2147483647),
+  desde: fecha,
+  hasta: fecha,
+  medio_pago: z.enum(['Transferencia', 'Efectivo', 'Otro']),
+  nota: z.string().trim().max(500).optional(),
+  total_esperado: dineroEntero2,
+}).strict();

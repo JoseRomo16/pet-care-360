@@ -341,7 +341,10 @@ export function useGuardarPersonal(id?: number) {
   return useMutation({
     mutationFn: (body: PersonalEntrada) =>
       id ? apiFetch<PersonalGuardado>('PATCH', `/personal/${id}`, { body }) : apiFetch<PersonalGuardado>('POST', '/personal', { body }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: claves.personal }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: claves.personal })
+      qc.invalidateQueries({ queryKey: ['finanzas'] }) // definir el porcentaje completa los montos «sin definir»
+    },
   })
 }
 

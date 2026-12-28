@@ -543,6 +543,16 @@ export function Pestanas<T extends string>({ etiqueta, opciones, valor, onCambia
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const idTab = (i: number) => `${base}-tab-${i}`
   const idPanel = `${base}-panel`
+  // En pantallas angostas la tira puede desplazarse: la pestaña activa siempre queda a la vista (solo mueve la tira, nunca la página).
+  useEffect(() => {
+    const tab = refs.current[opciones.findIndex((o) => o.valor === valor)]
+    const tira = tab?.parentElement
+    if (!tab || !tira || tira.scrollWidth <= tira.clientWidth) return
+    const t = tab.getBoundingClientRect()
+    const c = tira.getBoundingClientRect()
+    if (t.left < c.left) tira.scrollLeft -= c.left - t.left + 3
+    else if (t.right > c.right) tira.scrollLeft += t.right - c.right + 3
+  }, [valor]) // eslint-disable-line react-hooks/exhaustive-deps -- solo al cambiar de pestaña, no al redibujar
   const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
     const actual = opciones.findIndex((o) => o.valor === valor)
     const n = opciones.length
