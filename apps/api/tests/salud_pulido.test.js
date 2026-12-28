@@ -131,6 +131,17 @@ describe('Catálogo (P3-7): cada servicio dice qué cargo exige, igual que la AP
   });
 });
 
+/** Todas las visitas del historial, página por página: otras pruebas dejan visitas del mismo profesional con fechas lejanas y la mía puede no estar en la primera. */
+async function todasLasVisitas(token) {
+  const filas = [];
+  for (let page = 1; ; page += 1) {
+    const r = await get(`/citas/historial?limit=50&page=${page}`, token);
+    expect(r.status).toBe(200);
+    filas.push(...r.body.data);
+    if (filas.length >= r.body.meta.total || r.body.data.length === 0) return { filas, resumen: r.body.resumen };
+  }
+}
+
 describe('Historial del profesional (P3-9): GET /citas/historial', () => {
   it('muestra sus visitas atendidas con la calificación y su promedio; solo lo suyo y sin datos del cliente', async () => {
     const carlos = await loginPersonal(CARLOS);
@@ -143,22 +154,21 @@ describe('Historial del profesional (P3-9): GET /citas/historial', () => {
     const k = await request(app).post(`/api/v1/citas/${c1}/calificacion`).set(auth(token)).send({ puntaje: 4, comentario: 'Muy amable con Historia' });
     expect(k.status, JSON.stringify(k.body)).toBe(201);
 
-    const h = await get('/citas/historial', carlos);
-    expect(h.status).toBe(200);
-    const fila = h.body.data.find((v) => v.id_cita === c1);
+    const h = { body: await todasLasVisitas(carlos) };
+    const fila = h.body.filas.find((v) => v.id_cita === c1);
     expect(fila).toEqual({
       id_cita: c1, fecha: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), hora_inicio: expect.any(String), estado: 'Realizada', motivo: null,
       servicio: 'Consulta general', mascota: 'Historia', calificacion: { puntaje: 4, comentario: 'Muy amable con Historia' },
     });
-    expect(h.body.data.find((v) => v.id_cita === c2)).toBeUndefined();           // la visita de Diana no es de Carlos
+    expect(h.body.filas.find((v) => v.id_cita === c2)).toBeUndefined();           // la visita de Diana no es de Carlos
     expect(h.body.resumen.calificacion.cantidad).toBe(antes + 1);
     expect(h.body.resumen.calificacion.promedio).toBeGreaterThan(0);
     expect(h.body.resumen.realizadas).toBeGreaterThanOrEqual(1);
-    expect(JSON.stringify(h.body)).not.toMatch(/@|telefono|direccion|Calle Falsa/i); // ni contacto ni dirección del cliente
+    expect(JSON.stringify(h.body.filas)).not.toMatch(/@|telefono|direccion|Calle Falsa/i); // ni contacto ni dirección del cliente
 
-    const d = await get('/citas/historial', diana);
-    expect(d.body.data.find((v) => v.id_cita === c2)).toMatchObject({ servicio: 'Baño y peluquería', calificacion: null });
-    expect(d.body.data.find((v) => v.id_cita === c1)).toBeUndefined();
+    const d = await todasLasVisitas(diana);
+    expect(d.filas.find((v) => v.id_cita === c2)).toMatchObject({ servicio: 'Baño y peluquería', calificacion: null });
+    expect(d.filas.find((v) => v.id_cita === c1)).toBeUndefined();
   });
 
   it('ordena de la más reciente a la más antigua y pagina', async () => {
@@ -174,7 +184,7 @@ describe('Historial del profesional (P3-9): GET /citas/historial', () => {
     const dos = await get('/citas/historial?limit=1&page=2', diana);
     expect(dos.body.data).toHaveLength(1);
     expect(dos.body.data[0].id_cita).not.toBe(uno.body.data[0].id_cita);
-    const todas = (await get('/citas/historial?limit=50', diana)).body.data;
+    const todas = (await todasLasVisitas(diana)).filas;
     const orden = todas.map((v) => `${v.fecha} ${v.hora_inicio}`);
     expect([...orden].sort().reverse()).toEqual(orden);
     for (const id of ids) expect(todas.some((v) => v.id_cita === id)).toBe(true);
