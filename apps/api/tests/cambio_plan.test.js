@@ -48,7 +48,7 @@ describe('Planes · sin duplicados y cambio de plan', () => {
 
   it('un plan activo vencido por fecha permite volver a comprarlo (renovación)', async () => {
     const { token, idMascota } = await conPlanActivo(1);
-    await query(`UPDATE suscripcion SET fecha_inicio = CURRENT_DATE - 40, fecha_fin = CURRENT_DATE - 10 WHERE id_mascota = $1`, [idMascota]);
+    await query(`UPDATE suscripcion SET fecha_inicio = (NOW() AT TIME ZONE 'America/Bogota')::date - 40, fecha_fin = (NOW() AT TIME ZONE 'America/Bogota')::date - 10 WHERE id_mascota = $1`, [idMascota]);
     const r = await checkout(token, idMascota, 1);
     expect(r.status).toBe(201);
     await simular(token, r.body.pago.referencia, 'aprobado');
@@ -101,8 +101,8 @@ describe('Planes · sin duplicados y cambio de plan', () => {
     const per = (await query('SELECT id_personal FROM personal LIMIT 1')).rows[0].id_personal;
     await query(
       `INSERT INTO cita (id_mascota, id_servicio, id_personal, id_suscripcion, fecha, hora_inicio, hora_fin, direccion_atencion, estado)
-       VALUES ($1, 3, $2, $3, CURRENT_DATE + 3, '10:00', '11:00', 'Calle 1', 'Programada'),
-              ($1, 3, $2, $3, CURRENT_DATE + 4, '10:00', '11:00', 'Calle 1', 'Cancelada')`, [idMascota, per, sus]);
+       VALUES ($1, 3, $2, $3, (NOW() AT TIME ZONE 'America/Bogota')::date + 3, '10:00', '11:00', 'Calle 1', 'Programada'),
+              ($1, 3, $2, $3, (NOW() AT TIME ZONE 'America/Bogota')::date + 4, '10:00', '11:00', 'Calle 1', 'Cancelada')`, [idMascota, per, sus]);
     expect(await lista()).toMatchObject({ usos_incluidos: 2, usos_restantes: 1 });
   });
 });

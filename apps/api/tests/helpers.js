@@ -119,7 +119,7 @@ export async function agendar(token, body) {
   if (!sus) {
     sus = (await query(
       `INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
-       VALUES ($1, $2, CURRENT_DATE, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [body.id_mascota, plan.id_plan])).rows[0];
+       VALUES ($1, $2, (NOW() AT TIME ZONE 'America/Bogota')::date, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [body.id_mascota, plan.id_plan])).rows[0];
   }
   return request(app).post('/api/v1/citas').set('Authorization', `Bearer ${token}`)
     .send({ ...body, id_suscripcion: sus.id_suscripcion });
