@@ -1,0 +1,111 @@
+/* «Necesito ayuda»: lista de solicitudes, conversación y formulario. Usa los tokens y las clases de la app; aquí solo lo propio. */
+
+/* ── Lista (persona y bandeja del administrador) ──────────────────────── */
+.pc-ayuda-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pc-space-2); }
+.pc-ayuda-fila {
+  background: var(--pc-color-bg-elevated);
+  border: 1px solid var(--pc-color-border);
+  border-radius: var(--pc-radius-lg);
+  box-shadow: var(--pc-shadow-card);
+}
+.pc-ayuda-fila__enlace {
+  display: grid;
+  gap: var(--pc-space-1);
+  padding: var(--pc-space-3) var(--pc-space-4);
+  color: inherit;
+  text-decoration: none;
+  border-radius: inherit;
+  min-width: 0;
+}
+.pc-ayuda-fila__enlace:hover { background: var(--pc-color-bg-subtle); }
+.pc-ayuda-fila__enlace:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; }
+.pc-ayuda-fila__cabeza { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--pc-space-2); }
+.pc-ayuda-fila__asunto { flex: 1 1 14rem; min-width: 0; font: var(--pc-text-title); overflow-wrap: anywhere; }
+.pc-ayuda-fila__chips { display: flex; flex-wrap: wrap; gap: var(--pc-space-1); }
+.pc-ayuda-fila__meta { font: var(--pc-text-label); color: var(--pc-color-text-muted); overflow-wrap: anywhere; }
+.pc-ayuda-fila__extracto {
+  color: var(--pc-color-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.pc-ayuda-paginas { display: flex; align-items: center; justify-content: center; gap: var(--pc-space-3); flex-wrap: wrap; }
+
+/* Filtros de la bandeja: categoría y búsqueda lado a lado en pantallas anchas. */
+.pc-ayuda-filtros { display: grid; gap: var(--pc-space-3); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 600px) { .pc-ayuda-filtros { grid-template-columns: minmax(0, 14rem) minmax(0, 22rem); align-items: start; } }
+
+/* ── Conversación ─────────────────────────────────────────────────────── */
+.pc-ayuda-enfasis { font-weight: 600; }
+.pc-ayuda-estado { display: flex; flex-wrap: wrap; gap: var(--pc-space-2); }
+.pc-ayuda-mensajes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pc-space-3); }
+.pc-ayuda-mensaje {
+  max-width: 42rem;
+  min-width: 0;
+  padding: var(--pc-space-3) var(--pc-space-4);
+  border: 1px solid var(--pc-color-border);
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-color-bg-elevated);
+}
+/* Lo propio (lo que escribe quien mira la pantalla) va a la derecha y tintado; lo de la otra parte, a la izquierda. */
+.pc-ayuda-mensaje--mio { justify-self: end; border-color: transparent; background: var(--pc-color-primary-tint); }
+.pc-ayuda-mensaje--otro { justify-self: start; }
+.pc-ayuda-mensaje__quien {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--pc-space-2);
+  margin: 0 0 var(--pc-space-1);
+  font: var(--pc-text-label);
+  color: var(--pc-color-text-secondary);
+}
+.pc-ayuda-mensaje__texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pc-ayuda-responder, .pc-ayuda-form { max-width: 42rem; }
+.pc-ayuda-acciones { display: flex; flex-wrap: wrap; gap: var(--pc-space-2); }
+.pc-ayuda-tope__enlaces { display: flex; flex-wrap: wrap; gap: var(--pc-space-2) var(--pc-space-4); margin: var(--pc-space-2) 0 0; }
+
+/* ── Panel del administrador: dos cifras en la segunda franja ─────────── */
+.pc-resumen--dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pc-resumen--dos .pc-resumen__celda:nth-child(n) { border-top: 0; }
+.pc-resumen--dos .pc-resumen__celda:nth-child(even) { border-left: 1px solid var(--pc-color-border); }
+@media (max-width: 599px) {
+  .pc-resumen--dos { grid-template-columns: minmax(0, 1fr); }
+  .pc-resumen--dos .pc-resumen__celda:nth-child(even) { border-left: 0; border-top: 1px solid var(--pc-color-border); }
+}
+
+/* ── Barra lateral: punto de respuestas nuevas (escritorio) ───────────── */
+.pc-nav__icono { position: relative; }
+.pc-nav__punto {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pc-color-chrome-accent);
+  border: 2px solid var(--pc-color-chrome);
+}
+
+/* ── Menú de cuenta: aviso de respuestas nuevas ───────────────────────── */
+.pc-cuenta__boton { position: relative; }
+.pc-cuenta__punto {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pc-color-chrome-accent);
+  border: 2px solid var(--pc-color-chrome);
+}
+.pc-menu__aviso {
+  margin-left: auto;
+  padding: 1px var(--pc-space-2);
+  border-radius: var(--pc-radius-pill);
+  background: var(--pc-color-primary);
+  color: var(--pc-color-on-primary);
+  font: var(--pc-text-caption);
+  font-weight: 700;
+}

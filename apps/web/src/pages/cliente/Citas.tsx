@@ -118,10 +118,11 @@ function Calificar({ id }: { id: number }) {
 }
 
 /** Qué hacer cuando ya no se puede cancelar desde la app. Sin canal publicado no se inventa uno. */
-function AyudaCita() {
+function AyudaCita({ id }: { id: number }) {
+  const escribir = <Link to={`/cliente/ayuda/nueva?cita=${id}`}>escríbenos desde la app</Link>
   return CONTACTO.correo
-    ? <><Link to="/ayuda">escríbenos</Link> a <a href={`mailto:${CONTACTO.correo}`}>{CONTACTO.correo}</a></>
-    : <><Link to="/ayuda">revisa la ayuda</Link> para saber cómo contactarnos</>
+    ? <>{escribir} o a <a href={`mailto:${CONTACTO.correo}`}>{CONTACTO.correo}</a></>
+    : <>{escribir}</>
 }
 
 export function DetalleCitaCliente() {
@@ -197,7 +198,7 @@ export function DetalleCitaCliente() {
                   {abierta && !cancelable && !reprogramable && (
                     <div className="pc-tarjeta" role="note">
                       <p className="pc-texto"><strong>Puedes cancelar o reprogramar hasta {c.cancelable_hasta ? textoInstante(c.cancelable_hasta, c.fecha) : 'unas horas antes de la visita'}</strong></p>
-                      <p className="pc-texto pc-muted">Ese momento ya pasó, así que no puedes hacerlo desde la app. Si tienes una emergencia, <AyudaCita />: revisaremos tu caso.</p>
+                      <p className="pc-texto pc-muted">Ese momento ya pasó, así que no puedes hacerlo desde la app. Si tienes una emergencia, <AyudaCita id={c.id_cita} />: revisaremos tu caso.</p>
                     </div>
                   )}
                   <p className="pc-texto pc-muted"><Link to="/ayuda">¿Necesitas ayuda con esta cita?</Link> Cancelaciones, devoluciones y contacto.</p>

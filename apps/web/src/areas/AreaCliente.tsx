@@ -5,6 +5,9 @@ import { DetalleCitaCliente, ListaCitas } from '../pages/cliente/Citas'
 import Agendar from '../pages/cliente/Agendar'
 import { DetallePlan, ListaPlanes } from '../pages/cliente/Planes'
 import { ResultadoPago } from '../pages/cliente/Pagos'
+import MisSolicitudes from '../pages/ayuda/MisSolicitudes'
+import NuevaSolicitud from '../pages/ayuda/NuevaSolicitud'
+import Conversacion from '../pages/ayuda/Conversacion'
 import Perfil from '../pages/Perfil'
 import { Protegida, Raiz } from './comun'
 
@@ -24,6 +27,9 @@ export default function AreaCliente() {
         <Route path="planes" element={<ListaPlanes />} />
         <Route path="planes/:id" element={<DetallePlan />} />
         <Route path="pagos/:referencia" element={<ResultadoPago />} />
+        <Route path="ayuda" element={<MisSolicitudes />} />
+        <Route path="ayuda/nueva" element={<NuevaSolicitud />} />
+        <Route path="ayuda/:id" element={<Conversacion />} />
         <Route path="perfil" element={<Perfil />} />
       </Route>
       <Route path="*" element={<Raiz />} />
