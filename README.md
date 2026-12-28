@@ -98,13 +98,15 @@ Leyenda: **Hecho** = implementado en el código, con spec y pruebas · **Parcial
 | PWA instalable | Hecho | El caché guarda solo la aplicación, nunca datos de la API |
 | Modo oscuro | Hecho | Claro, oscuro o el del sistema |
 | Accesibilidad (WCAG 2.2 AA) | Hecho | Objetivo de diseño verificado con pruebas y revisiones; falta validar con lector de pantalla y teléfono reales |
-| Finanzas del administrador (ingresos y pago a profesionales) | Hecho, sin integrar | Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md): 2 PR. **PR 1 (ingresos)**: resumen, movimientos, CSV y planes vendidos. **PR 2 (profesionales)**: valor producido por visita, porcentaje de pago, saldo por pagar y registro de pagos (`/admin/finanzas`). Los gastos quedan para una segunda etapa |
-| Revisión de calidad (QA) | En curso | Informe en [`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md); PR A integrado (visita segura, inasistencias, cancelaciones); siguen B, C y D (la D —salud y pulido: vacunas vencidas en el Inicio, vacuna elegida de una lista, historial del profesional— está hecha, sin integrar). Seguimiento en [`PROGRESO.md`](./PROGRESO.md) |
+| Equipo de profesionales | Hecho | El administrador crea al profesional y le envía la activación por correo; avisos «no puedo atenderla» y reasignación de la visita; porcentaje de pago por profesional |
+| Finanzas del administrador (ingresos y pago a profesionales) | Hecho (integradas #27 y #28) | Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md). **Ingresos**: resumen, movimientos, CSV y planes vendidos. **Profesionales**: valor producido por visita, porcentaje de pago, saldo por pagar y registro de pagos (`/admin/finanzas`). Los pagos del sandbox se marcan «de prueba» y no suman como ingresos. Los gastos quedan para una segunda etapa |
+| «Necesito ayuda» | Hecho (integrado #30; la migración 021 y los permisos ya están aplicados) | Clientes y profesionales escriben una solicitud desde la app y el administrador la responde en una bandeja; las consultas y reclamos de datos personales llevan plazo. El borrado por retención está **apagado** hasta que el abogado responda. Spec: [`apps/api/specs/features/11-ayuda.md`](./apps/api/specs/features/11-ayuda.md) |
+| Revisión de calidad (QA) | Hecha | Informe en [`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md); los PR A (visita segura, inasistencias, cancelaciones), B (solo Pasto, 2 h de anticipación y traslado), C (roles conectados) y D (salud y pulido) están integrados. Seguimiento en [`PROGRESO.md`](./PROGRESO.md) |
 
 ### Hoja de ruta
 
-- **Finanzas para el administrador**: ver ingresos y costos del negocio. Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md).
-- **Revisión de QA**: ajustes derivados de una revisión de calidad ([`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md)); el PR A ya está integrado y el B (solo Pasto, reservas con 2 horas y traslado de 30 min) está abierto: exige aplicar la migración 017 en Supabase antes de integrar.
+- **Documentación ordenada para clientes, profesionales, administración y soporte** (y, después, un asistente con IA): la secuencia D1 a D5 está en [`docs/PLAN_DOCUMENTACION.md`](./docs/PLAN_DOCUMENTACION.md).
+- **Finanzas, etapa 2**: los gastos del negocio (los ingresos y el pago a profesionales ya están; ver [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md)).
 - **Rendimiento de la portada**: el LCP en móvil simulado ronda 5 s por el CSS global y el JS de arranque; la mejora propuesta está en [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md).
 - Fuera de alcance por ahora: notificaciones push, rutas optimizadas y app móvil nativa.
 
@@ -115,8 +117,9 @@ Todo lo siguiente está documentado en el repositorio como pendiente; no es una 
 - **Datos legales y de contacto de la empresa**: `apps/web/src/legal/responsable.ts` conserva marcadores «POR COMPLETAR», y el pie legal de los correos usa variables `EMPRESA_*` sin valores por defecto.
 - **Revisión legal** de los términos y la política de privacidad (hoy son borradores).
 - **Pruebas de pago real**: validar la compra, el webhook y las devoluciones en el sandbox de Wompi y hacer una compra de bajo valor en producción. Las tarifas de Wompi las fija Wompi; consúltelas antes de cobrar.
-- **Migraciones en la base remota**: las 001 a 017 están aplicadas en Supabase. Desde la tarea C la API avisa sola, en el registro y en `/health`, si queda alguna sin aplicar (solo lee; no aplica nada). La 015 no creó los planes anuales porque dependen de «Plan Básico» y «Plan Integral», que aún no existen en producción: el catálogo oficial se crea desde el panel de administración.
-- **Catálogo y personal de producción**: crear el administrador, el catálogo oficial y al menos un profesional por tipo de servicio; desactivar los registros de prueba antes de abrir al público.
+- **Migraciones en la base remota**: las 001 a 021 están aplicadas en Supabase (el propietario las aplica a mano y vuelve a ejecutar `db/security/02_supabase_app_role.sql` después de cada una). La API avisa sola, en el registro y en `/health`, si queda alguna sin aplicar (solo lee; no aplica nada).
+- **Catálogo y personal de producción**: el propietario ya cargó el catálogo oficial desde el panel (servicios, planes y anuales) y desactivó los registros de prueba del catálogo. Falta reemplazar a los dos profesionales de prueba por los reales antes de abrir al público.
+- **«Necesito ayuda»**: la retención (borrado de solicitudes antiguas) está apagada; no se configuran `AYUDA_RETENCION_MESES` ni `AYUDA_RETENCION_DATOS_MESES` hasta que el abogado responda (preguntas en [`docs/legal/PROPUESTA_POLITICA_AYUDA.md`](./docs/legal/PROPUESTA_POLITICA_AYUDA.md)).
 - **Copias de seguridad**: el plan gratuito de Supabase no las hace; hace falta un `pg_dump` periódico.
 - **Fotos propias del servicio**: las de la portada son imágenes de referencia CC0.
 - **Verificación manual**: lector de pantalla, navegación con teclado y rendimiento en un teléfono real.
@@ -168,8 +171,10 @@ flowchart LR
 ### Infraestructura de despliegue
 
 Topología documentada en [`DEPLOYMENT.md`](./DEPLOYMENT.md), pensada para costo $0. Vercel quedó
-abandonado; el despliegue actual es Render + Supabase. El archivo de despliegue no define si Render
-publica automáticamente al integrar en `main` o a mano: es un ajuste del panel de Render.
+abandonado; el despliegue actual es Render + Supabase. **Render publica solo, al integrar en `main`**
+(la API y la web; se comprobó al integrar los PR #29 y #30). Es un ajuste del panel de Render, no del
+repositorio (no hay `render.yaml`). Lo que Render **no** hace es aplicar migraciones: eso lo hace el
+propietario en Supabase **antes** de integrar un PR que traiga una.
 
 ```mermaid
 flowchart TB
@@ -245,7 +250,7 @@ Las pruebas E2E levantan su propia pila aislada (API en :3100, web en :5273 y la
 ### Modelo de datos
 
 Resumen con las tablas del dominio y las técnicas más relevantes (campos clave, no todos). El esquema
-vive en [`apps/api/db/migrations`](./apps/api/db/migrations) (001 a 017) y su referencia en
+vive en [`apps/api/db/migrations`](./apps/api/db/migrations) (001 a 021) y su referencia en
 [`apps/api/specs/data-model.md`](./apps/api/specs/data-model.md).
 
 ```mermaid
@@ -269,6 +274,11 @@ erDiagram
     PAGO ||--o| DEVOLUCION : "puede devolverse"
     CITA ||--o| TRATAMIENTO : "registra"
     CITA ||--o| CALIFICACION : "recibe"
+    USUARIO ||--o{ SOPORTE_SOLICITUD : "pide ayuda"
+    SOPORTE_SOLICITUD ||--o{ SOPORTE_MENSAJE : "tiene"
+    PERSONAL ||--o{ LIQUIDACION : "recibe pagos"
+    CITA ||--o| PRODUCCION : "produce para el profesional"
+    LIQUIDACION |o--o{ PRODUCCION : "salda"
 
     USUARIO {
         int id_usuario PK
@@ -378,10 +388,36 @@ erDiagram
         int id_empresa PK
         string razon_social
     }
+    SOPORTE_SOLICITUD {
+        int id_solicitud PK
+        int id_usuario FK "ON DELETE RESTRICT"
+        string categoria
+        string estado
+        date fecha_limite "solo datos personales"
+    }
+    SOPORTE_MENSAJE {
+        int id_mensaje PK
+        int id_solicitud FK
+        string autor "persona o equipo"
+    }
+    LIQUIDACION {
+        int id_liquidacion PK
+        int id_personal FK
+        numeric total
+        boolean es_prueba
+    }
+    PRODUCCION {
+        int id_cita PK
+        int id_personal FK
+        numeric monto_profesional
+        int id_liquidacion FK
+    }
 ```
 
 Tablas técnicas que no se dibujan arriba: `password_reset` y `activacion_cuenta` (solo guardan el hash
-del token), `usuario_foto`, `usuario_preferencias` y `ruta`. Todas las tablas tienen RLS activado sin políticas
+del token), `usuario_foto`, `usuario_preferencias`, `ruta`, `suscripcion_valor` (lo que valía cada servicio de un plan al
+comprarlo) y `schema_migrations` (qué migraciones se aplicaron). El mapa completo, migración por migración, está en
+[`data-model.md`](./apps/api/specs/data-model.md). Todas las tablas tienen RLS activado sin políticas
 (migración 004).
 
 ### Pipeline de CI/CD
@@ -405,8 +441,8 @@ flowchart LR
     MERGE --> RDR["Render publica la API y la web"]
 ```
 
-La publicación en Render depende de cómo esté configurado cada servicio en su panel (el repositorio no
-incluye `render.yaml`); ver [`DEPLOYMENT.md`](./DEPLOYMENT.md). Además del CI existen dos workflows
+La publicación en Render es automática al integrar en `main`, pero se configura en el panel de cada servicio (el
+repositorio no incluye `render.yaml`); ver [`DEPLOYMENT.md`](./DEPLOYMENT.md). Además del CI existen dos workflows
 programados: *Recordatorios* y *Supabase keep-alive*.
 
 ## Flujos principales
@@ -567,6 +603,8 @@ Resumen; el detalle está en [`apps/api/specs`](./apps/api/specs) (constitución
 | Ver todas las citas y calificaciones | No | No (solo su agenda) | Sí |
 | Gestionar el personal y sus cuentas | No | No | Sí |
 | Gestionar devoluciones | No | No | Sí |
+| Ver Finanzas (ingresos, producción y pagos a profesionales) | No | No | Sí |
+| Escribir una solicitud en «Necesito ayuda» | Sí (las suyas) | Sí (las suyas) | No crea; atiende todas desde la bandeja y es el único que las reabre |
 
 ## Stack tecnológico
 
@@ -625,13 +663,13 @@ Cada app tiene su propio `package-lock.json` (sin workspaces), de modo que cada 
 
 ## Seguridad
 
-- **Contraseñas** solo como hash bcrypt (`bcryptjs`, coste 10 por defecto); ninguna respuesta devuelve el hash.
+- **Contraseñas** solo como hash bcrypt (`bcryptjs`, coste 10 por defecto); ninguna respuesta devuelve el hash. Una contraseña **nueva** (registro, cambio, restablecer, activación) lleva de **8 a 15 caracteres, una letra y un número**; la regla vive en `apps/api/src/utils/politicaContrasena.js` y la web tiene una copia que una prueba mantiene igual. El inicio de sesión acepta hasta 72 para no dejar fuera cuentas anteriores.
 - **JWT** con expiración configurable y **versión de sesión**: cambiar o restablecer la contraseña, o desactivar al usuario, invalida los tokens anteriores.
 - **Tokens de un solo uso** (recuperación y activación) guardados solo como hash SHA-256, con caducidad.
 - **Autorización por rol y por propiedad** del recurso, siempre en el servidor; los recursos ajenos responden 404.
 - **PostgreSQL con RLS «deny-all»** en todas las tablas (la API REST automática de Supabase no ve datos); la API usa un rol de aplicación de mínimo privilegio y SSL verificado con la CA del proveedor.
 - **Cabeceras y CSP**: `helmet` en la API (CSP `default-src 'none'`, HSTS); la web declara una CSP estricta (`style-src 'self'`, fuentes autoalojadas).
-- **Límites de intentos**: 300 peticiones por 15 min por IP en general, 10 por 15 min en autenticación y 5 por 15 min para reenviar la activación.
+- **Límites de intentos**: 300 peticiones por 15 min por IP en general, 10 por 15 min en autenticación, 5 por 15 min para reenviar la activación y 10 por 15 min para crear o responder una solicitud de «Necesito ayuda».
 - **Validación zod estricta** (rechaza campos desconocidos), cuerpo ≤ 100 KB y SQL siempre parametrizado.
 - **Webhook de Wompi** con firma verificada e idempotente.
 - **Consentimientos versionados y auditables** (Ley 1581 de 2012), con retiro del consentimiento de datos de la mascota.
@@ -649,8 +687,8 @@ Más detalle en [`apps/api/SECURITY.md`](./apps/api/SECURITY.md) y en la constit
 
 | Suite | Herramienta | Alcance | Cantidad |
 |---|---|---|---|
-| API | Vitest + Supertest | Aceptación por funcionalidad, seguridad, pagos, devoluciones, notificaciones, sesiones | 234 casos (`npx vitest list`) |
-| E2E | Playwright (Chromium; perfil móvil para registro, cliente y recuperación) | Registro y activación con correo real (Mailpit), sesión por rol, agendar, pagar plan, «en camino», modo oscuro, recuperación, foto de perfil | 41 casos (`npx playwright test --list`) |
+| API | Vitest + Supertest | Aceptación por funcionalidad, seguridad (incluida la RLS de cada tabla), pagos, devoluciones, notificaciones, sesiones, finanzas, «Necesito ayuda» | Los que dé `npx vitest list` en `apps/api` (el número cambia con cada PR: no se repite aquí) |
+| E2E | Playwright (Chromium; perfil móvil para registro, cliente y recuperación) | Registro y activación con correo real (Mailpit), sesión por rol, agendar, pagar, «en camino», modo oscuro, recuperación, foto de perfil, finanzas, «Necesito ayuda» | Los que dé `npx playwright test --list` en `apps/web` |
 
 El workflow [`ci.yml`](./.github/workflows/ci.yml) corre en cada pull request y en cada push a `main`:
 
@@ -740,13 +778,16 @@ Base: `/api/v1`. Salud: `GET /health` (siempre 200; incluye `migraciones_pendien
 | Autenticación | `POST /auth/register`, `/auth/login`, `/auth/activar`, `/auth/reenviar-activacion`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/google`, `/auth/google/registro`; `GET`/`PATCH /auth/me` | Públicas, salvo `/auth/me` |
 | Perfil | `GET /perfil`, `GET`/`POST`/`DELETE /perfil/foto`, `PATCH /perfil/preferencias`, `POST /perfil/contrasena`, `GET /perfil/mis-datos` | Sesión (cualquier rol) |
 | Consentimientos | `GET`/`POST /consentimientos`, `DELETE /consentimientos/:tipo` | Sesión |
-| Mascotas | `POST`/`GET /mascotas`, `GET`/`PATCH`/`DELETE /mascotas/:id`, `GET /mascotas/:id/historial` | Cliente (dueño); historial también Personal y Administrador |
-| Catálogo | `GET /catalogo/publico`; `GET /planes`, `/servicios`; `POST`/`PATCH /planes`, `/servicios` | Público / sesión / Administrador (escritura) |
+| Configuración | `GET /configuracion` (ciudades de cobertura, anticipación y traslado) | Pública |
+| Mascotas | `POST`/`GET /mascotas`, `GET`/`PATCH`/`DELETE /mascotas/:id`, `GET /mascotas/:id/historial`, `GET /mascotas/vacunas-pendientes`, `GET /mascotas/buscar` | Cliente (dueño); historial también Personal y Administrador; `buscar`, Administrador |
+| Catálogo | `GET /catalogo/publico`; `GET /planes`, `/planes/:id`, `/servicios`; `POST`/`PATCH /planes`, `/servicios` | Público / sesión / Administrador (escritura) |
 | Suscripciones | `GET /suscripciones` | Cliente |
 | Pagos | `POST /pagos/checkout`, `/pagos/checkout-cita`; `GET /pagos`, `/pagos/:referencia`; `POST /pagos/webhook/wompi`; `POST /pagos/:referencia/simular` (solo desarrollo) | Cliente; el webhook es público con firma |
-| Citas | `GET /citas/disponibilidad`; `POST`/`GET /citas`, `GET /citas/:id`; `PATCH /citas/:id/estado`, `/citas/:id/reprogramar`; `POST /citas/:id/en-camino`, `/tratamiento`, `/calificacion` | Según rol |
+| Citas | `GET /citas/disponibilidad`, `/citas/historial`, `/citas/politicas`; `POST`/`GET /citas`, `GET /citas/:id`; `PATCH /citas/:id/estado`, `/reprogramar`, `/no-atendida`, `/extender-plan`, `/profesional`; `GET /citas/:id/profesionales`; `POST /citas/:id/en-camino`, `/no-puedo`, `/retirar-aviso`, `/tratamiento`, `/calificacion` | Según rol |
 | Personal | `GET`/`POST /personal`, `GET /personal/calificaciones`, `PATCH /personal/:id` (también `porcentaje_pago`), `POST /personal/:id/reenviar-activacion`, `/restablecer-contrasena` | Administrador |
 | Devoluciones | `GET /devoluciones`, `/devoluciones/resumen`; `PATCH /devoluciones/:id/devuelta`; `POST /devoluciones/:id/reintentar` | Administrador |
+| «Necesito ayuda» | `GET /ayuda/resumen`; `GET`/`POST /ayuda/solicitudes`, `GET /ayuda/solicitudes/:id`; `POST /ayuda/solicitudes/:id/mensajes`, `/visto`, `/cerrar`, `/reabrir` | Cliente y Personal (las suyas); el Administrador atiende todas |
+| Finanzas | `GET /finanzas/resumen`, `/movimientos`, `/movimientos.csv`, `/planes`, `/profesionales`, `/profesionales/:id`, `/liquidaciones`; `POST /finanzas/liquidaciones` | Administrador |
 | Interno | `POST /internal/recordatorios` | Cron, con `CRON_SECRET` |
 
 ## Documentación
@@ -759,6 +800,10 @@ Base: `/api/v1`. Salud: `GET /health` (siempre 200; incluye `migraciones_pendien
 | [`apps/api/README.md`](./apps/api/README.md) | Guía de la API |
 | [`apps/api/specs/`](./apps/api/specs) | Constitución, visión general, modelo de datos, contrato REST, plan, tareas y [specs por funcionalidad](./apps/api/specs/features) |
 | [`apps/api/SECURITY.md`](./apps/api/SECURITY.md) | Medidas de seguridad y configuración segura |
+| [`PROGRESO.md`](./PROGRESO.md) | Estado de cada PR, decisiones del propietario y estado real de producción |
+| [`docs/PLAN_DOCUMENTACION.md`](./docs/PLAN_DOCUMENTACION.md) | Secuencia D1 a D5 para ordenar la documentación y preparar un asistente con IA |
+| [`docs/conocimiento/`](./docs/conocimiento/README.md) | Base de conocimiento para clientes, profesionales, administración y soporte: cómo se escribe, glosario y carpetas por audiencia |
+| [`docs/legal/`](./docs/legal) | Propuesta de política de «Necesito ayuda» para el abogado |
 | [`apps/web/e2e/README.md`](./apps/web/e2e/README.md) | Pruebas E2E, aislamiento y cómo ejecutarlas |
 | [`docs/UI_SISTEMA.md`](./docs/UI_SISTEMA.md) | Qué componente de la interfaz usar para cada necesidad |
 | [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md) | Portada pública: identidad, planes, librerías, fotos y rendimiento |

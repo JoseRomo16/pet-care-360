@@ -22,6 +22,13 @@ GitHub Actions: CI · recordatorios (cron) · keep-alive de Supabase (SELECT 1 c
 > a propósito: es la fuente de la CSP y las cabeceras que usa `npm run preview:lan` y que se copian al panel de
 > Render (sección 3.1). No lo borres sin migrar antes `scripts/preview-lan.mjs`.
 
+**Cómo se publica hoy (resumen vigente):**
+1. Cada cambio va en su rama y su pull request; el CI (api, web, e2e) tiene que estar en verde.
+2. Si el PR trae una **migración**, el propietario la aplica en Supabase **antes** de integrar y vuelve a ejecutar `db/security/02_supabase_app_role.sql` (Render no aplica migraciones).
+3. El propietario integra en `main` (merge, sin squash). **Render publica solo, la API y la web, al integrar en `main`** (se comprobó con los PR #29 y #30); no hay un paso manual de publicación.
+4. Se comprueba `GET /api/v1/health`: `{"status":"ok","service":"petcare360-api","migraciones_pendientes":0}`.
+Estado: las migraciones **001 a 021** están aplicadas en Supabase (21; no queda ninguna pendiente).
+
 <!-- END topologia-render -->
 
 ## 1. Supabase (base de datos)
@@ -76,7 +83,7 @@ Build Command `npm ci`; Start Command `npm start`. Health check path: `/api/v1/h
 | `CRON_SECRET` | `openssl rand -hex 32` (≥ 32 caracteres). Habilita `POST /api/v1/internal/recordatorios`; sin él, el endpoint no existe (404) |
 | `APP_URL` | URL de la web (`https://<petcare-web>.onrender.com`): enlaces de los correos y retorno de Wompi |
 | `MAIL_FROM` | Remitente de todos los correos. Valor actual: `"PetCare 360 Soporte" <petcare360.soporte@gmail.com>`; tiene que estar verificado como remitente en Brevo (Senders, domains & dedicated IPs) |
-| `SOPORTE_CORREO`, `SOPORTE_NOMBRE` | Buzón de soporte: destino de los avisos de «Necesito ayuda» y «responder a» de los correos a clientes. Valores: `petcare360.soporte@gmail.com` y `PetCare 360 Soporte`. Con dominio propio solo se cambian estos valores y `MAIL_FROM` |
+| `SOPORTE_CORREO`, `SOPORTE_NOMBRE` | Buzón de soporte: destino de los avisos de «Necesito ayuda» y valor técnico del «Responder a» de los correos automáticos (esos correos **no se responden**: la regla única está en `apps/api/specs/features/09-notificaciones.md`, «Responder a los correos»). Valores: `petcare360.soporte@gmail.com` y `PetCare 360 Soporte`. Con dominio propio solo se cambian estos valores y `MAIL_FROM` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Brevo. **En Render Free usa `SMTP_PORT=2525`**: el 587 se queda sin respuesta (timeout) porque Render Free bloquea ese puerto de salida |
 | `GOOGLE_CLIENT_ID` | el mismo ID de cliente OAuth que usa la web (ver `.env.example`) |
 | `PAGOS_PROVEEDOR`, `WOMPI_*` | ver sección 5 |
@@ -127,7 +134,7 @@ No se necesitan URI de redirección: se usa Google Identity Services con el bot�
 
 Una base recién migrada no tiene datos: sin estos pasos la agenda aparece vacía.
 1. **Administrador**: `npm run admin:create` (sección 1, paso 6).
-2. **Catálogo mínimo**: entra al panel de administración → *Catálogo* y crea los servicios y planes **iguales a la
+2. **Catálogo mínimo** (en la producción actual ya lo cargó el propietario desde el panel; esto vale para una instalación nueva): entra al panel de administración → *Catálogo* y crea los servicios y planes **iguales a la
    tabla oficial** de la sección 4.1 (nombre, duración, precio, categoría «Estética» para baño y peluquería).
 3. **Personal**: crea **al menos un profesional por tipo de servicio** desde *Personal*: un *Médico veterinario*
    (consulta, vacunación, desparasitación) y un *Estilista* (baño y peluquería). Un servicio sin profesional
@@ -270,7 +277,7 @@ Pasos: aplicar la migración `016_inasistencias.sql` (idempotente) antes de desp
 
 ## Salud y pulido del QA PR D (sin migración ni variables)
 
-> El #29 no tiene migración ni variables nuevas: se integra al final de la cadena (#25 → #26 → #27 → #28 → #29) y no depende de nada que haya que aplicar aparte.
+> **Integrado (#29, 28 de diciembre).** No tuvo migración ni variables nuevas.
 
 **La lista de vacunas debe revisarla un veterinario antes de abrir la plataforma al público.** Es una **propuesta técnica, no criterio clínico**: al registrar una
 vacunación el profesional elige la vacuna de una lista (primero las que la mascota ya tiene) y, por especie, se ofrecen los nombres comunes de
@@ -280,10 +287,12 @@ sí debe quedar resuelto antes de abrir al público. Las vacunas ya registradas 
 
 ## Migración 021 de «Necesito ayuda» (solicitudes y bandeja del administrador)
 
+> **Estado: integrado (#30, 28 de diciembre).** La 021 y los permisos de `02_supabase_app_role.sql` se aplicaron en Supabase antes de integrar (21 migraciones) y el propietario probó la función con los tres roles. El orden de abajo se conserva como procedimiento para una base nueva y como modelo para la próxima migración. **La retención sigue apagada** (ver más abajo).
+
 > **Orden obligatorio: aplica la migración `021_ayuda_solicitudes.sql` Y `db/security/02_supabase_app_role.sql` en Supabase ANTES de integrar el PR.** La API nueva guarda las solicitudes
 > en las tablas `soporte_solicitud` y `soporte_mensaje`; sin ellas, **el formulario «Necesito ayuda» y la bandeja fallan** (el resto de la app sigue funcionando, y `/health` muestra 1 migración pendiente).
 > La 021 es aditiva e idempotente (`CREATE TABLE/INDEX IF NOT EXISTS`; no toca ninguna tabla existente; RLS activo en las dos; el `GRANT` a `petcare_app` solo corre si el rol existe).
-> Se aplica **después** de la 020. Este PR **no** ejecuta nada en producción.
+> Se aplica **después** de la 020. El PR no ejecutaba nada en producción: lo aplicó el propietario.
 
 **Orden de lanzamiento (lo ejecuta el propietario):**
 1. Aplicar la 021 con `npm run db:migrate` desde `apps/api` (con `DATABASE_URL` de Supabase) y comprobar que `schema_migrations` la registró.
@@ -311,6 +320,8 @@ avisos a soporte por hora: `AYUDA_AVISOS_MAX_HORA` (30; confirma el cupo diario 
 
 ## Migración 020 de Finanzas PR 2 (profesionales)
 
+> **Estado: integrado (#28) y aplicada en Supabase** (20 migraciones en ese momento; hoy son 21). El orden de abajo es el procedimiento que se siguió y sirve para una base nueva.
+
 > **Orden obligatorio: aplica la migración `020_produccion_profesional.sql` en Supabase ANTES de integrar el PR.** La API nueva escribe en las tablas nuevas
 > al comprar un plan y al cerrar una visita (`Realizada` o «Cliente ausente»); sin ellas, **comprar un plan y marcar una visita como realizada fallan**. La 020 es aditiva e
 > idempotente (`IF NOT EXISTS`; agrega `personal.porcentaje_pago` y crea `suscripcion_valor`, `liquidacion` y `produccion` con RLS). Se aplica **después** de la 019
@@ -328,6 +339,8 @@ avisos a soporte por hora: `AYUDA_AVISOS_MAX_HORA` (30; confirma el cupo diario 
 No hay variables nuevas. Las compras de plan hechas **después** de aplicar la 020 guardan su valor y no dependen del script.
 
 ## Migración 019 de Finanzas PR 1 (ingresos)
+
+> **Estado: integrado (#27) y aplicada en Supabase.** El orden de abajo es el procedimiento que se siguió y sirve para una base nueva.
 
 > **Orden obligatorio: aplica la migración `019_pagos_prueba.sql` en Supabase ANTES de integrar el PR.** La API nueva escribe
 > `pago.es_prueba` al crear cada checkout; sin la columna, **comprar un plan o pagar una atención falla**. La 019 es aditiva e idempotente
@@ -370,6 +383,8 @@ nueva escribe la columna y la web nueva solo lee de la API, desplegarlas en cual
 
 ## Migración 018 del QA PR C (roles conectados)
 
+> **Estado: integrado (#26) y aplicada en Supabase.** El orden de abajo es el procedimiento que se siguió y sirve para una base nueva.
+
 > **Orden obligatorio: aplica la migración `018_profesional_no_puede.sql` en Supabase ANTES de integrar el PR.** La API nueva lee
 > `cita.no_puede_en` al listar citas; sin la columna, `GET /citas` falla. La 018 es aditiva e idempotente
 > (`ADD COLUMN IF NOT EXISTS`, dos columnas nulas), así que **también funciona con el código anterior**. Aplícala con
@@ -385,6 +400,8 @@ nueva escribe la columna y la web nueva solo lee de la API, desplegarlas en cual
 > visita ya empezada la API responde `CITA_YA_INICIADA` y la web oculta los botones.
 
 ## Variables nuevas del QA PR B (solo Pasto, reservas con 2 horas y traslado)
+
+> **Estado: integrado (#22) y la migración 017 aplicada en Supabase.** El orden de abajo es el procedimiento que se siguió y sirve para una base nueva.
 
 > **Orden obligatorio: aplica la migración `017_ciudad_atencion.sql` en Supabase ANTES de integrar el PR.** Render publica la API
 > al integrar y la API nueva escribe y lee `cita.ciudad_atencion`; sin la columna, agendar falla. La 017 es idempotente y

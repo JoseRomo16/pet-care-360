@@ -106,4 +106,13 @@ Cada tarea referencia su feature/criterio. `[x]` = hecha, `[ ]` = pendiente.
 - [x] T15.5 pruebas `tests/salud_pulido.test.js` (9) y `e2e/salud-pulido.spec.ts` (5); activación en `registro.spec.ts` y `profesional.spec.ts`
 - Verificado y **sin cambios**: P3‑5 (antelación mínima configurable, PR B) y P3‑6 (el reprogramar abre en la fecha de la cita).
 
-> Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente.
+## T16 · «Necesito ayuda» (PR #30)
+- [x] T16.1 spec `features/11-ayuda.md` y propuesta de política para el abogado (`docs/legal/PROPUESTA_POLITICA_AYUDA.md`)
+- [x] T16.2 migración 021 (`soporte_solicitud`, `soporte_mensaje`, RLS; `id_usuario` con `ON DELETE RESTRICT`)
+- [x] T16.3 módulo `ayuda` (rutas, servicio, esquemas), plazos de «datos personales» con días hábiles y festivos de Colombia, topes por persona y por IP
+- [x] T16.4 correos: confirmación a la persona, aviso al buzón de soporte y respuesta (los de «datos personales» llevan solo número, tipo, plazo y enlace)
+- [x] T16.5 mantenimiento dentro de `POST /internal/recordatorios` y `npm run ayuda:mantenimiento`: cierre de las respondidas sin contestar y retención **apagada** sin variables (modo simulacro que no modifica nada)
+- [x] T16.6 web: `/cliente/ayuda`, `/personal/ayuda` y la bandeja `/admin/ayuda` con la tarjeta del Panel
+- [x] T16.7 pruebas `tests/ayuda*.test.js`, `tests/dias_habiles.test.js` y `e2e/ayuda.spec.ts`
+
+> Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente; T10 en adelante, un PR cada uno (ver `PROGRESO.md`).

@@ -15,7 +15,8 @@ web
   el teléfono en una mano. Ve su agenda del día, confirma visitas, las marca realizadas o no
   atendidas y registra el tratamiento.
 - **Administrador:** en escritorio. Ve la operación del día, gestiona el catálogo (planes y
-  servicios) y el equipo de profesionales, y revisa todas las citas.
+  servicios) y el equipo de profesionales, revisa todas las citas, atiende las devoluciones y las
+  solicitudes de ayuda, y ve las finanzas (ingresos y pago a profesionales).
 
 ## Product Purpose
 
@@ -42,14 +43,20 @@ clínica ni un catálogo de productos.
 - Registro con autorización de tratamiento de datos (Ley 1581 de 2012), inicio de sesión,
   recuperación de contraseña, perfil.
 - Mascotas: alta, edición, baja (solo activas agendan o se dan de baja).
-- Catálogo de servicios y planes; contratar un plan crea suscripción y pago simulado (sin pasarela real).
+- Catálogo de servicios y planes (también anuales); el cliente contrata un plan o paga cada atención con Wompi
+  (tarjeta, PSE…); si cancela una atención pagada se genera una devolución que atiende el administrador.
+  La pasarela simulada existe solo en desarrollo.
 - Citas: Programada → Confirmada → Realizada / No atendida / Cancelada. Realizada solo el día de la
   cita o después. Servicios que requieren veterinario los atiende un médico veterinario; los de
   Estética (baño, peluquería), un estilista.
 - Tratamiento registrado por el profesional; calificación única del propietario.
-- Fuera de alcance: notificaciones push, rutas optimizadas, pasarela de pago real.
+- Correos de confirmación y recordatorio (24 h y 2 h antes, controles y vacunas); «Necesito ayuda» (clientes y
+  profesionales escriben desde la app y el administrador responde); cobertura solo en Pasto, con 2 horas de
+  anticipación y 30 minutos de traslado entre visitas.
+- Fuera de alcance: notificaciones push, rutas optimizadas, app móvil nativa.
 - Stack existente: React 19 + Vite + TypeScript, CSS con tokens, API Node/Express + PostgreSQL;
-  despliegue Vercel + Supabase a costo cero. CSP `style-src 'self'`, fuentes autoalojadas.
+  despliegue Render + Supabase a costo cero (Vercel quedó abandonado; ver `DEPLOYMENT.md`). CSP
+  `style-src 'self'`, fuentes autoalojadas.
 
 ## Brand Commitments
 

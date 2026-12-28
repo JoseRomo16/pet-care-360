@@ -1,5 +1,8 @@
 # Plan técnico de implementación — v0.1
 
+> Plan del primer incremento, conservado como referencia histórica. La estructura real hoy (módulos, middleware, correo,
+> scripts) está en [`apps/api/README.md`](../README.md) y el esquema en [`data-model.md`](./data-model.md).
+
 Deriva de la constitución, el modelo de datos y las features. Describe el *cómo*.
 
 ## Estructura de carpetas
