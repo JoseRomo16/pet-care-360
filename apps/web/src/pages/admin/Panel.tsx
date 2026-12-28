@@ -9,6 +9,7 @@ import { useAhora } from '../../lib/useAhora'
 import { visitaYaEmpezo } from '../../lib/citas'
 import { erroresPorCampo } from '../../lib/api'
 import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
+import { useResumenAyuda, type ResumenAdmin } from '../../lib/ayuda'
 import { useResumenFinanzas } from '../../lib/finanzas'
 import { dinero, diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO, sumarDias } from '../../lib/format'
 import type { Cita, CitaDetalle, EstadoCita, MotivoNoAtendida } from '../../lib/types'
@@ -70,6 +71,17 @@ function Barras({ datos, etiqueta, tonos }: { datos: [string, number][]; etiquet
   )
 }
 
+/** Línea de la tarjeta de ayuda: lo de datos personales va aparte porque tiene plazo legal. */
+function contextoAyuda(r: ResumenAdmin): string {
+  // Lo urgente (datos SIN responder y con el plazo en riesgo) va aparte de lo ya respondido que solo falta cerrar.
+  const partes: string[] = []
+  if (r.datos_vencidas > 0) partes.push(r.datos_vencidas === 1 ? '1 de datos vencida sin responder' : `${r.datos_vencidas} de datos vencidas sin responder`)
+  if (r.datos_por_vencer > 0) partes.push(r.datos_por_vencer === 1 ? '1 de datos por vencer' : `${r.datos_por_vencer} de datos por vencer`)
+  if (r.datos_respondidas > 0) partes.push(r.datos_respondidas === 1 ? '1 de datos respondida por cerrar' : `${r.datos_respondidas} de datos respondidas por cerrar`)
+  if (partes.length) return `${partes.join(' · ')}.`
+  return r.por_atender === 0 ? 'Nada pendiente.' : 'Responde desde la bandeja.'
+}
+
 /** Fecha de tabla: «lun 14 dic 2026» (día de la semana para agendar, año para el histórico). */
 const fechaTabla = (iso: string) => `${diaSemanaCorto(iso)} ${fechaCorta(iso)}`
 
@@ -78,6 +90,7 @@ export default function Panel() {
   const citas = useCitas()
   const personal = usePersonal()
   const devoluciones = useResumenDevoluciones()
+  const ayuda = useResumenAyuda<ResumenAdmin>()
   const hoy = hoyISO()
   const ingresosHoy = useResumenFinanzas({ desde: hoy, hasta: hoy })
 
@@ -110,11 +123,13 @@ export default function Panel() {
                 <Cifra to="/admin/devoluciones" valor={devoluciones.data?.pendientes ?? '–'} label="Devoluciones por resolver"
                   contexto={devoluciones.data ? (devoluciones.data.pendientes === 0 ? 'Nada pendiente.' : `${dinero(devoluciones.data.monto_pendiente)} por devolver.`) : undefined} />
               </ul>
-              <ul className="pc-resumen pc-resumen--una" aria-label="Ingresos de hoy">
+              <ul className="pc-resumen pc-resumen--dos" aria-label="Ingresos de hoy y solicitudes de ayuda">
                 <Cifra to="/admin/finanzas?periodo=hoy" valor={ingresosHoy.data ? dinero(ingresosHoy.data.totales.neto) : '–'} label="Ingresos de hoy"
                   contexto={ingresosHoy.data
                     ? `${ingresosHoy.data.totales.cantidad_pagos} ${ingresosHoy.data.totales.cantidad_pagos === 1 ? 'pago' : 'pagos'}${ingresosHoy.data.totales.devoluciones > 0 ? ` · ${dinero(ingresosHoy.data.totales.devoluciones)} devueltos` : ''}${ingresosHoy.data.modo_prueba ? ' · de prueba' : ''}`
                     : undefined} />
+                <Cifra to="/admin/ayuda" valor={ayuda.data?.por_atender ?? '–'} label="Solicitudes de ayuda por atender"
+                  contexto={ayuda.data ? contextoAyuda(ayuda.data) : undefined} />
               </ul>
               <div className="pc-panel">
                 <Seccion titulo="Visitas de hoy" accion={<Link className="pc-enlace-seccion" to="/admin/citas">Ver todas las citas</Link>}>

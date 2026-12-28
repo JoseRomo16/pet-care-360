@@ -17,6 +17,7 @@
     "admin:create": "node scripts/create-admin.js",
     "mail:preview": "node scripts/mail-preview.js",
     "recordatorios": "node scripts/recordatorios.js",
+    "ayuda:mantenimiento": "node scripts/ayuda-mantenimiento.js",
     "finanzas:rellenar": "node scripts/finanzas-rellenar.js"
   },
   "dependencies": {

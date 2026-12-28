@@ -44,3 +44,26 @@ export const reenvioLimiter = rateLimit({
   legacyHeaders: false,
   handler,
 });
+
+// «Necesito ayuda»: quien escribe a soporte no debería poder inundarlo. Por IP y por ventana de 15 minutos; el
+// administrador (que responde desde la bandeja) no cuenta. Va ADEMÁS de los topes por persona que se cuentan en la base
+// (services de ayuda), que sobreviven a los reinicios del servidor. El tope sale de AYUDA_LIMITE_IP_MAX; en pruebas se
+// relaja, salvo que la variable esté puesta a propósito (así una prueba puede ejercitar el límite real).
+const ayudaHandler = (req, res, _next, options) => {
+  onLimit(req, res, _next, options);
+  res.status(options.statusCode).json({
+    error: {
+      code: 'DEMASIADAS_PETICIONES',
+      message: 'Enviaste muchos mensajes seguidos. Espera unos minutos e inténtalo de nuevo; lo que escribiste no se pierde.',
+      details: { correo_soporte: env.soporte.correo || null },
+    },
+  });
+};
+export const ayudaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.AYUDA_LIMITE_IP_MAX ? env.ayuda.ipMax : (isTest ? 100000 : env.ayuda.ipMax),
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.user?.rol === 'Administrador',
+  handler: ayudaHandler,
+});

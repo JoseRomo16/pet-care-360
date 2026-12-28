@@ -6,6 +6,8 @@ import Finanzas from '../pages/admin/finanzas/Finanzas'
 import Catalogo from '../pages/admin/Catalogo'
 import Calificaciones from '../pages/admin/Calificaciones'
 import PersonalAdmin from '../pages/admin/PersonalAdmin'
+import BandejaAyuda from '../pages/admin/BandejaAyuda'
+import Conversacion from '../pages/ayuda/Conversacion'
 import Perfil from '../pages/Perfil'
 import { Protegida, Raiz } from './comun'
 
@@ -22,6 +24,8 @@ export default function AreaAdmin() {
         <Route path="finanzas" element={<Finanzas />} />
         <Route path="devoluciones" element={<Devoluciones />} />
         <Route path="personal" element={<PersonalAdmin />} />
+        <Route path="ayuda" element={<BandejaAyuda />} />
+        <Route path="ayuda/:id" element={<Conversacion admin />} />
         <Route path="personal/calificaciones" element={<Calificaciones />} />
         <Route path="perfil" element={<Perfil />} />
       </Route>

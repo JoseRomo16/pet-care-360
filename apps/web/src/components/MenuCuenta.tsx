@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
-import { Check, LifeBuoy, LogOut, Monitor, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { Check, Inbox, LifeBuoy, LogOut, Monitor, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { OPCIONES_TEMA, useTema, type PreferenciaTema } from '../lib/tema'
 import { inicioDeRol, useAuth } from '../lib/auth-context'
+import { useResumenAyuda, type ResumenPersona } from '../lib/ayuda'
 import { nombreCorto } from '../lib/format'
 import type { Rol } from '../lib/types'
 import { AvatarUsuario } from './AvatarUsuario'
@@ -24,6 +25,9 @@ export function MenuCuenta({ rol }: { rol: Rol }) {
   const boton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const idMenu = useId()
+  // Cuántas respuestas nuevas tiene quien escribió (el administrador tiene su bandeja y su tarjeta en el Panel).
+  const ayuda = useResumenAyuda<ResumenPersona>({ activo: rol !== 'Administrador' })
+  const nuevas = rol === 'Administrador' ? 0 : (ayuda.data?.respuestas_nuevas ?? 0)
 
   const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
   const cerrar = (devolverFoco = true) => { setAbierto(false); if (devolverFoco) boton.current?.focus() }
@@ -53,10 +57,11 @@ export function MenuCuenta({ rol }: { rol: Rol }) {
   return (
     <span className="pc-cuenta" ref={raiz}>
       <button ref={boton} type="button" className="pc-cuenta__boton" aria-haspopup="menu" aria-expanded={abierto}
-        aria-controls={abierto ? idMenu : undefined} aria-label={`Menú de cuenta de ${nombreCorto(usuario.nombres)}`}
+        aria-controls={abierto ? idMenu : undefined} aria-label={`Menú de cuenta de ${nombreCorto(usuario.nombres)}${nuevas > 0 ? ', tienes respuestas nuevas a tus solicitudes de ayuda' : ''}`}
         onClick={() => setAbierto((a) => !a)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !abierto) { e.preventDefault(); setAbierto(true) } }}>
         <AvatarUsuario tamano="sm" />
+        {nuevas > 0 && <span className="pc-cuenta__punto" aria-hidden="true" />}
       </button>
       {abierto && (
         <div ref={menu} id={idMenu} className="pc-menu" role="menu" aria-label="Cuenta" onKeyDown={alTeclaMenu}>
@@ -71,6 +76,10 @@ export function MenuCuenta({ rol }: { rol: Rol }) {
           </Link>
           <Link role="menuitem" className="pc-menu__item" to="/ayuda" onClick={() => cerrar(false)}>
             <LifeBuoy size={18} aria-hidden="true" /><span>Ayuda</span>
+          </Link>
+          <Link role="menuitem" className="pc-menu__item" to={`${inicioDeRol(rol)}/ayuda`} onClick={() => cerrar(false)}>
+            <Inbox size={18} aria-hidden="true" /><span>{rol === 'Administrador' ? 'Solicitudes de ayuda' : 'Mis solicitudes'}</span>
+            {nuevas > 0 && <span className="pc-menu__aviso">{nuevas === 1 ? '1 nueva' : `${nuevas} nuevas`}</span>}
           </Link>
           <div className="pc-menu__separador" role="separator" />
           <div role="group" aria-labelledby={`${idMenu}-ap`}>

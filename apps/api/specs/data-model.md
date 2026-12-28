@@ -79,6 +79,14 @@ agregan por migración nueva, sin alterar las 13 entidades.
 Los dominios de valores (`estado`, `rol`, `especie`, …) se implementan con
 restricciones `CHECK` para no depender de validación solo en la aplicación.
 
+## Migración 021 — «Necesito ayuda» (solicitudes y bandeja del administrador)
+Aditiva e idempotente (`CREATE TABLE/INDEX IF NOT EXISTS`); RLS activo en las dos tablas; `GRANT` a `petcare_app` solo si el rol existe. Spec: `features/11-ayuda.md`.
+- **SOPORTE_SOLICITUD**: `id_solicitud`, `id_usuario` (FK USUARIO **`ON DELETE RESTRICT`**), `rol_origen` (`Cliente`|`Personal`), `categoria` (`cita`|`pagos`|`cuenta`|`datos`|`app`|`otro`), `tipo_datos` (`consulta`|`reclamo`, solo si `datos`), `asunto` (≤120), `id_cita` (FK CITA, `SET NULL`), `estado` (`Abierta`|`Respondida`|`Cerrada`), `clave_cliente` (UUID; `UNIQUE(id_usuario, clave_cliente)` = idempotencia), `fecha_limite` (DATE, solo `datos`: 10 o 15 días hábiles), `creada_en`, `actualizada_en`, `sin_responder_desde`, `primera_respuesta_en`, `ultima_respuesta_en`, `usuario_visto_en`, `cerrada_en`, `cerrada_por` (`persona`|`equipo`|`sistema`). CHECK: tipo y fecha límite existen **si y solo si** es `datos`; «Cerrada» y su fecha y autor van juntos.
+- **SOPORTE_MENSAJE**: `id_mensaje`, `id_solicitud` (FK, `ON DELETE CASCADE`), `autor` (`persona`|`equipo`), `id_admin` (FK USUARIO, `SET NULL`; solo `equipo`), `texto` (≤2000), `clave_cliente` (UUID opcional; único por solicitud), `creado_en`.
+- **Por qué `RESTRICT` y no `CASCADE`**: una consulta o un reclamo de datos personales (Ley 1581) es la constancia de que se recibió y se atendió; con `CASCADE`, borrar una cuenta la borraría en silencio. Con `RESTRICT` la base se **niega** a borrar un usuario con solicitudes (hoy ninguna parte de la app borra usuarios: se desactivan). Si la ley exige suprimir la cuenta entera, la salida es **anonimizar** al usuario, no perder la constancia. **Pregunta para el abogado** (ver `docs/legal/PROPUESTA_POLITICA_AYUDA.md`).
+- Índices: `(id_usuario, creada_en DESC)`, `(estado, actualizada_en DESC)`, parcial `(fecha_limite)` para «datos» sin cerrar, `(id_solicitud, creado_en)`.
+- `notificacion_enviada.tipo` nuevos: `ayuda_recibida`, `ayuda_aviso_soporte`, `ayuda_respuesta` (`id_entidad` = `id_solicitud`; `ocurrencia` = `id_mensaje`).
+
 ## Migración 020 — producción y pago a profesionales (Finanzas PR 2)
 Aditiva e idempotente (`IF NOT EXISTS`; las restricciones se crean solo si faltan). Las tablas nuevas llevan RLS activo (lo verifica `tests/security.test.js`); tras aplicarla hay que volver a ejecutar `db/security/02_supabase_app_role.sql`.
 - **PERSONAL**: `porcentaje_pago` `NUMERIC(5,2)` opcional, entre 0 y 100 (`NULL` = sin definir).

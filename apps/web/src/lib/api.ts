@@ -9,13 +9,17 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly details?: DetalleError[]
+  /** `details` cuando NO es una lista de campos (p. ej. `{ tipo, correo_soporte }` de un tope): se lee con `datos`, no se recorre. */
+  readonly datos?: Record<string, unknown>
 
-  constructor(status: number, code: string, message: string, details?: DetalleError[]) {
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
-    this.details = details
+    // `details` solo es lista en los errores de validación; otros errores traen un objeto y recorrerlo como lista rompería la pantalla.
+    if (Array.isArray(details)) this.details = details as DetalleError[]
+    else if (details && typeof details === 'object') this.datos = details as Record<string, unknown>
   }
 }
 
@@ -51,7 +55,7 @@ async function enviar(metodo: Metodo, ruta: string, opts: Opciones, accept: stri
   if (!res.ok) {
     const data: unknown = await res.json().catch(() => null)
     // Token vencido o revocado: se cierra la sesión y la app vuelve a «Acceso».
-    const e = (data as { error?: { code?: string; message?: string; details?: DetalleError[] } } | null)?.error
+    const e = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error
     if (res.status === 401 && sesion) {
       // Sesión revocada (cambió la contraseña, cuenta desactivada…): aviso neutro en «Acceso».
       if (e?.code === 'SESION_REVOCADA') guardarAvisoAcceso('Tu sesión terminó. Inicia sesión de nuevo para continuar.')

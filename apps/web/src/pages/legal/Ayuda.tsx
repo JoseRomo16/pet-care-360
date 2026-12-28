@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { CONTACTO } from '../../landing/contacto'
+import { inicioDeRol, useAuth } from '../../lib/auth-context'
 import { listaLegible } from '../../lib/ciudades'
 import { textoMinutos, useConfiguracion } from '../../lib/configuracion'
 import { LegalPagina, type SeccionLegal } from './LegalPagina'
@@ -19,6 +20,20 @@ function Contacto() {
   return canales.length > 0
     ? <ul>{canales}</ul>
     : <p><strong>Estamos habilitando nuestro canal de contacto.</strong> Los correos de la app son automáticos y no se leen: no respondas a ellos.</p>
+}
+
+/** «¿No encontraste lo que buscabas?»: quien tiene sesión escribe desde la app; quien no, inicia sesión o usa el correo de abajo. */
+function Escribirnos() {
+  const { usuario } = useAuth()
+  if (usuario && usuario.rol !== 'Administrador') {
+    return (
+      <>
+        <p>Escríbenos desde la app: cuéntanos qué pasó y la respuesta la ves en <strong>Mis solicitudes</strong> y también te llega por correo.</p>
+        <p><Link className="pc-btn pc-btn--primary" to={`${inicioDeRol(usuario.rol)}/ayuda/nueva`}>Necesito ayuda</Link></p>
+      </>
+    )
+  }
+  return <p>Si tienes una cuenta, <Link to="/acceso">inicia sesión</Link> y escríbenos desde la app. Si no puedes entrar, usa el correo que aparece abajo.</p>
 }
 
 /** Dónde atendemos y con cuánta anticipación se reserva: los valores salen de la API (no se repiten aquí como números fijos). */
@@ -71,6 +86,10 @@ const SECCIONES: SeccionLegal[] = [
         <li>Puedes ver el estado de una devolución en el detalle de tu cita y en <Link to="/cliente/planes">Planes y pagos</Link>.</li>
       </ul>
     ),
+  },
+  {
+    id: 'necesito-ayuda', titulo: '¿No encontraste lo que buscabas?',
+    contenido: <Escribirnos />,
   },
   {
     id: 'contacto', titulo: 'Cómo contactarnos',
