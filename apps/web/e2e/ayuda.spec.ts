@@ -63,6 +63,7 @@ test('de punta a punta: consulta de datos personales → correo de acuse → el 
     // 3 · El administrador la ve en la bandeja (con su plazo), la abre y responde.
     const admin = await ctxAdmin.newPage()
     await iniciarSesion(admin, DEMO.admin.correo, DEMO.admin.contrasena)
+    await expect(admin).toHaveURL(/\/admin$/)
     await admin.goto('/admin/ayuda')
     await expect(admin.getByRole('heading', { level: 1, name: 'Solicitudes de ayuda' })).toBeVisible()
     const enBandeja = admin.getByRole('link', { name: new RegExp(asunto) })
@@ -115,6 +116,7 @@ test('el tope de solicitudes abiertas no hace perder lo escrito y ofrece el corr
   const { token } = await clienteActivo(p)
   for (const n of [1, 2, 3]) await solicitudPorApi(token, n)
   await iniciarSesion(page, p.correo, p.contrasena)
+  await expect(page).toHaveURL(/\/cliente$/)
   await page.goto('/cliente/ayuda/nueva')
   const asunto = asuntoUnico('Cobro repetido')
   const mensaje = 'Me aparece dos veces el cobro de mi plan en el extracto del banco.'
