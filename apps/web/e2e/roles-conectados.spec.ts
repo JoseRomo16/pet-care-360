@@ -173,6 +173,54 @@ test('«No puedo atenderla»: el profesional avisa con un motivo, el administrad
   }
 })
 
+test('con la visita ya empezada no se ofrece «No puedo atenderla» al profesional ni «Cambiar profesional» al administrador', async ({ browser }) => {
+  const p = propietarioNuevo('yaempezo')
+  const mascota = nombreMascota()
+  const { token } = await clienteActivo(p)
+  const idMascota = await registrarMascota(token, mascota)
+  const { idCita } = await pagarCita(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: diaFuturo(65), hora_inicio: '11:00' })
+  const ctxPersonal = await browser.newContext()
+  const ctxAdmin = await browser.newContext()
+  try {
+    const personal = await ctxPersonal.newPage()
+    await iniciarSesion(personal, DEMO.veterinario.correo, DEMO.veterinario.contrasena)
+    await expect(personal.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+    const admin = await ctxAdmin.newPage()
+    await iniciarSesion(admin, DEMO.admin.correo, DEMO.admin.contrasena)
+    await expect(admin).toHaveURL(/\/admin$/)
+
+    // Antes de la hora, los dos botones están.
+    await personal.goto(`/personal/citas/${idCita}`)
+    await expect(personal.getByRole('button', { name: 'Confirmar visita' })).toBeVisible()
+    await expect(personal.getByRole('button', { name: 'No puedo atenderla' })).toBeVisible()
+    await admin.goto(`/admin/citas/${idCita}`)
+    await expect(admin.getByRole('heading', { level: 1, name: 'Consulta general' })).toBeVisible()
+    await expect(admin.getByRole('button', { name: 'Cambiar profesional' })).toBeVisible()
+
+    // Llega la hora y la visita empezó hace 10 minutos: la acción sigue siendo confirmar, pero ya no declinar ni reasignar.
+    await sql(
+      `UPDATE cita c SET fecha = v.fecha, hora_inicio = v.ini, hora_fin = v.fin
+         FROM (${ventanaRelativa("(now() AT TIME ZONE 'America/Bogota')", '$2')}) v WHERE c.id_cita = $1`, [idCita, '-10'])
+    await personal.reload()
+    await expect(personal.getByRole('button', { name: 'Confirmar visita' })).toBeVisible()
+    await expect(personal.getByRole('button', { name: 'No puedo atenderla' })).toHaveCount(0)
+    await expect(personal.getByRole('heading', { name: '¿No puedes atender esta visita?' })).toHaveCount(0)
+    await admin.reload()
+    await expect(admin.getByRole('heading', { level: 1, name: 'Consulta general' })).toBeVisible()
+    await expect(admin.getByRole('button', { name: 'Cambiar profesional' })).toHaveCount(0)
+    await expect(admin.getByRole('button', { name: 'Cancelar cita' })).toBeVisible() // el resto de la gestión sigue
+
+    // Si el aviso ya existía, la administración lo ve y el texto no la manda a un botón que ya no está.
+    await sql(`UPDATE cita SET no_puede_motivo = 'Aviso de prueba', no_puede_en = now() WHERE id_cita = $1`, [idCita])
+    await admin.reload()
+    await expect(admin.getByText(/avisó que no puede atender esta visita/)).toBeVisible()
+    await expect(admin.getByText(/ya no se puede cambiar de profesional/)).toBeVisible()
+    await expect(admin.getByRole('button', { name: 'Cambiar profesional' })).toHaveCount(0)
+  } finally {
+    await ctxPersonal.close(); await ctxAdmin.close()
+  }
+})
+
 test('el administrador agenda una cita desde «Nueva cita» (busca la mascota, elige servicio y hora) y el cliente la ve; sin cobro registrado', async ({ browser }) => {
   const p = propietarioNuevo('admincita')
   const mascota = nombreMascota()

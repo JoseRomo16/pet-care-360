@@ -251,17 +251,20 @@ export const visitaTerminada = (idCita) => avisarCita(idCita, {
 
 /**
  * Un profesional avisó que no podrá atender: correo a la administración (si hay uno configurado). El cliente NO se entera
- * hasta que el administrador decida (cambiar de profesional o cancelar). Una vez por cita.
+ * hasta que el administrador decida (cambiar de profesional o cancelar). Un correo por AVISO: `avisadoEn` es el instante en
+ * que se registró (cita.no_puede_en) y es la «ocurrencia» de la reclamación. Así un aviso nuevo de la misma cita (tras una
+ * reasignación, una reprogramación o una confirmación que retiró el anterior) llega, y repetir el MISMO aviso no lo duplica.
  */
-export async function profesionalNoPuede(idCita, motivo) {
+export async function profesionalNoPuede(idCita, motivo, avisadoEn) {
   if (!env.adminAvisosCorreo) return;
   try {
     const c = (await query(SQL_CITA, [idCita])).rows[0];
-    // La tabla de envíos exige un usuario: se reclama con el primer administrador (una sola vez por cita).
+    // La tabla de envíos exige un usuario: se reclama con el primer administrador.
     const admin = (await query(`SELECT id_usuario FROM usuario WHERE rol = 'Administrador' ORDER BY id_usuario LIMIT 1`)).rows[0];
     if (!c || !admin) return;
     await enviarUnaVez({
       idUsuario: admin.id_usuario, correo: env.adminAvisosCorreo, tipo: 'profesional_no_puede', idEntidad: idCita,
+      ocurrencia: String(new Date(avisadoEn).getTime()),
       compone: () => plantillas.profesionalNoPuede({
         ...datosCita(c), profesional: nombreCompleto(c), motivo, url: enlace(`/admin/citas/${idCita}`),
       }),
