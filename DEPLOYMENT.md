@@ -83,7 +83,8 @@ Build Command `npm ci`; Start Command `npm start`. Health check path: `/api/v1/h
 | `EMPRESA_RAZON_SOCIAL`, `EMPRESA_NIT`, `EMPRESA_DIRECCION`, `EMPRESA_CORREO_CONTACTO` | opcionales: pie legal de los correos (lo vacío se omite; no hay valores por defecto) |
 | `SESION_CACHE_TTL_MS` | opcional, `30000`: caché del estado de sesión; un cambio de rol/estado hecho en otra instancia se nota tras este tiempo (`0` = sin caché) |
 
-Comprobación: `https://<petcare-api>.onrender.com/api/v1/health` → `{"status":"ok"}`.
+Comprobación: `https://<petcare-api>.onrender.com/api/v1/health` → `{"status":"ok","service":"petcare360-api","migraciones_pendientes":0}`.
+`migraciones_pendientes` es solo la CANTIDAD de archivos de `db/migrations` que no figuran en `schema_migrations`: `0` = la base está al día; `N` = faltan `N` (los nombres salen en el registro de Render como `sistema.migraciones_pendientes`, nunca por `/health`); `null` = todavía no se comprobó o el rol de la API no pudo leer la tabla. Es solo un aviso: `/health` responde siempre `200`, no hay ninguna variable que lo vuelva bloqueante y la API no aplica migraciones por su cuenta (no tiene permisos de DDL). Mientras haya pendientes, o no se pueda leer la tabla, la API vuelve a comprobar cada 5 minutos. Si ves `N` o `null`, mira el registro: aplica las pendientes con `npm run db:migrate` (con la conexión de administración, ver paso 4) o, si el registro pide `GRANT SELECT ON schema_migrations TO petcare_app;`, ejecútalo una vez en el SQL Editor de Supabase.
 El servicio Free **se duerme tras 15 min sin tráfico** y la primera petición tarda ~30–60 s en despertarlo.
 
 ## 3. Render — Frontend (Static Site `petcare-web`)

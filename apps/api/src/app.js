@@ -19,6 +19,7 @@ import perfilRoutes from './modules/perfil/perfil.routes.js';
 import notificacionesRoutes from './modules/notificaciones/notificaciones.routes.js';
 import consentimientosRoutes from './modules/consentimientos/consentimientos.routes.js';
 import configuracionRoutes from './modules/configuracion/configuracion.routes.js';
+import { migracionesPendientes } from './utils/migraciones.js';
 
 // Política CORS: lista blanca de orígenes. "*" solo se permite fuera de producción.
 function corsOptions() {
@@ -61,7 +62,11 @@ export function createApp() {
   app.use(accessLog);           // log de acceso (sin datos sensibles)
   app.use(globalLimiter);       // rate limit global
 
-  app.get('/api/v1/health', (_req, res) => res.json({ status: 'ok', service: 'petcare360-api' }));
+  // Siempre 200 (Render lo usa para decidir si la API está viva). `migraciones_pendientes` es solo la CANTIDAD que dejó la
+  // última comprobación en memoria (null = no comprobada o ilegible): no consulta la base en cada ping y no filtra nombres.
+  app.get('/api/v1/health', (_req, res) => res.json({
+    status: 'ok', service: 'petcare360-api', migraciones_pendientes: migracionesPendientes(),
+  }));
 
   app.use('/api/v1/configuracion', configuracionRoutes); // pública: ciudades, anticipación y traslado
   app.use('/api/v1/auth', authRoutes);

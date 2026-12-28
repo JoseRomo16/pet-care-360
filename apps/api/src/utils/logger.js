@@ -16,6 +16,11 @@ export function logSecurityEvent(type, data = {}) {
   emit('warn', `security.${type}`, data);
 }
 
+/** Evento de operación del servidor (migraciones pendientes, etc.): `sistema.<tipo>`. Sin datos sensibles. */
+export function logSistema(level, type, data = {}) {
+  emit(level, `sistema.${type}`, data);
+}
+
 /** Log de acceso HTTP de alto nivel (sin datos sensibles). */
 export function logAccess(data) {
   emit('info', 'http', data);

@@ -6,7 +6,7 @@ import { proveedorActivo, wompi } from './pasarelas/index.js';
 import { ahoraNegocio, aMinutos } from '../../utils/tiempo.js';
 import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
 import { exigirCobertura } from '../citas/cobertura.js';
-import { validarReserva, insertarReserva, bloquearAgendaDelDia } from '../citas/citas.service.js';
+import { validarReserva, insertarReserva, bloquearAgendaDelDia, exigirAnticipacion } from '../citas/citas.service.js';
 import { liberarReservasVencidas, OBS_PAGO_RECHAZADO } from '../citas/retencion.js';
 import { SQL_TIENE_USOS } from '../suscripciones/uso.js';
 import * as devoluciones from '../devoluciones/devoluciones.service.js';
@@ -304,15 +304,34 @@ export async function simular(idUsuario, referencia, resultado) {
   return obtener(idUsuario, referencia);
 }
 
+// Condición ÚNICA de «ya hay una reserva pendiente y vigente de este horario» (parámetros $1..$6: mascota, servicio,
+// profesional, fecha, hora y proveedor). La usan la comprobación previa y la de dentro de la transacción: si se separaran,
+// una podría decir que sí y la otra que no.
+const SQL_RESERVA_PENDIENTE_VIGENTE = `c.id_mascota = $1 AND c.id_servicio = $2 AND c.id_personal = $3 AND c.fecha = $4
+          AND c.hora_inicio = $5::time AND c.estado = 'Pendiente de pago'
+          AND p.estado = 'Pendiente' AND p.proveedor = $6 AND p.expira_en > now() AND p.id_transaccion IS NULL`;
+
+/** ¿Este usuario tiene una reserva pendiente y vigente de ESTE horario con una mascota suya? (reintento de pago). */
+async function tieneReservaPendienteVigente(idUsuario, data) {
+  const r = await query(
+    `SELECT 1 FROM pago p JOIN cita c ON c.id_cita = p.id_cita JOIN mascota m ON m.id_mascota = c.id_mascota
+      WHERE ${SQL_RESERVA_PENDIENTE_VIGENTE} AND m.id_usuario = $7 LIMIT 1`,
+    [data.id_mascota, data.id_servicio, data.id_personal, data.fecha, data.hora_inicio, env.pagos.proveedor, idUsuario]);
+  return r.rowCount > 0;
+}
+
 /**
  * Compra individual de una atención. Crea la cita «Pendiente de pago» (retiene el horario con las mismas
  * reglas y bloqueos que una reserva normal) y un pago «Pendiente» por el precio del servicio, con los datos
  * de checkout de la pasarela. El horario se libera si el pago se rechaza o caduca (PAGOS_EXPIRA_MIN).
  * Doble envío: la misma reserva (mascota, servicio, profesional, fecha y hora) reutiliza su pago pendiente.
+ * Reintento: si el cliente ya tiene esa reserva pendiente y vigente, se le devuelve sin exigir OTRA VEZ la anticipación de
+ * 2 h (la pasó al apartarla; el reloj siguió corriendo mientras pagaba). Una reserva nueva, ajena o vencida sí la exige.
  */
 export async function crearCheckoutCita(user, { medio_pago, ...data }) {
   await liberarReservasVencidas();
-  const ctx = await validarReserva(user, data);
+  const reservaVigente = await tieneReservaPendienteVigente(user.id, data);
+  const ctx = await validarReserva(user, data, { reservaVigente });
   const valor = Number(ctx.servicio.precio_base);
   if (centavos(valor) <= 0) throw AppError.negocio('SERVICIO_SIN_PRECIO', 'El servicio no tiene un precio cobrable');
   const correo = (await query('SELECT correo FROM usuario WHERE id_usuario = $1', [user.id])).rows[0]?.correo;
@@ -324,12 +343,13 @@ export async function crearCheckoutCita(user, { medio_pago, ...data }) {
     await bloquearAgendaDelDia(client, data.fecha);
     const previo = await client.query(
       `SELECT ${COLS_PAGO} FROM pago p JOIN cita c ON c.id_cita = p.id_cita
-        WHERE c.id_mascota = $1 AND c.id_servicio = $2 AND c.id_personal = $3 AND c.fecha = $4
-          AND c.hora_inicio = $5::time AND c.estado = 'Pendiente de pago'
-          AND p.estado = 'Pendiente' AND p.proveedor = $6 AND p.expira_en > now() AND p.id_transaccion IS NULL
+        WHERE ${SQL_RESERVA_PENDIENTE_VIGENTE}
         ORDER BY p.id_pago DESC LIMIT 1`,
       [data.id_mascota, data.id_servicio, data.id_personal, data.fecha, data.hora_inicio, env.pagos.proveedor]);
     if (previo.rowCount > 0) return { pago: previo.rows[0], cita: null };
+    // La reserva que permitió saltarse la anticipación ya no está (venció o se pagó entre las dos consultas): se crea una
+    // NUEVA, así que se exige como a cualquiera. Sin esto, esa carrera dejaría reservar a menos de 2 h.
+    if (reservaVigente) exigirAnticipacion(user, data.fecha, data.hora_inicio);
     const pendientes = await client.query(
       `SELECT count(*)::int AS n FROM cita c JOIN mascota m ON m.id_mascota = c.id_mascota
         WHERE m.id_usuario = $1 AND c.estado = 'Pendiente de pago'`, [user.id]);
