@@ -21,7 +21,12 @@ const { normalizarCelular, normalizarDocumento, validarContacto, MENSAJE_CELULAR
 // Celular y documento (informe QA P2-6): celular colombiano de 10 dígitos que empieza por 3 (con o sin +57), guardado siempre
 // igual; CC de 6 a 10 dígitos; CE y pasaporte alfanuméricos de 5 a 20; sin tarjeta de identidad. Las cuentas con datos
 // antiguos siguen entrando y solo se valida el campo que se cambia.
-afterAll(closePool);
+// La base se comparte entre archivos y el personal creado aquí quedaría «Disponible» (otras pruebas suponen un solo estilista): al
+// terminar se desactiva.
+afterAll(async () => {
+  await query(`UPDATE personal SET estado = 'Inactivo' WHERE correo LIKE 'nora_%@demo.co'`);
+  await closePool();
+});
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 let seq = 0;

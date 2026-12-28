@@ -7,11 +7,11 @@ import { normalizarCiudad, buscarCiudad, listaLegible } from '../src/utils/ciuda
 
 // Cobertura por ciudad (informe QA P1-4): solo se atiende en las ciudades de CIUDADES_COBERTURA (por defecto, Pasto).
 // Fecha y hora: reloj congelado en la franja de 19:00 a 24:00 de Colombia (la de más riesgo para el desfase con UTC) y reservas
-// a varios días vista, así que la prueba no depende de la hora a la que corre.
+// a más de un año vista (para no pisar las fechas fijas de 2027 de otros archivos), así que la prueba no depende de la hora a la que corre.
 afterAll(closePool);
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
-const hueco = crearHuecos(100);
+const hueco = crearHuecos(400);
 let restaurarReloj;
 beforeAll(async () => { restaurarReloj = await congelarAhora('21:30'); });
 afterAll(() => restaurarReloj?.());

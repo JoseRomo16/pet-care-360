@@ -14,18 +14,18 @@ import { procesarRecordatorios } from '../src/modules/notificaciones/notificacio
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
-// Días propios (a unos 200 días de hoy, atendibles y todos distintos): cada caso usa el suyo para no chocar por traslado con otro
+// Días propios (a unos 450 días de hoy, ya en 2028 o después: otros archivos reservan en fechas fijas de 2027; atendibles y todos distintos): cada caso usa el suyo para no chocar por traslado con otro
 // ni con los de los demás archivos de pruebas, que comparten la misma base. Como el reloj se congela en esos días, las sesiones
 // duran más que esa distancia (conSesionesLargas).
 const DIAS = [];
-for (let d = 200; DIAS.length < 24; d += 1) { const f = diaAtendible(d); if (!DIAS.includes(f)) DIAS.push(f); }
+for (let d = 450; DIAS.length < 24; d += 1) { const f = diaAtendible(d); if (!DIAS.includes(f)) DIAS.push(f); }
 // Un día atendible cuyo día siguiente también lo es (para probar la anticipación a través de la medianoche). Se toma del final
 // de la lista: los casos de arriba usan los primeros días y no pueden pisar los suyos.
 const VISPERA = DIAS.slice(14).find((d) => DIAS.includes(sumarDias(d, 1)) && !nombreFestivo(sumarDias(d, 1)));
 
 let restaurarJwt;
 let admin;
-beforeAll(async () => { restaurarJwt = await conSesionesLargas(400); admin = await loginAdmin(); });
+beforeAll(async () => { restaurarJwt = await conSesionesLargas(600); admin = await loginAdmin(); });
 afterAll(async () => { restaurarJwt?.(); await closePool(); });
 afterEach(() => { env.citaAntelacionMin = 120; });
 
@@ -178,7 +178,7 @@ describe('Reprogramar', () => {
     const lejos = DIAS[9];
     const c = await cliente();
     const original = await cita(c, lejos, '10:00'); // con el reloj real: 4+ días adelante
-    expect(original.status).toBe(201);
+    expect(original.status, JSON.stringify(original.body)).toBe(201);
     const id = original.body.id_cita;
     const mover = (token, fecha, hora) => request(app).patch(`/api/v1/citas/${id}/reprogramar`).set(auth(token)).send({ fecha, hora });
     await aLas('13:36', F, async () => {

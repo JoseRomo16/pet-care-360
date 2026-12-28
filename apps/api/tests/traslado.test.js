@@ -13,10 +13,10 @@ import { procesarRecordatorios } from '../src/modules/notificaciones/notificacio
 // 3 = baño (60, estilista), 4 = desparasitación (20); personal 1 = Carlos (veterinario) y 2 = Diana (estilista).
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 
-// Días propios y distintos, a unos 300 días de hoy (se calculan antes de congelar el reloj): no chocan con las reservas de los
+// Días propios y distintos, a unos 520 días de hoy, ya en 2028 o después (otros archivos reservan en fechas fijas de 2027; se calculan antes de congelar el reloj): no chocan con las reservas de los
 // demás archivos de pruebas, que comparten la misma base.
 const DIAS = [];
-for (let d = 300; DIAS.length < 30; d += 1) { const f = diaAtendible(d); if (!DIAS.includes(f)) DIAS.push(f); }
+for (let d = 520; DIAS.length < 30; d += 1) { const f = diaAtendible(d); if (!DIAS.includes(f)) DIAS.push(f); }
 let siguiente = 0;
 const dia = () => DIAS[siguiente++];
 
