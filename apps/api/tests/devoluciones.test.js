@@ -435,7 +435,12 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
     const manual = await request(app).patch(`/api/v1/devoluciones/${enRevision.id_devolucion}/devuelta`).set(auth(await loginAdmin())).send({ nota: 'Transferencia manual' });
     expect(manual.status).toBe(409);
     expect(manual.body.error.code).toBe('DEVOLUCION_EN_PROCESO');
-    // Una vuelta del cron después, sigue sin confirmarse: «Fallida» para que el administrador la vea.
+    expect(enRevision.nota).toMatch(/primera revisión \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\)/);
+    // Dos ejecuciones seguidas (p. ej. un reintento de curl o una ejecución manual) NO bastan: el tiempo entre revisiones lo exige la base.
+    expect(await conciliarAnulaciones()).toMatchObject({ cerradas: 0, vencidas: 0 });
+    expect((await devs(b.idCita))[0].estado).toBe('Solicitada');
+    // Una vuelta del cron después (la primera revisión quedó hace más de MIN_ENTRE_REVISIONES minutos), sigue sin confirmarse: «Fallida».
+    await query(`UPDATE devolucion SET nota = regexp_replace(nota, 'primera revisión [0-9T:Z-]+', 'primera revisión 2020-01-01T00:00:00Z') WHERE id_devolucion = $1`, [enRevision.id_devolucion]);
     expect(await conciliarAnulaciones()).toMatchObject({ cerradas: 0, vencidas: 1 });
     const devB = (await devs(b.idCita))[0];
     expect(devB.estado).toBe('Fallida');

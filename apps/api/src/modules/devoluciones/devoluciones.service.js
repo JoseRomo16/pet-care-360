@@ -133,6 +133,11 @@ export const PLAZO_ANULACION_MIN = 60;
 // nota que vio. Así una revisión que se quedó con datos viejos no puede dejar «Fallida» una devolución que otro proceso acaba de reclamar.
 const NOTA_EN_CURSO = 'Anulación en curso con Wompi; se revisa sola';
 const NOTA_SEGUNDA_REVISION = 'Wompi aún no confirma la anulación; se vuelve a revisar y, si sigue sin confirmarse, quedará «Fallida»';
+// La nota de «segunda revisión» lleva la hora de la primera revisión (UTC): el tiempo entre revisiones se mide en la base con esa hora, no
+// con la cadencia del cron (que un reintento de curl o una ejecución manual pueden romper).
+const MARCA_PRIMERA_REVISION = 'primera revisión ';
+/** Minutos mínimos entre la primera revisión y el paso a «Fallida». */
+export const MIN_ENTRE_REVISIONES = 25;
 /** Pausa entre consultas a Wompi justo después de pedir la anulación (las pruebas la ponen en 0). */
 export const ajustes = { esperaConsultaMs: 1500 };
 
@@ -310,17 +315,23 @@ export async function conciliarAnulaciones({ limite = 10, presupuestoMs = 25_000
       const resuelta = await resolverConsulta(d, c);
       if (resuelta === 'procesada') resumen.cerradas += 1;
       else if (!resuelta && d.estado === 'Solicitada' && d.minutos_solicitada >= PLAZO_ANULACION_MIN) {
-        // Dos revisiones: la primera solo avisa (nota de segunda revisión); la siguiente —una vuelta del cron después, ≥ 30 min— la deja
-        // «Fallida». Cada intento de anulación borra esa nota, así que el plazo se cuenta desde el último intento. Ambas se condicionan a
+        // Dos revisiones: la primera solo avisa (nota con la hora de la primera revisión); la siguiente, al menos MIN_ENTRE_REVISIONES
+        // minutos después (lo exige el UPDATE), la deja «Fallida». Cada intento de anulación borra esa nota, así que el plazo se cuenta
+        // desde el último intento. Ambas se condicionan a
         // la nota vista: si otro proceso reclamó la devolución entre tanto, no se toca.
-        if (d.nota === NOTA_SEGUNDA_REVISION) {
+        if (d.nota?.startsWith(NOTA_SEGUNDA_REVISION)) {
+          // El tiempo desde la primera revisión se exige en el propio UPDATE (si la nota no trae una hora válida, no pasa a «Fallida»).
           const r2 = await query(
-            `UPDATE devolucion SET estado = 'Fallida', nota = $2 WHERE id_devolucion = $1 AND estado = 'Solicitada' AND nota = $3`,
-            [d.id_devolucion, `Wompi no confirmó la anulación. Revísala en el panel de Wompi y, si ya devolvió el dinero, vuelve a consultarla aquí`, NOTA_SEGUNDA_REVISION]);
+            `UPDATE devolucion SET estado = 'Fallida', nota = $2
+              WHERE id_devolucion = $1 AND estado = 'Solicitada' AND nota = $3
+                AND (regexp_match(nota, $4))[1]::timestamptz <= now() - ($5 || ' minutes')::interval`,
+            [d.id_devolucion, 'Wompi no confirmó la anulación. Revísala en el panel de Wompi y, si ya devolvió el dinero, vuelve a consultarla aquí',
+              d.nota, `${MARCA_PRIMERA_REVISION}([0-9T:Z-]+)\\)`, String(MIN_ENTRE_REVISIONES)]);
           resumen.vencidas += r2.rowCount;
         } else {
           await query(
-            `UPDATE devolucion SET nota = $2 WHERE id_devolucion = $1 AND estado = 'Solicitada' AND nota IS NOT DISTINCT FROM $3`,
+            `UPDATE devolucion SET nota = $2 || ' (${MARCA_PRIMERA_REVISION}' || to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') || ')'
+              WHERE id_devolucion = $1 AND estado = 'Solicitada' AND nota IS NOT DISTINCT FROM $3`,
             [d.id_devolucion, NOTA_SEGUNDA_REVISION, d.nota]);
         }
       }
