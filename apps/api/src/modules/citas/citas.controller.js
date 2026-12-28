@@ -41,7 +41,7 @@ export async function calificar(req, res, next) {
 }
 
 export async function disponibilidad(req, res, next) {
-  try { res.json(await service.disponibilidad(req.query)); }
+  try { res.json(await service.disponibilidad(req.user, req.query)); }
   catch (e) { next(e); }
 }
 
