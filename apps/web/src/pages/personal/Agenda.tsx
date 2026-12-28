@@ -4,6 +4,7 @@ import { CalendarCheck, CalendarX, Car, CheckCircle2, ChevronRight, ClipboardPlu
 import { useAuth } from '../../lib/auth-context'
 import {
   useCambiarEstadoCita, useCita, useCitas, useEnCamino, useHistorialMascota, useNoPuedoAtender, usePoliticas, useRegistrarTratamiento,
+  useRetirarAviso,
 } from '../../lib/queries'
 import {
   diaDelMes, diaSemanaCorto, fechaFila, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias,
@@ -424,6 +425,22 @@ function FormNoPuedo({ cita, cargando, error, onVolver, onEnviar }: {
   )
 }
 
+/**
+ * Qué le dice la pantalla al profesional que ya avisó «no puedo atenderla», según el estado de la visita y si ya empezó. Programada:
+ * confirmarla retira el aviso (y «Sí puedo atenderla» también). Confirmada: no hay nada que confirmar, así que el único camino es
+ * «Sí puedo atenderla». Con la visita en marcha la app ya no retira el aviso: la API responde CITA_YA_INICIADA.
+ */
+function textoAvisoDelProfesional(estado: string, yaEmpezo: boolean): string {
+  if (yaEmpezo) {
+    return estado === 'Programada'
+      ? 'La visita ya empezó. Si sí puedes atenderla, confírmala y se retira el aviso, o habla directamente con la administración.'
+      : 'La visita ya empezó, así que ya no se puede retirar el aviso desde la app. Habla directamente con la administración.'
+  }
+  return estado === 'Programada'
+    ? 'Si te cambia el plan y sí puedes, confírmala o pulsa «Sí puedo atenderla» y se retira el aviso.'
+    : 'Si te cambia el plan y sí puedes, pulsa «Sí puedo atenderla»: la visita sigue confirmada y se retira el aviso.'
+}
+
 /** Atención de una visita (CU-03): confirmar → realizada → tratamiento; o no atendida. */
 export function AtencionCita() {
   const id = Number(useParams().id)
@@ -436,6 +453,7 @@ export function AtencionCita() {
   const [ausente, setAusente] = useState(false)
   const [declinando, setDeclinando] = useState(false)
   const noPuedo = useNoPuedoAtender(id)
+  const retirar = useRetirarAviso(id)
   const volver = { to: '/personal', texto: 'Volver a la agenda' }
   /** ¿Ya llegó el instante que fijó la API? (sin fecha: sin restricción). */
   const llego = (desde?: string | null) => !desde || ahora >= Date.parse(desde)
@@ -455,8 +473,13 @@ export function AtencionCita() {
               <div className="pc-detalle__principal">
                 {c.no_puede_en && (c.estado === 'Programada' || c.estado === 'Confirmada') && (
                   <Alerta tipo="aviso">
-                    <p><strong>Avisaste que no puedes atenderla.</strong> La administración ya lo sabe y reasignará la visita. No hace falta que hagas nada más; si te cambia el plan y sí puedes, confírmala y se retira el aviso.</p>
+                    <p><strong>Avisaste que no puedes atenderla.</strong> La administración ya lo sabe y reasignará la visita. No hace falta que hagas nada más. {textoAvisoDelProfesional(c.estado, visitaYaEmpezo(c.fecha, c.hora_inicio, ahora))}</p>
                     {c.no_puede_motivo && <p className="pc-texto">Tu motivo: «{c.no_puede_motivo}»</p>}
+                    <AlertaError error={retirar.error} />
+                    {!visitaYaEmpezo(c.fecha, c.hora_inicio, ahora) && (
+                      <Boton variante="secondary" icono={CalendarCheck} cargando={retirar.isPending}
+                        onClick={() => retirar.mutate(undefined, { onSuccess: () => avisar('Listo: sigues a cargo de la visita') })}>Sí puedo atenderla</Boton>
+                    )}
                   </Alerta>
                 )}
                 <FichaCita cita={c} />

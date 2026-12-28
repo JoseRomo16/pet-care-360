@@ -221,6 +221,86 @@ test('con la visita ya empezada no se ofrece «No puedo atenderla» al profesion
   }
 })
 
+test('un aviso «No puedo atenderla» en una visita ya Confirmada se retira: «Sí puedo atenderla» (profesional) y «Retirar aviso» (administración), sin cambiar el estado', async ({ browser }) => {
+  const p = propietarioNuevo('retiraaviso')
+  const mascota = nombreMascota()
+  const { token } = await clienteActivo(p)
+  const idMascota = await registrarMascota(token, mascota)
+  const { idCita } = await pagarCita(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: diaFuturo(67), hora_inicio: '14:00' })
+  const ctxPersonal = await browser.newContext()
+  const ctxAdmin = await browser.newContext()
+  try {
+    const personal = await ctxPersonal.newPage()
+    await iniciarSesion(personal, DEMO.veterinario.correo, DEMO.veterinario.contrasena)
+    await expect(personal.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+    const admin = await ctxAdmin.newPage()
+    await iniciarSesion(admin, DEMO.admin.correo, DEMO.admin.contrasena)
+    await expect(admin).toHaveURL(/\/admin$/)
+
+    // El profesional confirma y después avisa que no puede: la visita queda Confirmada con el aviso (antes no había salida).
+    await personal.goto(`/personal/citas/${idCita}`)
+    await personal.getByRole('button', { name: 'Confirmar visita' }).click()
+    await expect(personal.getByText('Visita confirmada', { exact: true })).toBeVisible()
+    const avisarQueNoPuede = async (motivo: string) => {
+      await personal.getByRole('button', { name: 'No puedo atenderla' }).click()
+      const dialogo = personal.getByRole('dialog', { name: 'No puedo atender esta visita' })
+      await dialogo.getByLabel('¿Por qué no puedes atenderla?').fill(motivo)
+      await dialogo.getByRole('button', { name: 'Avisar a la administración' }).click()
+      await expect(personal.getByText('Avisaste que no puedes atenderla.')).toBeVisible()
+    }
+    await avisarQueNoPuede('Se me cruzó otra visita ese día')
+    // Con la visita Confirmada no hay nada que confirmar: el texto manda al botón nuevo, y el botón está.
+    await expect(personal.getByRole('button', { name: 'Confirmar visita' })).toHaveCount(0)
+    await expect(personal.getByText(/pulsa «Sí puedo atenderla»: la visita sigue confirmada/)).toBeVisible()
+    await expect(personal.getByText(/confírmala y se retira el aviso/)).toHaveCount(0)
+
+    // «Sí puedo atenderla»: el aviso desaparece, la visita sigue Confirmada y vuelve a poder avisar.
+    await personal.getByRole('button', { name: 'Sí puedo atenderla' }).click()
+    await expect(personal.getByText('Listo: sigues a cargo de la visita', { exact: true })).toBeVisible()
+    await expect(personal.getByText('Avisaste que no puedes atenderla.')).toHaveCount(0)
+    await expect(personal.getByRole('button', { name: 'Sí puedo atenderla' })).toHaveCount(0)
+    await expect(personal.getByRole('button', { name: 'Marcar realizada' })).toBeVisible() // sigue Confirmada
+    await expect(personal.getByRole('button', { name: 'No puedo atenderla' })).toBeVisible()
+    expect((await sql<{ estado: string; no_puede_en: string | null }>('SELECT estado, no_puede_en FROM cita WHERE id_cita = $1', [idCita]))[0])
+      .toMatchObject({ estado: 'Confirmada', no_puede_en: null })
+
+    // Un aviso posterior vuelve a llegar a la administración, que ahora lo retira ella.
+    await avisarQueNoPuede('Ahora sí es seguro: no puedo')
+    await admin.goto(`/admin/citas/${idCita}`)
+    await expect(admin.getByText(/avisó que no puede atender esta visita/)).toBeVisible()
+    await expect(admin.getByText('Ahora sí es seguro: no puedo')).toBeVisible()
+    await expect(admin.getByText(/retira el aviso: la cita sigue confirmada/)).toBeVisible()
+    await admin.getByRole('button', { name: 'Retirar aviso' }).click()
+    await expect(admin.getByText('Aviso retirado', { exact: true })).toBeVisible()
+    await expect(admin.getByText(/avisó que no puede atender esta visita/)).toHaveCount(0)
+    await expect(admin.getByRole('button', { name: 'Retirar aviso' })).toHaveCount(0)
+    await expect(admin.getByRole('button', { name: 'Cambiar profesional' })).toBeVisible() // la cita sigue abierta y a nombre de Carlos
+    await personal.reload()
+    await expect(personal.getByText('Avisaste que no puedes atenderla.')).toHaveCount(0)
+    await expect(personal.getByRole('button', { name: 'Marcar realizada' })).toBeVisible()
+
+    // Con la visita ya empezada y un aviso vigente, ni el profesional ni la administración ven el botón de retirarlo.
+    await personal.getByRole('button', { name: 'No puedo atenderla' }).click()
+    const dialogo = personal.getByRole('dialog', { name: 'No puedo atender esta visita' })
+    await dialogo.getByLabel('¿Por qué no puedes atenderla?').fill('Aviso antes de que empiece')
+    await dialogo.getByRole('button', { name: 'Avisar a la administración' }).click()
+    await expect(personal.getByRole('button', { name: 'Sí puedo atenderla' })).toBeVisible()
+    await sql(
+      `UPDATE cita c SET fecha = v.fecha, hora_inicio = v.ini, hora_fin = v.fin
+         FROM (${ventanaRelativa("(now() AT TIME ZONE 'America/Bogota')", '$2')}) v WHERE c.id_cita = $1`, [idCita, '-10'])
+    await personal.reload()
+    await expect(personal.getByText('Avisaste que no puedes atenderla.')).toBeVisible()
+    await expect(personal.getByText(/ya no se puede retirar el aviso desde la app/)).toBeVisible()
+    await expect(personal.getByRole('button', { name: 'Sí puedo atenderla' })).toHaveCount(0)
+    await admin.reload()
+    await expect(admin.getByText(/avisó que no puede atender esta visita/)).toBeVisible()
+    await expect(admin.getByText(/ya no se puede cambiar de profesional ni retirar el aviso/)).toBeVisible()
+    await expect(admin.getByRole('button', { name: 'Retirar aviso' })).toHaveCount(0)
+  } finally {
+    await ctxPersonal.close(); await ctxAdmin.close()
+  }
+})
+
 test('el administrador agenda una cita desde «Nueva cita» (busca la mascota, elige servicio y hora) y el cliente la ve; sin cobro registrado', async ({ browser }) => {
   const p = propietarioNuevo('admincita')
   const mascota = nombreMascota()

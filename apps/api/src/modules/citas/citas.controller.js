@@ -70,6 +70,11 @@ export async function noPuedoAtender(req, res, next) {
   catch (e) { next(e); }
 }
 
+export async function retirarAvisoNoPuedo(req, res, next) {
+  try { res.json(await service.retirarAvisoNoPuedo(req.user, req.params.id)); }
+  catch (e) { next(e); }
+}
+
 export async function profesionalesParaCambio(req, res, next) {
   try { res.json(await service.profesionalesParaCambio(req.user, req.params.id)); }
   catch (e) { next(e); }

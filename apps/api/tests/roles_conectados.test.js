@@ -13,7 +13,7 @@ const api = (m, ruta, token) => { const r = request(app)[m](`/api/v1${ruta}`); r
 const asuntos = (para) => enviadosEnPruebas.filter((m) => m.to === para).map((m) => m.subject);
 
 const DIAS = [];
-for (let d = 700; DIAS.length < 80; d += 1) { const f = diaAtendible(d); if (!DIAS.includes(f)) DIAS.push(f); }
+for (let d = 700; DIAS.length < 120; d += 1) { const f = diaAtendible(d); if (!DIAS.includes(f)) DIAS.push(f); }
 let siguiente = 0;
 const dia = () => DIAS[siguiente++];
 
@@ -640,5 +640,176 @@ describe('Una visita que ya empezó no se declina ni se reasigna (reloj congelad
     const cambiar = await api('patch', `/citas/${e.idCita}/profesional`, admin).send({ id_personal: nuevo.id });
     expect(cambiar.body.error.code).toBe('CITA_YA_INICIADA');
     expect((await estado(e.idCita)).id_personal).toBe(1);
+  });
+});
+
+describe('Retirar el aviso «no puedo atenderla» («Sí puedo atenderla» / «Retirar aviso»)', () => {
+  const CORREO_ADMIN = 'avisos-admin@demo.co';
+  const noPuedo = (idCita, token, motivo = 'No podré atender esta visita') => api('post', `/citas/${idCita}/no-puedo`, token).send({ motivo });
+  const retirar = (idCita, token) => api('post', `/citas/${idCita}/retirar-aviso`, token);
+  const avisosAdmin = () => enviadosEnPruebas.filter((m) => m.to === CORREO_ADMIN && /no puede atender/.test(m.subject));
+  const hoyA = (idCita, ini = '10:00', fin = '10:40') =>
+    query('UPDATE cita SET fecha = $1, hora_inicio = $3, hora_fin = $4 WHERE id_cita = $2', [ahoraNegocio().fecha, idCita, ini, fin]);
+  const conReloj = async (hhmm, fn) => {
+    const restaurar = await congelarAhora(hhmm);
+    try { return await fn(); } finally { restaurar(); }
+  };
+  /** Visita con el aviso ya hecho; `confirmada` la deja Confirmada (el caso que antes no tenía salida). */
+  async function conAviso({ confirmada = false } = {}) {
+    const e = await escenario();
+    if (confirmada) expect((await patchEstado(carlos, e.idCita, 'Confirmada')).status).toBe(200);
+    expect((await noPuedo(e.idCita, carlos)).status).toBe(200);
+    return e;
+  }
+
+  it('el profesional retira su aviso en una visita Confirmada: se limpian motivo y fecha, el estado no cambia y no sale ningún correo', async () => {
+    env.adminAvisosCorreo = CORREO_ADMIN;
+    const e = await conAviso({ confirmada: true });
+    expect(await estado(e.idCita)).toMatchObject({ estado: 'Confirmada', no_puede_motivo: 'No podré atender esta visita' });
+    enviadosEnPruebas.length = 0;
+    const r = await retirar(e.idCita, carlos);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({ estado: 'Confirmada', no_puede_motivo: null, no_puede_en: null });
+    expect(await estado(e.idCita)).toMatchObject({ estado: 'Confirmada', id_personal: 1, no_puede_motivo: null, no_puede_en: null });
+    expect(enviadosEnPruebas).toHaveLength(0); // ni al cliente ni a la administración
+  });
+
+  it('la administración retira el aviso en una visita Programada y en una Confirmada, sin cambiar el estado ni mandar correos', async () => {
+    env.adminAvisosCorreo = CORREO_ADMIN;
+    for (const confirmada of [false, true]) {
+      const e = await conAviso({ confirmada });
+      enviadosEnPruebas.length = 0;
+      const r = await retirar(e.idCita, admin);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      expect(r.body).toMatchObject({ estado: confirmada ? 'Confirmada' : 'Programada', no_puede_motivo: null, no_puede_en: null });
+      expect(await estado(e.idCita)).toMatchObject({ estado: confirmada ? 'Confirmada' : 'Programada', id_personal: 1, no_puede_en: null });
+      expect(enviadosEnPruebas).toHaveLength(0);
+      // El cliente nunca vio el aviso y tampoco ve que se retiró.
+      const delCliente = await api('get', `/citas/${e.idCita}`, e.token);
+      expect(delCliente.body).not.toHaveProperty('no_puede_en');
+    }
+  });
+
+  it('avisar, retirar y avisar de nuevo: la administración recibe los dos correos (uno por aviso), y retirar no suma ninguno', async () => {
+    env.adminAvisosCorreo = CORREO_ADMIN;
+    const e = await escenario();
+    expect((await patchEstado(carlos, e.idCita, 'Confirmada')).status).toBe(200);
+    enviadosEnPruebas.length = 0;
+    expect((await noPuedo(e.idCita, carlos, 'Primer aviso: no puedo')).status).toBe(200);
+    expect(avisosAdmin()).toHaveLength(1);
+    expect((await retirar(e.idCita, carlos)).status).toBe(200);
+    expect(avisosAdmin()).toHaveLength(1);
+    // Segundo aviso de la misma visita: es otro aviso, llega. Y se puede retirar de nuevo (esta vez, la administración).
+    expect((await noPuedo(e.idCita, carlos, 'Segundo aviso: sigo sin poder')).status).toBe(200);
+    expect(avisosAdmin()).toHaveLength(2);
+    expect((await estado(e.idCita)).no_puede_motivo).toBe('Segundo aviso: sigo sin poder');
+    expect((await retirar(e.idCita, admin)).status).toBe(200);
+    expect((await noPuedo(e.idCita, carlos, 'Tercer aviso: ahora sí es definitivo')).status).toBe(200);
+    expect(avisosAdmin()).toHaveLength(3);
+    // El doble clic de avisar sigue sin duplicar.
+    expect((await noPuedo(e.idCita, carlos, 'Cuarto intento seguido')).status).toBe(409);
+    expect(avisosAdmin()).toHaveLength(3);
+    // El cliente no recibió nada de todo esto (solo el correo de que el profesional confirmó, que se limpió antes).
+    expect(enviadosEnPruebas.filter((m) => m.to === e.correo)).toHaveLength(0);
+  });
+
+  it('doble clic o solicitudes simultáneas: una retira y la otra recibe 409 SIN_AVISO (también profesional y administración a la vez)', async () => {
+    const e = await conAviso({ confirmada: true });
+    const [a, b] = await Promise.all([retirar(e.idCita, carlos), retirar(e.idCita, carlos)]);
+    expect([a.status, b.status].sort(), JSON.stringify([a.body, b.body])).toEqual([200, 409]);
+    expect((a.status === 409 ? a : b).body.error.code).toBe('SIN_AVISO');
+    expect(await estado(e.idCita)).toMatchObject({ estado: 'Confirmada', no_puede_en: null });
+
+    const f = await conAviso();
+    const [x, y] = await Promise.all([retirar(f.idCita, carlos), retirar(f.idCita, admin)]);
+    expect([x.status, y.status].sort(), JSON.stringify([x.body, y.body])).toEqual([200, 409]);
+    expect((x.status === 409 ? x : y).body.error.code).toBe('SIN_AVISO');
+    // Un tercer toque, ya sin aviso, sigue siendo 409 y no cambia nada.
+    expect((await retirar(f.idCita, carlos)).status).toBe(409);
+    expect(await estado(f.idCita)).toMatchObject({ estado: 'Programada', id_personal: 1, no_puede_en: null });
+  });
+
+  it('sin aviso activo no hay nada que retirar: 409 SIN_AVISO para el profesional y para la administración', async () => {
+    const e = await escenario();
+    for (const token of [carlos, admin]) {
+      const r = await retirar(e.idCita, token);
+      expect(r.status, JSON.stringify(r.body)).toBe(409);
+      expect(r.body.error.code).toBe('SIN_AVISO');
+    }
+    expect(await estado(e.idCita)).toMatchObject({ estado: 'Programada', id_personal: 1, no_puede_en: null });
+  });
+
+  it('permisos: el profesional asignado y la administración sí; otro profesional (404), el cliente (403) y sin sesión (401) no, y el aviso sigue', async () => {
+    const e = await conAviso({ confirmada: true });
+    const diana = await loginPersonal('diana.estetica@vetsur.co');
+    expect((await retirar(e.idCita, diana)).status).toBe(404); // cita ajena: no existe para ella
+    expect((await retirar(e.idCita, e.token)).status).toBe(403);
+    expect((await retirar(e.idCita)).status).toBe(401);
+    expect(await estado(e.idCita)).toMatchObject({ no_puede_motivo: 'No podré atender esta visita' });
+    expect((await estado(e.idCita)).no_puede_en).toBeTruthy();
+    expect((await retirar(e.idCita, admin)).status).toBe(200);
+    // Una cita que no existe no revela nada: 404 para el administrador y para el profesional.
+    expect((await retirar(2147483000, admin)).status).toBe(404);
+    expect((await retirar(2147483000, carlos)).status).toBe(404);
+  });
+
+  it('solo en visitas abiertas: una cancelada responde 422 ESTADO_INVALIDO y no cambia nada', async () => {
+    const e = await conAviso();
+    expect((await patchEstado(admin, e.idCita, 'Cancelada', { nota: 'Pruebas' })).status).toBe(200);
+    for (const token of [carlos, admin]) {
+      const r = await retirar(e.idCita, token);
+      expect(r.status, JSON.stringify(r.body)).toBe(422);
+      expect(r.body.error.code).toBe('ESTADO_INVALIDO');
+    }
+    expect(await estado(e.idCita)).toMatchObject({ estado: 'Cancelada' });
+  });
+
+  it('otro profesional: si la administración reasigna la visita, el anterior ya no la ve (404) y el nuevo no hereda el aviso (409)', async () => {
+    const b = await crearProfesional({ activar: true });
+    const e = await conAviso({ confirmada: true });
+    expect((await api('patch', `/citas/${e.idCita}/profesional`, admin).send({ id_personal: b.id })).status).toBe(200);
+    expect(await estado(e.idCita)).toMatchObject({ estado: 'Programada', id_personal: b.id, no_puede_en: null });
+    expect((await retirar(e.idCita, carlos)).status).toBe(404);
+    const r = await retirar(e.idCita, b.token);
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe('SIN_AVISO');
+    // B avisa por su cuenta y B (no Carlos) es quien puede retirarlo.
+    expect((await noPuedo(e.idCita, b.token, 'Yo tampoco puedo, lo siento')).status).toBe(200);
+    expect((await retirar(e.idCita, carlos)).status).toBe(404);
+    expect((await retirar(e.idCita, b.token)).status).toBe(200);
+    expect((await estado(e.idCita)).no_puede_en).toBeNull();
+  });
+
+  it('visita que ya empezó (reloj congelado): un minuto antes se retira; desde la hora de inicio responde 422 CITA_YA_INICIADA y el aviso sigue', async () => {
+    const antes = await conAviso({ confirmada: true });
+    const despues = await conAviso({ confirmada: true });
+    const programada = await conAviso();
+    await hoyA(antes.idCita);
+    await hoyA(despues.idCita);
+    await hoyA(programada.idCita);
+
+    const ok = await conReloj('09:59', () => retirar(antes.idCita, carlos));
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await estado(antes.idCita)).no_puede_en).toBeNull();
+
+    for (const hhmm of ['10:00', '10:30', '23:30']) {
+      for (const [idCita, token] of [[despues.idCita, carlos], [despues.idCita, admin], [programada.idCita, carlos], [programada.idCita, admin]]) {
+        const r = await conReloj(hhmm, () => retirar(idCita, token));
+        expect(r.status, `${hhmm} ${idCita}`).toBe(422);
+        expect(r.body.error.code, hhmm).toBe('CITA_YA_INICIADA');
+        expect(r.body.error.message).toMatch(/ya empezó/);
+      }
+    }
+    expect((await estado(despues.idCita)).no_puede_en).toBeTruthy();
+    expect((await estado(programada.idCita)).no_puede_en).toBeTruthy();
+  });
+
+  it('una visita de un día anterior que sigue abierta tampoco permite retirar el aviso (con el reloj real)', async () => {
+    const e = await conAviso();
+    await query(`UPDATE cita SET fecha = ($1::date - 1) WHERE id_cita = $2`, [ahoraNegocio().fecha, e.idCita]);
+    const r = await retirar(e.idCita, admin);
+    expect(r.status).toBe(422);
+    expect(r.body.error.code).toBe('CITA_YA_INICIADA');
+    expect((await estado(e.idCita)).no_puede_en).toBeTruthy();
   });
 });

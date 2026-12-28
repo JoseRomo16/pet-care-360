@@ -45,6 +45,10 @@ router.patch('/:id/extender-plan', requireRole('Administrador'),
 router.post('/:id/no-puedo', requireRole('Personal'),
   validate(idParamSchema, 'params'), validate(noPuedoSchema), controller.noPuedoAtender);
 
+// Retira ese aviso («Sí puedo atenderla» del profesional asignado, «Retirar aviso» de la administración); sin cuerpo, sin correos.
+router.post('/:id/retirar-aviso', requireRole('Personal', 'Administrador'),
+  validate(idParamSchema, 'params'), controller.retirarAvisoNoPuedo);
+
 // Solo el administrador: quién puede tomar la visita y el cambio de profesional.
 router.get('/:id/profesionales', requireRole('Administrador'),
   validate(idParamSchema, 'params'), controller.profesionalesParaCambio);

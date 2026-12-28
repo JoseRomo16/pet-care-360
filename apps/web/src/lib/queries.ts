@@ -184,6 +184,20 @@ export function useNoPuedoAtender(id: number) {
   })
 }
 
+/**
+ * Retira el aviso «no puedo atenderla»: «Sí puedo atenderla» (el profesional asignado) o «Retirar aviso» (administración). No cambia el
+ * estado de la visita ni avisa al cliente. Con la visita ya empezada la API responde 422 (CITA_YA_INICIADA).
+ */
+export function useRetirarAviso(id: number) {
+  const invalidar = useInvalidarCitas()
+  return useMutation({
+    mutationFn: () => apiFetch<CitaDetalle>('POST', `/citas/${id}/retirar-aviso`),
+    onSuccess: () => invalidar(id),
+    // Un 409 (otra persona ya lo retiró) también deja la pantalla desactualizada: se vuelve a leer.
+    onError: () => invalidar(id),
+  })
+}
+
 /** Administrador: profesionales que podrían tomar la visita (asignables, del cargo que exige y libres a esa hora). */
 export const useProfesionalesParaCambio = (id: number, habilitado = true) =>
   useQuery({
