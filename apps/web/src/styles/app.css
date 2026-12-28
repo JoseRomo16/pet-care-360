@@ -442,6 +442,10 @@ select.pc-campo__control {
 }
 textarea.pc-campo__control { min-height: 112px; resize: vertical; }
 .pc-campo__ayuda { margin: 0; font: var(--pc-text-label); font-weight: 400; color: var(--pc-color-text-muted); }
+/* Una sola ciudad de cobertura: no hay nada que elegir, solo se informa dónde atendemos (SelectorCiudad, Agendar). */
+.pc-ciudad-unica { display: grid; gap: var(--pc-space-1); }
+.pc-ciudad-unica__texto, .pc-agendar__cobertura { margin: 0; display: flex; align-items: center; gap: var(--pc-space-2); font: var(--pc-text-body-sm); color: var(--pc-color-text-secondary); }
+.pc-ciudad-unica__texto svg, .pc-agendar__cobertura svg { flex: none; }
 .pc-campo__error {
   margin: 0;
   display: flex;

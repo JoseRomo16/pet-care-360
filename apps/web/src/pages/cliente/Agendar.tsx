@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { CalendarCheck, Check, CreditCard, PawPrint } from 'lucide-react'
+import { CalendarCheck, Check, CreditCard, MapPin, PawPrint } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
 import { useAhora } from '../../lib/useAhora'
 import { useMascotas, usePlanes, usePoliticas, useProgramarCita, useServicios, useSuscripciones } from '../../lib/queries'
@@ -10,6 +10,8 @@ import { usePerfil } from '../../lib/perfil'
 import { borrarPreferencia, leerPreferencia } from '../../lib/preferenciaReserva'
 import { planMasConveniente, planParaServicio } from '../../lib/planes'
 import { dinero, fechaLarga, hora, primerDiaAgendable } from '../../lib/format'
+import { useConfiguracion } from '../../lib/configuracion'
+import { avisoSinCobertura, buscarCiudad, listaLegible } from '../../lib/ciudades'
 import type { Horario, MedioPago } from '../../lib/types'
 import { ApiError, erroresPorCampo } from '../../lib/api'
 import { inicioDeVisita, textoLimite } from '../../lib/citas'
@@ -19,6 +21,7 @@ import {
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { SelectorHorario } from '../../components/SelectorHorario'
+import { SelectorCiudad } from '../../components/SelectorCiudad'
 import { FormaDePago } from '../../components/FormaDePago'
 
 /** Errores que significan que el plan ya no sirve para esta cita: se vuelve a leer el plan, no el horario. */
@@ -82,6 +85,7 @@ export default function Agendar() {
   const planes = usePlanes()
   const preferido = usePerfil().data?.preferencias.medio_pago_preferido
   const politicas = usePoliticas().data
+  const config = useConfiguracion().data
   const ahora = useAhora()
   const navegar = useNavigate()
   const qc = useQueryClient()
@@ -91,11 +95,11 @@ export default function Agendar() {
   const [servicioElegido, setIdServicio] = useState<number>()
   // Lo elegido en la portada (si lo hubo) llega prellenado; el horario se elige con la disponibilidad real.
   const [preferencia] = useState(leerPreferencia)
-  const [fecha, setFecha] = useState(() => {
-    const minimo = primerDiaAgendable()
-    return preferencia && preferencia.fecha >= minimo ? preferencia.fecha : minimo
-  })
+  // El día solo queda fijo cuando la persona lo toca; mientras tanto se propone el primer día con cupos (hoy, o mañana
+  // si con la anticipación mínima ya no quedan; depende de la duración del servicio elegido).
+  const [diaElegido, setDiaElegido] = useState<string>()
   const [horario, setHorario] = useState<Horario>()
+  const [ciudadElegida, setCiudadElegida] = useState<string>()
   const [direccion, setDireccion] = useState(usuario?.direccion ?? '')
   const [observaciones, setObservaciones] = useState('')
   const [elegida, setElegida] = useState<'plan' | 'pago'>()
@@ -109,8 +113,19 @@ export default function Agendar() {
   const idMascota = idElegida ?? (mascotas.data?.length === 1 ? mascotas.data[0].id_mascota : undefined)
 
   const servicio = servicios.data?.find((s) => s.id_servicio === idServicio)
+  const diaSugerido = primerDiaAgendable(config?.cita_antelacion_min, servicio?.duracion_min)
+  const fecha = diaElegido ?? (preferencia && preferencia.fecha >= diaSugerido ? preferencia.fecha : diaSugerido)
   const mascota = mascotas.data?.find((m) => m.id_mascota === idMascota)
   const pasoActual = !mascota || !idServicio ? 1 : !horario ? 2 : 3
+
+  // Ciudad de LA VISITA (no la del perfil): por defecto la del perfil. Solo hay selector si hay varias ciudades o si la del
+  // perfil quedó fuera de la cobertura; en ese caso el aviso sale aquí, al agendar, y no al entrar a la app.
+  const ciudades = config?.ciudades ?? []
+  const ciudadPerfil = usuario?.ciudad ?? ''
+  const ciudadVisita = ciudadElegida ?? (buscarCiudad(ciudadPerfil, ciudades) ?? ciudadPerfil.trim())
+  const ciudadOficial = buscarCiudad(ciudadVisita, ciudades)
+  const sinCobertura = !!config && !ciudadOficial
+  const conSelectorDeCiudad = !!config && (ciudades.length > 1 || !buscarCiudad(ciudadPerfil, ciudades))
 
   // Tras cada elección se lleva la vista (y el foco) a lo que acaba de quedar disponible.
   const destino = useRef<string | null>(null)
@@ -151,17 +166,17 @@ export default function Agendar() {
   const limpiarError = () => { programar.reset(); pagarCita.reset() }
 
   function confirmar() {
-    if (!idMascota || !idServicio || !horario?.id_personal) return
+    if (!idMascota || !idServicio || !horario?.id_personal || !ciudadOficial) return
     const datos = {
       id_mascota: idMascota, id_servicio: idServicio, id_personal: horario.id_personal, fecha,
       hora_inicio: horario.hora_inicio, direccion_atencion: direccion.trim() || undefined,
-      observaciones: observaciones.trim() || undefined,
+      ciudad_atencion: ciudadOficial, observaciones: observaciones.trim() || undefined,
     }
     // Solo se descarta el horario si de verdad se ocupó (la alerta vive fuera del paso 3, así que el error se ve igual);
     // cualquier otro fallo (validación, pago, red) conserva lo elegido y lo escrito para corregirlo y reintentar.
     const alFallar = (err: unknown) => {
       const codigo = err instanceof ApiError ? err.code : ''
-      if (codigo === 'CITA_SOLAPADA' || codigo === 'HORARIO_NO_DISPONIBLE') {
+      if (codigo === 'CITA_SOLAPADA' || codigo === 'HORARIO_NO_DISPONIBLE' || codigo === 'ANTICIPACION_INSUFICIENTE') {
         setHorario(undefined)
         void qc.invalidateQueries({ queryKey: ['disponibilidad'] })
       } else if (CODIGOS_DE_PLAN.has(codigo)) {
@@ -190,10 +205,29 @@ export default function Agendar() {
       <Encabezado titulo="Programar cita" volver={{ to: '/cliente', texto: 'Inicio' }}
         sub="El profesional va hasta tu casa. Elige y confirma en un minuto." />
 
+      {config && !conSelectorDeCiudad && (
+        <p className="pc-texto pc-muted pc-agendar__cobertura" data-testid="cobertura">
+          <MapPin size={16} aria-hidden="true" /><span>Atendemos en <strong>{listaLegible(ciudades)}</strong>.</span>
+        </p>
+      )}
+
       <Progreso actual={pasoActual} />
 
       {/* Siempre montada: si el horario se ocupa, el paso 3 desaparece pero el motivo sigue a la vista. */}
       <AlertaError error={error} titulo={via === 'plan' ? 'No se pudo programar' : 'No se pudo iniciar el pago'} />
+
+      {conSelectorDeCiudad && (
+        <section className="pc-tarjeta pc-agendar__ciudad" aria-labelledby="ciudad-visita">
+          <h2 className="pc-tarjeta__titulo" id="ciudad-visita">¿En qué ciudad es la visita?</h2>
+          <SelectorCiudad name="ciudad_atencion" label="Ciudad de la visita" valor={ciudadVisita}
+            onCambio={(c) => { limpiarError(); setCiudadElegida(c) }} />
+          {sinCobertura && (
+            <Alerta tipo="aviso">
+              <p><strong>{avisoSinCobertura(ciudades)}.</strong> Tu perfil dice «{ciudadPerfil.trim()}». Si la visita es en {listaLegible(ciudades)}, elígelo arriba; si no, todavía no podemos atenderte.</p>
+            </Alerta>
+          )}
+        </section>
+      )}
 
       <div className="pc-detalle">
         <div className="pc-detalle__principal">
@@ -249,7 +283,7 @@ export default function Agendar() {
             <Paso n={2} titulo="Elige el día y la hora">
               {preferencia && <p className="pc-texto pc-muted">En la portada preferiste las {preferencia.hora}. Elige entre los horarios disponibles.</p>}
               <SelectorHorario idServicio={idServicio} fecha={fecha} horario={horario}
-                onFecha={(d) => { limpiarError(); setFecha(d); setHorario(undefined) }} onHorario={elegirHorario} />
+                onFecha={(d) => { limpiarError(); setDiaElegido(d); setHorario(undefined) }} onHorario={elegirHorario} />
             </Paso>
           )}
 
@@ -262,12 +296,13 @@ export default function Agendar() {
                   { etiqueta: 'Servicio', valor: servicio.nombre },
                   { etiqueta: 'Cuándo', valor: `${mayus(fechaLarga(fecha))}, ${hora(horario.hora_inicio)} a ${hora(horario.hora_fin)}` },
                   { etiqueta: 'Te atiende', valor: horario.personal ?? 'Por asignar' },
+                  { etiqueta: 'Ciudad', valor: ciudadOficial ?? ciudadVisita },
                   { etiqueta: 'Valor', valor: via === 'plan' && usable ? 'Incluido en tu plan' : dinero(servicio.precio_base) },
                 ]} />
               </div>
               <div className="pc-form">
                 <Campo label="Dirección de la visita" value={direccion} onChange={(e) => setDireccion(e.target.value)} maxLength={150}
-                  ayuda="Por defecto usamos la dirección de tu perfil." error={camposConError.direccion_atencion} />
+                  ayuda={`Por defecto usamos la dirección de tu perfil. La visita es en ${ciudadOficial ?? (ciudadVisita || 'tu ciudad')}.`} error={camposConError.direccion_atencion} />
                 <AreaTexto label="Indicaciones para el profesional" opcional value={observaciones} maxLength={255} contador
                   onChange={(e) => setObservaciones(e.target.value)} placeholder="Ej.: timbre dañado, llamar al llegar."
                   error={camposConError.observaciones} />
@@ -289,7 +324,7 @@ export default function Agendar() {
                 </div>
               )}
               <div className="pc-barra-accion pc-agendar__barra">
-                <Boton bloque icono={via === 'plan' ? CalendarCheck : CreditCard} cargando={enCurso} disabled={subs.isLoading} onClick={confirmar}>
+                <Boton bloque icono={via === 'plan' ? CalendarCheck : CreditCard} cargando={enCurso} disabled={subs.isLoading || sinCobertura} onClick={confirmar}>
                   {via === 'plan' ? 'Confirmar cita con mi plan' : `Continuar al pago · ${dinero(servicio.precio_base)}`}
                 </Boton>
               </div>

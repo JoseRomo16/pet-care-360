@@ -13,7 +13,8 @@ Cubren los flujos críticos con un navegador real y **correo real** (Mailpit):
 | `contrasena.spec.ts` | Registro: una contraseña de 16 caracteres se rechaza con el mensaje «Usa máximo 15 caracteres» y una de 15 se acepta |
 | `recuperacion.spec.ts` | Recuperar contraseña: enlace por Mailpit, nueva contraseña, la anterior deja de servir y el enlace es de un solo uso |
 | `foto.spec.ts` | Foto de perfil: rechaza un archivo que no es imagen, sube un PNG diminuto, persiste tras recargar y se quita |
-| `publicas.spec.ts` | Portada, `/privacidad`, `/terminos` y redirección a `/acceso` de las rutas protegidas |
+| `publicas.spec.ts` | Portada, `/privacidad`, `/terminos`, `/ayuda` (con el correo de soporte) y redirección a `/acceso` de las rutas protegidas |
+| `reservas.spec.ts` | QA PR B: formato de celular y documento en el registro (se guardan normalizados, la ciudad no es texto libre), aviso «solo atendemos en Pasto» al agendar, ciudad antigua conservada en el perfil, primer día con 2 h de anticipación, el diálogo de reprogramar abre en el día de la cita, Términos/Política con datos pendientes y canal de contacto visible |
 
 Proyectos: `chromium` (escritorio, todo) y `movil` (Pixel 7 emulado, solo `registro`, `cliente` y `recuperacion`).
 

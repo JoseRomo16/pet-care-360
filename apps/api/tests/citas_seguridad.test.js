@@ -114,7 +114,7 @@ describe('Una sola regla de consumo en todos los lugares', () => {
     await cita('09:00', 'No atendida');
     expect(await vistas()).toEqual({ a: 0, b: 0, tiene: true, estado: 'Vigente' });
     await cita('10:00', 'Realizada');
-    await cita('11:00', 'Confirmada');
+    await cita('12:00', 'Confirmada'); // 11:00 dejaría solo 20 min de traslado tras la consulta de las 10:00
     expect(await vistas()).toEqual({ a: 2, b: 2, tiene: false, estado: 'Agotado' });
   });
 });
@@ -147,7 +147,8 @@ describe('La duración y la jornada las fija el servicio, no el cliente', () => 
 describe('Tope de reservas por pagar', () => {
   it('con solicitudes simultáneas nunca se superan 3 reservas pendientes', async () => {
     const c = await cliente();
-    const horas = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00'];
+    // Con 30 min de traslado entre visitas del mismo profesional, las seis caben (cada consulta dura 40 min).
+    const horas = ['08:00', '09:30', '11:00', '12:30', '14:00', '15:30'];
     const rs = await Promise.all(horas.map((h) => checkout(c, { fecha: DIA(7), hora_inicio: h })));
     const codigos = rs.map((r) => r.status).sort();
     expect(codigos.filter((x) => x === 201)).toHaveLength(3);

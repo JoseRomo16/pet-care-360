@@ -1,5 +1,6 @@
 import { ApiError } from '../../lib/api'
 import { CONTRASENA_MAX, CONTRASENA_MIN } from '../../lib/contrasena'
+import { errorDeCelular, errorDeDocumento } from '../../lib/contacto'
 
 /** Regla de un campo: devuelve el mensaje de error o nada si el valor es válido. */
 export type Regla = (valor: string, form: FormData) => string | undefined
@@ -20,19 +21,11 @@ export const contrasenaNueva: Regla = (v) => {
   return /[A-Za-z]/.test(v) && /\d/.test(v) ? undefined : 'Incluye al menos una letra y un número.'
 }
 
-/** Largo entre `min` y `max` (mismo criterio que la API). */
-export const longitud = (vacio: string, min: number, max: number, nombre: string): Regla => (v) => {
-  const t = v.trim()
-  if (!t) return vacio
-  return t.length < min || t.length > max ? `El ${nombre} debe tener entre ${min} y ${max} caracteres.` : undefined
-}
+/** Celular colombiano (formato oficial en lib/contacto.ts, espejo del de la API). */
+export const celular: Regla = (v) => errorDeCelular(v)
 
-export const celular: Regla = (v) => {
-  const t = v.trim()
-  if (!t) return 'Escribe tu celular.'
-  if (!/^\+?[\d\s-]+$/.test(t)) return 'El celular solo lleva números.'
-  return t.length < 7 || t.length > 15 ? 'El celular debe tener entre 7 y 15 dígitos.' : undefined
-}
+/** Documento según el tipo elegido en el mismo formulario (CC 6 a 10 dígitos; CE y pasaporte, 5 a 20 letras o números). */
+export const documento: Regla = (v, form) => errorDeDocumento(String(form.get('tipo_documento') ?? 'CC'), v)
 
 /**
  * Valida en el cliente con el mismo formato que los errores de la API (details por campo),

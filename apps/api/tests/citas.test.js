@@ -137,7 +137,7 @@ describe('La visita segura: lo que el profesional necesita saber (QA P1-1, P1-2)
     const m = await request(app).post('/api/v1/mascotas').set(auth(token)).send({
       nombre: 'Alergia', especie: 'Canino', sexo: 'H', fecha_nacimiento: '2020-03-10', esterilizado: true,
       condiciones_medicas: 'Alérgica a la penicilina' });
-    const c = await agendar(token, { id_mascota: m.body.id_mascota, id_servicio: 1, id_personal: 1, fecha: '2027-06-01', hora_inicio: '08:00' });
+    const c = await agendar(token, { id_mascota: m.body.id_mascota, id_servicio: 1, id_personal: 1, fecha: '2027-06-01', hora_inicio: '14:00' });
     const personal = await loginPersonal();
     const d = await request(app).get(`/api/v1/citas/${c.body.id_cita}`).set(auth(personal));
     expect(d.status).toBe(200);

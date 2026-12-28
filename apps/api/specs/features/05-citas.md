@@ -21,7 +21,17 @@ TRATAMIENTO (FK id_cita), CALIFICACION (FK id_cita UQ, id_usuario).
   `cargo = Estilista` → si no, 422 `REQUIERE_ESTILISTA`. La disponibilidad solo ofrece
   profesionales del cargo que exige el servicio.
 - El personal no puede tener otra cita que se solape en fecha/hora
-  (`[hora_inicio, hora_fin)`) → si se solapa, 422 `CITA_SOLAPADA`.
+  (`[hora_inicio, hora_fin)`) **ni que lo deje con menos de `CITA_TRASLADO_MIN` (30) minutos entre el fin de una y el inicio de la otra**
+  (en los dos sentidos) → 422 `CITA_SOLAPADA`. Las canceladas y «No atendida» no ocupan. El traslado no se suma a la duración que ve el
+  cliente ni se exige tras la última visita del día. Una sola función (`utils/agenda.js`) lo decide en `disponibilidad`, `insertarReserva`,
+  `profesionalParaHorario` y `aplicarACita` (pago aprobado tarde). Las citas existentes no se mueven, pero cuentan.
+- **Cobertura:** `ciudad_atencion` (opcional; por defecto la del perfil) debe estar en `CIUDADES_COBERTURA` → si no, 422 `CIUDAD_SIN_COBERTURA`
+  («Por ahora solo atendemos en Pasto»), también para el Administrador y antes de cobrar. Se guarda con el nombre oficial en `cita.ciudad_atencion`.
+- **Anticipación:** el inicio debe estar a ≥ `CITA_ANTELACION_MIN` (120) minutos de ahora (hora de Bogotá; con 1:36 p. m. el primer horario es 4:00 p. m.;
+  a la 1:30 p. m. en punto, 3:30 p. m.) → 422 `ANTICIPACION_INSUFICIENTE`. Solo el Administrador se la salta. Aplica a `POST /citas`,
+  `POST /pagos/checkout-cita`, la disponibilidad y el NUEVO horario al reprogramar; **no** a `POST /pagos/checkout` (planes, sin horario) ni a un pago
+  aprobado tarde (`aplicarACita`: si el horario ya no está libre —ocupado o sin traslado— se mantiene la devolución).
+- **Capacidad:** con el traslado, un profesional hace como máximo 7 consultas o baños al día y 10 vacunaciones o desparasitaciones (antes 10 y 20).
 - `hora_fin` se calcula SIEMPRE como `hora_inicio + SERVICIO.duracion_min`; si el cuerpo trae `hora_fin` se ignora. La visita debe caber en la jornada
   08:00–18:00 en pasos de 30 min (422 `HORARIO_FUERA_DE_JORNADA`), también en `POST /citas` y `POST /pagos/checkout-cita`.
 - **El cliente debe enviar `id_suscripcion`** (cita cubierta por plan: consume una unidad del servicio; reglas y códigos `PLAN_VENCIDO`,
@@ -49,7 +59,9 @@ mascotas; ajena → 404) y Administrador; Personal → 403.
 - El nuevo inicio debe ser posterior a ahora (422 `FECHA_INVALIDA`), distinto del actual
   (422 `HORARIO_SIN_CAMBIOS`) y caer en la jornada 08:00–18:00 en pasos de 30 min, terminando
   antes del cierre (422 `HORARIO_FUERA_DE_JORNADA`). Servicio inactivo → 422 `SERVICIO_INACTIVO`.
-- Se conservan mascota, servicio, dirección, suscripción y pago (no hay devolución). Con plan, la nueva fecha no puede pasar de `fecha_fin` (422 `PLAN_FUERA_DE_VIGENCIA`). Profesional: el mismo si está libre
+- El nuevo horario también debe cumplir la anticipación mínima (422 `ANTICIPACION_INSUFICIENTE`; el Administrador se la salta) y el traslado.
+  La web abre el selector en el día actual de la cita, no en «hoy».
+- Se conservan mascota, servicio, dirección, ciudad, suscripción y pago (no hay devolución). Con plan, la nueva fecha no puede pasar de `fecha_fin` (422 `PLAN_FUERA_DE_VIGENCIA`). Profesional: el mismo si está libre
   en el nuevo horario; si no, el elegible libre con menos citas ese día (como `disponibilidad`);
   ninguno libre → 422 `HORARIO_NO_DISPONIBLE`. La propia cita no cuenta como ocupación.
 - `Confirmada` vuelve a `Programada` (hay que reconfirmar). `en_camino_desde` y
@@ -105,6 +117,13 @@ Sin GPS: el profesional declara cuántos minutos estima tardar.
 **Servicio de Estética:** `id_personal` que no es estilista → 422 `REQUIERE_ESTILISTA`.
 
 **Solapamiento:** personal con cita que se cruza en horario → 422 `CITA_SOLAPADA`.
+
+**Traslado (30 min):** con una visita de 9:00 y una vacunación (20 min) de 9:00 a 9:20, la siguiente cita del mismo profesional empieza a las 10:00; con
+una consulta (40 min) a las 10:30; con un baño (60 min) a las 10:30. Con una visita a las 9:00 no se ofrece una consulta a las 8:00 (terminaría a las
+8:40). Otro profesional libre puede tomar el horario. Dos reservas simultáneas no pueden dejar menos de 30 minutos.
+
+**Cobertura y anticipación:** ciudad fuera de cobertura → 422 `CIUDAD_SIN_COBERTURA` y no se crea cita ni pago; con menos de 2 horas → 422
+`ANTICIPACION_INSUFICIENTE` y no se crea cita ni pago; el Administrador se salta solo las 2 horas.
 
 **CP-06 — Registrar tratamiento:** cita `Realizada` + personal asignado → 201 y el
 tratamiento queda ligado a la cita; si la cita no está `Realizada` → 422.

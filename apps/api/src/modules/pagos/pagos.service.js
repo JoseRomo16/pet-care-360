@@ -3,7 +3,9 @@ import { query, withTransaction } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { proveedorActivo, wompi } from './pasarelas/index.js';
-import { ahoraNegocio } from '../../utils/tiempo.js';
+import { ahoraNegocio, aMinutos } from '../../utils/tiempo.js';
+import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
+import { exigirCobertura } from '../citas/cobertura.js';
 import { validarReserva, insertarReserva, bloquearAgendaDelDia } from '../citas/citas.service.js';
 import { liberarReservasVencidas, OBS_PAGO_RECHAZADO } from '../citas/retencion.js';
 import { SQL_TIENE_USOS } from '../suscripciones/uso.js';
@@ -38,10 +40,16 @@ async function checkoutDe(pago, correo) {
  */
 export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago }) {
   const m = await query(
-    `SELECT 1 FROM mascota WHERE id_mascota = $1 AND id_usuario = $2 AND estado <> 'Inactiva'`,
+    `SELECT u.ciudad FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
+      WHERE m.id_mascota = $1 AND m.id_usuario = $2 AND m.estado <> 'Inactiva'`,
     [id_mascota, idUsuario],
   );
   if (m.rowCount === 0) throw AppError.noEncontrado('Mascota no encontrada');
+  // Un plan no tiene horario ni ciudad de visita (se vende sin agenda): solo se mira la ciudad del perfil. Se valida
+  // ANTES de crear la suscripción o el pago. Sin la anticipación de 2 h: eso solo aplica a visitas con horario.
+  exigirCobertura(m.rows[0].ciudad, {
+    contexto: `Tu ciudad en el perfil es «${String(m.rows[0].ciudad).trim()}»: si ahora vives donde atendemos, actualízala en Mi perfil`,
+  });
   const p = await query(`SELECT id_plan, precio, vigencia_dias, estado FROM plan WHERE id_plan = $1`, [id_plan]);
   if (p.rowCount === 0) throw AppError.noEncontrado('Plan no encontrado');
   const plan = p.rows[0];
@@ -201,11 +209,11 @@ async function aplicarACita(client, idCita, estadoPago, despues) {
       }
     } else if (c.estado === 'Cancelada') {
       await bloquearAgendaDelDia(client, String(c.fecha).slice(0, 10));
-      const ocupado = await client.query(
-        `SELECT 1 FROM cita WHERE id_personal = $1 AND fecha = $2 AND id_cita <> $3
-            AND estado NOT IN ('Cancelada','No atendida') AND hora_inicio < $5::time AND hora_fin > $4::time`,
-        [c.id_personal, c.fecha, idCita, c.hora_inicio, c.hora_fin]);
-      if (ocupado.rowCount === 0 && !devoluciones.yaInicio(c)) {
+      // Pago aprobado tarde: solo cuenta el traslado entre visitas; NO se vuelve a exigir la anticipación de 2 h (la
+      // reserva ya se hizo con ella). Si el horario ya no está libre se mantiene la devolución.
+      const ocupadas = await citasOcupadas(client, { fecha: String(c.fecha).slice(0, 10), idPersonal: c.id_personal, excluirCita: idCita });
+      const ocupado = hayChoque(aMinutos(c.hora_inicio), aMinutos(c.hora_fin), ocupadas);
+      if (!ocupado && !devoluciones.yaInicio(c)) {
         await client.query(`UPDATE cita SET estado = 'Programada', observaciones = NULL WHERE id_cita = $1`, [idCita]);
         despues.citaProgramada = idCita;
       } else {

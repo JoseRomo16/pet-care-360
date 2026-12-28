@@ -26,7 +26,7 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 | POST | `/auth/reenviar-activacion` | — | RF-01 | `{ correo }` → 200 `{ mensaje }` siempre. 5 / 15 min por IP. |
 | POST | `/auth/google` | — | RF-02 | `{ credential }` → `{ usuario, token }` o `{ requiere_registro, perfil }`. 401 `GOOGLE_TOKEN_INVALIDO`, 409, 503 `GOOGLE_NO_CONFIGURADO`. |
 | POST | `/auth/google/registro` | — | RF-01 | `{ credential, tipo_documento, numero_documento, nombres, apellidos, telefono, direccion, ciudad, autoriza_datos, acepta_terminos, declara_mayor_edad }` → 201 `{ usuario, token }`. |
-| PATCH | `/auth/me` | JWT | RF-02 | Edita `nombres`, `apellidos`, `telefono`, `direccion`, `ciudad` (spec 07 §5). |
+| PATCH | `/auth/me` | JWT | RF-02 | Edita `nombres`, `apellidos`, `telefono`, `direccion`, `ciudad` (spec 07 §5). El celular solo se valida si cambia (ver «Formato de celular y documento» en `features/01-auth.md`). |
 
 `register`, `login`, `forgot-password`, `reset-password`, `activar` y `google*` tienen límite estricto
 (10 peticiones / 15 min por IP). Spec: `features/01-auth.md`.
@@ -88,11 +88,16 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 |-------|------|------|----|-------------|
 | GET | `/suscripciones` | Cliente | RF-05 | Suscripciones de las mascotas del usuario (incluye `Pendiente` mientras se confirma el pago) con `estado_efectivo` (`Vigente\|Agotado\|Vencido\|Pendiente\|Cancelada`), `usos_por_servicio` y `vigencia_restante_dias`. |
 
+### Configuración — `/configuracion` (público, sin sesión)
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/configuracion` | `{ ciudades: string[], cita_antelacion_min: number, cita_traslado_min: number }` (`CIUDADES_COBERTURA`, `CITA_ANTELACION_MIN`, `CITA_TRASLADO_MIN`). La web los muestra y nunca los repite como números fijos. `Cache-Control: public, max-age=300`. |
+
 ### Pagos — `/pagos`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| POST | `/pagos/checkout-cita` | Cliente(dueño) | RF-06, RF-11 | Compra individual: crea la cita `Pendiente de pago` (retiene el horario) + PAGO `Pendiente` por `servicio.precio_base` y devuelve `{ pago, cita, checkout }`. Mismas validaciones de horario que `POST /citas` (+ 409 `DEMASIADAS_RESERVAS_PENDIENTES`). Al aprobarse → cita `Programada`; rechazado/vencido → `Cancelada`. |
-| POST | `/pagos/checkout` | Cliente(dueño) | RF-05, RF-11 | Crea SUSCRIPCION y PAGO `Pendiente` (referencia única, atómico) y devuelve `{ pago, checkout }`. Doble envío: reutiliza el pago pendiente vigente. 409 `PLAN_YA_ACTIVO` si la mascota ya tiene ese plan activo o un pago suyo en curso; un plan distinto es un cambio de plan (al aprobarse cierra el anterior). |
+| POST | `/pagos/checkout-cita` | Cliente(dueño) | RF-06, RF-11 | Compra individual: crea la cita `Pendiente de pago` (retiene el horario) + PAGO `Pendiente` por `servicio.precio_base` y devuelve `{ pago, cita, checkout }`. Mismas validaciones de horario que `POST /citas`, incluidas **la cobertura** (`ciudad_atencion`, 422 `CIUDAD_SIN_COBERTURA`) **y la anticipación mínima** (422 `ANTICIPACION_INSUFICIENTE`), ambas **antes de cobrar** (no se crea cita ni pago) (+ 409 `DEMASIADAS_RESERVAS_PENDIENTES`). Al aprobarse → cita `Programada`; rechazado/vencido → `Cancelada`. |
+| POST | `/pagos/checkout` | Cliente(dueño) | RF-05, RF-11 | Crea SUSCRIPCION y PAGO `Pendiente` (referencia única, atómico) y devuelve `{ pago, checkout }`. Solo valida la **ciudad del PERFIL** del cliente (sin cobertura → 422 `CIUDAD_SIN_COBERTURA` y no se crea nada); un plan no tiene horario, así que no aplica la anticipación. Doble envío: reutiliza el pago pendiente vigente. 409 `PLAN_YA_ACTIVO` si la mascota ya tiene ese plan activo o un pago suyo en curso; un plan distinto es un cambio de plan (al aprobarse cierra el anterior). |
 | GET | `/pagos` | Cliente | RF-11 | Historial de pagos/recibos propios. |
 | GET | `/pagos/:referencia[?id=<tx>]` | Cliente(dueño) | RF-11 | Estado del pago. Con `id` (retorno de Wompi) se contrasta con la API de Wompi. |
 | POST | `/pagos/:referencia/simular` | Cliente(dueño) | — | Solo con `PAGOS_PROVEEDOR=simulada` fuera de producción; en otro caso 404. |
@@ -101,8 +106,8 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 ### Citas — `/citas`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 | `?id_servicio&fecha[&excluir_cita]` (la cita excluida no ocupa horario; sirve para reprogramar) → horarios 08:00–18:00 (paso 30 min) con profesional asignado (spec 07 §1). Incluye `motivo_sin_horarios` (null, `Festivo: <nombre>` o sin profesionales); en festivos de Colombia no hay horarios y `POST /citas` y reprogramar responden 422 `DIA_SIN_ATENCION`. |
-| POST | `/citas` | Cliente(dueño)/Admin | RF-06 | Programa una cita `Programada`. Cliente: **requiere `id_suscripcion`** (consume 1 uso; 422 `PLAN_VENCIDO`/`PLAN_SIN_USOS`/`SERVICIO_FUERA_DEL_PLAN`/`PLAN_FUERA_DE_VIGENCIA`/`SUSCRIPCION_INVALIDA`); sin plan → 409 `PAGO_REQUERIDO`. Admin: para cualquier cliente, sin cobro. Valida solapamiento del personal y `requiere_veterinario`. |
+| GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 | `?id_servicio&fecha[&excluir_cita]` (la cita excluida no ocupa horario; sirve para reprogramar) → horarios 08:00–18:00 (paso 30 min) con profesional asignado (spec 07 §1). No ofrece horarios con menos de `CITA_ANTELACION_MIN` de anticipación (al Administrador sí) ni los que dejarían a un profesional con menos de `CITA_TRASLADO_MIN` minutos entre dos visitas. Incluye `motivo_sin_horarios` (null, `Festivo: <nombre>` o sin profesionales); en festivos de Colombia no hay horarios y `POST /citas` y reprogramar responden 422 `DIA_SIN_ATENCION`. |
+| POST | `/citas` | Cliente(dueño)/Admin | RF-06 | Programa una cita `Programada`. Cuerpo: `ciudad_atencion?` (la ciudad de la visita; sin ella se usa la del perfil) → 422 `CIUDAD_SIN_COBERTURA` si no está en la cobertura (también el Administrador) y 422 `ANTICIPACION_INSUFICIENTE` si faltan menos de `CITA_ANTELACION_MIN` minutos (**solo el Administrador se la salta**); el traslado entre visitas del mismo profesional (`CITA_TRASLADO_MIN`) lo respeta todo el mundo (422 `CITA_SOLAPADA`). Cliente: **requiere `id_suscripcion`** (consume 1 uso; 422 `PLAN_VENCIDO`/`PLAN_SIN_USOS`/`SERVICIO_FUERA_DEL_PLAN`/`PLAN_FUERA_DE_VIGENCIA`/`SUSCRIPCION_INVALIDA`); sin plan → 409 `PAGO_REQUERIDO`. Admin: para cualquier cliente, sin cobro. Valida solapamiento del personal y `requiere_veterinario`. |
 | GET | `/citas` | según rol | RF-07 | Cliente: sus citas. Personal: su agenda (se ignora `id_personal` ajeno). Admin: todas. Filtros `?estado&fecha&id_personal&id_mascota`. Incluye `mascota`, `especie`, `servicio`, `personal`, `en_camino_desde`, `llegada_estimada`. |
 | GET | `/citas/:id` | dueño/personal asignado/admin | RF-07 | Detalle con `mascota`, `servicio`, `personal`, tratamiento y calificación, `en_camino_desde` y `llegada_estimada` (ISO-8601 o `null`); Personal/Admin reciben además `cliente` (contacto). Cita ajena → 404. |
 
@@ -121,7 +126,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | GET | `/citas?desde=&hasta=` | según rol | QA P1‑2 | Filtro de rango de fechas (`YYYY-MM-DD`, inclusive) además de `fecha` y `estado`. |
 | PATCH | `/citas/:id/no-atendida` | Administrador | QA §6.2 | `{ motivo?: 'Profesional no asistió'\|'Cliente ausente', excepcion?: true, razon }` (razón 3‑255, al menos motivo o excepción). Corrige el motivo o autoriza una excepción (devuelve el uso/pago una sola vez; `422 YA_DEVUELTA` si ya se devolvió). Queda registrado quién, cuándo y por qué. |
 | PATCH | `/citas/:id/extender-plan` | Administrador | QA §6.2 | `{ fecha_fin, razon }`: amplía la vigencia del plan cuya cita devolvió un uso cuando ya había vencido (se registra). |
-| PATCH | `/citas/:id/reprogramar` | dueño/Admin | RF-07 | `{ fecha, hora }`. Cita Programada/Confirmada con ≥ 2 h de antelación (`CITA_REPROGRAMAR_ANTELACION_MIN`); Confirmada → Programada. Errores 422: `CITA_NO_REPROGRAMABLE`, `REPROGRAMACION_TARDIA`, `FECHA_INVALIDA`, `HORARIO_SIN_CAMBIOS`, `HORARIO_FUERA_DE_JORNADA`, `HORARIO_NO_DISPONIBLE`. Cliente ajeno → 404; Personal → 403. Devuelve la cita. |
+| PATCH | `/citas/:id/reprogramar` | dueño/Admin | RF-07 | `{ fecha, hora }`. Cita Programada/Confirmada con ≥ 2 h de antelación (`CITA_REPROGRAMAR_ANTELACION_MIN`); Confirmada → Programada. Errores 422: `CITA_NO_REPROGRAMABLE`, `REPROGRAMACION_TARDIA`, `FECHA_INVALIDA`, `ANTICIPACION_INSUFICIENTE` (el NUEVO horario; el Administrador se la salta), `HORARIO_SIN_CAMBIOS`, `HORARIO_FUERA_DE_JORNADA`, `HORARIO_NO_DISPONIBLE`. Cliente ajeno → 404; Personal → 403. Devuelve la cita. |
 | POST | `/citas/:id/en-camino` | Personal(asignado) | RF-07 | `{ minutos: 5..120 }` (entero). Fija `en_camino_desde = ahora`, `llegada_estimada = ahora + minutos`; repetirlo actualiza la estimación. Cita Confirmada y de hoy (America/Bogota). Devuelve la cita con la forma de `GET /citas/:id`. Cliente/Admin → 403; cita de otro profesional → 404. |
 | POST | `/citas/:id/tratamiento` | Personal(asignado)/Admin | RF-08 | Registra TRATAMIENTO; requiere cita Realizada. `peso_kg` opcional (>0, ≤200, 2 decimales): en la misma transacción actualiza `mascota.peso_kg`. |
 | POST | `/citas/:id/calificacion` | Cliente(dueño) | RF-12 | Califica (1..5) una cita Realizada; única por cita. |
@@ -190,6 +195,8 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `REQUIERE_ESTILISTA` | 422 | Servicio de categoría Estética asignado a quien no es estilista. |
 | `SERVICIO_INACTIVO` | 422 | Se agenda un servicio inactivo. |
 | `FECHA_INVALIDA` | 422 | Fecha/hora anterior al momento actual (zona America/Bogota). |
+| `ANTICIPACION_INSUFICIENTE` | 422 | Faltan menos de `CITA_ANTELACION_MIN` minutos para el inicio (reservar o reprogramar; el Administrador no tiene este límite). |
+| `CIUDAD_SIN_COBERTURA` | 422 | La ciudad de la visita (o, al comprar un plan, la del perfil) no está en `CIUDADES_COBERTURA`: «Por ahora solo atendemos en Pasto». |
 | `PERSONAL_NO_DISPONIBLE` | 422 | Se agenda con un profesional Inactivo. |
 | `PLAN_INACTIVO` | 422 | Se contrata un plan inactivo. |
 | `PLAN_YA_ACTIVO` | 409 | La mascota ya tiene ese plan activo (o un pago de él en curso). |

@@ -257,3 +257,25 @@ configura la URL de eventos de producción y repite una compra de bajo valor.
 | `ADMIN_AVISOS_CORREO` | opcional | Correo al que se avisa cuando un uso devuelto cae en un plan ya vencido. |
 
 Pasos: aplicar la migración `016_inasistencias.sql` (idempotente) antes de desplegar la API. Los **Términos suben a la versión 2026-12-27**: todos los usuarios deberán aceptarlos de nuevo en su próximo ingreso (la Política de datos y las autorizaciones no cambian). Siguen los avisos «POR COMPLETAR» de `legal/responsable.ts`.
+
+## Variables nuevas del QA PR B (solo Pasto, reservas con 2 horas y traslado)
+
+> **Orden obligatorio: aplica la migración `017_ciudad_atencion.sql` en Supabase ANTES de integrar el PR.** Render publica la API
+> al integrar y la API nueva escribe y lee `cita.ciudad_atencion`; sin la columna, agendar falla. La 017 es idempotente y
+> aditiva (`ADD COLUMN IF NOT EXISTS … DEFAULT 'Pasto'`, sin nulos), así que **también funciona con el código anterior** mientras
+> se despliega. Aplícala con `npm run db:migrate` desde `apps/api` (con `DATABASE_URL` de Supabase) y comprueba que
+> `schema_migrations` la registró.
+
+| Variable (API, Render) | Valor | Para qué |
+|---|---|---|
+| `CIUDADES_COBERTURA` | `Pasto` (defecto) | Ciudades donde se atiende, separadas por comas. Agregar una ciudad **no requiere código**: se agrega aquí y se reinicia la API. Se compara sin importar mayúsculas, tildes ni espacios. La web la lee de `GET /api/v1/configuracion` (no se repite en el front). |
+| `CITA_ANTELACION_MIN` | `120` (defecto) | Anticipación mínima para reservar o reprogramar una visita. Solo el administrador puede saltársela. No aplica a la compra de planes ni a un pago aprobado tarde. |
+| `CITA_TRASLADO_MIN` | `30` (defecto; `0` lo desactiva) | Tiempo entre el fin de una visita y el inicio de la siguiente del **mismo profesional**. No se suma a la duración que ve el cliente ni se exige tras la última visita del día. Lo respeta también el administrador. |
+
+No hay variables nuevas en la web: la lista de ciudades y los minutos llegan por `GET /api/v1/configuracion` (público, con caché de 5 minutos).
+
+**Capacidad por profesional** (jornada 08:00–18:00, mínimo 30 minutos de traslado entre visitas): baja de 10 a 7 consultas o baños al día y de 20 a 10 vacunaciones o desparasitaciones. Un equipo de 2 profesionales de cada tipo da 14 consultas/baños y 20 vacunaciones al día. Si hace falta más cupo, se contrata otro profesional o se baja `CITA_TRASLADO_MIN`.
+
+**Versiones legales:** los **Términos** y la **Política de datos** suben a `2026-12-28`. Deberán aceptar de nuevo, en su próximo ingreso, **todos los usuarios con cuenta** los Términos y la autorización de datos personales (la autorización de datos de las mascotas no cambia y no se vuelve a pedir). Las cuentas demo del seed (administrador, cliente y los dos profesionales) ya traen las versiones nuevas y no se vuelven a preguntar. Si el despliegue se hace otro día, ajusta la fecha en `legal/responsable.ts` y `versiones.js` (deben coincidir).
+
+**Datos de contacto y sitio:** `apps/web/src/landing/contacto.ts` define `sitioUrl` (hoy `https://petcare-web-765h.onrender.com`; con dominio propio, cámbiala solo ahí) y el correo de soporte; el canonical, `og:*`, el JSON-LD, `robots.txt` y `sitemap.xml` se generan desde esa URL al compilar. Teléfono y WhatsApp siguen vacíos (no se muestran) y en `legal/responsable.ts` siguen «POR COMPLETAR»: razón social, NIT, domicilio, teléfono, horario y registro RNBD (solo avisa, no bloquea).

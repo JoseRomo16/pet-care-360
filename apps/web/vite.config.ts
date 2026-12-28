@@ -1,6 +1,26 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { CONTACTO } from './src/landing/contacto.ts'
+
+// La dirección pública del sitio vive en UN solo lugar (src/landing/contacto.ts → sitioUrl). Aquí se escribe en lo que
+// necesita una URL absoluta: canonical, og:* y JSON-LD de index.html, y robots.txt y sitemap.xml (marcador __SITIO_URL__).
+const MARCADOR_SITIO = /__SITIO_URL__/g
+function sitioUrl(): Plugin {
+  const sitio = CONTACTO.sitioUrl.replace(/\/+$/, '')
+  return {
+    name: 'petcare:sitio-url',
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replace(MARCADOR_SITIO, sitio) },
+    writeBundle(opciones) {
+      for (const archivo of ['robots.txt', 'sitemap.xml']) {
+        const ruta = join(opciones.dir ?? 'dist', archivo)
+        writeFileSync(ruta, readFileSync(ruta, 'utf8').replace(MARCADOR_SITIO, sitio))
+      }
+    },
+  }
+}
 
 // Precarga las fuentes del texto en español (subconjunto latino) desde el HTML: sin esto el navegador las descubre
 // solo cuando el CSS ya bajó y se aplicó, y el texto de la primera pantalla se pinta con la fuente de respaldo.
@@ -67,6 +87,9 @@ export default defineConfig(({ command, mode }) => {
   if (command === 'build' && !env.VITE_API_URL) {
     throw new Error('VITE_API_URL es obligatoria para compilar (ver apps/web/.env.example)')
   }
+  if (command === 'build' && !CONTACTO.sitioUrl) {
+    throw new Error('Falta CONTACTO.sitioUrl en src/landing/contacto.ts (canonical, robots.txt y sitemap.xml la necesitan)')
+  }
   return {
     build: {
       rolldownOptions: {
@@ -85,6 +108,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       react(),
+      sitioUrl(),
       precargaFuentes(),
       precargaRuta(),
       VitePWA({

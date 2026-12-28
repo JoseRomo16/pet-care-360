@@ -7,12 +7,13 @@ import { liberarReservasVencidas } from './retencion.js';
 import * as devoluciones from '../devoluciones/devoluciones.service.js';
 import { exigirDiaAtendible, motivoSinAtencion } from '../../utils/festivos.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
+import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
+import { exigirCobertura } from './cobertura.js';
 
 // Jornada de atención a domicilio (spec 07): 08:00–18:00 en pasos de 30 min.
 const JORNADA_INICIO = 8 * 60;
 const JORNADA_FIN = 18 * 60;
 const PASO_MIN = 30;
-const ESTADOS_LIBERAN = "('Cancelada','No atendida')";
 // Una cita no se reprograma cuando faltan menos de estos minutos para su inicio (env: CITA_REPROGRAMAR_ANTELACION_MIN).
 export const ANTELACION_REPROGRAMAR_MIN = env.citaReprogramarAntelacionMin;
 
@@ -24,7 +25,7 @@ function exigirFechaFutura(fecha, horaInicio) {
   }
 }
 
-const CITA_COLS = 'id_cita, id_mascota, id_servicio, id_personal, id_suscripcion, id_ruta, fecha, hora_inicio, hora_fin, direccion_atencion, orden_en_ruta, estado, observaciones, fecha_creacion, en_camino_desde, llegada_estimada, motivo_no_atendida';
+const CITA_COLS = 'id_cita, id_mascota, id_servicio, id_personal, id_suscripcion, id_ruta, fecha, hora_inicio, hora_fin, direccion_atencion, ciudad_atencion, orden_en_ruta, estado, observaciones, fecha_creacion, en_camino_desde, llegada_estimada, motivo_no_atendida';
 
 // Prefija cada columna con un alias de tabla (para JOINs sin ambigüedad).
 const qualify = (cols, alias) => cols.split(',').map((c) => `${alias}.${c.trim()}`).join(', ');
@@ -68,24 +69,47 @@ function sumarMinutos(hhmm, min) {
   return `${hh}:${mm}`;
 }
 
+/** 120 → «2 horas»; 90 → «90 minutos». */
+export const textoMinutos = (min) => (min % 60 === 0
+  ? `${min / 60} ${min === 60 ? 'hora' : 'horas'}` : `${min} minutos`);
+
+/**
+ * Anticipación mínima para reservar (informe QA §6.1): una visita se agenda, se paga o se reprograma con al menos
+ * `CITA_ANTELACION_MIN` minutos de antelación. SOLO el administrador puede saltársela (urgencias). No aplica a la compra
+ * de planes (no tienen horario) ni a un pago aprobado tarde (`aplicarACita`: ahí solo cuenta el traslado).
+ * Una hora exacta cuenta: a la 1:30 p. m. el cupo de las 3:30 p. m. se ofrece (faltan 120 min); a la 1:36 p. m., el de las 4:00.
+ */
+export function exigirAnticipacion(user, fecha, horaInicio) {
+  if (user.rol === 'Administrador') return;
+  if (minutosHastaInicio(fecha, horaInicio) < env.citaAntelacionMin) {
+    throw AppError.negocio('ANTICIPACION_INSUFICIENTE',
+      `Las visitas se reservan con al menos ${textoMinutos(env.citaAntelacionMin)} de anticipación. Elige un horario más adelante`);
+  }
+}
+
 /**
  * Valida todo lo que no depende de la concurrencia para reservar un horario: mascota (del cliente, o
- * cualquiera si quien reserva es el administrador), fecha, servicio y profesional. Devuelve el contexto
- * que usan `programar` (con plan) y el checkout de una atención individual (con pago).
+ * cualquiera si quien reserva es el administrador), ciudad de la visita (cobertura), fecha, anticipación, servicio y
+ * profesional. Devuelve el contexto que usan `programar` (con plan) y el checkout de una atención individual (con pago).
+ * Todo esto ocurre ANTES de crear la cita o el pago.
  */
 export async function validarReserva(user, data) {
   const m = user.rol === 'Administrador'
     ? await query(
-      `SELECT u.direccion FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
+      `SELECT u.direccion, u.ciudad FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
         WHERE m.id_mascota = $1 AND m.estado = 'Activa'`, [data.id_mascota])
     : await query(
-      `SELECT u.direccion FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
+      `SELECT u.direccion, u.ciudad FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
         WHERE m.id_mascota = $1 AND m.id_usuario = $2 AND m.estado = 'Activa'`,
       [data.id_mascota, user.id],
     );
   if (m.rowCount === 0) throw AppError.noEncontrado('Mascota no encontrada');
   const direccionUsuario = m.rows[0].direccion;
+  // La ciudad de la visita la elige quien agenda; si no la envía (clientes antiguos de la API) vale la del perfil del
+  // propietario. Siempre debe estar en la lista de cobertura, también para el administrador.
+  const ciudad = exigirCobertura(data.ciudad_atencion ?? m.rows[0].ciudad);
   exigirFechaFutura(data.fecha, data.hora_inicio);
+  exigirAnticipacion(user, data.fecha, data.hora_inicio);
   exigirDiaAtendible(data.fecha);
 
   const s = await query(
@@ -113,7 +137,7 @@ export async function validarReserva(user, data) {
     throw AppError.negocio('REQUIERE_ESTILISTA', 'Este servicio debe ser atendido por un estilista');
   }
   return {
-    servicio, direccionUsuario,
+    servicio, direccionUsuario, ciudad,
     // `hora_fin` del cuerpo se ignora siempre: se calcula con la duración del servicio.
     horaFin: sumarMinutos(data.hora_inicio, servicio.duracion_min),
   };
@@ -182,22 +206,21 @@ export async function insertarReserva(client, ctx, data, { estado, idSuscripcion
       idSuscripcion, idMascota: data.id_mascota, idServicio: data.id_servicio, fecha: data.fecha,
     });
   }
-  const overlap = await client.query(
-    `SELECT 1 FROM cita
-      WHERE id_personal = $1 AND fecha = $2 AND estado NOT IN ('Cancelada','No atendida')
-        AND hora_inicio < $4::time AND hora_fin > $3::time`,
-    [data.id_personal, data.fecha, data.hora_inicio, ctx.horaFin],
-  );
-  if (overlap.rowCount > 0) throw AppError.negocio('CITA_SOLAPADA', 'El personal ya tiene una cita en ese horario');
+  // Bajo el bloqueo de agenda del día: choque con otra visita del profesional (traslado incluido).
+  const ocupadas = await citasOcupadas(client, { fecha: data.fecha, idPersonal: data.id_personal });
+  if (hayChoque(aMinutos(data.hora_inicio), aMinutos(ctx.horaFin), ocupadas)) {
+    throw AppError.negocio('CITA_SOLAPADA',
+      'El profesional ya tiene una visita en ese horario o muy cerca de él (necesita tiempo para el traslado). Elige otro horario');
+  }
   const r = await client.query(
     `INSERT INTO cita
        (id_mascota, id_servicio, id_personal, id_suscripcion, fecha, hora_inicio, hora_fin,
-        direccion_atencion, observaciones, estado)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+        direccion_atencion, ciudad_atencion, observaciones, estado)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
      RETURNING ${CITA_COLS}`,
     [data.id_mascota, data.id_servicio, data.id_personal, idSuscripcion,
      data.fecha, data.hora_inicio, ctx.horaFin,
-     data.direccion_atencion ?? ctx.direccionUsuario, data.observaciones ?? null, estado],
+     data.direccion_atencion ?? ctx.direccionUsuario, ctx.ciudad, data.observaciones ?? null, estado],
   );
   return r.rows[0];
 }
@@ -267,12 +290,8 @@ async function profesionalParaHorario(client, { servicio, fecha, ini, fin, idCit
       WHERE estado = 'Disponible' AND ($1::text IS NULL OR cargo = $1) ORDER BY id_personal`,
     [cargoRequerido(servicio)],
   )).rows.map((p) => p.id_personal);
-  const ocupadas = (await client.query(
-    `SELECT id_personal, hora_inicio, hora_fin FROM cita
-      WHERE fecha = $1 AND id_cita <> $2 AND estado NOT IN ${ESTADOS_LIBERAN}`,
-    [fecha, idCita],
-  )).rows.map((c) => ({ ...c, ini: aMinutos(c.hora_inicio), fin: aMinutos(c.hora_fin) }));
-  const libres = elegibles.filter((id) => !ocupadas.some((c) => c.id_personal === id && c.ini < fin && c.fin > ini));
+  const ocupadas = await citasOcupadas(client, { fecha, excluirCita: idCita });
+  const libres = elegibles.filter((id) => !hayChoque(ini, fin, ocupadas.filter((c) => c.id_personal === id)));
   if (libres.length === 0) return null;
   if (libres.includes(idPersonalActual)) return idPersonalActual;
   const carga = (id) => ocupadas.filter((c) => c.id_personal === id).length;
@@ -298,6 +317,7 @@ export async function reprogramar(user, idCita, { fecha, hora }) {
       `Una cita solo se reprograma con al menos ${ANTELACION_REPROGRAMAR_MIN / 60} horas de anticipación`);
   }
   exigirFechaFutura(fecha, hora);
+  exigirAnticipacion(user, fecha, hora); // el NUEVO horario; solo el administrador puede saltarse la anticipación
   exigirDiaAtendible(fecha);
   if (fecha === fechaActual && hora === horaActual) {
     throw AppError.negocio('HORARIO_SIN_CAMBIOS', 'Elige un horario distinto al actual');
@@ -818,9 +838,11 @@ export async function calificar(user, idCita, data) {
 
 /**
  * Horarios de un día para un servicio (spec 07 §1). Asigna en cada horario libre al
- * profesional elegible con menos citas ese día (empate: menor id_personal).
+ * profesional elegible con menos citas ese día (empate: menor id_personal). No ofrece cupos con menos de
+ * `CITA_ANTELACION_MIN` minutos de antelación (salvo al administrador) ni los que dejarían menos de `CITA_TRASLADO_MIN`
+ * minutos entre dos visitas del mismo profesional.
  */
-export async function disponibilidad({ id_servicio, fecha, excluir_cita: excluirCita = 0 }) {
+export async function disponibilidad(user, { id_servicio, fecha, excluir_cita: excluirCita = 0 }) {
   exigirFechaFutura(fecha);
   await liberarReservasVencidas(); // una reserva sin pagar a tiempo devuelve su horario
 
@@ -839,11 +861,7 @@ export async function disponibilidad({ id_servicio, fecha, excluir_cita: excluir
     [cargoRequerido(servicio)],
   )).rows;
 
-  const ocupadas = (await query(
-    `SELECT id_personal, hora_inicio, hora_fin FROM cita
-      WHERE fecha = $1 AND id_cita <> $2 AND estado NOT IN ${ESTADOS_LIBERAN}`,
-    [fecha, excluirCita],
-  )).rows.map((c) => ({ ...c, ini: aMinutos(c.hora_inicio), fin: aMinutos(c.hora_fin) }));
+  const ocupadas = await citasOcupadas({ query }, { fecha, excluirCita });
 
   const motivoDia = motivoSinAtencion(fecha); // festivo: sin horarios
   const carga = new Map(elegibles.map((p) => [p.id_personal, 0]));
@@ -854,10 +872,10 @@ export async function disponibilidad({ id_servicio, fecha, excluir_cita: excluir
   const horarios = [];
   for (let ini = JORNADA_INICIO; !motivoDia && ini + servicio.duracion_min <= JORNADA_FIN; ini += PASO_MIN) {
     if (esHoy && ini <= ahora.minutos) continue;
+    // Con menos de la anticipación mínima el cupo no se ofrece (el administrador sí lo ve: urgencias).
+    if (user.rol !== 'Administrador' && minutosHastaInicio(fecha, aHHMM(ini)) < env.citaAntelacionMin) continue;
     const fin = ini + servicio.duracion_min;
-    const libres = elegibles.filter((p) => !ocupadas.some(
-      (c) => c.id_personal === p.id_personal && c.ini < fin && c.fin > ini,
-    ));
+    const libres = elegibles.filter((p) => !hayChoque(ini, fin, ocupadas.filter((c) => c.id_personal === p.id_personal)));
     const base = { hora_inicio: aHHMM(ini), hora_fin: aHHMM(fin) };
     if (libres.length === 0) {
       horarios.push({ ...base, disponible: false });

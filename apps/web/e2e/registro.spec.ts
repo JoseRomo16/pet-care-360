@@ -13,7 +13,8 @@ test('registro con consentimientos, activación por correo real y primer acceso'
   await page.getByLabel('Correo electrónico').fill(p.correo)
   await page.getByLabel('Celular').fill(p.celular)
   await page.getByRole('textbox', { name: 'Dirección' }).fill(p.direccion)
-  await page.getByLabel('Ciudad').fill(p.ciudad)
+  // La ciudad ya no se escribe: con una sola ciudad de cobertura se informa «Atendemos en Pasto».
+  await expect(page.getByTestId('ciudad-unica')).toContainText('Pasto')
   await page.getByLabel('Contraseña', { exact: true }).fill(p.contrasena)
 
   const terminos = page.getByRole('checkbox', { name: /Acepto los Términos y Condiciones/ })

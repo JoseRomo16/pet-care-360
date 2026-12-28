@@ -1,6 +1,14 @@
 import { fechaLarga, horaDeInstante, hoyISO } from './format'
 import type { Cita } from './types'
 
+/** «Calle 18 #25-30, Pasto»: la dirección de la visita con su ciudad (citas anteriores a la 017 traen «Pasto»). */
+export const lugarDeVisita = (c: Pick<Cita, 'direccion_atencion' | 'ciudad_atencion'>): string =>
+  [c.direccion_atencion, c.ciudad_atencion].filter(Boolean).join(', ')
+
+/** Búsqueda en Google Maps con la ciudad de la visita, acotada a Colombia (el departamento no se guarda: la ciudad basta). */
+export const urlMapa = (c: Pick<Cita, 'direccion_atencion' | 'ciudad_atencion'>): string =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lugarDeVisita(c)}, Colombia`)}`
+
 /** Citas futuras activas, de la más cercana a la más lejana. */
 export function proximas(citas: Cita[]): Cita[] {
   const hoy = hoyISO()

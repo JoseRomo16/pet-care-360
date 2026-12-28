@@ -9,6 +9,7 @@ import { EditarFila, PanelEdicion } from './Catalogo'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
 import { AtajosTeclado } from '../../components/AtajosTeclado'
+import { SelectorCiudad } from '../../components/SelectorCiudad'
 import { useAtajosTabla } from '../../lib/useAtajosTabla'
 
 const CARGOS: Cargo[] = ['Médico veterinario', 'Auxiliar', 'Estilista', 'Entrenador', 'Cuidador']
@@ -27,7 +28,7 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
     const body: PersonalEntrada = p
       ? { telefono: d.telefono, zona_cobertura: d.zona_cobertura, cargo, tarjeta_profesional: d.tarjeta_profesional, estado: d.estado as Personal['estado'] }
       : {
-          numero_documento: d.numero_documento, nombres: d.nombres, apellidos: d.apellidos, cargo, correo: d.correo,
+          tipo_documento: d.tipo_documento as PersonalEntrada['tipo_documento'], numero_documento: d.numero_documento, nombres: d.nombres, apellidos: d.apellidos, cargo, correo: d.correo,
           telefono: d.telefono, zona_cobertura: d.zona_cobertura, tarjeta_profesional: d.tarjeta_profesional,
           cuenta: conCuenta ? { direccion: d.direccion, ciudad: d.ciudad, autoriza_datos: consiente } : undefined,
         }
@@ -52,7 +53,15 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
             <Campo label="Nombres" name="nombres" maxLength={60} error={campos.nombres} />
             <Campo label="Apellidos" name="apellidos" maxLength={60} error={campos.apellidos} />
           </div>
-          <Campo label="Número de documento" name="numero_documento" inputMode="numeric" minLength={5} maxLength={20} error={campos.numero_documento} />
+          <div className="pc-form__fila">
+            <Selector label="Tipo de documento" name="tipo_documento" defaultValue="CC">
+              <option value="CC">Cédula (CC)</option>
+              <option value="CE">Extranjería (CE)</option>
+              <option value="PAS">Pasaporte</option>
+            </Selector>
+            <Campo label="Número de documento" name="numero_documento" autoComplete="off" maxLength={30} error={campos.numero_documento}
+              ayuda="Cédula: solo números, de 6 a 10 dígitos." />
+          </div>
           <Campo label="Correo" name="correo" type="email" maxLength={100} error={campos.correo} />
         </>
       )}
@@ -63,7 +72,8 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
         defaultValue={p?.tarjeta_profesional ?? ''} maxLength={20} error={campos.tarjeta_profesional}
         ayuda={cargo === 'Médico veterinario' ? 'Obligatoria para médicos veterinarios.' : undefined} />
       <div className="pc-form__fila">
-        <Campo label="Celular" name="telefono" type="tel" defaultValue={p?.telefono} minLength={7} maxLength={15} error={campos.telefono} />
+        <Campo label="Celular" name="telefono" type="tel" inputMode="tel" defaultValue={p?.telefono} maxLength={30} error={campos.telefono}
+          ayuda="10 dígitos que empiezan por 3, con o sin +57." />
         <Campo label="Zona de cobertura" name="zona_cobertura" opcional defaultValue={p?.zona_cobertura ?? ''} maxLength={60} />
       </div>
       {p ? (
@@ -85,7 +95,7 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
               </Alerta>
               <div className="pc-form__fila">
                 <Campo label="Dirección" name="direccion" maxLength={150} />
-                <Campo label="Ciudad" name="ciudad" maxLength={60} />
+                <SelectorCiudad error={campos['cuenta.ciudad'] ?? campos.ciudad} />
               </div>
               <label className="pc-check">
                 <input type="checkbox" checked={consiente} onChange={(e) => setConsiente(e.target.checked)} required />

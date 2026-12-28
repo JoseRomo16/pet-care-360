@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { CalendarClock } from 'lucide-react'
 import type { CitaDetalle, Horario } from '../lib/types'
-import { fechaLarga, hora, primerDiaAgendable } from '../lib/format'
+import { fechaLarga, hoyISO, hora, primerDiaAgendable } from '../lib/format'
+import { useConfiguracion } from '../lib/configuracion'
 import { useReprogramarCita } from '../lib/queries'
 import { AlertaError, Boton, Dialogo } from './ui'
 import { SelectorHorario } from './SelectorHorario'
@@ -13,7 +14,11 @@ const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 /** Contenido del diálogo: se monta al abrir, así cada apertura empieza limpia. */
 function Contenido({ cita, onCerrar }: { cita: CitaDetalle; onCerrar: () => void }) {
-  const [fecha, setFecha] = useState(() => primerDiaAgendable())
+  const config = useConfiguracion().data
+  // Se abre en el día en que ya está la cita (lo más común es moverla unas horas o un día, no llevarla a «hoy»). Si esa fecha
+  // ya pasó, en el primer día en que aún cabe una visita con la anticipación mínima.
+  const [elegido, setElegido] = useState<string>()
+  const fecha = elegido ?? (cita.fecha >= hoyISO() ? cita.fecha : primerDiaAgendable(config?.cita_antelacion_min))
   const [horario, setHorario] = useState<Horario>()
   const reprogramar = useReprogramarCita(cita.id_cita)
   const qc = useQueryClient()
@@ -35,7 +40,7 @@ function Contenido({ cita, onCerrar }: { cita: CitaDetalle; onCerrar: () => void
         {cita.estado === 'Confirmada' && ' La cita volverá a quedar por confirmar.'}
       </p>
       <SelectorHorario idServicio={cita.id_servicio} fecha={fecha} horario={horario} excluirCita={cita.id_cita}
-        onFecha={(d) => { setFecha(d); setHorario(undefined) }} onHorario={setHorario} />
+        onFecha={(d) => { setElegido(d); setHorario(undefined) }} onHorario={setHorario} />
       <AlertaError error={reprogramar.error} titulo="No se pudo reprogramar" />
       <div aria-live="polite" className="pc-texto">
         {horario && <>Nuevo horario: <strong>{mayus(fechaLarga(fecha))}, {hora(horario.hora_inicio)} a {hora(horario.hora_fin)}</strong>.</>}

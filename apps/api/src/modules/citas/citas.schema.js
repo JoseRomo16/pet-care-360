@@ -11,6 +11,8 @@ export const programarSchema = z.object({
   hora_inicio: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM'),
   hora_fin: z.string().regex(/^\d{2}:\d{2}$/, 'Formato HH:MM').optional(),
   direccion_atencion: z.string().max(150).optional(),
+  // Ciudad de la visita (debe estar en CIUDADES_COBERTURA). Sin ella vale la ciudad del perfil del propietario.
+  ciudad_atencion: z.string().trim().min(1).max(60).optional(),
   observaciones: z.string().max(255).optional(),
 }).strict();
 

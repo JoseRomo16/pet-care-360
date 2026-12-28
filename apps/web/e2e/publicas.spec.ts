@@ -71,12 +71,16 @@ test.describe('Planes de la portada', () => {
   })
 })
 
-test('Ayuda: explica la política sin inventar canales de contacto', async ({ page }) => {
+test('Ayuda: explica la política y ofrece el correo de soporte, sin inventar teléfono ni WhatsApp', async ({ page }) => {
   await page.goto('/ayuda')
   await expect(page.getByRole('heading', { level: 1, name: 'Ayuda' })).toBeVisible()
   await expect(page.getByText(/hasta 2 horas antes/).first()).toBeVisible()
   await expect(page.getByText(/espera 15 minutos/)).toBeVisible()
-  // Sin datos de contacto configurados en landing/contacto.ts se avisa que el canal se está habilitando (sin mandar a responder correos automáticos).
-  await expect(page.getByText('Estamos habilitando nuestro canal de contacto.')).toBeVisible()
-  await expect(page.locator('a[href^="mailto:"], a[href^="tel:"], a[href*="wa.me"]')).toHaveCount(0)
+  // landing/contacto.ts trae solo el correo: es el único canal que se pinta; teléfono y WhatsApp siguen vacíos y no aparecen.
+  await expect(page.getByRole('link', { name: 'petcare360.soporte@gmail.com' })).toHaveAttribute('href', 'mailto:petcare360.soporte@gmail.com')
+  await expect(page.getByText('Estamos habilitando nuestro canal de contacto.')).toHaveCount(0)
+  await expect(page.locator('a[href^="tel:"], a[href*="wa.me"]')).toHaveCount(0)
+  // Explica cómo reservar: Pasto, 2 horas de anticipación y que el traslado no se suma a la duración.
+  await expect(page.getByText(/solo atendemos en Pasto/i).first()).toBeVisible()
+  await expect(page.getByText(/2 horas de anticipación/).first()).toBeVisible()
 })

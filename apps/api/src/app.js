@@ -18,6 +18,7 @@ import personalRoutes from './modules/personal/personal.routes.js';
 import perfilRoutes from './modules/perfil/perfil.routes.js';
 import notificacionesRoutes from './modules/notificaciones/notificaciones.routes.js';
 import consentimientosRoutes from './modules/consentimientos/consentimientos.routes.js';
+import configuracionRoutes from './modules/configuracion/configuracion.routes.js';
 
 // Política CORS: lista blanca de orígenes. "*" solo se permite fuera de producción.
 function corsOptions() {
@@ -62,6 +63,7 @@ export function createApp() {
 
   app.get('/api/v1/health', (_req, res) => res.json({ status: 'ok', service: 'petcare360-api' }));
 
+  app.use('/api/v1/configuracion', configuracionRoutes); // pública: ciudades, anticipación y traslado
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/mascotas', mascotasRoutes);
   app.use('/api/v1', catalogoRoutes);

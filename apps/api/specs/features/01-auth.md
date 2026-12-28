@@ -21,6 +21,12 @@ USUARIO (ver data-model). El rol por defecto en registro es `Cliente`.
   `/auth/google/registro`); si falta o es `false` → 400 `VALIDATION_ERROR` con el campo `declara_mayor_edad`.
   `tipo_documento` admite solo `CC`, `CE` o `PAS` (la tarjeta de identidad, `TI`, se retiró; migración 011). La
   declaración es un campo obligatorio validado, no un evento de `consentimiento` (no se registra fecha ni versión).
+- **Formato de celular y documento (QA P2‑6)** — `utils/datosContacto.js` (espejo en la web: `apps/web/src/lib/contacto.ts`; una prueba comprueba que coinciden):
+  - **Celular:** móvil colombiano de 10 dígitos que empieza por 3, con o sin `+57`/`57`, admitiendo espacios, guiones y paréntesis. Se **guarda siempre como los 10 dígitos** (`3001234567`).
+  - **Documento:** `CC` solo dígitos, de 6 a 10 (se aceptan puntos y espacios y se guardan sin ellos); `CE` y `PAS` alfanuméricos de 5 a 20, en mayúsculas. **Sin `TI`.**
+  - Se aplica en el registro, `POST /auth/google/registro`, `PATCH /auth/me` y al crear/editar personal (`POST/PATCH /personal`; al crear admite `tipo_documento`, por defecto `CC`). Error: 400 `VALIDATION_ERROR` con el campo y su mensaje.
+  - **Datos antiguos:** no se validan al iniciar sesión ni al editar otros campos; un campo solo se valida si la persona lo cambia.
+- **Ciudad del perfil:** texto libre en la API (las cuentas antiguas con «bogota» o «Cali» siguen entrando y editando); si coincide con una ciudad de cobertura se guarda con el nombre oficial. La cobertura se exige al agendar y al comprar un plan, no al registrarse. La web usa un selector con las ciudades de `GET /configuracion`.
 - `estado` del usuario inicia en `Activo`. Un usuario `Inactivo` no puede iniciar sesión.
 - El token JWT incluye `{ sub, rol }` y expira según configuración.
 

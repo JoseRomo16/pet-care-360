@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import dotenv from 'dotenv';
+import { normalizarCiudad } from '../utils/ciudades.js';
 
 dotenv.config();
 
@@ -70,6 +71,27 @@ if (pagosProveedor === 'wompi') {
   if (isProd && !process.env.APP_URL) throw new Error('APP_URL es obligatoria en producción para el retorno de Wompi');
 }
 
+/** Entero >= 0 desde el entorno (0 es válido: apaga la regla). Vacío o ausente = valor por defecto. */
+function enteroNoNegativo(nombre, porDefecto) {
+  const crudo = process.env[nombre];
+  if (crudo === undefined || crudo.trim() === '') return porDefecto;
+  const n = Number(crudo);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`${nombre} debe ser un número entero de minutos (0 o más)`);
+  return n;
+}
+
+/** Lista de ciudades de cobertura (coma-separada), sin vacíos ni repetidas (sin distinguir mayúsculas, tildes ni espacios). */
+function ciudadesDeCobertura(crudo) {
+  const vistas = new Set();
+  const lista = [];
+  for (const c of String(crudo ?? '').split(',').map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean)) {
+    const clave = normalizarCiudad(c);
+    if (!vistas.has(clave)) { vistas.add(clave); lista.push(c); }
+  }
+  if (lista.length === 0) throw new Error('CIUDADES_COBERTURA debe tener al menos una ciudad (por ejemplo: Pasto)');
+  return lista;
+}
+
 export const env = {
   nodeEnv,
   isProd,
@@ -119,6 +141,12 @@ export const env = {
   citaCancelarAntelacionMin: Number(process.env.CITA_CANCELAR_ANTELACION_MIN || 120),
   // Minutos de espera tras la hora de inicio antes de que el profesional pueda marcar «No atendida» (cliente ausente).
   citaNoAtendidaEsperaMin: Number(process.env.CITA_NO_ATENDIDA_ESPERA_MIN || 15),
+  // Cobertura (informe QA P1-4): ciudades donde se presta el servicio. Añadir una ciudad es cambiar esta variable, no el código.
+  ciudadesCobertura: ciudadesDeCobertura(process.env.CIUDADES_COBERTURA || 'Pasto'),
+  // Anticipación mínima (minutos) para reservar una visita (informe QA §6.1). Solo el administrador puede saltársela.
+  citaAntelacionMin: enteroNoNegativo('CITA_ANTELACION_MIN', 120),
+  // Traslado (minutos) entre el fin de una visita y el inicio de la siguiente del MISMO profesional (informe QA §6.4).
+  citaTrasladoMin: enteroNoNegativo('CITA_TRASLADO_MIN', 30),
   // Política de inasistencia (informe QA §6.2): «Realizada» desde la hora de inicio, «No atendida» solo tras la espera y con
   // nota, y el cliente ausente CONSUME el uso o el pago. ACTIVA por defecto (también en producción);
   // POLITICA_NO_ATENDIDA_ACTIVA=false queda solo como interruptor de emergencia (vuelve al comportamiento anterior).

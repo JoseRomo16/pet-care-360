@@ -4,6 +4,8 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Radio } from '@base-ui/react/radio'
 import { RadioGroup } from '@base-ui/react/radio-group'
 import { primerDiaAgendable } from '../../lib/format'
+import { useConfiguracion } from '../../lib/configuracion'
+import { listaLegible } from '../../lib/ciudades'
 import { guardarPreferencia } from '../../lib/preferenciaReserva'
 import type { ServicioVista } from '../catalogo'
 
@@ -15,7 +17,12 @@ interface Props { abierta: boolean; inicial: string; servicios: ServicioVista[];
 function Formulario({ inicial, servicios, onCerrar }: Omit<Props, 'abierta'>) {
   const navegar = useNavigate()
   const [servicio, setServicio] = useState(inicial || servicios[0]?.nombre || '')
-  const [fecha, setFecha] = useState(() => primerDiaAgendable())
+  const config = useConfiguracion().data
+  // Primer día con cupo según la anticipación mínima de la API (hoy, o mañana si ya no cabe una visita); lo que la persona
+  // elija a mano se respeta.
+  const sugerido = primerDiaAgendable(config?.cita_antelacion_min)
+  const [elegido, setElegido] = useState<string>()
+  const fecha = elegido && elegido >= sugerido ? elegido : sugerido
   const [hora, setHora] = useState('09:00')
 
   function seguir(destino: '/registro' | '/acceso') {
@@ -26,6 +33,7 @@ function Formulario({ inicial, servicios, onCerrar }: Omit<Props, 'abierta'>) {
 
   return (
     <form onSubmit={(e: FormEvent) => { e.preventDefault(); seguir('/registro') }}>
+      {config && <p className="e-nota" data-testid="reserva-cobertura">Atendemos en <strong>{listaLegible(config.ciudades)}</strong>.</p>}
       <p className="e-rotulo" id="e-l-servicio">Servicio</p>
       <RadioGroup className="e-opciones" aria-labelledby="e-l-servicio" value={servicio} onValueChange={(v) => setServicio(v as string)}>
         {servicios.map((s) => (
@@ -35,7 +43,7 @@ function Formulario({ inicial, servicios, onCerrar }: Omit<Props, 'abierta'>) {
         ))}
       </RadioGroup>
       <div className="e-campos">
-        <label>Día<input type="date" required min={primerDiaAgendable()} value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
+        <label>Día<input type="date" required min={sugerido} value={fecha} onChange={(e) => setElegido(e.target.value)} /></label>
         <label>Hora preferida<select value={hora} onChange={(e) => setHora(e.target.value)}>{HORAS.map((h) => <option key={h}>{h}</option>)}</select></label>
       </div>
       <p className="e-nota">Guardamos tu elección. Para confirmarla necesitas una cuenta y registrar a tu mascota; ahí verás los horarios disponibles.</p>

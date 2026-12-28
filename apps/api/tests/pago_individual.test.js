@@ -1,20 +1,17 @@
 import { describe, it, expect, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, loginPersonal } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, crearHuecos } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { procesarRecordatorios } from '../src/modules/notificaciones/notificaciones.service.js';
 import { aplicarResultado } from '../src/modules/pagos/pagos.service.js';
-import { ahoraNegocio } from '../src/utils/tiempo.js';
 
 afterAll(closePool);
 beforeEach(() => { enviadosEnPruebas.length = 0; });
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
-const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
-let n = 0;
-/** Hueco único (día +3… del calendario del negocio, hora distinta por escenario). */
-const hueco = () => { n += 1; return { fecha: sumarDias(ahoraNegocio().fecha, 40 + Math.floor(n / 9)), hora_inicio: `${String(8 + (n % 9)).padStart(2, '0')}:00` }; };
+/** Hueco único (día +40… del calendario del negocio, hora distinta por escenario). */
+const hueco = crearHuecos(40);
 const asuntos = (para) => enviadosEnPruebas.filter((m) => m.to === para).map((m) => m.subject);
 
 async function cliente() {
