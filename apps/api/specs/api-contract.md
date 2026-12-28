@@ -11,7 +11,11 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
   expira en `JWT_EXPIRES` (p. ej. `1d`).
 - Fechas en ISO-8601. Dinero como número en COP.
 
-## Endpoints del primer incremento
+## Endpoints
+
+**Contraseña nueva** (registro, restablecer, activar cuenta de profesional y cambiar): de 8 a 15 caracteres, con una letra y un número; si no, 400 `VALIDATION_ERROR` con el criterio que falla. El inicio de sesión y la «contraseña actual» aceptan hasta 72 para no dejar fuera cuentas anteriores (`src/utils/politicaContrasena.js`).
+
+Todas las rutas cuelgan de `/api/v1` (verificadas contra el código: 88 rutas más `/health`). Un recorrido por módulo; los detalles de cada regla están en `features/`. Para la lista de errores, ver «Códigos de error» al final. Límites por IP: global 300 peticiones / 15 min; `auth` y `/perfil/contrasena` 10 / 15 min; `reenviar-activacion` 5 / 15 min; «Necesito ayuda» 10 / 15 min (`AYUDA_LIMITE_IP_MAX`).
 
 ### Auth — `/auth`
 | Método | Ruta | Auth | RF | Descripción |
@@ -121,6 +125,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | POST | `/personal` | Administrador | RF-05* | Crea ficha y, con `cuenta {direccion, ciudad, autoriza_datos}` (sin contraseña), su usuario rol Personal pendiente de activación y envía la invitación → `{…ficha, correo_enviado, token_dev?}`. |
 | POST | `/personal/:id/reenviar-activacion` | Administrador | RF-05* | Reenvía la invitación (cuenta pendiente). |
 | POST | `/personal/:id/restablecer-contrasena` | Administrador | RF-05* | Envía el enlace de restablecimiento (cuenta activa). |
+| GET | `/personal/calificaciones` | Administrador | RF-12 | Solo lectura: `{ total, promedio, profesionales[{ id_personal, profesional, cargo, total, promedio }], calificaciones[…últimas 200: id_calificacion, id_cita, puntaje, comentario, fecha, profesional, servicio, mascota, cliente] }`. |
 | PATCH | `/personal/:id` | Administrador | RF-05* | Edita contacto, cargo, tarjeta, estado (sincroniza la cuenta) y `porcentaje_pago` (0–100, 2 decimales; `null` = sin definir). Al definirlo se completan solo sus visitas sin monto. El porcentaje solo lo ve el administrador. |
 
 \* Numeración del documento maestro (RF-05 = personal responsable). Spec: `features/07-soporte-frontend.md`.
@@ -138,6 +143,16 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | PATCH | `/citas/:id/profesional` | Administrador | QA P2‑4 | `{ id_personal }`. Cambia al profesional de una cita Programada/Confirmada en la misma fecha y hora; la cita vuelve a `Programada` (el nuevo debe confirmarla) y se borran `en_camino` y el aviso «no puedo». Transacción con el día bloqueado y `FOR UPDATE`. 422: `CITA_NO_REASIGNABLE`, `CITA_YA_INICIADA` (la hora de inicio ya llegó o pasó), `PROFESIONAL_SIN_CAMBIOS`, `PROFESIONAL_NO_DISPONIBLE`, `CITA_MODIFICADA` (cambió mientras tanto). Avisa al cliente (aunque tenga apagados los recordatorios: cambia quién llega a su casa), al nuevo profesional y al anterior. |
 | POST | `/citas/:id/tratamiento` | Personal(asignado)/Admin | RF-08 | Registra TRATAMIENTO; requiere cita Realizada. `peso_kg` opcional (>0, ≤200, 2 decimales): en la misma transacción actualiza `mascota.peso_kg`. |
 | POST | `/citas/:id/calificacion` | Cliente(dueño) | RF-12 | Califica (1..5) una cita Realizada; única por cita. |
+
+### Consentimientos — `/consentimientos` (JWT, solo los propios) · `features/09-legal-consentimientos.md`
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/consentimientos` | `{ consentimientos[{ tipo, version_vigente, aceptado, version_aceptada, fecha, vigente }], pendientes[] }` para `terminos`, `datos_personales` y `datos_mascota`. `pendientes` son los obligatorios (`terminos`, `datos_personales`) sin aceptar en su **versión vigente**: la web los vuelve a pedir en el siguiente ingreso. |
+| POST | `/consentimientos` | `{ tipos[] (1–3 de los anteriores), origen? ('reaceptacion'\|'mascota'\|'perfil') }` → **201** con el mismo estado. Siempre agrega una fila (queda la constancia de cada aceptación). |
+| DELETE | `/consentimientos/:tipo` | Retira la autorización. **Solo `datos_mascota`** (400 con cualquier otro tipo). Devuelve el estado. Sin ella no se pueden registrar mascotas: 403 `CONSENTIMIENTO_REQUERIDO`. |
+
+### Interno — `/internal/recordatorios` (planificador, no es API pública)
+`POST /internal/recordatorios` con el secreto `CRON_SECRET` en `X-Cron-Secret` o `Authorization: Bearer`. Sin `CRON_SECRET` configurado responde **404** (apagado); con secreto inválido, 401 `NO_AUTENTICADO`. Envía los recordatorios de visita (24 h y 2 h), los de vacunas, libera reservas vencidas y corre el mantenimiento de «Necesito ayuda». Cuerpo opcional: `limite`, `simulacro_ayuda` (true = no modifica nada en «ayuda»). Respuesta: `{ ahora, cita24h, cita2h, salud, reservasLiberadas, ayuda }`. La llama GitHub Actions (`.github/workflows/recordatorios.yml`) cada 30 minutos entre las 07:00 y las 20:59 de Bogotá; el cron de GitHub no es exacto.
 
 ## Transiciones de estado de CITA
 
@@ -183,7 +198,7 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `CORS_BLOQUEADO` | 403 | Origen fuera de la lista blanca `CORS_ORIGIN`. |
 | `NO_ENCONTRADO` | 404 | Recurso inexistente o ajeno (no se revela que existe). |
 | `CONFLICTO` | 409 | Unicidad violada (p. ej. correo o documento duplicado). |
-| `CONSENTIMIENTO_REQUERIDO` | 422 | Registro con `autoriza_datos != true`. |
+| `CONSENTIMIENTO_REQUERIDO` | 422 / 403 | **422:** registro (o alta de profesional) sin aceptar lo obligatorio. **403:** registrar una mascota sin la autorización de datos de la mascota (`details[{ campo, mensaje }]`). |
 | `TOKEN_INVALIDO` | 422 | Token de recuperación o activación inexistente, usado o vencido. |
 | `CUENTA_NO_ACTIVADA` | 403 | Login correcto en una cuenta sin activar. |
 | `SESION_REVOCADA` | 401 | Token de una versión anterior (cambio/restablecimiento de contraseña, desactivación) o usuario inactivo. |
@@ -212,7 +227,24 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `YA_CALIFICADA` | 422 | La cita ya tiene calificación. |
 | `REGLA_VIOLADA` | 422 | La BD rechazó la operación por una restricción `CHECK`. |
 | `DEMASIADAS_PETICIONES` | 429 | Límite de peticiones superado. |
+| `JSON_INVALIDO` | 400 | El cuerpo no es un JSON válido. |
+| `CUERPO_GRANDE` | 413 | El cuerpo supera el límite de 100 KB. |
+| `FIRMA_INVALIDA` | 401 | Evento de Wompi con firma (checksum) inválida. |
+| `CONTRASENA_REPETIDA` | 422 | Cambio de contraseña con una nueva igual a la actual. |
+| `FOTO_NO_VALIDA` | 422 | La foto de perfil no es JPEG ni WebP. |
+| `FOTO_MUY_GRANDE` | 422 | La foto de perfil supera 60 KB. |
+| `CUENTA_YA_ACTIVA` | 422 | Se reenvía la invitación a un profesional cuya cuenta ya está activa (usar «restablecer contraseña»). |
+| `CUENTA_PENDIENTE` | 422 | Se restablece la contraseña de un profesional que aún no activó su cuenta (usar «reenviar activación»). |
+| `CUENTA_INACTIVA` | 422 | Invitación o restablecimiento para una cuenta de profesional inactiva. |
+| `SIN_CUENTA` | 422 | El profesional no tiene cuenta de acceso. |
+| `SERVICIO_REPETIDO` | 422 | Un servicio aparece dos veces en el mismo plan (`POST`/`PATCH /planes`). |
+| `PLAN_SIN_PRECIO` / `SERVICIO_SIN_PRECIO` | 422 | Se intenta pagar un plan o servicio sin precio cobrable (≤ 0). |
+| `DEVOLUCION_NO_REINTENTABLE` | 422 | Solo se reintentan las devoluciones automáticas (pasarela) fallidas; las manuales se marcan como devueltas. |
+| `POLITICA_NO_ATENDIDA_INACTIVA` | 422 | `PATCH /citas/:id/no-atendida` (corregir o autorizar excepción) con `POLITICA_NO_ATENDIDA_ACTIVA=false`. |
+| `SIN_PLAN` | 422 | `PATCH /citas/:id/extender-plan` sobre una visita que no usa un plan. |
 | `ERROR_INTERNO` | 500 | Error no controlado (sin stack trace en producción). |
+
+Además de los de esta tabla, cada módulo documenta los suyos junto a su ruta (citas, finanzas, «Necesito ayuda», catálogo): `CITA_NO_REPROGRAMABLE`, `REPROGRAMACION_TARDIA`, `CITA_NO_REASIGNABLE`, `CITA_YA_INICIADA`, `PLAN_CON_COMPRAS`, `PLAN_BASE_INVALIDO`, `PLAN_ANUAL_DUPLICADO`, `PLAN_ANUAL_VIGENCIA_FIJA`, `RANGO_DEMASIADO_GRANDE`, `SIN_VISITAS_POR_PAGAR`, `PORCENTAJE_SIN_DEFINIR`, `TOTAL_CAMBIO`, `PRODUCCION_LIQUIDADA`, `SOLICITUD_CERRADA`, `DATOS_SIN_RESPUESTA`, `LIMITE_SOLICITUDES`. El validador de documentación (D5) revisará que cada código del código fuente figure en esta página.
 
 ### Devoluciones — `/devoluciones` (solo Administrador)
 

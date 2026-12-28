@@ -56,8 +56,15 @@ Reglas:
 | `devolucion_procesada` | Cliente | cuando la devolución queda `Procesada` (anulación en la pasarela o marcada por el administrador) |
 
 ## Inasistencia y cancelación (QA PR A)
-- `cita_no_atendida` (transaccional, se envía siempre): explica el motivo, si se devuelve o descuenta, y cómo pedir revisión (responder el correo o escribir desde Ayuda).
+- `cita_no_atendida` (transaccional, se envía siempre): explica el motivo, si se devuelve o descuenta, y cómo pedir revisión (escribir desde «Ayuda»; el correo no se responde: ver «Responder a los correos»).
 - Confirmación y recordatorio de 24 h incluyen hasta cuándo puede cancelar o reprogramar desde la app; la confirmación avisa si se reservó con poco margen y, con la política activa, que alguien debe recibir al profesional (15 min de espera).
 - `cita_cancelada` incluye el motivo cuando cancela el equipo. Aviso al administrador por plan vencido solo si existe `ADMIN_AVISOS_CORREO`.
 - `devolucion_solicitada` / `devolucion_procesada` usan texto neutro («por tu cita»): la devolución puede venir de una cancelación a tiempo, de la cancelación del equipo, de «Profesional no asistió» o de una excepción.
 - La confirmación solo incluye el aviso «alguien reciba al profesional (N minutos de espera)» con la política de inasistencia activa.
+
+## Responder a los correos (regla única)
+Esta es la única regla vigente; los demás documentos la citan y no la repiten con otras palabras. Es la que cumple el código (`src/mail/plantillas.js`, `transporte.js`, `soporte.js`) y la fija `tests/notificaciones.test.js` («ningún aviso pide responder a este correo»).
+- **Los correos que recibe un cliente o un profesional son automáticos y no se responden.** El pie de cada uno dice «Este es un mensaje automático; no respondas a este correo» y ningún aviso pide responderlo.
+- **Para escribir al equipo**, la persona usa **«Necesito ayuda» dentro de la app** (la respuesta la ve allí y también le llega por correo). Quien no puede iniciar sesión usa el correo de contacto que muestra `/ayuda`.
+- **Detalle técnico (no es una promesa):** el encabezado «Responder a» de esos correos es el buzón de soporte (`SOPORTE_CORREO`; si no está configurado no se pone), para que una respuesta accidental no se pierda en una dirección sin dueño. Ningún texto le ofrece a la persona ese camino ni promete que se lea.
+- **El aviso que recibe el equipo** («Necesito ayuda» nueva) lleva como «Responder a» a la persona, para poder escribirle; la respuesta oficial se da en la bandeja de la app.

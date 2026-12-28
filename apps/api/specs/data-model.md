@@ -1,8 +1,9 @@
 # Modelo de datos — PETCARE 360° API
 
-Fiel al MER y al diccionario de datos de la Entrega 2. La implementación en ejecución
-está en `db/migrations/001_init.sql`; este documento es el resumen de referencia.
-Todos los identificadores son `SERIAL`/`INT` PK autoincrementales.
+Fiel al MER y al diccionario de datos de la Entrega 2. El esquema real es la suma de las **21 migraciones**
+de `db/migrations/` (001 a 021; la 001 trae las 13 entidades y las demás las amplían sin romper nada); este
+documento es el resumen de referencia y se comprobó contra una base con las 21 aplicadas (27 tablas, ver «Mapa de migraciones»).
+Todos los identificadores son `SERIAL`/`INT` PK autoincrementales (salvo `consentimiento`, que usa `BIGINT`).
 
 ## Entidades (13)
 
@@ -35,11 +36,49 @@ agregan por migración nueva, sin alterar las 13 entidades.
 | ACTIVACION_CUENTA | Tokens de activación por correo: solo `token_hash`, `expira_en`, `usado` | id_activacion | id_usuario (ON DELETE CASCADE) | `006_autenticacion_correo.sql` |
 | USUARIO_FOTO | Foto de perfil (JPEG/WebP, ≤60 KB) | id_usuario | id_usuario (ON DELETE CASCADE) | `007_perfil.sql` |
 | USUARIO_PREFERENCIAS | Avisos por correo y medio de pago preferido | id_usuario | id_usuario (ON DELETE CASCADE) | `007_perfil.sql` |
+| PAGO_EVENTO | Cada evento recibido de la pasarela (`proveedor`, `checksum`, `referencia`, `estado`, `resultado`, `recibido_en`): sirve para no procesar dos veces el mismo evento y para auditar | id_evento | — | `008_pagos_pasarela.sql` |
+| CONSENTIMIENTO | Constancia de cada aceptación o retiro: `tipo` (`terminos`, `datos_personales`, `datos_mascota`), `version`, `aceptado`, `origen` (`registro`, `google`, `reaceptacion`, `mascota`, `perfil`, `previo`) y `fecha`. **Solo se agregan filas**; el estado vigente es la última de cada tipo | id_consentimiento (`BIGINT`) | id_usuario | `009_consentimientos.sql` |
+| NOTIFICACION_ENVIADA | Registro de cada correo transaccional enviado, para no duplicarlo: único por `(id_usuario, tipo, id_entidad, ocurrencia)` | id_notificacion | id_usuario (ON DELETE CASCADE) | `010_notificaciones.sql` |
+| DEVOLUCION | Devolución de una cita pagada y cancelada: `monto` > 0, `estado` ∈ {Solicitada, Procesada, Fallida, Pendiente manual}, `metodo` ∈ {pasarela, manual}, `id_externo`, `nota`, fechas y quién la solicitó y procesó. `id_pago` es único: un pago se devuelve una sola vez | id_devolucion | id_pago (UQ), id_cita?, id_solicita?, id_procesa? | `013_devoluciones.sql` |
+| SUSCRIPCION_VALOR | Lo que vale cada servicio de un plan, congelado al comprarlo | (id_suscripcion, id_servicio) | id_suscripcion, id_servicio | `020_produccion_profesional.sql` |
+| LIQUIDACION | Pago registrado a un profesional por un rango de fechas | id_liquidacion | id_personal, id_registra | `020_produccion_profesional.sql` |
+| PRODUCCION | Lo que produjo cada visita para el profesional | id_cita | id_cita, id_personal, id_servicio | `020_produccion_profesional.sql` |
+| SOPORTE_SOLICITUD / SOPORTE_MENSAJE | «Necesito ayuda»: solicitudes y su conversación | id_solicitud / id_mensaje | id_usuario (**RESTRICT**) / id_solicitud | `021_ayuda_solicitudes.sql` |
+| SCHEMA_MIGRATIONS | Qué migraciones ya se aplicaron (`archivo`, `aplicada_en`); `GET /health` cuenta las que faltan | archivo | — | la crea `scripts/migrate.js`, no una migración |
 
+Todas las tablas tienen **RLS activo** (migración 004 y, en las nuevas, su propia migración): la API entra con el rol `petcare_app`, que salta RLS, y lo verifica `tests/security.test.js`.
+
+## Mapa de migraciones (001 a 021)
+| # | Archivo | Qué cambia |
+|---|---------|-----------|
+| 001 | `001_init.sql` | Las 13 entidades del diccionario |
+| 002 | `002_password_reset.sql` | `password_reset` |
+| 003 | `003_personal_usuario.sql` | Rol `Personal`; `personal.id_usuario` |
+| 004 | `004_rls_deny_all.sql` | RLS «deny-all» en todas las tablas |
+| 005 | `005_en_camino_y_peso.sql` | `cita.en_camino_desde`, `cita.llegada_estimada`, `tratamiento.peso_kg` |
+| 006 | `006_autenticacion_correo.sql` | `activacion_cuenta`; `usuario.correo_verificado`, `correo_verificado_en`, `google_sub` |
+| 007 | `007_perfil.sql` | `usuario_foto`, `usuario_preferencias` |
+| 008 | `008_pagos_pasarela.sql` | `pago.referencia`, `proveedor`, `id_transaccion`, `estado_pasarela`, `expira_en`, `fecha_actualizacion`; `pago_evento`; `suscripcion.estado` admite `Pendiente` |
+| 009 | `009_consentimientos.sql` | `consentimiento` |
+| 010 | `010_notificaciones.sql` | `notificacion_enviada` |
+| 011 | `011_solo_mayores_de_edad.sql` | `tipo_documento` solo `CC`, `CE`, `PAS` (sin tarjeta de identidad) |
+| 012 | `012_citas_pago_individual.sql` | `cita.estado` admite `Pendiente de pago`; `pago.id_suscripcion` opcional y `pago_objeto_unico` (suscripción **o** cita) |
+| 013 | `013_devoluciones.sql` | `devolucion` |
+| 014 | `014_sesiones_y_activacion_profesional.sql` | `usuario.sesion_version` (sesiones revocables), `contrasena_pendiente` (cuentas creadas por la administración) |
+| 015 | `015_planes_anuales.sql` | `plan.periodo`, `plan.id_plan_base`; planes anuales y nuevo precio del Plan Integral (los valores vigentes salen de la API, no de este documento) |
+| 016 | `016_inasistencias.sql` | Motivo, nota y excepción de «No atendida»; ampliación de vigencia del plan |
+| 017 | `017_ciudad_atencion.sql` | `cita.ciudad_atencion` |
+| 018 | `018_profesional_no_puede.sql` | `cita.no_puede_motivo`, `no_puede_en` |
+| 019 | `019_pagos_prueba.sql` | `pago.es_prueba`; índices por día de Bogotá |
+| 020 | `020_produccion_profesional.sql` | `personal.porcentaje_pago`, `suscripcion_valor`, `liquidacion`, `produccion` |
+| 021 | `021_ayuda_solicitudes.sql` | `soporte_solicitud`, `soporte_mensaje` |
+
+Tras aplicar cualquier migración que cree tablas hay que volver a ejecutar `db/security/02_supabase_app_role.sql` (permisos de `petcare_app`); ver `DEPLOYMENT.md`.
 ## Reglas e invariantes (del diccionario)
 
 - **USUARIO.correo** y **USUARIO.numero_documento** son únicos. `rol ∈ {Cliente, Personal, Administrador}` (Personal desde migración 003).
-  `autoriza_datos` debe ser `true` para crear la cuenta (Ley 1581 de 2012).
+  `autoriza_datos` debe ser `true` para crear la cuenta (Ley 1581 de 2012). `tipo_documento ∈ {CC, CE, PAS}` (migración 011: la app es solo para mayores de edad).
+  `sesion_version` sube al cambiar o restablecer la contraseña o al desactivar la cuenta, y revoca los tokens anteriores (014); `contrasena_pendiente` marca la cuenta creada por la administración que aún no eligió contraseña.
   `contrasena_hash` guarda solo el hash bcrypt. `estado ∈ {Activo, Inactivo}`.
   Migración 006: `correo_verificado` (controla el login), `correo_verificado_en` (cuándo se
   demostró el buzón; nulo = nunca) y `google_sub` (único, opcional).
@@ -54,12 +93,12 @@ agregan por migración nueva, sin alterar las 13 entidades.
 - **SERVICIO.requiere_veterinario** fuerza que la cita de ese servicio se asigne a
   un PERSONAL con cargo *Médico veterinario*.
 - **PLAN_SERVICIO** tiene PK compuesta (id_plan, id_servicio) y `cantidad_incluida`.
-- **SUSCRIPCION.fecha_fin = fecha_inicio + PLAN.vigencia_dias**. `estado ∈ {Activa, Vencida, Cancelada}`.
-- **CITA.estado ∈ {Programada, Confirmada, Realizada, Cancelada, No atendida}**.
+- **SUSCRIPCION.fecha_fin = fecha_inicio + PLAN.vigencia_dias**. `estado ∈ {Pendiente, Activa, Vencida, Cancelada}` (`Pendiente` = el pago aún no se confirma, migración 008). El estado que ve la persona (`Vigente`, `Agotado`, `Vencido`…) se calcula en la API (`estado_efectivo`), no se guarda.
+- **CITA.estado ∈ {Pendiente de pago, Programada, Confirmada, Realizada, Cancelada, No atendida}** (`Pendiente de pago` retiene el horario mientras se paga una atención individual, migración 012). `hora_fin > hora_inicio`.
   `id_suscripcion` nulo ⇒ cita particular (se paga por SERVICIO.precio_base).
   Una cita *Realizada* es requisito para registrar TRATAMIENTO y para CALIFICACION.
 - **PAGO** cubre una SUSCRIPCION **o** una CITA particular (exactamente una de las dos
-  FKs no nula). `estado ∈ {Aprobado, Rechazado, Pendiente, Reembolsado}`.
+  FKs no nula). `estado ∈ {Aprobado, Rechazado, Pendiente, Reembolsado}`; `medio_pago ∈ {Tarjeta, PSE, Efectivo, Otro}`; `es_prueba` marca los pagos del sandbox (019) para no sumarlos como ingresos reales.
 - **CALIFICACION** es 1:1 con CITA (`id_cita` único). `puntaje` entero 1..5.
 
 ## Tipos: diccionario → PostgreSQL

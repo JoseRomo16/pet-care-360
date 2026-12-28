@@ -7,12 +7,15 @@ proyecto, construido con **spec-driven development**: las especificaciones viven
 [`specs/`](./specs) y el código las implementa y las valida con pruebas.
 
 > Proyecto académico — Gerencia de Proyectos Informáticos, Politécnico Grancolombiano.
-> Subgrupo 7. Primer incremento (v0.1): backend + base de datos.
+> Subgrupo 7. Hoy es la API de producción de la web (`apps/web`): corre en Render sobre PostgreSQL de
+> Supabase y se publica sola al integrar en `main` (ver [`DEPLOYMENT.md`](../../DEPLOYMENT.md)).
+> Estado de cada PR y de producción: [`PROGRESO.md`](../../PROGRESO.md).
 
 ## Stack
 
-Node.js 20+ · Express 4 · PostgreSQL 16 (`pg`, SQL parametrizado) · JWT · bcrypt ·
-zod (validación) · Vitest + Supertest (pruebas).
+Node.js 22 · Express 4 · PostgreSQL 16 (`pg`, SQL parametrizado) · JWT · bcryptjs ·
+zod (validación) · nodemailer (Brevo en producción, Mailpit en local) · Wompi (pagos) ·
+Vitest + Supertest (pruebas).
 
 ## Spec-driven development
 
@@ -33,7 +36,7 @@ describe y una prueba que valida su criterio (CP-01…CP-08).
 ## Puesta en marcha
 
 ### 1. Requisitos
-Node.js 20+ y PostgreSQL 16 (local o vía Docker).
+Node.js 22 y PostgreSQL 16 (local o vía Docker). El buzón de correo de pruebas (Mailpit) también está en `docker-compose.yml`.
 
 ### 2. Instalar dependencias
 ```bash
@@ -64,10 +67,14 @@ npm start                  # producción
 
 ### 6. Pruebas
 ```bash
-npm test                   # Vitest + Supertest (48 pruebas: aceptación CP-01…CP-08, seguridad, rol Personal y soporte a la app web)
+npm test                   # Vitest + Supertest: aceptación por funcionalidad (CP-01…CP-08 y las siguientes), seguridad, pagos, finanzas, «Necesito ayuda»…
+                           # Recrea el esquema `public` de la base de DATABASE_URL: úsalo solo contra una base de pruebas (se niega a correr contra bases remotas).
+npx vitest list            # cuántas hay hoy (el número cambia con cada PR; no se repite en los documentos)
 ```
 
 ## Credenciales de ejemplo (seed)
+
+Solo desarrollo y pruebas: las crea `npm run db:seed` en una base local y **no existen en producción**.
 
 | Rol | Correo | Contraseña |
 |-----|--------|-----------|
@@ -76,28 +83,24 @@ npm test                   # Vitest + Supertest (48 pruebas: aceptación CP-01�
 | Personal (veterinario) | `carlos.vet@vetsur.co` | `Personal123*` |
 | Personal (estilista) | `diana.estetica@vetsur.co` | `Personal123*` |
 
-## Endpoints principales (`/api/v1`)
+## Endpoints (`/api/v1`)
 
-| Método | Ruta | Rol | RF |
-|-------|------|-----|----|
-| POST | `/auth/register` | — | RF-01 |
-| POST | `/auth/login` | — | RF-02 |
-| GET | `/auth/me` | autenticado | RF-02 |
-| POST | `/auth/forgot-password` | — | RF-02 |
-| POST | `/auth/reset-password` | — | RF-02 |
-| CRUD | `/mascotas` | Cliente | RF-03 |
-| GET | `/planes`, `/servicios` | autenticado | RF-04 |
-| POST/PATCH | `/planes`, `/servicios` | Administrador | RF-10 |
-| POST/GET | `/suscripciones` | Cliente | RF-05, RF-11 |
-| POST/GET | `/citas` | según rol | RF-06, RF-07 |
-| GET | `/citas/disponibilidad` | Cliente/Admin | RF-06 |
-| PATCH | `/citas/:id/estado` | Cliente/Personal/Admin | RF-07 |
-| POST | `/citas/:id/tratamiento` | Personal asignado/Admin | RF-08 |
-| POST | `/citas/:id/calificacion` | Cliente | RF-12 |
-| GET/POST/PATCH | `/personal` | Administrador | RF-05 (maestro) |
-| PATCH | `/auth/me` | autenticado | RF-02 |
+La lista completa de rutas, con permisos, errores y transiciones, es **una sola**:
+[`specs/api-contract.md`](./specs/api-contract.md) (no se repite aquí para que no se desactualice). Resumen por módulo:
 
-Contrato completo en [`specs/api-contract.md`](./specs/api-contract.md).
+| Módulo (`src/modules/`) | Qué hace | Quién |
+|---|---|---|
+| `auth` | Registro, activación por correo, inicio de sesión (y con Google), recuperar contraseña, `me` | Público / sesión |
+| `perfil`, `consentimientos` | Perfil, foto, preferencias, cambiar contraseña, copia de los datos propios; aceptar y retirar consentimientos | Sesión |
+| `mascotas` | Mascotas, historial de salud y vacunas pendientes | Cliente (dueño); historial también Personal y Administrador |
+| `catalogo`, `configuracion` | Servicios, planes (por periodo y anuales), catálogo público; ciudades, anticipación y traslado | Público / sesión / Administrador (escritura) |
+| `suscripciones`, `pagos` | Planes contratados del cliente; compra de un plan o de una atención con Wompi, webhook firmado, historial de pagos | Cliente; el webhook es público con firma |
+| `citas` | Disponibilidad, agendar, reprogramar, estados, «en camino», «no puedo atenderla», tratamiento, calificación, reasignación | Según rol |
+| `devoluciones` | Cola de devoluciones, reintento y marcado manual | Administrador |
+| `personal` | Equipo de profesionales, activación de cuentas, calificaciones, porcentaje de pago | Administrador |
+| `finanzas` | Ingresos, movimientos (y CSV), planes vendidos, producción y pagos a profesionales | Administrador |
+| `ayuda` | «Necesito ayuda»: solicitudes, conversación y bandeja | Cliente y Personal (las suyas); Administrador (todas) |
+| `notificaciones` | Recordatorios y avisos por correo; `POST /internal/recordatorios` para el planificador | `CRON_SECRET` |
 
 ## Ejemplo rápido (curl)
 
@@ -118,25 +121,32 @@ src/
 ├── config/        env + pool de PostgreSQL (query, withTransaction)
 ├── middleware/    auth (JWT, rol), validate (zod), error (uniforme),
 │                  rateLimit, httpsOnly, accessLog
-├── utils/         AppError, jwt, password (bcrypt), logger (eventos de seguridad)
-├── modules/       auth · mascotas · catalogo · suscripciones · citas
+├── utils/         AppError, jwt, password (bcrypt), politicaContrasena, agenda, festivos,
+│                  planesAnuales, sesiones, migraciones, logger (eventos de seguridad)…
+├── mail/          transporte (SMTP), plantillas, plantillas-notificaciones, soporte
+├── modules/       auth · perfil · consentimientos · mascotas · catalogo · configuracion ·
+│                  suscripciones · pagos · citas · devoluciones · personal · finanzas ·
+│                  ayuda · notificaciones
 │                  (cada uno: routes → controller → service → schema)
 ├── app.js         ensambla Express
 └── server.js      arranca el servidor
 db/
-├── migrations/001_init.sql            esquema (13 entidades, fiel al diccionario)
-├── migrations/002_password_reset.sql  tokens de recuperación (tabla técnica)
-├── migrations/003_personal_usuario.sql rol Personal y enlace PERSONAL → USUARIO
-├── security/01_app_role.sql           rol petcare_app de mínimo privilegio
-└── seed.sql                           datos de ejemplo
+├── migrations/001 … 021               esquema (001 trae las 13 entidades; el resto, una por cambio; mapa en specs/data-model.md)
+├── security/01_app_role.sql           rol petcare_app de mínimo privilegio (local)
+├── security/02_supabase_app_role.sql  lo mismo en Supabase: se vuelve a ejecutar tras cada migración
+└── seed.sql                           datos de ejemplo (solo desarrollo)
+scripts/                               migrate · seed · create-admin · recordatorios · ayuda-mantenimiento ·
+                                       finanzas-rellenar · mail-preview
 docs/
 └── INFORME_AUDITORIA_SEGURIDAD.md     auditoría (13 hallazgos) y riesgos residuales
 ```
 
 ## Seguridad y Ley 1581 de 2012
 
-- Contraseñas solo como hash bcrypt; ningún endpoint devuelve `contrasena_hash`.
-- El registro exige consentimiento de datos (`autoriza_datos`).
+- Contraseñas solo como hash bcrypt; ningún endpoint devuelve `contrasena_hash`. Las nuevas llevan de 8 a 15
+  caracteres, una letra y un número (`src/utils/politicaContrasena.js`, única definición del servidor).
+- El registro exige consentimiento de datos (`autoriza_datos`); los consentimientos quedan versionados y auditables.
+- Sesiones revocables: cambiar o restablecer la contraseña, o desactivar la cuenta, invalida los tokens anteriores.
 - Autorización por rol y aislamiento de recursos por propietario.
 - Recuperación de contraseña con tokens de un solo uso, guardados como hash SHA-256
   y con caducidad de 30 minutos; la respuesta no revela si el correo existe.
@@ -150,9 +160,9 @@ Detalle en [`SECURITY.md`](./SECURITY.md) y
 
 ## Alcance y siguientes incrementos
 
-v0.1 cubre autenticación (con recuperación de contraseña), mascotas, catálogo,
-suscripciones/pago y citas (programación, estados, tratamiento y calificación). El rol
-**Personal** inicia sesión, ve su agenda y registra el tratamiento de sus citas
-(`specs/features/06-personal.md`). Pendiente para después: gestión de personal por el
-Administrador (alta de cuentas), rutas de atención optimizadas, notificaciones, pasarela de pago real,
-reportes del administrador y los clientes (app móvil y portal web) que consumen esta API.
+Lo que la API hace hoy está descrito, función por función, en [`specs/features/`](./specs/features) y en el
+contrato; el estado de cada PR, en [`PROGRESO.md`](../../PROGRESO.md). Ya existen: autenticación con activación por
+correo y Google, mascotas e historial de salud, catálogo y planes (también anuales), pagos con Wompi y devoluciones,
+citas con política de inasistencia, equipo de profesionales con cuentas de acceso, notificaciones por correo,
+Finanzas del administrador y «Necesito ayuda». Fuera de alcance por ahora: notificaciones push, rutas de atención
+optimizadas y app móvil nativa. Gastos del negocio en Finanzas: segunda etapa.
