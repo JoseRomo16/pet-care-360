@@ -10,7 +10,6 @@ test('registro: 16 caracteres se rechazan con mensaje claro y 15 se aceptan', as
   await page.getByLabel('Correo electrónico').fill(p.correo)
   await page.getByLabel('Celular').fill(p.celular)
   await page.getByRole('textbox', { name: 'Dirección' }).fill(p.direccion)
-  await page.getByLabel('Ciudad').fill(p.ciudad)
   await page.getByRole('checkbox', { name: /Acepto los Términos y Condiciones/ }).check()
   await page.getByRole('checkbox', { name: /Autorizo el tratamiento de mis datos personales/ }).check()
   await page.getByRole('checkbox', { name: /Declaro ser mayor de 18 años/ }).check()
