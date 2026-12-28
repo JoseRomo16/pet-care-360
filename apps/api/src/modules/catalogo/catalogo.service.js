@@ -11,21 +11,23 @@ const SERV_COLS = `id_servicio, nombre, categoria, descripcion, duracion_min,
 
 /**
  * Marca `atendible` en cada servicio: hay al menos un profesional Disponible del cargo que
- * exige (veterinario, estilista, o cualquiera). No quita servicios: solo informa.
+ * exige (veterinario, estilista, o cualquiera). No quita servicios: solo informa. Con `conCargo`, añade `cargo_requerido`: ese cargo
+ * (null = cualquiera); solo lo pide el listado con sesión, porque el catálogo público tiene un contrato cerrado.
  */
-async function conAtendible(servicios) {
+async function conAtendible(servicios, { conCargo = false } = {}) {
   const r = await query(`SELECT DISTINCT p.cargo FROM personal p WHERE ${personalAsignableSql('p')}`);
   const cargos = new Set(r.rows.map((x) => x.cargo));
   return servicios.map((s) => {
     const cargo = cargoRequerido(s);
-    return { ...s, atendible: cargo ? cargos.has(cargo) : cargos.size > 0 };
+    const atendible = cargo ? cargos.has(cargo) : cargos.size > 0;
+    return conCargo ? { ...s, cargo_requerido: cargo, atendible } : { ...s, atendible };
   });
 }
 
 export async function listarServicios({ soloActivos = true } = {}) {
   const where = soloActivos ? `WHERE estado = 'Activo'` : '';
   const r = await query(`SELECT ${SERV_COLS} FROM servicio ${where} ORDER BY nombre`);
-  return conAtendible(r.rows);
+  return conAtendible(r.rows, { conCargo: true });
 }
 
 export async function crearServicio(data) {

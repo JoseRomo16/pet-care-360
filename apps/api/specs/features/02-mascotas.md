@@ -32,6 +32,11 @@ MASCOTA (FK id_usuario → USUARIO).
   "vacuna"). `estado` (hoy en America/Bogota): sin `proximo_control` → `Sin refuerzo`;
   `< hoy` → `Vencida`; `≤ hoy + 30 días` → `Por vencer`; si no `Al día`.
   Forma exacta: `api-contract.md`.
+- `GET /mascotas/vacunas-pendientes` (solo Cliente, QA P2‑8): las vacunas **vencidas** de sus mascotas `Activa`, con el mismo cálculo del historial
+  (la última aplicación de cada vacuna; si se volvió a aplicar con el mismo nombre, la anterior deja de figurar). Una sola consulta para todas las mascotas.
+  El Inicio del cliente muestra una tarjeta «Vacuna vencida» por mascota con el botón «Agendar vacunación», que abre Agendar con la mascota y el servicio de vacunación (el primero activo cuyo nombre contiene «vacun») ya elegidos.
+- Al registrar una vacunación el profesional **elige la vacuna de una lista** (QA P2‑9): primero las que la mascota ya tiene —con el mismo texto, para que cuenten como la misma—,
+  luego una lista corta de comunes por especie (`apps/web/src/lib/vacunas.ts`, editable por el equipo veterinario) y «Otra», que pide el nombre. Lo elegido se guarda en `tipo_tratamiento`, así que la regla de arriba no cambia.
 - El seed de demostración da a Firulais (id 1) tres atenciones pasadas: antirrábica
   (refuerzo en 20 días → Por vencer), múltiple (refuerzo hace 10 días → Vencida) y una
   consulta; pesos 11.8 → 12.1 → 12.5.
@@ -56,5 +61,6 @@ MASCOTA (FK id_usuario → USUARIO).
 - `especie` fuera del dominio → 400 `VALIDATION_ERROR`.
 
 **Historial**
+- `GET /mascotas/vacunas-pendientes`: Firulais figura con «Vacuna múltiple» vencida; volver a aplicar la misma vacuna la quita; otro cliente o una mascota inactiva no aparecen; Personal/Admin → 403.
 - El dueño de Firulais ve sus vacunas `Vencida` y `Por vencer` y la curva 11.8 → 12.1 → 12.5.
 - Otro cliente o un profesional que nunca atendió a la mascota → 404.

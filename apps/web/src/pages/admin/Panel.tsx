@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { CalendarPlus, ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, TriangleAlert, UserCog, UserX, X, XCircle } from 'lucide-react'
 import {
   useCambiarEstadoCita, useCambiarProfesional, useCita, useCitas, useCorregirNoAtendida, useExtenderPlan, usePersonal, usePoliticas,
-  useProfesionalesParaCambio,
+  useProfesionalesParaCambio, useRetirarAviso,
 } from '../../lib/queries'
 import { useAhora } from '../../lib/useAhora'
 import { visitaYaEmpezo } from '../../lib/citas'
@@ -399,10 +399,23 @@ function FormAmpliar({ fecha, onFecha, cargando, error, onVolver, onEnviar }: {
   )
 }
 
+/**
+ * Qué le dice la pantalla a la administración cuando el profesional avisó que no puede, según el estado y si la visita ya empezó.
+ * Programada: confirmar la cita retira el aviso (y «Retirar aviso» también). Confirmada: solo «Retirar aviso». Con la visita en
+ * marcha ya no se cambia de profesional ni se retira el aviso desde la app (la API responde CITA_YA_INICIADA).
+ */
+function textoAvisoParaAdmin(estado: string, yaEmpezo: boolean): string {
+  if (yaEmpezo) return 'La visita ya empezó, así que ya no se puede cambiar de profesional ni retirar el aviso: ciérrala desde «Gestión».'
+  return estado === 'Programada'
+    ? 'Pásala a otro profesional con «Cambiar profesional» o cancélala. Si el profesional sí puede, confirma la cita o retira el aviso.'
+    : 'Pásala a otro profesional con «Cambiar profesional» o cancélala. Si el profesional sí puede, retira el aviso: la cita sigue confirmada.'
+}
+
 export function DetalleCitaAdmin() {
   const id = Number(useParams().id)
   const q = useCita(id)
   const estado = useCambiarEstadoCita(id)
+  const retirarAviso = useRetirarAviso(id)
   const corregir = useCorregirNoAtendida(id)
   const politicas = usePoliticas().data
   const ahora = useAhora(15_000)
@@ -432,11 +445,12 @@ export function DetalleCitaAdmin() {
                   <Alerta tipo="aviso">
                     <p><strong>{c.personal.nombre} avisó que no puede atender esta visita.</strong> El cliente todavía no lo sabe.</p>
                     {c.no_puede_motivo && <p className="pc-texto">Motivo: «{c.no_puede_motivo}»</p>}
-                    <p className="pc-texto">
-                      {yaEmpezo
-                        ? 'La visita ya empezó, así que ya no se puede cambiar de profesional: ciérrala desde «Gestión».'
-                        : 'Pásala a otro profesional con «Cambiar profesional» o cancélala. Si el profesional puede, confirma la cita y el aviso se retira.'}
-                    </p>
+                    <p className="pc-texto">{textoAvisoParaAdmin(c.estado, yaEmpezo)}</p>
+                    <AlertaError error={retirarAviso.error} />
+                    {!yaEmpezo && (
+                      <Boton variante="secondary" cargando={retirarAviso.isPending}
+                        onClick={() => retirarAviso.mutate(undefined, { onSuccess: () => avisar('Aviso retirado') })}>Retirar aviso</Boton>
+                    )}
                   </Alerta>
                 )}
                 <FichaCita cita={c} />

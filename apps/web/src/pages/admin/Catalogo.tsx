@@ -73,7 +73,8 @@ function FormServicio({ s, onListo }: { s?: Servicio; onListo: () => void }) {
         <Campo label="Precio base (COP)" name="precio_base" type="number" min={0} step={1000} defaultValue={s ? Number(s.precio_base) : ''} error={campos.precio_base} />
       </div>
       <div className="pc-form__fila">
-        <Selector label="¿Requiere veterinario?" name="requiere_veterinario" defaultValue={s?.requiere_veterinario ? 'si' : 'no'}>
+        <Selector label="¿Requiere veterinario?" name="requiere_veterinario" defaultValue={s?.requiere_veterinario ? 'si' : 'no'}
+          ayuda="Con «No», los servicios de categoría Estética los atiende un estilista y el resto, cualquier profesional.">
           <option value="no">No</option><option value="si">Sí</option>
         </Selector>
         {s && (
@@ -303,7 +304,7 @@ export default function Catalogo() {
                             <td className="pc-col-amplia">{s.categoria}</td>
                             <td className="pc-tabla__num pc-col-amplia">{s.duracion_min} min</td>
                             <td className="pc-tabla__num">{dinero(s.precio_base)}</td>
-                            <td className="pc-col-amplia">{s.requiere_veterinario ? 'Veterinario' : 'Cualquiera'}</td>
+                            <td className="pc-col-amplia">{s.cargo_requerido === 'Médico veterinario' ? 'Veterinario' : (s.cargo_requerido ?? 'Cualquiera')}</td>
                             <td><ChipEstado estado={s.estado} /></td>
                             <td className="pc-tabla__accion"><EditarFila nombre={s.nombre} onClick={() => setEdicion({ tipo: 'servicio', s })} {...nav.foco(i)} /></td>
                           </tr>

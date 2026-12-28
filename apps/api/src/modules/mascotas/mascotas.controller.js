@@ -35,6 +35,12 @@ export async function darDeBaja(req, res, next) {
   } catch (err) { next(err); }
 }
 
+export async function vacunasPendientes(req, res, next) {
+  try {
+    res.status(200).json(await service.vacunasPendientes(req.user.id));
+  } catch (err) { next(err); }
+}
+
 export async function historial(req, res, next) {
   try {
     res.status(200).json(await service.historial(req.user, req.params.id));

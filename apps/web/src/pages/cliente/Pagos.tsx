@@ -89,7 +89,7 @@ export function ResultadoPago() {
                 <h1 className="pc-comprobante__titulo">Estamos confirmando tu pago</h1>
                 <p className="pc-texto pc-muted">
                   Esto puede tardar unos minutos (con PSE, hasta que el banco confirme). Puedes salir de esta página: {p.tipo === 'cita'
-                    ? <>tu horario queda apartado hasta las {horaVence(p.expira_en)} y confirmaremos la cita apenas se confirme el pago.</>
+                    ? <>tu horario queda apartado hasta las {horaVence(p.expira_en)}. Cuando se confirme el pago, tu cita quedará programada y te avisaremos cuando {p.profesional ? p.profesional.split(' ')[0] : 'el profesional'} la confirme.</>
                     : 'activaremos el plan apenas se confirme el pago.'}
                 </p>
                 <Boton variante="secondary" icono={RefreshCw} cargando={q.isFetching} onClick={() => q.refetch()}>Actualizar estado</Boton>

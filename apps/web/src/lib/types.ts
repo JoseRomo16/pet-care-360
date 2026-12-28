@@ -46,6 +46,8 @@ export interface Servicio {
   estado: 'Activo' | 'Inactivo'
   /** Hay al menos un profesional disponible que pueda atenderlo (el API lo calcula). */
   atendible?: boolean
+  /** Cargo que exige para asignarlo (el API aplica la misma regla al agendar): `null` = cualquier profesional. */
+  cargo_requerido?: 'Médico veterinario' | 'Estilista' | null
 }
 
 export interface ServicioDePlan {
@@ -314,6 +316,33 @@ export interface VacunaHistorial {
   aplicada: string
   proxima: string | null
   estado: EstadoVacuna
+}
+
+/** Vacuna vencida de una mascota del cliente (Inicio). */
+export interface VacunaPendiente {
+  id_mascota: number
+  mascota: string
+  vacuna: string
+  aplicada: string
+  proxima: string | null
+}
+
+/** Una visita ya atendida en el historial del profesional, con la calificación que dejó el cliente (si la dejó). */
+export interface VisitaHistorial {
+  id_cita: number
+  fecha: string
+  hora_inicio: string
+  estado: 'Realizada' | 'No atendida'
+  motivo: string | null
+  servicio: string
+  mascota: string
+  calificacion: { puntaje: number; comentario: string | null } | null
+}
+
+export interface HistorialProfesional {
+  resumen: { realizadas: number; calificacion: { promedio: number | null; cantidad: number } }
+  data: VisitaHistorial[]
+  meta: { page: number; limit: number; total: number }
 }
 
 export interface HistorialMascota {

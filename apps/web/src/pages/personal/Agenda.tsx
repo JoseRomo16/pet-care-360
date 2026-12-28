@@ -4,6 +4,7 @@ import { CalendarCheck, CalendarX, Car, CheckCircle2, ChevronRight, ClipboardPlu
 import { useAuth } from '../../lib/auth-context'
 import {
   useCambiarEstadoCita, useCita, useCitas, useEnCamino, useHistorialMascota, useNoPuedoAtender, usePoliticas, useRegistrarTratamiento,
+  useRetirarAviso,
 } from '../../lib/queries'
 import {
   diaDelMes, diaSemanaCorto, fechaFila, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias,
@@ -16,6 +17,8 @@ import type { NuevoTratamiento } from '../../lib/queries'
 import { esEstetica, textosAtencion } from '../../lib/atencion'
 import { Alerta, AlertaError, AreaTexto, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Dialogo, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
+import { OTRA_VACUNA, nombreDeVacuna } from '../../lib/vacunas'
+import { CampoVacuna } from './CampoVacuna'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { AlertaSalud, FichaCita } from '../../components/DetalleCita'
@@ -293,16 +296,27 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
   const avisar = useAviso()
   const campos = erroresPorCampo(registrar.error)
   const [errorPeso, setErrorPeso] = useState<string>()
+  // En una vacunación la vacuna se elige de una lista (QA P2-9); en lo demás, el tipo sigue siendo un texto.
+  const esVacuna = /vacun/i.test(cita.servicio)
+  const [vacuna, setVacuna] = useState<string>()
+  const [otraVacuna, setOtraVacuna] = useState('')
+  const [errorVacuna, setErrorVacuna] = useState<string>()
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const { peso_kg: pesoTexto, ...resto } = datosDeFormulario(e.currentTarget)
+    const tipoVacuna = esVacuna ? nombreDeVacuna(vacuna ?? '', otraVacuna) : undefined
+    if (esVacuna && !tipoVacuna) {
+      setErrorVacuna(vacuna === OTRA_VACUNA ? 'Escribe el nombre de la vacuna.' : 'Elige la vacuna.')
+      return
+    }
+    setErrorVacuna(undefined)
     const peso = leerPeso(pesoTexto)
     setErrorPeso(peso.error)
     if (peso.error) {
       e.currentTarget.querySelector<HTMLInputElement>('[name="peso_kg"]')?.focus()
       return
     }
-    registrar.mutate({ ...(resto as unknown as NuevoTratamiento), peso_kg: peso.valor },
+    registrar.mutate({ ...(resto as unknown as NuevoTratamiento), ...(tipoVacuna ? { tipo_tratamiento: tipoVacuna } : {}), peso_kg: peso.valor },
       { onSuccess: () => { avisar(t.aviso); onListo() } })
   }
   return (
@@ -310,7 +324,12 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
       {/* La condición médica sigue a la vista mientras se registra lo que se hizo. */}
       <AlertaSalud mascota={cita.mascota} variante="lateral" />
       <AlertaError error={registrar.error} titulo="No se pudo registrar" />
-      <Campo label={t.tipo} name="tipo_tratamiento" defaultValue={cita.servicio.slice(0, 40)} maxLength={40} error={campos.tipo_tratamiento} />
+      {esVacuna ? (
+        <CampoVacuna idMascota={cita.id_mascota} nombreMascota={cita.mascota.nombre} especie={cita.mascota.especie} valor={vacuna} otra={otraVacuna}
+          onValor={(v) => { setVacuna(v); setErrorVacuna(undefined) }} onOtra={setOtraVacuna} error={errorVacuna ?? campos.tipo_tratamiento} />
+      ) : (
+        <Campo label={t.tipo} name="tipo_tratamiento" defaultValue={cita.servicio.slice(0, 40)} maxLength={40} error={campos.tipo_tratamiento} />
+      )}
       <AreaTexto label={t.descripcion} name="descripcion" maxLength={2000} placeholder={estetica ? 'Qué se le hizo a la mascota.' : 'Qué se hizo y qué se encontró.'} error={campos.descripcion} />
       {estetica ? (
         <Campo label={t.productos} name="medicamentos" opcional maxLength={255} />
@@ -406,6 +425,22 @@ function FormNoPuedo({ cita, cargando, error, onVolver, onEnviar }: {
   )
 }
 
+/**
+ * Qué le dice la pantalla al profesional que ya avisó «no puedo atenderla», según el estado de la visita y si ya empezó. Programada:
+ * confirmarla retira el aviso (y «Sí puedo atenderla» también). Confirmada: no hay nada que confirmar, así que el único camino es
+ * «Sí puedo atenderla». Con la visita en marcha la app ya no retira el aviso: la API responde CITA_YA_INICIADA.
+ */
+function textoAvisoDelProfesional(estado: string, yaEmpezo: boolean): string {
+  if (yaEmpezo) {
+    return estado === 'Programada'
+      ? 'La visita ya empezó. Si sí puedes atenderla, confírmala y se retira el aviso, o habla directamente con la administración.'
+      : 'La visita ya empezó, así que ya no se puede retirar el aviso desde la app. Habla directamente con la administración.'
+  }
+  return estado === 'Programada'
+    ? 'Si te cambia el plan y sí puedes, confírmala o pulsa «Sí puedo atenderla» y se retira el aviso.'
+    : 'Si te cambia el plan y sí puedes, pulsa «Sí puedo atenderla»: la visita sigue confirmada y se retira el aviso.'
+}
+
 /** Atención de una visita (CU-03): confirmar → realizada → tratamiento; o no atendida. */
 export function AtencionCita() {
   const id = Number(useParams().id)
@@ -418,6 +453,7 @@ export function AtencionCita() {
   const [ausente, setAusente] = useState(false)
   const [declinando, setDeclinando] = useState(false)
   const noPuedo = useNoPuedoAtender(id)
+  const retirar = useRetirarAviso(id)
   const volver = { to: '/personal', texto: 'Volver a la agenda' }
   /** ¿Ya llegó el instante que fijó la API? (sin fecha: sin restricción). */
   const llego = (desde?: string | null) => !desde || ahora >= Date.parse(desde)
@@ -437,8 +473,13 @@ export function AtencionCita() {
               <div className="pc-detalle__principal">
                 {c.no_puede_en && (c.estado === 'Programada' || c.estado === 'Confirmada') && (
                   <Alerta tipo="aviso">
-                    <p><strong>Avisaste que no puedes atenderla.</strong> La administración ya lo sabe y reasignará la visita. No hace falta que hagas nada más; si te cambia el plan y sí puedes, confírmala y se retira el aviso.</p>
+                    <p><strong>Avisaste que no puedes atenderla.</strong> La administración ya lo sabe y reasignará la visita. No hace falta que hagas nada más. {textoAvisoDelProfesional(c.estado, visitaYaEmpezo(c.fecha, c.hora_inicio, ahora))}</p>
                     {c.no_puede_motivo && <p className="pc-texto">Tu motivo: «{c.no_puede_motivo}»</p>}
+                    <AlertaError error={retirar.error} />
+                    {!visitaYaEmpezo(c.fecha, c.hora_inicio, ahora) && (
+                      <Boton variante="secondary" icono={CalendarCheck} cargando={retirar.isPending}
+                        onClick={() => retirar.mutate(undefined, { onSuccess: () => avisar('Listo: sigues a cargo de la visita') })}>Sí puedo atenderla</Boton>
+                    )}
                   </Alerta>
                 )}
                 <FichaCita cita={c} />

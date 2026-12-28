@@ -98,4 +98,12 @@ Cada tarea referencia su feature/criterio. `[x]` = hecha, `[ ]` = pendiente.
 - [x] T14.5 web: pestaña «Profesionales» (tabla, detalle, «Registrar pago», alertas) y campo «Porcentaje de pago» en Personal
 - [x] T14.6 pruebas `tests/finanzas_profesionales.test.js` y `e2e/finanzas-profesionales.spec.ts`; script `npm run finanzas:rellenar`
 
+## T15 · Salud y pulido (QA PR D)
+- [x] T15.1 vacuna vencida en el Inicio del cliente: `GET /mascotas/vacunas-pendientes` y tarjeta con «Agendar vacunación» (abre Agendar con mascota y servicio elegidos, `?servicio=`) — P2‑8
+- [x] T15.2 la vacuna se elige de una lista (las ya aplicadas primero; `lib/vacunas.ts`) en vez de texto libre — P2‑9
+- [x] T15.3 detalles: activación inicia sesión sola (P3‑1), icono del bloque vacío en tema oscuro (P3‑2), cliente nuevo guiado a «Registra tu primera mascota» (P3‑3), precio sin «desde» e «Incluido en tu plan» en Agendar (P3‑4), `cargo_requerido` en el catálogo (P3‑7), sin «Efectivo» y autorización de mascotas solo para clientes en el perfil (P3‑8)
+- [x] T15.4 `GET /citas/historial` y pantalla «Historial» del profesional (P3‑9)
+- [x] T15.5 pruebas `tests/salud_pulido.test.js` (9) y `e2e/salud-pulido.spec.ts` (5); activación en `registro.spec.ts` y `profesional.spec.ts`
+- Verificado y **sin cambios**: P3‑5 (antelación mínima configurable, PR B) y P3‑6 (el reprogramar abre en la fecha de la cita).
+
 > Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente.

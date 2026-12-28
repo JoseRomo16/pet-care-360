@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import {
   idParamSchema, programarSchema, reprogramarSchema, cambiarEstadoSchema,
   tratamientoSchema, calificacionSchema, enCaminoSchema, listarQuerySchema, disponibilidadQuerySchema,
-  corregirNoAtendidaSchema, extenderPlanSchema, noPuedoSchema, cambiarProfesionalSchema,
+  corregirNoAtendidaSchema, extenderPlanSchema, noPuedoSchema, cambiarProfesionalSchema, historialQuerySchema,
 } from './citas.schema.js';
 
 const router = Router();
@@ -14,6 +14,9 @@ router.use(requireAuth);
 // Horarios libres para agendar. Debe ir antes de '/:id' para no capturarse como id.
 router.get('/disponibilidad', requireRole('Cliente', 'Administrador'),
   validate(disponibilidadQuerySchema, 'query'), controller.disponibilidad);
+
+// Solo el profesional: sus visitas ya atendidas con la calificación de cada una. Antes de '/:id'.
+router.get('/historial', requireRole('Personal'), validate(historialQuerySchema, 'query'), controller.historial);
 
 // Políticas de tiempo (cancelar, reprogramar, espera de «No atendida»): la web las muestra, no las repite.
 router.get('/politicas', controller.politicas);
@@ -41,6 +44,10 @@ router.patch('/:id/extender-plan', requireRole('Administrador'),
 // Solo el profesional asignado avisa a la administración que no podrá atender (no cambia el estado ni avisa al cliente).
 router.post('/:id/no-puedo', requireRole('Personal'),
   validate(idParamSchema, 'params'), validate(noPuedoSchema), controller.noPuedoAtender);
+
+// Retira ese aviso («Sí puedo atenderla» del profesional asignado, «Retirar aviso» de la administración); sin cuerpo, sin correos.
+router.post('/:id/retirar-aviso', requireRole('Personal', 'Administrador'),
+  validate(idParamSchema, 'params'), controller.retirarAvisoNoPuedo);
 
 // Solo el administrador: quién puede tomar la visita y el cambio de profesional.
 router.get('/:id/profesionales', requireRole('Administrador'),

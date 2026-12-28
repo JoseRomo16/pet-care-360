@@ -91,7 +91,7 @@ Aditiva e idempotente (`IF NOT EXISTS`; las restricciones se crean solo si falta
 - Índices por expresión `idx_pago_dia_bogota` (`fecha_pago`) e `idx_devolucion_dia_bogota` (`fecha_proceso`), ambos sobre `(col AT TIME ZONE 'America/Bogota')::date` (`IF NOT EXISTS`): la misma expresión que usan los reportes de Finanzas.
 
 ## Migración 018 — el profesional avisa que no puede (QA PR C)
-- **CITA**: `no_puede_motivo` `VARCHAR(500)` y `no_puede_en` `TIMESTAMPTZ`, ambos opcionales (`ADD COLUMN IF NOT EXISTS`, idempotente). Los llena `POST /citas/:id/no-puedo`; se limpian al confirmar la visita, reprogramarla o cambiar de profesional (el aviso era de ese horario). No cambian el estado de la cita ni el uso del plan. Solo los ve el equipo (el cliente no recibe `no_puede_*`).
+- **CITA**: `no_puede_motivo` `VARCHAR(500)` y `no_puede_en` `TIMESTAMPTZ`, ambos opcionales (`ADD COLUMN IF NOT EXISTS`, idempotente). Los llena `POST /citas/:id/no-puedo`; se limpian al confirmar la visita, reprogramarla, cambiar de profesional (el aviso era de ese horario) o retirar el aviso (`POST /citas/:id/retirar-aviso`, sin cambiar el estado). No cambian el estado de la cita ni el uso del plan. Solo los ve el equipo (el cliente no recibe `no_puede_*`).
 
 ## Migración 017 — ciudad de la visita (QA PR B)
 - **CITA**: `ciudad_atencion` `VARCHAR(60) NOT NULL DEFAULT 'Pasto'` (la ciudad donde se hace la visita; la elige quien agenda y puede diferir de `usuario.ciudad`). Las citas anteriores quedan en «Pasto» (la única ciudad donde se atendía) y el DEFAULT hace que el código anterior siga funcionando mientras se despliega. Se compara contra `CIUDADES_COBERTURA` sin importar mayúsculas, tildes ni espacios, y se guarda con el nombre oficial.

@@ -188,6 +188,9 @@ export async function activar(token, contrasena) {
     return u.rows[0];
   });
   await enviarBienvenida(usuario);
+  // El correo permite a la web iniciar sesión con la contraseña que la persona acaba de escribir, por el inicio de sesión de siempre
+  // (nada de emitir una sesión desde aquí). No es un dato nuevo: quien tiene el enlace de ese correo ya lo conoce.
+  return { correo: usuario.correo };
 }
 
 /** Reenvía la activación. No revela si la cuenta existe ni su estado. */

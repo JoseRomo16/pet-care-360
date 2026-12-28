@@ -857,6 +857,40 @@ export async function noPuedoAtender(user, idCita, { motivo }) {
   return obtener(user, idCita);
 }
 
+/**
+ * Retira el aviso «no puedo atenderla» sin tocar nada más: la visita sigue con el mismo profesional y en el mismo estado, y no se
+ * escribe al cliente (nunca se enteró del aviso). Lo hace el profesional asignado («Sí puedo atenderla») o la administración
+ * («Retirar aviso»), solo con un aviso activo, la visita Programada o Confirmada y sin haber empezado. Confirmar la visita ya
+ * retiraba el aviso, pero una visita Confirmada no tenía cómo: este es el camino para ella. Un aviso posterior es otro aviso (su
+ * «ocurrencia» es su instante) y vuelve a llegarle a la administración. Atómico: dos solicitudes a la vez, una gana y la otra
+ * recibe 409 SIN_AVISO.
+ */
+export async function retirarAvisoNoPuedo(user, idCita) {
+  const cita = await obtener(user, idCita); // 404 si la visita no es de este profesional
+  if (!['Programada', 'Confirmada'].includes(cita.estado)) {
+    throw AppError.negocio('ESTADO_INVALIDO', `Una visita ${cita.estado.toLowerCase()} ya no tiene aviso que retirar`);
+  }
+  if (visitaYaEmpezo(cita.fecha, cita.hora_inicio)) {
+    throw AppError.negocio('CITA_YA_INICIADA',
+      'La visita ya empezó: ya no se puede retirar el aviso desde la app. Habla directamente con la administración');
+  }
+  // Atado al profesional y al estado con los que se autorizó: si la visita cambió de manos mientras tanto, su aviso ya se limpió.
+  const r = await query(
+    `UPDATE cita SET no_puede_motivo = NULL, no_puede_en = NULL
+      WHERE id_cita = $1 AND id_personal = $2 AND estado IN ('Programada','Confirmada') AND no_puede_en IS NOT NULL
+      RETURNING id_cita`,
+    [idCita, cita.id_personal]);
+  if (r.rowCount === 0) {
+    const vigente = (await query('SELECT id_personal, estado FROM cita WHERE id_cita = $1', [idCita])).rows[0];
+    if (!vigente || (user.rol === 'Personal' && vigente.id_personal !== cita.id_personal)) throw AppError.noEncontrado('Cita no encontrada');
+    if (!['Programada', 'Confirmada'].includes(vigente.estado)) {
+      throw AppError.negocio('ESTADO_INVALIDO', `Una visita ${vigente.estado.toLowerCase()} ya no tiene aviso que retirar`);
+    }
+    throw new AppError('SIN_AVISO', 409, 'Esta visita no tiene un aviso activo de «no puedo atenderla»');
+  }
+  return obtener(user, idCita);
+}
+
 /** Profesionales que podrían tomar esta cita: asignables, del cargo que exige el servicio y libres a esa hora (traslado incluido). */
 async function candidatosParaCita(db, cita, servicio) {
   const fecha = String(cita.fecha).slice(0, 10);
