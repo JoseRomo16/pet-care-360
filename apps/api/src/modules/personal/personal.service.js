@@ -6,6 +6,8 @@ import { env } from '../../config/env.js';
 import { correoDisponible } from '../../mail/transporte.js';
 import { enviarActivacion, exigirUnicos, solicitarReset } from '../auth/auth.service.js';
 import { invalidarSesion, revocarSesiones } from '../../utils/sesiones.js';
+import { exigirContacto } from '../../utils/datosContacto.js';
+import { ciudadParaGuardar } from '../citas/cobertura.js';
 
 const COLS = `p.id_personal, p.id_empresa, p.numero_documento, p.nombres, p.apellidos, p.cargo,
   p.tarjeta_profesional, p.telefono, p.correo, p.zona_cobertura, p.estado,
@@ -32,7 +34,9 @@ const tokenDeDesarrollo = (token) => (env.isProd ? undefined : token);
  * profesional fija su contraseña al activarla. El administrador nunca conoce ni escribe una.
  */
 export async function crear(data, admin) {
-  const { cuenta, ...ficha } = data;
+  const { cuenta, tipo_documento: tipoDocumento, ...entrada } = data;
+  // Celular y documento con el formato oficial (400 con el detalle por campo si no valen); sin tipo, cédula de ciudadanía.
+  const ficha = { ...entrada, ...exigirContacto({ tipo_documento: tipoDocumento, numero_documento: entrada.numero_documento, telefono: entrada.telefono }) };
   if (cuenta && cuenta.autoriza_datos !== true) {
     throw AppError.negocio('CONSENTIMIENTO_REQUERIDO',
       'El profesional debe autorizar el tratamiento de datos personales (Ley 1581 de 2012)');
@@ -57,9 +61,9 @@ export async function crear(data, admin) {
         `INSERT INTO usuario (tipo_documento, numero_documento, nombres, apellidos, correo, telefono,
                               direccion, ciudad, contrasena_hash, rol, autoriza_datos,
                               correo_verificado, contrasena_pendiente)
-         VALUES ('CC',$1,$2,$3,$4,$5,$6,$7,$8,'Personal',TRUE,FALSE,TRUE) RETURNING id_usuario`,
+         VALUES ($9,$1,$2,$3,$4,$5,$6,$7,$8,'Personal',TRUE,FALSE,TRUE) RETURNING id_usuario`,
         [ficha.numero_documento, ficha.nombres, ficha.apellidos, ficha.correo, ficha.telefono,
-         cuenta.direccion, cuenta.ciudad, hash],
+         cuenta.direccion, ciudadParaGuardar(cuenta.ciudad), hash, tipoDocumento],
       );
       idUsuario = u.rows[0].id_usuario;
     }
@@ -119,8 +123,11 @@ export async function enviarRestablecimiento(idPersonal) {
 }
 
 /** Edita la ficha; el estado se sincroniza con la cuenta enlazada (Inactivo ⇒ no inicia sesión). */
-export async function actualizar(idPersonal, data) {
-  await obtener(idPersonal);
+export async function actualizar(idPersonal, entrada) {
+  const actual = await obtener(idPersonal);
+  const data = { ...entrada };
+  // El celular solo se valida si cambia: una ficha con datos anteriores se puede editar (cargo, zona, estado) sin tocarlo.
+  if (data.telefono !== undefined) data.telefono = exigirContacto({ telefono: data.telefono }, actual).telefono;
   const campos = Object.keys(data);
   const resultado = await withTransaction(async (client) => {
     const r = await client.query(

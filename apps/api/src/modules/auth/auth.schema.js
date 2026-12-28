@@ -6,10 +6,12 @@ const contrasena = contrasenaNueva;
 
 const datosPropietario = {
   tipo_documento: z.enum(['CC', 'CE', 'PAS']),
-  numero_documento: z.string().min(5).max(20),
+  // El formato de documento y celular lo valida y normaliza el servicio (utils/datosContacto.js): aquí solo se acota el
+  // largo de lo que se escribe (con puntos, espacios o +57 pasa de 15 caracteres).
+  numero_documento: z.string().min(5).max(30),
   nombres: z.string().min(1).max(60),
   apellidos: z.string().min(1).max(60),
-  telefono: z.string().min(7).max(15),
+  telefono: z.string().min(7).max(30),
   direccion: z.string().min(1).max(150),
   ciudad: z.string().min(1).max(60),
   autoriza_datos: z.boolean(),
@@ -62,7 +64,7 @@ export const resetPasswordSchema = z.object({
 export const actualizarPerfilSchema = z.object({
   nombres: z.string().min(1).max(60).optional(),
   apellidos: z.string().min(1).max(60).optional(),
-  telefono: z.string().min(7).max(15).optional(),
+  telefono: z.string().min(7).max(30).optional(),
   direccion: z.string().min(1).max(150).optional(),
   ciudad: z.string().min(1).max(60).optional(),
 }).strict().refine((o) => Object.keys(o).length > 0, { message: 'Debe enviar al menos un campo' });

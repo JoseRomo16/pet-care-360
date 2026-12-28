@@ -11,6 +11,8 @@ import { contrasenaNueva, REGLAS_CONTRASENA } from '../../utils/politicaContrase
 import { invalidarSesion, revocarSesiones } from '../../utils/sesiones.js';
 import { verificarCredencial } from './google.js';
 import { otorgar as registrarConsentimientos } from '../consentimientos/consentimientos.service.js';
+import { exigirContacto } from '../../utils/datosContacto.js';
+import { ciudadParaGuardar } from '../citas/cobertura.js';
 
 const RESET_TTL_MIN = 30; // minutos de validez del enlace de recuperación
 const ACTIVACION_TTL_H = 24;
@@ -103,9 +105,15 @@ export async function exigirUnicos(correo, documento, exceptoId = 0, db = { quer
   if (r.rows.some((f) => f.por_documento)) throw AppError.conflicto('Ya existe una cuenta con ese documento');
 }
 
+/** Celular y documento válidos en su forma guardada (400 con el detalle por campo si no) y ciudad con el nombre oficial. */
+function datosNormalizados(data) {
+  return { ...data, ...exigirContacto(data), ciudad: ciudadParaGuardar(data.ciudad) };
+}
+
 /** Registro con contraseña: la cuenta queda sin activar y no se entrega sesión. */
 export async function register(data) {
   exigirConsentimiento(data);
+  data = datosNormalizados(data); // celular y documento con el formato oficial; ciudad con el nombre oficial
   if (!correoDisponible()) {
     throw new AppError('CORREO_NO_CONFIGURADO', 503, 'El registro no está disponible en este momento');
   }
@@ -285,6 +293,7 @@ export async function entrarConGoogle(credential) {
 /** Segundo paso de un usuario nuevo de Google: crea la cuenta ya activada. */
 export async function registrarConGoogle({ credential, ...data }) {
   exigirConsentimiento(data);
+  data = datosNormalizados(data);
   const g = await verificarCredencial(credential);
 
   const existente = await porCorreo(g.correo);
@@ -402,7 +411,15 @@ export async function restablecer(token, nuevaContrasena) {
 }
 
 /** Actualiza los datos de contacto del usuario autenticado. */
-export async function actualizarPerfil(id, data) {
+export async function actualizarPerfil(id, entrada) {
+  // Solo se valida el formato del celular si la persona lo CAMBIA: las cuentas con datos anteriores siguen pudiendo
+  // editar su nombre, su dirección o su ciudad sin tocar lo que ya tenían guardado.
+  const data = { ...entrada };
+  if (data.telefono !== undefined) {
+    const actual = await query('SELECT telefono FROM usuario WHERE id_usuario = $1', [id]);
+    data.telefono = exigirContacto({ telefono: data.telefono }, actual.rows[0] ?? {}).telefono;
+  }
+  if (data.ciudad !== undefined) data.ciudad = ciudadParaGuardar(data.ciudad);
   const campos = Object.keys(data);
   const sets = campos.map((c, i) => `${c} = $${i + 1}`);
   const r = await query(
