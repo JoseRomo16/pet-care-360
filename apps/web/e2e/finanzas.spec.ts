@@ -97,10 +97,11 @@ test('a 360 px los campos de fecha del periodo caben en la columna (no sobresale
   await iniciarSesion(page, DEMO.admin.correo, DEMO.admin.contrasena)
   await expect(page).toHaveURL(/\/admin$/)
   await page.goto('/admin/finanzas')
-  await page.getByLabel('Periodo').selectOption('rango')
+  const periodo = page.getByLabel('Periodo', { exact: true }) // sin exact, también coincide la lista «Cifras del periodo»
+  await periodo.selectOption('rango')
   const hasta = page.getByLabel('Hasta')
   await expect(hasta).toBeVisible()
   // El borde derecho de «Hasta» no pasa del de la lista «Periodo», que ocupa todo el ancho de la columna.
-  const [campo, columna] = await Promise.all([hasta.boundingBox(), page.getByLabel('Periodo').boundingBox()])
+  const [campo, columna] = await Promise.all([hasta.boundingBox(), periodo.boundingBox()])
   expect(campo!.x + campo!.width).toBeLessThanOrEqual(columna!.x + columna!.width + 0.5)
 })
