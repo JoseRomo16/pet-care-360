@@ -1,3 +1,4 @@
+import { nombreFestivo } from '../../../api/src/utils/festivos.js'
 import { API_URL, WEB_URL } from './entorno'
 import { activacionDe } from './correo'
 import type { Propietario } from './datos'
@@ -35,10 +36,22 @@ export async function registrarMascota(token: string, nombre: string): Promise<n
   return m.id_mascota
 }
 
-/** Fecha 'YYYY-MM-DD' de hoy (zona del negocio) más `dias`. */
-export function diaFuturo(dias: number): string {
-  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
-  return new Date(Date.parse(`${hoy}T00:00:00Z`) + dias * 86400000).toISOString().slice(0, 10)
+const hoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
+const sumarDias = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
+
+/**
+ * El `dias`-ésimo día ATENDIBLE después de hoy (zona del negocio, 'YYYY-MM-DD'): los festivos no cuentan, porque la API
+ * no agenda en ellos (DIA_SIN_ATENCION). Los domingos sí se atienden. Contar días atendibles, y no solo saltar el festivo,
+ * mantiene distintos a dos valores distintos (si 14 y 15 cayeran ambos el 12 de enero, dos pruebas chocarían en la agenda
+ * del mismo profesional). Sin festivos en el camino da hoy + `dias`. `hoy` solo lo cambia la prueba que simula el calendario.
+ */
+export function diaFuturo(dias: number, hoy: string = hoyBogota()): string {
+  let dia = hoy
+  for (let atendibles = 0; atendibles < dias; ) {
+    dia = sumarDias(dia, 1)
+    if (!nombreFestivo(dia)) atendibles += 1
+  }
+  return dia
 }
 
 /** Compra un plan por la API con la pasarela simulada y lo aprueba; devuelve el id de la suscripción. */
