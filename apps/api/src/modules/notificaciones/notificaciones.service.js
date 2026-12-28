@@ -465,12 +465,12 @@ export const devolucionProcesada = (id) => avisarDevolucion(id, 'devolucion_proc
 
 const SQL_AYUDA = `
   SELECT s.id_solicitud, s.asunto, s.categoria, s.tipo_datos, s.rol_origen, to_char(s.fecha_limite,'YYYY-MM-DD') AS fecha_limite,
-         u.id_usuario, u.nombres, u.apellidos, u.correo
+         s.primera_respuesta_en IS NOT NULL AS respondida, u.id_usuario, u.nombres, u.apellidos, u.correo
     FROM soporte_solicitud s JOIN usuario u ON u.id_usuario = s.id_usuario
    WHERE s.id_solicitud = $1`;
 
 const plazoAyuda = (s) => (s.categoria === 'datos'
-  ? { tipo: s.tipo_datos, dias: TIPOS_DATOS[s.tipo_datos], fecha: s.fecha_limite } : null);
+  ? { tipo: s.tipo_datos, dias: TIPOS_DATOS[s.tipo_datos], fecha: s.fecha_limite, respondida: s.respondida } : null);
 const enlacePersona = (s) => enlace(`/${s.rol_origen === 'Personal' ? 'personal' : 'cliente'}/ayuda/${s.id_solicitud}`);
 
 async function avisarAyuda(idSolicitud, tipo, hacer) {
@@ -527,7 +527,7 @@ export const ayudaRespuesta = (idSolicitud, idMensaje) => avisarAyuda(idSolicitu
   return enviarUnaVez({
     idUsuario: s.id_usuario, correo: s.correo, tipo: 'ayuda_respuesta', idEntidad: s.id_solicitud, ocurrencia: String(idMensaje),
     compone: () => plantillas.ayudaRespuesta({
-      nombres: s.nombres, id: s.id_solicitud, asunto: s.asunto, texto: s.categoria === 'datos' ? null : m.texto, url: enlacePersona(s),
+      nombres: s.nombres, id: s.id_solicitud, asunto: s.asunto, texto: s.categoria === 'datos' ? null : m.texto, plazo: plazoAyuda(s), url: enlacePersona(s),
     }),
   });
 });

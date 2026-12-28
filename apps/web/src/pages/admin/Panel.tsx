@@ -73,8 +73,12 @@ function Barras({ datos, etiqueta, tonos }: { datos: [string, number][]; etiquet
 
 /** Línea de la tarjeta de ayuda: lo de datos personales va aparte porque tiene plazo legal. */
 function contextoAyuda(r: ResumenAdmin): string {
-  if (r.datos_vencidas > 0) return `${r.datos_vencidas === 1 ? '1 solicitud de datos vencida' : `${r.datos_vencidas} solicitudes de datos vencidas`}.`
-  if (r.datos_por_vencer > 0) return `${r.datos_por_vencer === 1 ? '1 solicitud de datos por vencer' : `${r.datos_por_vencer} solicitudes de datos por vencer`}.`
+  // Lo urgente (datos SIN responder y con el plazo en riesgo) va aparte de lo ya respondido que solo falta cerrar.
+  const partes: string[] = []
+  if (r.datos_vencidas > 0) partes.push(r.datos_vencidas === 1 ? '1 de datos vencida sin responder' : `${r.datos_vencidas} de datos vencidas sin responder`)
+  if (r.datos_por_vencer > 0) partes.push(r.datos_por_vencer === 1 ? '1 de datos por vencer' : `${r.datos_por_vencer} de datos por vencer`)
+  if (r.datos_respondidas > 0) partes.push(r.datos_respondidas === 1 ? '1 de datos respondida por cerrar' : `${r.datos_respondidas} de datos respondidas por cerrar`)
+  if (partes.length) return `${partes.join(' · ')}.`
   return r.por_atender === 0 ? 'Nada pendiente.' : 'Responde desde la bandeja.'
 }
 

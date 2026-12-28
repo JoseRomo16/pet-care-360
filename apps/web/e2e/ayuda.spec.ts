@@ -58,7 +58,11 @@ test('de punta a punta: consulta de datos personales → correo de acuse → el 
     expect(fila.tipo_datos).toBe('consulta')
     expect(fila.fecha_limite).toBe(sumarDiasHabiles(hoyBogota(), 10))
     const acuse = await esperarCorreo(p.correo, /Recibimos tu solicitud #\d+/)
-    expect(acuse.Text).toContain(asunto)
+    // En «datos personales» el correo NO repite el asunto ni el texto: solo número, tipo, plazo y enlace.
+    expect(acuse.Text).not.toContain(asunto)
+    expect(acuse.Text).not.toContain('Gracias')
+    expect(acuse.Text).toContain('consulta')
+    expect(acuse.Text).toContain('10 días hábiles')
 
     // 3 · El administrador la ve en la bandeja (con su plazo), la abre y responde.
     const admin = await ctxAdmin.newPage()
@@ -71,10 +75,17 @@ test('de punta a punta: consulta de datos personales → correo de acuse → el 
     await enBandeja.click()
     await expect(admin.getByRole('heading', { level: 1, name: asunto })).toBeVisible()
     await expect(admin.getByText(p.correo)).toBeVisible()
+    // Mientras el equipo no responda, no se puede cerrar una de datos personales (el botón ni aparece).
+    await expect(admin.getByRole('button', { name: 'Cerrar solicitud' })).toHaveCount(0)
+    await expect(admin.getByText(/Para cerrarla, primero respóndela/)).toBeVisible()
     await admin.getByLabel('Tu respuesta').fill(respuesta)
     await admin.getByRole('button', { name: 'Enviar respuesta' }).click()
     await expect(admin.getByText('Respuesta enviada', { exact: true })).toBeVisible()
     await expect(admin.getByText('Respondida', { exact: true }).first()).toBeVisible()
+    // Ya respondida: el plazo dejó de correr, la alerta lo dice distinto y ahora sí se puede cerrar.
+    await expect(admin.getByText(/Ya respondiste el .*\./)).toBeVisible()
+    await expect(admin.getByText(/Ciérrala si quedó resuelta/)).toBeVisible()
+    await expect(admin.getByRole('button', { name: 'Cerrar solicitud' })).toBeVisible()
 
     // 4 · A la persona le llega el aviso SIN el texto (es un tema de datos personales) y ve el punto de «respuesta nueva».
     const aviso = await esperarCorreo(p.correo, /Respuesta a tu solicitud #\d+/)

@@ -9,7 +9,9 @@ export function ChipEstadoAyuda({ estado }: { estado: EstadoAyuda }) {
 }
 
 /** El plazo legal de «Mis datos personales»: el color nunca va solo (lleva ícono y la frase completa). */
-export function ChipPlazo({ plazo }: { plazo: PlazoAyuda }) {
+export function ChipPlazo({ plazo, estado, admin = false }: { plazo: PlazoAyuda; estado: EstadoAyuda; admin?: boolean }) {
+  // Ya respondida: el plazo dejó de correr. Al equipo le queda cerrarla (si la persona escribió de nuevo, ya lo dice «Abierta»).
+  if (plazo.nivel === 'respondida') return admin && estado === 'Respondida' ? <Chip tono="neutro" icono={Clock}>Por cerrar</Chip> : null
   const texto = textoPlazo(plazo)
   if (plazo.nivel === 'vencida') return <Chip tono="peligro" icono={TriangleAlert}>{texto}</Chip>
   if (plazo.nivel === 'por_vencer') return <Chip tono="aviso" icono={Clock}>{texto}</Chip>
@@ -31,7 +33,7 @@ export function FilaSolicitud({ s, to, admin = false }: { s: SolicitudAyuda; to:
           <span className="pc-ayuda-fila__chips">
             {s.respuesta_nueva && <Chip tono="info" icono={MessageCircle}>Respuesta nueva</Chip>}
             <ChipEstadoAyuda estado={s.estado} />
-            {s.plazo && s.estado !== 'Cerrada' && <ChipPlazo plazo={s.plazo} />}
+            {s.plazo && s.estado !== 'Cerrada' && <ChipPlazo plazo={s.plazo} estado={s.estado} admin={admin} />}
           </span>
         </span>
         <span className="pc-ayuda-fila__meta">{[quien, tipo ? `${s.categoria_nombre} · ${tipo}` : s.categoria_nombre, espera].filter(Boolean).join(' · ')}</span>

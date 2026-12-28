@@ -2,8 +2,8 @@
 //   · cierra las solicitudes RESPONDIDAS que la persona no contestó en AYUDA_AUTOCIERRE_DIAS días («Mis datos personales» nunca);
 //   · retención: borra las CERRADAS que superan AYUDA_RETENCION_MESES / AYUDA_RETENCION_DATOS_MESES. Sin esas variables NO borra nada.
 //   npm run ayuda:mantenimiento                 → autocierre y, si está configurada, la retención
-//   npm run ayuda:mantenimiento -- --simulacro  → solo CUENTA lo que la retención borraría (12 y 24 meses de propuesta si no hay
-//                                                 variables); el autocierre sí se aplica, no es destructivo
+//   npm run ayuda:mantenimiento -- --simulacro  → NO modifica nada: solo CUENTA lo que cerraría el autocierre y lo que borraría la
+//                                                 retención (12 y 24 meses de propuesta si no hay variables)
 import { closePool } from '../src/config/db.js';
 import { mantenimiento } from '../src/modules/ayuda/ayuda.service.js';
 

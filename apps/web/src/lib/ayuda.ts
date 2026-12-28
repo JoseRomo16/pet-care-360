@@ -9,7 +9,7 @@ import { CONTACTO } from '../landing/contacto'
 export type CategoriaAyuda = 'cita' | 'pagos' | 'cuenta' | 'datos' | 'app' | 'otro'
 export type EstadoAyuda = 'Abierta' | 'Respondida' | 'Cerrada'
 export type TipoDatos = 'consulta' | 'reclamo'
-export type NivelPlazo = 'en_plazo' | 'por_vencer' | 'vencida' | 'cerrada'
+export type NivelPlazo = 'en_plazo' | 'por_vencer' | 'vencida' | 'respondida' | 'cerrada'
 export type VistaAyuda = 'por_atender' | 'respondidas' | 'cerradas' | 'todas'
 
 /** Las categorías que ve la persona, en este orden. El texto de ayuda es lo que se muestra bajo el selector al elegirla. */
@@ -25,8 +25,8 @@ export const nombreCategoria = (c: CategoriaAyuda) => CATEGORIAS_AYUDA.find((x) 
 
 /** Consulta y reclamo de datos personales: los plazos son los de la Política (días hábiles). */
 export const TIPOS_DATOS_AYUDA: { valor: TipoDatos; texto: string; dias: number; ayuda: string }[] = [
-  { valor: 'consulta', texto: 'Consulta', dias: 10, ayuda: 'Quiero saber qué datos suyos tienen o cómo se usan. Respondemos en 10 días hábiles.' },
-  { valor: 'reclamo', texto: 'Reclamo', dias: 15, ayuda: 'Quiero corregir, actualizar o eliminar mis datos. Respondemos en 15 días hábiles.' },
+  { valor: 'consulta', texto: 'Consulta', dias: 10, ayuda: 'Quiero saber qué datos míos tienen o cómo se usan. Respondemos en 10 días hábiles.' },
+  { valor: 'reclamo', texto: 'Reclamo', dias: 15, ayuda: 'Quiero corregir, actualizar o eliminar mis datos, o revocar la autorización que di. Respondemos en 15 días hábiles.' },
 ]
 
 export const MAX_ASUNTO = 120
@@ -40,6 +40,8 @@ export interface PlazoAyuda {
   fecha_limite: string
   dias_habiles: number | null
   nivel: NivelPlazo
+  /** Cuándo el equipo respondió por primera vez (solo si `nivel` es «respondida»): desde entonces el plazo ya no corre. */
+  respondida_en?: string
 }
 
 export interface PersonaAyuda { nombre: string; rol: 'Cliente' | 'Personal'; correo: string; telefono?: string | null }
@@ -55,6 +57,8 @@ export interface SolicitudAyuda {
   creada_en: string
   actualizada_en: string
   sin_responder_desde: string | null
+  /** Primera respuesta del equipo (null = aún nadie respondió; el administrador no puede cerrar una de datos personales así). */
+  primera_respuesta_en: string | null
   cerrada_en: string | null
   cerrada_por: 'persona' | 'equipo' | 'sistema' | null
   plazo: PlazoAyuda | null
@@ -77,7 +81,11 @@ export interface DetalleSolicitud extends SolicitudAyuda {
 export interface PaginaSolicitudes { total: number; pagina: number; limite: number; items: SolicitudAyuda[] }
 
 export type ResumenPersona = { respuestas_nuevas: number; abiertas: number }
-export type ResumenAdmin = { por_atender: number; respondidas: number; datos_abiertas: number; datos_por_vencer: number; datos_vencidas: number }
+export type ResumenAdmin = {
+  por_atender: number; respondidas: number
+  /** Datos personales sin cerrar = sin responder (su plazo corre) + respondidas por cerrar. «Vencidas» y «por vencer» cuentan solo las sin responder. */
+  datos_abiertas: number; datos_sin_responder: number; datos_respondidas: number; datos_por_vencer: number; datos_vencidas: number
+}
 
 export interface FiltrosAyuda { vista?: VistaAyuda; categoria?: CategoriaAyuda | ''; q?: string; pagina?: number; limite?: number }
 
@@ -201,10 +209,14 @@ export function instante(iso: string): string {
   return `${dia === hoyISO() ? 'hoy' : fechaCorta(dia)} · ${horaDeInstante(iso)}`
 }
 
+/** El día (hora de Bogotá) de un instante, como «5 ene 2027». */
+export const diaDe = (iso: string) => fechaCorta(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(iso)))
+
 /** El plazo de una solicitud de datos, en una frase: «Vence el 13 ene 2027 · quedan 3 días hábiles». */
 export function textoPlazo(p: PlazoAyuda): string {
   const fecha = fechaCorta(p.fecha_limite)
   if (p.nivel === 'cerrada') return `Plazo: ${fecha}`
+  if (p.nivel === 'respondida') return p.respondida_en ? `Respondida el ${diaDe(p.respondida_en)}` : 'Respondida'
   if (p.nivel === 'vencida') return `Venció el ${fecha}`
   const n = p.dias_habiles ?? 0
   if (n === 0) return `Vence hoy (${fecha})`

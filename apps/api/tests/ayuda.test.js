@@ -825,6 +825,283 @@ describe('Mantenimiento: cierre automático y retención', () => {
   });
 });
 
+describe('«Mis datos personales»: cierre, plazo respondido y correos sin asunto', () => {
+  const datos = (token, o = {}) => crear(token, { categoria: 'datos', tipo_datos: 'consulta', asunto: `${MARCA} datos`, ...o });
+  const resumenAdmin = async () => (await request(app).get('/api/v1/ayuda/resumen').set(auth(admin))).body;
+
+  it('el administrador NO puede cerrar una de datos personales que el equipo no ha respondido (409 claro); la persona sí cierra la suya', async () => {
+    const { token } = await nuevo();
+    const s = (await datos(token)).body.id_solicitud;
+    const r = await accion(admin, s, 'cerrar');
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe('DATOS_SIN_RESPUESTA');
+    expect(r.body.error.message).toContain('aún no la ha respondido');
+    expect(await fila(s)).toMatchObject({ estado: 'Abierta', cerrada_en: null, cerrada_por: null }); // no cambió nada
+
+    // Un mensaje de la PERSONA no cuenta como respuesta del equipo.
+    await responder(token, s, 'Otro mensaje mío.');
+    expect((await accion(admin, s, 'cerrar')).status).toBe(409);
+
+    // Ya respondida, el administrador puede cerrarla.
+    expect((await responder(admin, s, 'Aquí está la respuesta.')).status).toBe(201);
+    expect((await accion(admin, s, 'cerrar')).body).toMatchObject({ estado: 'Cerrada', cerrada_por: 'equipo' });
+
+    // La persona cierra la suya aunque nadie la haya respondido.
+    const propia = (await datos(token, { asunto: `${MARCA} datos propia` })).body.id_solicitud;
+    expect((await accion(token, propia, 'cerrar')).body).toMatchObject({ estado: 'Cerrada', cerrada_por: 'persona' });
+  });
+
+  it('el límite solo aplica a «datos personales»: el administrador sí cierra las demás sin respuesta, y reabrir una de datos respondida la deja cerrable', async () => {
+    const { token } = await nuevo();
+    const otra = (await crear(token, { asunto: `${MARCA} otra sin respuesta` })).body.id_solicitud;
+    expect((await accion(admin, otra, 'cerrar')).status).toBe(200);
+    const s = (await datos(token)).body.id_solicitud;
+    await responder(admin, s);
+    await accion(token, s, 'cerrar');
+    expect((await accion(admin, s, 'reabrir')).status).toBe(200);
+    expect((await accion(admin, s, 'cerrar')).status).toBe(200); // ya hubo respuesta del equipo: sigue siendo cerrable
+  });
+
+  it('respuesta y cierre del administrador a la vez: nunca queda cerrada sin respuesta (10 rondas, orden mezclado)', async () => {
+    const { token } = await nuevo();
+    let cerrada = 0;
+    let rechazada = 0;
+    for (let i = 0; i < 10; i += 1) {
+      const s = (await datos(token, { asunto: `${MARCA} carrera datos ${i}` })).body.id_solicitud;
+      const lanzar = [() => responder(admin, s, `Respuesta ${i}`), () => accion(admin, s, 'cerrar')];
+      if (i % 2) lanzar.reverse();
+      const rs = await Promise.all(lanzar.map((f) => f()));
+      const resp = i % 2 ? rs[1] : rs[0];
+      const cierre = i % 2 ? rs[0] : rs[1];
+      const f = await fila(s);
+      expect([201, 409], `respuesta ronda ${i}`).toContain(resp.status);
+      expect([200, 409], `cierre ronda ${i}`).toContain(cierre.status);
+      if (cierre.status === 200) {
+        // El cierre ganó DESPUÉS de la respuesta: por eso quedó cerrada y hay respuesta del equipo.
+        cerrada += 1;
+        expect(resp.status).toBe(201);
+        expect(f).toMatchObject({ estado: 'Cerrada', cerrada_por: 'equipo' });
+        expect(f.primera_respuesta_en).not.toBeNull();
+        expect(await cuantosMensajes(s)).toBe(2);
+      } else {
+        // El cierre llegó ANTES: se rechazó y la respuesta quedó guardada.
+        rechazada += 1;
+        expect(cierre.body.error.code).toBe('DATOS_SIN_RESPUESTA');
+        expect(resp.status).toBe(201);
+        expect(f).toMatchObject({ estado: 'Respondida', cerrada_en: null });
+        expect(await cuantosMensajes(s)).toBe(2);
+      }
+      // Invariante: una cerrada por el equipo siempre tiene respuesta del equipo.
+      expect(f.estado === 'Cerrada' && !f.primera_respuesta_en).toBe(false);
+    }
+    expect(cerrada + rechazada).toBe(10);
+  });
+
+  it('con la fila bloqueada, el cierre del administrador espera y se decide con lo que quedó guardado', async () => {
+    const { token } = await nuevo();
+    const s = (await datos(token)).body.id_solicitud;
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SELECT 1 FROM soporte_solicitud WHERE id_solicitud = $1 FOR UPDATE', [s]);
+      const cierre = accion(admin, s, 'cerrar').then((r) => r); // queda esperando el bloqueo
+      await dormir(300);
+      // Mientras tanto otra sesión registra la respuesta del equipo y confirma.
+      await c.query(`UPDATE soporte_solicitud SET primera_respuesta_en = now(), ultima_respuesta_en = now(), estado = 'Respondida' WHERE id_solicitud = $1`, [s]);
+      await c.query('COMMIT');
+      const r = await cierre;
+      expect(r.status).toBe(200); // vio la respuesta ya confirmada, no la fila vieja
+      expect(r.body.estado).toBe('Cerrada');
+    } finally {
+      c.release();
+    }
+  });
+
+  it('desde la primera respuesta el plazo deja de correr: «respondida», sin «por vencer» ni «vencida»; sigue visible hasta cerrarla', async () => {
+    const { token } = await nuevo();
+    const s = (await datos(token)).body.id_solicitud;
+    await query(`UPDATE soporte_solicitud SET fecha_limite = (now() AT TIME ZONE 'America/Bogota')::date - 7 WHERE id_solicitud = $1`, [s]);
+    expect((await ver(admin, s)).body.plazo).toMatchObject({ nivel: 'vencida' });
+    const antes = await resumenAdmin();
+
+    await responder(admin, s, 'Respondida con retraso.');
+    for (const quien of [admin, token]) {
+      const d = (await ver(quien, s)).body;
+      expect(d.estado).toBe('Respondida');
+      expect(d.plazo).toMatchObject({ tipo: 'consulta', nivel: 'respondida', dias_habiles: null });
+      expect(d.plazo.respondida_en).toBe(d.primera_respuesta_en);
+      expect(d.plazo.fecha_limite).toBeTruthy();
+    }
+    // En la lista también, y sigue en «por atender» hasta que se cierre.
+    const enLista = (await lista(admin, `?vista=por_atender&q=${encodeURIComponent(`${MARCA} datos`)}`)).body.items.find((i) => i.id_solicitud === s);
+    expect(enLista.plazo.nivel).toBe('respondida');
+
+    // El resumen separa lo vencido SIN responder de lo respondido por cerrar.
+    const despues = await resumenAdmin();
+    expect(despues.datos_vencidas).toBe(antes.datos_vencidas - 1);
+    expect(despues.datos_sin_responder).toBe(antes.datos_sin_responder - 1);
+    expect(despues.datos_respondidas).toBe(antes.datos_respondidas + 1);
+    expect(despues.datos_abiertas).toBe(antes.datos_abiertas);
+
+    // Si la persona vuelve a escribir, el plazo SIGUE cumplido (no vuelve a «vencida»).
+    await responder(token, s, 'Una duda más.');
+    expect((await ver(admin, s)).body).toMatchObject({ estado: 'Abierta', plazo: { nivel: 'respondida' } });
+    await accion(admin, s, 'cerrar');
+    expect((await ver(admin, s)).body.plazo).toMatchObject({ nivel: 'cerrada' });
+  });
+
+  it('en la bandeja, las de datos SIN responder van primero; las ya respondidas pasan al orden normal', async () => {
+    const a = await nuevo();
+    const b = await nuevo();
+    const sinResponder = (await datos(a.token, { asunto: `${MARCA} orden2 sin` })).body.id_solicitud;
+    const respondida = (await datos(b.token, { tipo_datos: 'reclamo', asunto: `${MARCA} orden2 resp` })).body.id_solicitud;
+    const otra = (await crear(a.token, { asunto: `${MARCA} orden2 otra` })).body.id_solicitud;
+    await responder(admin, respondida);
+    const r = await lista(admin, `?q=${encodeURIComponent(`${MARCA} orden2`)}`);
+    const ids = r.body.items.map((i) => i.id_solicitud);
+    expect(ids[0]).toBe(sinResponder);
+    expect(ids.indexOf(otra)).toBeLessThan(ids.indexOf(respondida)); // la respondida ya no tiene prioridad sobre lo que espera al equipo
+  });
+
+  it('los TRES correos de «datos personales» llevan número, tipo, plazo y enlace, pero NUNCA el asunto que escribió la persona', async () => {
+    const { token, usuario } = await nuevo();
+    const ASUNTO = `${MARCA} ASUNTO-PRIVADO-DEL-TITULAR`;
+    const s = (await datos(token, { tipo_datos: 'reclamo', asunto: ASUNTO, mensaje: 'MENSAJE-PRIVADO quiero revocar mi autorización.' })).body.id_solicitud;
+    const completo = (m) => [m.subject, m.text, m.html].join('\n');
+
+    // 1) A la persona: «Recibimos tu solicitud».
+    const recibida = correosA(usuario.correo);
+    expect(recibida).toHaveLength(1);
+    expect(completo(recibida[0])).not.toContain('ASUNTO-PRIVADO');
+    expect(completo(recibida[0])).not.toContain('MENSAJE-PRIVADO');
+    expect(recibida[0].subject).toBe(`Recibimos tu solicitud #${s}`);
+    expect(recibida[0].text).toContain('reclamo');
+    expect(recibida[0].text).toContain('15 días hábiles');
+    expect(recibida[0].text).toContain(`/cliente/ayuda/${s}`);
+
+    // 2) A soporte: «Nueva solicitud» (sin asunto, ni en el título del correo ni en el cuerpo; tampoco el texto).
+    const aviso = correosA(SOPORTE);
+    expect(aviso).toHaveLength(1);
+    expect(completo(aviso[0])).not.toContain('ASUNTO-PRIVADO');
+    expect(completo(aviso[0])).not.toContain('MENSAJE-PRIVADO');
+    expect(aviso[0].subject).toBe(`Nueva solicitud #${s} · datos personales (reclamo)`);
+    expect(aviso[0].text).toContain('15 días hábiles');
+    expect(aviso[0].text).toContain('a más tardar el');
+    expect(aviso[0].text).not.toContain('antes del');
+    expect(aviso[0].text).toContain(`/admin/ayuda/${s}`);
+
+    // 3) A la persona: «Respondimos tu solicitud» (sin el texto de la respuesta ni el asunto).
+    enviadosEnPruebas.length = 0;
+    await responder(admin, s, 'RESPUESTA-PRIVADA ya lo hicimos.');
+    const respuesta = correosA(usuario.correo);
+    expect(respuesta).toHaveLength(1);
+    expect(completo(respuesta[0])).not.toContain('ASUNTO-PRIVADO');
+    expect(completo(respuesta[0])).not.toContain('RESPUESTA-PRIVADA');
+    expect(respuesta[0].text).toContain(`#${s}`);
+    expect(respuesta[0].text).toContain('reclamo');
+    expect(respuesta[0].text).toContain(`/cliente/ayuda/${s}`);
+
+    // Y cuando la persona vuelve a escribir, el aviso a soporte tampoco lleva asunto ni texto, y ya no pide plazo.
+    enviadosEnPruebas.length = 0;
+    await responder(token, s, 'OTRO-MENSAJE-PRIVADO una duda.');
+    const volvio = correosA(SOPORTE);
+    expect(volvio).toHaveLength(1);
+    expect(completo(volvio[0])).not.toContain('ASUNTO-PRIVADO');
+    expect(completo(volvio[0])).not.toContain('OTRO-MENSAJE-PRIVADO');
+    expect(volvio[0].subject).toBe(`Nuevo mensaje en la solicitud #${s} · datos personales (reclamo)`);
+    expect(volvio[0].text).toContain('ya respondió');
+  });
+
+  it('las demás categorías NO cambian: su correo sigue llevando el asunto y el texto', async () => {
+    const { token, usuario } = await nuevo();
+    const s = (await crear(token, { categoria: 'pagos', asunto: `${MARCA} ASUNTO-VISIBLE`, mensaje: 'TEXTO-VISIBLE del cobro.' })).body.id_solicitud;
+    expect(correosA(usuario.correo)[0].text).toContain('ASUNTO-VISIBLE');
+    expect(correosA(SOPORTE)[0].subject).toContain('ASUNTO-VISIBLE');
+    expect(correosA(SOPORTE)[0].text).toContain('TEXTO-VISIBLE');
+    enviadosEnPruebas.length = 0;
+    await responder(admin, s, 'RESPUESTA-VISIBLE.');
+    expect(correosA(usuario.correo)[0].text).toContain('RESPUESTA-VISIBLE');
+  });
+});
+
+describe('Simulacro: no modifica NADA (ni el autocierre)', () => {
+  /** Una «huella» de todo lo que el mantenimiento podría tocar: las filas, los mensajes y los avisos enviados. */
+  const huella = async () => (await query(
+    `SELECT (SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY id_solicitud), '')) FROM soporte_solicitud t) AS solicitudes,
+            (SELECT md5(coalesce(string_agg(m::text, '|' ORDER BY id_mensaje), '')) FROM soporte_mensaje m) AS mensajes,
+            (SELECT md5(coalesce(string_agg(n::text, '|' ORDER BY id_notificacion), '')) FROM notificacion_enviada n
+               WHERE n.tipo IN ('ayuda_recibida','ayuda_aviso_soporte','ayuda_respuesta')) AS avisos,
+            (SELECT count(*)::int FROM soporte_solicitud) AS total`)).rows[0];
+
+  async function escenario() {
+    const { token } = await nuevo();
+    const viejaRespondida = (await crear(token, { asunto: `${MARCA} simulacro vieja` })).body.id_solicitud;
+    await responder(admin, viejaRespondida);
+    await query(`UPDATE soporte_solicitud SET ultima_respuesta_en = now() - interval '30 days' WHERE id_solicitud = $1`, [viejaRespondida]);
+    const cerradaVieja = (await crear(token, { asunto: `${MARCA} simulacro cerrada` })).body.id_solicitud;
+    await accion(token, cerradaVieja, 'cerrar');
+    await query(`UPDATE soporte_solicitud SET cerrada_en = now() - interval '30 months' WHERE id_solicitud = $1`, [cerradaVieja]);
+    return { viejaRespondida, cerradaVieja };
+  }
+
+  it('mantenimiento({ simulacro: true }): cuenta lo que cerraría y borraría, y la base queda IDÉNTICA (con y sin retención configurada)', async () => {
+    const { viejaRespondida, cerradaVieja } = await escenario();
+    for (const topes of [{}, { retencionMeses: 1, retencionDatosMeses: 1 }]) {
+      await conTopes(topes, async () => {
+        const antes = await huella();
+        const r = await mantenimiento({ simulacro: true });
+        expect(r.autocierre).toBeGreaterThanOrEqual(1);        // cuenta la vieja respondida
+        expect(r.depuracion.simulacro).toBe(true);
+        expect(r.depuracion.borradas).toBe(0);
+        expect(await huella()).toEqual(antes);                  // ni una fila, mensaje ni aviso distinto
+        expect((await fila(viejaRespondida)).estado).toBe('Respondida');
+        expect(await fila(cerradaVieja)).toBeDefined();
+      });
+    }
+    // Sin simulacro SÍ cierra (el control: la prueba de arriba no pasa por no hacer nada nunca).
+    expect(await autocerrar()).toBeGreaterThanOrEqual(1);
+    expect((await fila(viejaRespondida)).estado).toBe('Cerrada');
+  });
+
+  it('autocerrar({ simulacro: true }) cuenta lo mismo que cerraría autocerrar() y no cierra nada', async () => {
+    const { viejaRespondida } = await escenario();
+    const antes = await huella();
+    const n = await autocerrar({ simulacro: true });
+    expect(await huella()).toEqual(antes);
+    expect((await fila(viejaRespondida)).estado).toBe('Respondida');
+    expect(await autocerrar()).toBe(n);                         // lo que contó es lo que cierra de verdad
+  });
+
+  it('el planificador con simulacro_ayuda: true no modifica la base; sin él, sí cierra', async () => {
+    const antesSecreto = env.cronSecret;
+    env.cronSecret = 's'.repeat(40);
+    try {
+      const { viejaRespondida } = await escenario();
+      const antes = await huella();
+      const sim = await request(app).post('/api/v1/internal/recordatorios').set('X-Cron-Secret', env.cronSecret).send({ simulacro_ayuda: true });
+      expect(sim.status).toBe(200);
+      expect(sim.body.ayuda.autocierre).toBeGreaterThanOrEqual(1);
+      expect(sim.body.ayuda.depuracion.simulacro).toBe(true);
+      // Los recordatorios de citas son otra cosa (pueden registrar avisos de citas); aquí solo importa lo de «ayuda».
+      expect(await huella()).toEqual(antes);
+      expect((await fila(viejaRespondida)).estado).toBe('Respondida');
+
+      const real = await request(app).post('/api/v1/internal/recordatorios').set('X-Cron-Secret', env.cronSecret).send({});
+      expect(real.body.ayuda.autocierre).toBeGreaterThanOrEqual(1);
+      expect((await fila(viejaRespondida)).estado).toBe('Cerrada');
+    } finally {
+      env.cronSecret = antesSecreto;
+    }
+  });
+
+  it('el script ayuda:mantenimiento -- --simulacro avisa que no modifica nada', () => {
+    const codigo = readFileSync(new URL('../scripts/ayuda-mantenimiento.js', import.meta.url), 'utf8');
+    expect(codigo).toContain("process.argv.includes('--simulacro')");
+    expect(codigo).toContain('mantenimiento({ simulacro })');
+    expect(codigo).toContain('NO modifica nada');
+  });
+});
+
 describe('Migración 021 (solicitudes de ayuda)', () => {
   const sql = readFileSync(new URL('../db/migrations/021_ayuda_solicitudes.sql', import.meta.url), 'utf8');
 

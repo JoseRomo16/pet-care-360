@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { Lock, Plus, RotateCcw, Send } from 'lucide-react'
 import { useAuth, inicioDeRol } from '../../lib/auth-context'
 import {
-  esTope, instante, nuevaClave, textoPlazo, useBaseAyuda, useCerrarSolicitud, useMarcarVista, useReabrirSolicitud, useResponderSolicitud, useSolicitud,
+  diaDe, esTope, instante, nuevaClave, textoPlazo, useBaseAyuda, useCerrarSolicitud, useMarcarVista, useReabrirSolicitud, useResponderSolicitud, useSolicitud,
   MAX_MENSAJE, type DetalleSolicitud,
 } from '../../lib/ayuda'
 import { fechaCorta, hora } from '../../lib/format'
@@ -22,6 +22,20 @@ function textoCierre(d: DetalleSolicitud, admin: boolean): string {
   return admin ? 'La cerró el equipo.' : 'El equipo cerró esta solicitud.'
 }
 
+/** Lo que dice la alerta de una solicitud de datos personales cuando el equipo ya respondió: el plazo dejó de correr, pero la solicitud sigue abierta hasta cerrarse. */
+function AvisoRespondida({ d, admin }: { d: DetalleSolicitud; admin: boolean }) {
+  const dia = d.plazo?.respondida_en ? diaDe(d.plazo.respondida_en) : null
+  const volvio = d.estado === 'Abierta' // la persona escribió de nuevo después de la respuesta
+  if (admin) {
+    return volvio
+      ? <p><strong>La persona volvió a escribir.</strong>{dia ? ` Respondiste el ${dia}; ` : ' '}respóndele o ciérrala si quedó resuelta.</p>
+      : <p><strong>{dia ? `Ya respondiste el ${dia}.` : 'Ya respondiste.'}</strong> Ciérrala si quedó resuelta. Esta solicitud no se cierra sola.</p>
+  }
+  return volvio
+    ? <p>Recibimos tu nuevo mensaje. El equipo te responde aquí mismo y te avisamos por correo.</p>
+    : <p>El equipo respondió tu solicitud{dia ? ` el ${dia}` : ''}. Léela aquí en la app; si quedó resuelta, puedes cerrarla, y si no, escribe en la conversación.</p>
+}
+
 function Detalle({ d, admin }: { d: DetalleSolicitud; admin: boolean }) {
   const base = useBaseAyuda()
   const { usuario } = useAuth()
@@ -38,6 +52,8 @@ function Detalle({ d, admin }: { d: DetalleSolicitud; admin: boolean }) {
   const marcada = useRef<number | null>(null)
   const cerrada = d.estado === 'Cerrada'
   const esDatos = d.categoria === 'datos'
+  // El equipo no puede cerrar una de «Mis datos personales» que aún no respondió (la API también lo rechaza); la persona sí puede cerrar la suya.
+  const puedeCerrar = !(admin && esDatos && !d.primera_respuesta_en)
 
   // Quien escribió abre la conversación: se apaga «Respuesta nueva» (una sola vez por respuesta).
   useEffect(() => {
@@ -78,13 +94,15 @@ function Detalle({ d, admin }: { d: DetalleSolicitud; admin: boolean }) {
 
       <div className="pc-ayuda-estado">
         <ChipEstadoAyuda estado={d.estado} />
-        {d.plazo && !cerrada && <ChipPlazo plazo={d.plazo} />}
+        {d.plazo && !cerrada && <ChipPlazo plazo={d.plazo} estado={d.estado} admin={admin} />}
       </div>
 
       {d.plazo && !cerrada && (
-        <Alerta tipo={d.plazo.nivel === 'en_plazo' ? 'info' : 'aviso'}>
-          {admin
-            ? <p><strong>{d.tipo_datos === 'reclamo' ? 'Reclamo' : 'Consulta'} sobre datos personales · {textoPlazo(d.plazo)}.</strong> El plazo es el de la Política: {d.plazo.dias_plazo} días hábiles. Esta solicitud no se cierra sola.</p>
+        <Alerta tipo={d.plazo.nivel === 'en_plazo' || d.plazo.nivel === 'respondida' ? 'info' : 'aviso'}>
+          {d.plazo.nivel === 'respondida'
+            ? <AvisoRespondida d={d} admin={admin} />
+            : admin
+            ? <p><strong>{d.tipo_datos === 'reclamo' ? 'Reclamo' : 'Consulta'} sobre datos personales · {textoPlazo(d.plazo)}.</strong> El plazo es el de la Política: {d.plazo.dias_plazo} días hábiles. Esta solicitud no se cierra sola. Para cerrarla, primero respóndela.</p>
             : <p>Es {d.tipo_datos === 'reclamo' ? 'un reclamo' : 'una consulta'} sobre tus datos personales: te respondemos a más tardar el <span className="pc-ayuda-enfasis">{fechaCorta(d.plazo.fecha_limite)}</span> ({d.plazo.dias_plazo} días hábiles). Cuando haya respuesta te avisamos por correo; léela aquí en la app.</p>}
         </Alerta>
       )}
@@ -125,7 +143,7 @@ function Detalle({ d, admin }: { d: DetalleSolicitud; admin: boolean }) {
       )}
 
       <div className="pc-ayuda-acciones">
-        {!cerrada && <Boton variante="secondary" icono={Lock} onClick={() => setConfirmando(true)}>Cerrar solicitud</Boton>}
+        {!cerrada && puedeCerrar && <Boton variante="secondary" icono={Lock} onClick={() => setConfirmando(true)}>Cerrar solicitud</Boton>}
         {cerrada && admin && (
           <Boton variante="secondary" icono={RotateCcw} cargando={reabrir.isPending}
             onClick={() => reabrir.mutate(undefined, { onSuccess: () => avisar('Solicitud reabierta') })}>Reabrir</Boton>

@@ -229,17 +229,17 @@ Cliente y Personal escriben y ven **solo lo suyo**; el Administrador ve y respon
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/ayuda/resumen` | Persona: `{ respuestas_nuevas, abiertas }`. Administrador: `{ por_atender, respondidas, datos_abiertas, datos_por_vencer, datos_vencidas }`. |
-| GET | `/ayuda/solicitudes[?vista&categoria&q&limite&pagina]` | `vista`: `por_atender` \| `respondidas` \| `cerradas` \| `todas`. `{ total, pagina, limite, items[{ id_solicitud, categoria, categoria_nombre, tipo_datos, asunto, estado, id_cita, creada_en, actualizada_en, sin_responder_desde, cerrada_en, cerrada_por, plazo, extracto, respuesta_nueva (persona) \| persona{nombre, rol, correo} (administrador) }] }`. Administrador: «datos» sin cerrar primero (por fecha límite), luego lo que espera al equipo (lo más antiguo arriba). `q` busca en asunto (y, para el administrador, nombre y correo). |
+| GET | `/ayuda/resumen` | Persona: `{ respuestas_nuevas, abiertas }`. Administrador: `{ por_atender, respondidas, datos_abiertas, datos_sin_responder, datos_respondidas, datos_por_vencer, datos_vencidas }` (las dos últimas cuentan solo las de datos **sin responder**; las respondidas por cerrar van en `datos_respondidas`). |
+| GET | `/ayuda/solicitudes[?vista&categoria&q&limite&pagina]` | `vista`: `por_atender` \| `respondidas` \| `cerradas` \| `todas`. `{ total, pagina, limite, items[{ id_solicitud, categoria, categoria_nombre, tipo_datos, asunto, estado, id_cita, creada_en, actualizada_en, sin_responder_desde, primera_respuesta_en, cerrada_en, cerrada_por, plazo, extracto, respuesta_nueva (persona) \| persona{nombre, rol, correo} (administrador) }] }`. Administrador: «datos» sin cerrar y **sin responder** primero (por fecha límite), luego lo que espera al equipo (lo más antiguo arriba). `q` busca en asunto (y, para el administrador, nombre y correo). |
 | POST | `/ayuda/solicitudes` | Cliente o Personal. `{ clave (UUID), categoria, tipo_datos? (obligatorio si `datos`), asunto (3–120), mensaje (10–2000), id_cita? }` → **201** (o **200** con la misma solicitud si `clave` ya existía). 404 si la cita no es suya. 429 `LIMITE_SOLICITUDES` / `DEMASIADAS_PETICIONES`. |
 | GET | `/ayuda/solicitudes/:id` | La solicitud con `mensajes[{ id_mensaje, autor (persona\|equipo), texto, creado_en }]`, `cita` y, para el administrador, `persona{…, telefono}`. 404 si no existe o no es suya. |
 | POST | `/ayuda/solicitudes/:id/mensajes` | `{ texto (2–2000), clave? (UUID) }` → **201** (o **200** si la `clave` ya existía). 409 `SOLICITUD_CERRADA`. 429 por topes. Persona → `Abierta`; administrador → `Respondida`. |
 | POST | `/ayuda/solicitudes/:id/visto` | La persona vio la conversación (quita «Respuesta nueva»; no cuenta como actividad). `{ ok: true }`. |
-| POST | `/ayuda/solicitudes/:id/cerrar` | La persona o el administrador. Idempotente. |
+| POST | `/ayuda/solicitudes/:id/cerrar` | La persona o el administrador. Idempotente. El administrador no puede cerrar una de «datos» que el equipo no ha respondido: 409 `DATOS_SIN_RESPUESTA`. |
 | POST | `/ayuda/solicitudes/:id/reabrir` | Solo Administrador (403 al resto). Vuelve a `Abierta`. |
 
-`plazo` (solo «datos»): `{ tipo, dias_plazo (10\|15), fecha_limite, dias_habiles, nivel (en_plazo\|por_vencer\|vencida\|cerrada) }`.
-Errores nuevos: 409 `SOLICITUD_CERRADA`; 429 `LIMITE_SOLICITUDES` (`details { tipo: abiertas\|diario\|mensajes_solicitud\|mensajes_dia, correo_soporte }`)
+`plazo` (solo «datos»): `{ tipo, dias_plazo (10\|15), fecha_limite, dias_habiles, nivel (en_plazo\|por_vencer\|vencida\|respondida\|cerrada), respondida_en? }` (`respondida`: el equipo ya respondió; el plazo deja de correr).
+Errores nuevos: 409 `SOLICITUD_CERRADA` y `DATOS_SIN_RESPUESTA`; 429 `LIMITE_SOLICITUDES` (`details { tipo: abiertas\|diario\|mensajes_solicitud\|mensajes_dia, correo_soporte }`)
 y `DEMASIADAS_PETICIONES` (por IP; `details { correo_soporte }`). `POST /internal/recordatorios` devuelve además `ayuda { autocierre,
 depuracion { activa, simulacro, generales, datos, borradas } }` (cierre automático y retención; ver el spec).
 

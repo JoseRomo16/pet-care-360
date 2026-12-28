@@ -20,7 +20,8 @@ const VACIOS: Record<VistaAyuda, { titulo: string; texto: string }> = {
 function resumenEnFrase(r: ResumenAdmin): string {
   if (r.por_atender === 0 && r.datos_abiertas === 0) return 'No hay solicitudes por atender.'
   const partes = [`${r.por_atender} por atender`]
-  if (r.datos_abiertas > 0) partes.push(`${r.datos_abiertas} de datos personales abiertas`)
+  if (r.datos_sin_responder > 0) partes.push(`${r.datos_sin_responder} de datos personales sin responder`)
+  if (r.datos_respondidas > 0) partes.push(`${r.datos_respondidas} de datos respondidas por cerrar`)
   return `${partes.join(' · ')}.`
 }
 
@@ -50,11 +51,19 @@ export default function BandejaAyuda() {
       {r && (r.datos_vencidas > 0 || r.datos_por_vencer > 0) && (
         <Alerta tipo="aviso">
           <p>
-            <strong>Datos personales con plazo legal:</strong>{' '}
+            <strong>Datos personales sin responder, con plazo legal:</strong>{' '}
             {r.datos_vencidas > 0 && <>{r.datos_vencidas === 1 ? '1 vencida' : `${r.datos_vencidas} vencidas`}</>}
             {r.datos_vencidas > 0 && r.datos_por_vencer > 0 && ' y '}
             {r.datos_por_vencer > 0 && <>{r.datos_por_vencer === 1 ? '1 por vencer' : `${r.datos_por_vencer} por vencer`} (3 días hábiles o menos)</>}.
             {' '}Van primero en la lista.
+          </p>
+        </Alerta>
+      )}
+      {r && r.datos_respondidas > 0 && (
+        <Alerta tipo="info">
+          <p>
+            <strong>Datos personales ya respondidas:</strong>{' '}
+            {r.datos_respondidas === 1 ? '1 solicitud espera' : `${r.datos_respondidas} solicitudes esperan`} que la cierres si quedó resuelta. No se cierran solas.
           </p>
         </Alerta>
       )}

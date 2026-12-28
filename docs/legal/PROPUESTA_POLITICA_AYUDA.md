@@ -64,5 +64,6 @@ correo». Gmail como buzón es una transmisión/transferencia adicional hacia se
 5. **Correo con el texto de la respuesta:** para las solicitudes generales el correo incluye el texto de la respuesta; para «Mis datos
    personales» solo el aviso y el enlace. ¿Conviene el mismo criterio en todas?
 6. **¿Hay que volver a pedir aceptación de la Política** (subir `datos_personales`) por estos cambios, o basta con publicar el aviso?
-7. El aviso al buzón de soporte de una solicitud de «datos personales» **no incluye el texto** del mensaje (solo asunto, persona y enlace).
-   ¿Es suficiente como minimización?
+7. Los tres correos de una solicitud de «datos personales» (confirmación a la persona, aviso al buzón de soporte y aviso de respuesta) llevan **solo
+   número, tipo (consulta o reclamo), plazo y enlace**: ni el asunto, ni el texto del mensaje o de la respuesta, ni (en el de soporte) el nombre de la
+   persona. ¿Es suficiente como minimización? (El «responder a» del aviso a soporte sigue siendo el correo de la persona.)

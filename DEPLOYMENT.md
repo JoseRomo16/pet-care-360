@@ -304,7 +304,7 @@ sí debe quedar resuelto antes de abrir al público. Las vacunas ya registradas 
 avisos a soporte por hora: `AYUDA_AVISOS_MAX_HORA` (30; confirma el cupo diario de tu cuenta de Brevo); `AYUDA_AUTOCIERRE_DIAS` (14; 0 = nunca).
 
 **Retención: APAGADA.** `AYUDA_RETENCION_MESES` y `AYUDA_RETENCION_DATOS_MESES` **no tienen valor por defecto**: sin ellas (o en 0) **no se borra nada**. No las configures hasta que el abogado fije los plazos
-(la propuesta es 12 y 24 meses, en `docs/legal/PROPUESTA_POLITICA_AYUDA.md`). Para ver qué borraría **sin borrar nada**: `npm run ayuda:mantenimiento -- --simulacro` desde `apps/api`
+(la propuesta es 12 y 24 meses, en `docs/legal/PROPUESTA_POLITICA_AYUDA.md`). Para ver qué haría **sin modificar nada** (cuenta lo que cerraría el cierre automático y lo que borraría la retención): `npm run ayuda:mantenimiento -- --simulacro` desde `apps/api`
 (o `{"simulacro_ayuda": true}` en el cuerpo de `POST /internal/recordatorios`). El cierre automático y la retención corren con el planificador de recordatorios (cada 30 minutos); no hace falta un cron nuevo.
 
 **Revertir:** `git revert` del PR. Las dos tablas quedan en la base sin usarse (no estorban); no hay nada que deshacer en producción.

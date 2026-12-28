@@ -22,6 +22,8 @@ const alternativa = () => (env.soporte.correo ? ` Si es urgente, escríbenos a $
 const limite = (mensaje, tipo) => new AppError('LIMITE_SOLICITUDES', 429, mensaje, { tipo, correo_soporte: env.soporte.correo || null });
 const cerrada = () => new AppError('SOLICITUD_CERRADA', 409, 'Esta solicitud ya está cerrada. Si necesitas algo más, abre una nueva solicitud.');
 const noExiste = () => AppError.noEncontrado('No encontramos esa solicitud');
+const sinRespuesta = () => new AppError('DATOS_SIN_RESPUESTA', 409,
+  'Es una solicitud de datos personales y el equipo aún no la ha respondido. Respóndela antes de cerrarla.');
 
 // Vistas de la bandeja (partición: cada solicitud cae en UNA). «Mis datos personales» sigue en «por atender» hasta que
 // alguien la cierre: su plazo es legal y no se puede perder de vista por haber contestado una vez.
@@ -35,16 +37,20 @@ const SQL_VISTAS = {
 
 const COLS = `
   s.id_solicitud, s.categoria, s.tipo_datos, s.asunto, s.estado, s.rol_origen, s.id_cita, s.creada_en, s.actualizada_en,
-  s.sin_responder_desde, s.cerrada_en, s.cerrada_por, to_char(s.fecha_limite,'YYYY-MM-DD') AS fecha_limite,
+  s.sin_responder_desde, s.primera_respuesta_en, s.cerrada_en, s.cerrada_por, to_char(s.fecha_limite,'YYYY-MM-DD') AS fecha_limite,
   (s.ultima_respuesta_en IS NOT NULL AND (s.usuario_visto_en IS NULL OR s.usuario_visto_en < s.ultima_respuesta_en)) AS respuesta_nueva,
   u.nombres, u.apellidos, u.correo, u.telefono`;
 
-/** Plazo legal de una solicitud de datos personales (null en las demás). Cerrada = ya no corre. */
+/**
+ * Plazo legal de una solicitud de datos personales (null en las demás). Corre hasta la PRIMERA respuesta del equipo: desde
+ * entonces el nivel es «respondida» (ya no es «por vencer» ni «vencida», aunque siga abierta por cerrar). Cerrada = ya no corre.
+ */
 function plazoDe(fila, hoy) {
   if (fila.categoria !== 'datos') return null;
-  const dias = TIPOS_DATOS[fila.tipo_datos];
-  if (fila.estado === 'Cerrada') return { tipo: fila.tipo_datos, dias_plazo: dias, fecha_limite: fila.fecha_limite, dias_habiles: null, nivel: 'cerrada' };
-  return { tipo: fila.tipo_datos, dias_plazo: dias, ...estadoDelPlazo(fila.fecha_limite, hoy) };
+  const base = { tipo: fila.tipo_datos, dias_plazo: TIPOS_DATOS[fila.tipo_datos], fecha_limite: fila.fecha_limite };
+  if (fila.estado === 'Cerrada') return { ...base, dias_habiles: null, nivel: 'cerrada' };
+  if (fila.primera_respuesta_en) return { ...base, dias_habiles: null, nivel: 'respondida', respondida_en: fila.primera_respuesta_en };
+  return { ...base, ...estadoDelPlazo(fila.fecha_limite, hoy) };
 }
 
 function darForma(fila, user, hoy) {
@@ -60,6 +66,7 @@ function darForma(fila, user, hoy) {
     creada_en: fila.creada_en,
     actualizada_en: fila.actualizada_en,
     sin_responder_desde: fila.sin_responder_desde,
+    primera_respuesta_en: fila.primera_respuesta_en,
     cerrada_en: fila.cerrada_en,
     cerrada_por: fila.cerrada_por,
     plazo: plazoDe(fila, hoy),
@@ -91,11 +98,11 @@ export async function listar(user, q) {
   }
   const filtro = donde.length ? `WHERE ${donde.join(' AND ')}` : '';
 
-  // Bandeja del administrador: primero lo de datos personales sin cerrar (por plazo), luego lo que espera al equipo (lo más
-  // antiguo arriba) y al final lo demás. Una persona: primero lo que tiene respuesta nueva, luego lo abierto.
+  // Bandeja del administrador: primero lo de datos personales que el equipo AÚN NO HA RESPONDIDO (su plazo legal corre; por fecha
+  // límite), luego lo que espera al equipo (lo más antiguo arriba) y al final lo demás (incluidas las de datos ya respondidas). Una persona: primero lo que tiene respuesta nueva, luego lo abierto.
   const orden = admin
-    ? `(s.categoria = 'datos' AND s.estado <> 'Cerrada') DESC,
-       CASE WHEN s.categoria = 'datos' AND s.estado <> 'Cerrada' THEN s.fecha_limite END ASC,
+    ? `(s.categoria = 'datos' AND s.estado <> 'Cerrada' AND s.primera_respuesta_en IS NULL) DESC,
+       CASE WHEN s.categoria = 'datos' AND s.estado <> 'Cerrada' AND s.primera_respuesta_en IS NULL THEN s.fecha_limite END ASC,
        (s.estado = 'Abierta') DESC,
        CASE WHEN s.estado = 'Abierta' THEN s.sin_responder_desde END ASC,
        s.actualizada_en DESC, s.id_solicitud DESC`
@@ -160,15 +167,18 @@ export async function resumen(user) {
     query(`SELECT count(*) FILTER (WHERE ${SQL_VISTAS.por_atender})::int AS por_atender,
                   count(*) FILTER (WHERE ${SQL_VISTAS.respondidas})::int AS respondidas
              FROM soporte_solicitud s`),
-    query(`SELECT to_char(fecha_limite,'YYYY-MM-DD') AS fecha_limite FROM soporte_solicitud
-            WHERE categoria = 'datos' AND estado <> 'Cerrada'`),
+    query(`SELECT to_char(fecha_limite,'YYYY-MM-DD') AS fecha_limite, primera_respuesta_en IS NOT NULL AS respondida
+             FROM soporte_solicitud WHERE categoria = 'datos' AND estado <> 'Cerrada'`),
   ]);
-  const niveles = datos.rows.map((f) => estadoDelPlazo(f.fecha_limite, hoy).nivel);
+  // Sin responder: el plazo corre (en plazo / por vencer / vencida). Respondidas: ya las atendió el equipo y solo falta cerrarlas.
+  const sinResponder = datos.rows.filter((f) => !f.respondida).map((f) => estadoDelPlazo(f.fecha_limite, hoy).nivel);
   return {
     ...conteo.rows[0],
-    datos_abiertas: niveles.length,
-    datos_por_vencer: niveles.filter((n) => n === 'por_vencer').length,
-    datos_vencidas: niveles.filter((n) => n === 'vencida').length,
+    datos_abiertas: datos.rows.length,
+    datos_sin_responder: sinResponder.length,
+    datos_por_vencer: sinResponder.filter((n) => n === 'por_vencer').length,
+    datos_vencidas: sinResponder.filter((n) => n === 'vencida').length,
+    datos_respondidas: datos.rows.length - sinResponder.length,
   };
 }
 
@@ -249,7 +259,7 @@ export async function crear(user, b) {
 /** Bloquea la fila de la solicitud (solo si es de quien actúa, o si es administrador). 404 si no. */
 async function bloquear(c, user, id) {
   const s = (await c.query(
-    `SELECT id_solicitud, id_usuario, estado, categoria FROM soporte_solicitud
+    `SELECT id_solicitud, id_usuario, estado, categoria, primera_respuesta_en FROM soporte_solicitud
       WHERE id_solicitud = $1 AND ($2 OR id_usuario = $3) FOR UPDATE`,
     [id, esAdmin(user), user.id])).rows[0];
   if (!s) throw noExiste();
@@ -293,12 +303,18 @@ export async function responder(user, id, { texto, clave }) {
   return { repetido: r.repetido, solicitud: await detalle(user, id) };
 }
 
-/** Cierra (la persona, o el administrador). Cerrar una ya cerrada no es un error: devuelve lo que hay. */
+/**
+ * Cierra (la persona, o el administrador). Cerrar una ya cerrada no es un error: devuelve lo que hay. El administrador NO puede
+ * cerrar una de «Mis datos personales» que el equipo aún no ha respondido (409 DATOS_SIN_RESPUESTA): cerrarla sería dejar sin
+ * respuesta un derecho con plazo legal. La persona sí puede cerrar la suya. La comprobación se hace con la fila bloqueada, así que
+ * una respuesta y un cierre simultáneos se ordenan: o responde y luego cierra, o el cierre se rechaza.
+ */
 export async function cerrar(user, id) {
   await withTransaction(async (c) => {
     if (!esAdmin(user)) await c.query('SELECT pg_advisory_xact_lock($1, $2)', [BLOQUEO_PERSONA, user.id]);
     const s = await bloquear(c, user, id);
     if (s.estado === 'Cerrada') return;
+    if (esAdmin(user) && s.categoria === 'datos' && !s.primera_respuesta_en) throw sinRespuesta();
     await c.query(
       `UPDATE soporte_solicitud SET estado = 'Cerrada', cerrada_en = now(), cerrada_por = $2, sin_responder_desde = NULL, actualizada_en = now()
         WHERE id_solicitud = $1`,
@@ -333,13 +349,15 @@ export async function marcarVista(user, id) {
  * Cierra las solicitudes RESPONDIDAS que la persona no contestó en AYUDA_AUTOCIERRE_DIAS días. «Mis datos personales» nunca
  * se cierra sola. Es una sola sentencia: si la persona contesta a la vez, una de las dos gana entera (la fila se bloquea).
  */
-export async function autocerrar() {
+export async function autocerrar({ simulacro = false } = {}) {
   const dias = env.ayuda.autocierreDias;
   if (!dias) return 0;
+  const donde = `estado = 'Respondida' AND categoria <> 'datos' AND ultima_respuesta_en < now() - make_interval(days => $1::int)`;
+  // Simulacro: solo CUENTA las que cerraría; no modifica nada.
+  if (simulacro) return (await query(`SELECT count(*)::int AS n FROM soporte_solicitud WHERE ${donde}`, [dias])).rows[0].n;
   const r = await query(
     `UPDATE soporte_solicitud SET estado = 'Cerrada', cerrada_en = now(), cerrada_por = 'sistema', sin_responder_desde = NULL, actualizada_en = now()
-      WHERE estado = 'Respondida' AND categoria <> 'datos' AND ultima_respuesta_en < now() - make_interval(days => $1::int)
-      RETURNING id_solicitud`, [dias]);
+      WHERE ${donde} RETURNING id_solicitud`, [dias]);
   return r.rowCount;
 }
 
@@ -380,7 +398,10 @@ export async function depurar({ simulacro = false } = {}) {
   return resultado;
 }
 
-/** Lo que corre el planificador: autocierre y retención (esta última, apagada si no está configurada). */
+/**
+ * Lo que corre el planificador: autocierre y retención (esta última, apagada si no está configurada). Con `simulacro` NO
+ * modifica nada: ambas partes solo cuentan lo que harían.
+ */
 export async function mantenimiento({ simulacro = false } = {}) {
-  return { autocierre: await autocerrar(), depuracion: await depurar({ simulacro }) };
+  return { autocierre: await autocerrar({ simulacro }), depuracion: await depurar({ simulacro }) };
 }
