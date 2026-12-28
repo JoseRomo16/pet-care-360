@@ -269,6 +269,9 @@ function minutosHastaInicio(fecha, horaInicio) {
   return dias * 1440 + aMinutos(horaInicio) - ahora.minutos;
 }
 
+/** ¿La visita ya empezó? (su hora de inicio, en la zona del negocio, llegó o pasó). */
+const visitaYaEmpezo = (fecha, horaInicio) => minutosHastaInicio(String(fecha).slice(0, 10), String(horaInicio).slice(0, 5)) <= 0;
+
 // Colombia no tiene horario de verano: el desfase de Bogotá es fijo.
 const inicioMs = (fecha, hora) => Date.parse(`${String(fecha).slice(0, 10)}T${String(hora).slice(0, 5)}:00-05:00`);
 /** Instante (ms) → ISO con la zona de Bogotá: 2026-12-28T09:00:00-05:00. */
@@ -362,7 +365,7 @@ export async function reprogramar(user, idCita, { fecha, hora }) {
     await client.query(
       `DELETE FROM notificacion_enviada WHERE id_entidad = $1
         AND tipo IN ('cita_confirmada','cita_recordatorio_24h','cita_recordatorio_2h','cita_en_camino','cita_en_camino_personal',
-                     'cita_reprogramada','cita_reprogramada_personal','cita_reprogramada_liberada')`,
+                     'cita_reprogramada','cita_reprogramada_personal','cita_reprogramada_liberada','profesional_no_puede')`,
       [idCita],
     );
     const r = await client.query(
@@ -830,11 +833,17 @@ export async function noPuedoAtender(user, idCita, { motivo }) {
   if (!['Programada', 'Confirmada'].includes(cita.estado)) {
     throw AppError.negocio('ESTADO_INVALIDO', `Una visita ${cita.estado.toLowerCase()} ya no se puede declinar`);
   }
+  // Avisar sirve para que la administración reasigne con tiempo: con la visita en marcha ya no hay nada que reasignar.
+  if (visitaYaEmpezo(cita.fecha, cita.hora_inicio)) {
+    throw AppError.negocio('CITA_YA_INICIADA',
+      'La visita ya empezó: ya no se puede avisar desde la app que no podrás atenderla. Habla directamente con la administración');
+  }
   // Condicional y atómico: dos solicitudes simultáneas no pueden registrar dos avisos, y el aviso solo se guarda mientras la
   // visita siga siendo de este profesional (si la administración se la pasó a otro mientras tanto, para él ya no existe).
   const r = await query(
     `UPDATE cita SET no_puede_motivo = $2, no_puede_en = now()
-      WHERE id_cita = $1 AND id_personal = $3 AND estado IN ('Programada','Confirmada') AND no_puede_en IS NULL RETURNING id_cita`,
+      WHERE id_cita = $1 AND id_personal = $3 AND estado IN ('Programada','Confirmada') AND no_puede_en IS NULL
+      RETURNING id_cita, no_puede_en`,
     [idCita, motivo, cita.id_personal]);
   if (r.rowCount === 0) {
     const vigente = (await query('SELECT id_personal, estado, no_puede_en FROM cita WHERE id_cita = $1', [idCita])).rows[0];
@@ -844,7 +853,7 @@ export async function noPuedoAtender(user, idCita, { motivo }) {
     }
     throw new AppError('YA_AVISADO', 409, 'Ya avisaste a la administración que no puedes atender esta visita');
   }
-  await avisos.profesionalNoPuede(idCita, motivo); // nunca lanza
+  await avisos.profesionalNoPuede(idCita, motivo, r.rows[0].no_puede_en); // nunca lanza
   return obtener(user, idCita);
 }
 
@@ -862,7 +871,14 @@ async function candidatosParaCita(db, cita, servicio) {
   return elegibles.filter((p) => !hayChoque(ini, fin, ocupadas.filter((c) => c.id_personal === p.id_personal)));
 }
 
-const SQL_SERVICIO_DE_CITA = `SELECT s.requiere_veterinario, s.categoria FROM cita c JOIN servicio s ON s.id_servicio = c.id_servicio WHERE c.id_cita = $1`;
+/** Con la visita en marcha (o ya pasada) no se le cambia el profesional: ya no hay a quién reasignar con tiempo. */
+function exigirVisitaSinEmpezar(cita) {
+  if (visitaYaEmpezo(cita.fecha, cita.hora_inicio)) {
+    throw AppError.negocio('CITA_YA_INICIADA', 'La visita ya empezó: ya no se le puede cambiar el profesional');
+  }
+}
+
+const SQL_SERVICIO_DE_CITA =`SELECT s.requiere_veterinario, s.categoria FROM cita c JOIN servicio s ON s.id_servicio = c.id_servicio WHERE c.id_cita = $1`;
 
 /** Opciones para «Cambiar profesional» (solo administrador). */
 export async function profesionalesParaCambio(user, idCita) {
@@ -870,6 +886,7 @@ export async function profesionalesParaCambio(user, idCita) {
   if (!['Programada', 'Confirmada'].includes(cita.estado)) {
     throw AppError.negocio('CITA_NO_REASIGNABLE', `A una cita ${cita.estado.toLowerCase()} no se le cambia el profesional`);
   }
+  exigirVisitaSinEmpezar(cita);
   const servicio = (await query(SQL_SERVICIO_DE_CITA, [idCita])).rows[0];
   return candidatosParaCita({ query }, cita, servicio);
 }
@@ -884,6 +901,7 @@ export async function cambiarProfesional(user, idCita, idPersonal) {
   if (!['Programada', 'Confirmada'].includes(cita.estado)) {
     throw AppError.negocio('CITA_NO_REASIGNABLE', `A una cita ${cita.estado.toLowerCase()} no se le cambia el profesional`);
   }
+  exigirVisitaSinEmpezar(cita);
   if (cita.id_personal === idPersonal) {
     throw AppError.negocio('PROFESIONAL_SIN_CAMBIOS', 'Esa visita ya la atiende ese profesional');
   }
@@ -915,7 +933,7 @@ export async function cambiarProfesional(user, idCita, idPersonal) {
     // Lo que el profesional anterior generó (confirmación, «en camino») no vale para el nuevo.
     await client.query(
       `DELETE FROM notificacion_enviada WHERE id_entidad = $1
-        AND tipo IN ('cita_confirmada','cita_en_camino','cita_en_camino_personal')`, [idCita]);
+        AND tipo IN ('cita_confirmada','cita_en_camino','cita_en_camino_personal','profesional_no_puede')`, [idCita]);
     return { idPersonalAnterior: vigente.id_personal, nombreAnterior: anterior?.nombre ?? null };
   });
   await avisos.profesionalCambiado(idCita, previo); // nunca lanza

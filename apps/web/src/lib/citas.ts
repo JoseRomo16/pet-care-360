@@ -49,3 +49,10 @@ export const ventanaAbierta = (hasta: string | null | undefined, ahora: number):
 export function inicioDeVisita(fecha: string, horaInicio: string): number {
   return Date.parse(`${fecha}T${horaInicio.slice(0, 5)}:00-05:00`)
 }
+
+/**
+ * ¿La visita ya empezó? (su hora de inicio llegó o pasó). Con la visita en marcha la API ya no deja declinarla ni cambiarle
+ * el profesional (`CITA_YA_INICIADA`): la web oculta esas acciones con la misma regla.
+ */
+export const visitaYaEmpezo = (fecha: string, horaInicio: string, ahora: number): boolean =>
+  ahora >= inicioDeVisita(fecha, horaInicio)
