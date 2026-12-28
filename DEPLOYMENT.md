@@ -290,8 +290,24 @@ prueba y no aparecerán en Finanzas con llaves reales. Para corregirlo, en el SQ
 
 Si todos tus pagos son de sandbox (lo esperado), no hagas nada: al pasar a llaves reales Finanzas arranca en cero.
 
-**Orden de salida:** 1) aplicar la 019; 2) integrar (Render despliega la API y la web); 3) abrir `/admin/finanzas`. Como la API nueva escribe la columna y la web nueva solo
-lee de la API, desplegarlas en cualquier orden no rompe nada una vez aplicada la 019.
+**La 019 se aplica justo antes de integrar el #27** (en la misma sesión, sin dejar horas ni días entre una cosa y otra). Entre la migración y el despliegue sigue
+corriendo el **código anterior, que no conoce `es_prueba`**: cada checkout que cree en ese rato nace con el valor por defecto `FALSE` («dinero real»), aunque sea un
+pago de sandbox, y Finanzas lo sumaría como una venta real al pasar a llaves reales. Por eso, entre aplicar la 019 y ver la API nueva desplegada, **no hagas ni dejes
+hacer pagos de prueba**. Cuando el despliegue termine, revisa con esta consulta de **solo lectura** si quedó alguno:
+
+```sql
+-- Pagos marcados como REALES. Mientras las llaves de Wompi sean de sandbox (pub_test_) no debería haber ninguno.
+SELECT id_pago, referencia, proveedor, valor, estado, fecha_pago, es_prueba
+  FROM pago
+ WHERE es_prueba = FALSE
+ ORDER BY fecha_pago DESC;
+```
+
+Esperado mientras uses el sandbox: **0 filas**. Si aparece alguna, es un pago creado en esa ventana: compara su `referencia` con el panel de Wompi (modo pruebas) y,
+solo si confirmas que es de sandbox, márcalo con `UPDATE pago SET es_prueba = TRUE WHERE id_pago IN (…ids revisados…);` y repite la consulta. No lo corrijas sin revisar cada fila.
+
+**Orden de salida:** 1) aplicar la 019; 2) integrar el #27 enseguida (Render despliega la API y la web); 3) correr la consulta de arriba; 4) abrir `/admin/finanzas`. Como la API
+nueva escribe la columna y la web nueva solo lee de la API, desplegarlas en cualquier orden no rompe nada una vez aplicada la 019; el único riesgo es el de la ventana descrita.
 
 ## Migración 018 del QA PR C (roles conectados)
 
