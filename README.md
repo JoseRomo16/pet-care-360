@@ -98,7 +98,7 @@ Leyenda: **Hecho** = implementado en el código, con spec y pruebas · **Parcial
 | PWA instalable | Hecho | El caché guarda solo la aplicación, nunca datos de la API |
 | Modo oscuro | Hecho | Claro, oscuro o el del sistema |
 | Accesibilidad (WCAG 2.2 AA) | Hecho | Objetivo de diseño verificado con pruebas y revisiones; falta validar con lector de pantalla y teléfono reales |
-| Finanzas del administrador (ingresos y costos) | Pendiente | Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md): 2 PR (ingresos; pagos a profesionales) |
+| Finanzas del administrador (ingresos y costos) | Parcial | Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md): 2 PR. **PR 1 (ingresos) hecho, sin integrar**: resumen, movimientos, CSV y planes vendidos (`/admin/finanzas`). Falta el PR 2 (pagos a profesionales) |
 | Revisión de calidad (QA) | En curso | Informe en [`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md); PR A integrado (visita segura, inasistencias, cancelaciones); siguen B, C y D. Seguimiento en [`PROGRESO.md`](./PROGRESO.md) |
 
 ### Hoja de ruta

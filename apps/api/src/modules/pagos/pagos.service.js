@@ -91,11 +91,11 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
       [id_mascota, id_plan, plan.vigencia_dias, ahoraNegocio().fecha],
     );
     const r = await client.query(
-      `INSERT INTO pago (id_suscripcion, valor, medio_pago, estado, referencia, proveedor, expira_en)
-       VALUES ($1, $2, $3, 'Pendiente', $4, $5, now() + ($6 || ' minutes')::interval)
+      `INSERT INTO pago (id_suscripcion, valor, medio_pago, estado, referencia, proveedor, expira_en, es_prueba)
+       VALUES ($1, $2, $3, 'Pendiente', $4, $5, now() + ($6 || ' minutes')::interval, $7)
        RETURNING id_pago, referencia, proveedor, valor, medio_pago, estado, estado_pasarela, id_transaccion,
                  fecha_pago, fecha_actualizacion, expira_en, id_suscripcion`,
-      [sus.rows[0].id_suscripcion, plan.precio, medio_pago, nuevaReferencia(), env.pagos.proveedor, env.pagos.wompi.expiraMin],
+      [sus.rows[0].id_suscripcion, plan.precio, medio_pago, nuevaReferencia(), env.pagos.proveedor, env.pagos.wompi.expiraMin, env.pagos.modoPrueba],
     );
     return r.rows[0];
   });
@@ -361,11 +361,11 @@ export async function crearCheckoutCita(user, { medio_pago, ...data }) {
     }
     const cita = await insertarReserva(client, ctx, data, { estado: 'Pendiente de pago' });
     const r = await client.query(
-      `INSERT INTO pago (id_cita, valor, medio_pago, estado, referencia, proveedor, expira_en)
-       VALUES ($1, $2, $3, 'Pendiente', $4, $5, now() + ($6 || ' minutes')::interval)
+      `INSERT INTO pago (id_cita, valor, medio_pago, estado, referencia, proveedor, expira_en, es_prueba)
+       VALUES ($1, $2, $3, 'Pendiente', $4, $5, now() + ($6 || ' minutes')::interval, $7)
        RETURNING id_pago, referencia, proveedor, valor, medio_pago, estado, estado_pasarela, id_transaccion,
                  fecha_pago, fecha_actualizacion, expira_en, id_suscripcion, id_cita`,
-      [cita.id_cita, valor, medio_pago, nuevaReferencia(), env.pagos.proveedor, env.pagos.wompi.expiraMin]);
+      [cita.id_cita, valor, medio_pago, nuevaReferencia(), env.pagos.proveedor, env.pagos.wompi.expiraMin, env.pagos.modoPrueba]);
     return { pago: r.rows[0], cita };
   });
   return { pago, cita, checkout: await checkoutDe(pago, correo) };

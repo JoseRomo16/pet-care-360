@@ -83,4 +83,11 @@ Cada tarea referencia su feature/criterio. `[x]` = hecha, `[ ]` = pendiente.
 - [x] T12.5 panel del administrador: cliente en la lista, detalle completo, «Nueva cita», «Cambiar profesional» (P2‑4, P2‑5)
 - [x] T12.6 pruebas `tests/roles_conectados.test.js` (incluye las dos carreras) y `e2e/roles-conectados.spec.ts` (de punta a punta)
 
+## T13 · Finanzas del administrador, PR 1: ingresos (RF-13)
+- [x] T13.1 spec `features/10-finanzas.md` y RF-13
+- [x] T13.2 migración 019 (`pago.es_prueba`, índices) y `env.pagos.modoPrueba`; los dos `INSERT INTO pago` escriben la marca
+- [x] T13.3 módulo `finanzas`: `/resumen`, `/movimientos`, `/movimientos.csv`, `/planes` (reutiliza `estadoEfectivo` y la regla de consumo de `suscripciones/uso.js`)
+- [x] T13.4 web: «Finanzas» (Resumen · Movimientos · Planes vendidos), gráfico SVG propio con tabla equivalente, descarga CSV y cifra «Ingresos de hoy» en el Panel
+- [x] T13.5 pruebas `tests/finanzas.test.js` (19, incluida la migración en un esquema temporal) y `e2e/finanzas.spec.ts`
+
 > Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente.

@@ -125,6 +125,8 @@ export const env = {
   },
   pagos: {
     proveedor: pagosProveedor,
+    // Pagos de PRUEBA: proveedor simulado o llaves de sandbox de Wompi (pub_test_…). Finanzas solo muestra los del modo activo.
+    modoPrueba: pagosProveedor === 'simulada' || (process.env.WOMPI_PUBLIC_KEY ?? '').startsWith('pub_test_'),
     wompi: {
       publicKey: process.env.WOMPI_PUBLIC_KEY ?? '',
       privateKey: process.env.WOMPI_PRIVATE_KEY ?? '',

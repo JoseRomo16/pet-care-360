@@ -1,0 +1,81 @@
+/* Finanzas del administrador. Usa los tokens y las clases de la app (.pc-resumen, .pc-tabla, .pc-datos); aquí solo lo propio. */
+.pc-fin { display: grid; gap: var(--pc-space-4); min-width: 0; }
+/* Mientras llegan las cifras del nuevo periodo o filtro, las anteriores se atenúan: no se confunden con las nuevas. */
+.pc-fin-bloque { display: grid; gap: var(--pc-space-4); min-width: 0; transition: opacity var(--pc-dur-fast) var(--pc-ease); }
+.pc-fin-bloque--obsoleto { opacity: .55; }
+@media (min-width: 1024px) { .pc-fin-bloque { gap: var(--pc-space-5); } }
+@media (min-width: 1024px) { .pc-fin { gap: var(--pc-space-5); } }
+
+/* Una sola cifra en el Panel (ingresos de hoy): la rejilla de .pc-resumen es de 2 o 4 columnas. */
+.pc-resumen--una { grid-template-columns: minmax(0, 1fr); }
+.pc-resumen--una .pc-resumen__celda:nth-child(n) { border: 0; }
+@media (min-width: 900px) { .pc-resumen--una { grid-template-columns: minmax(0, 1fr); } }
+
+/* Cifras del periodo: no son enlaces, así que no se resaltan al pasar el cursor. */
+.pc-fin-cifra:hover { background: transparent; }
+.pc-fin-cifras .pc-resumen__valor { overflow-wrap: anywhere; }
+
+/* Periodo y filtros */
+.pc-fin-periodo { display: grid; gap: var(--pc-space-2); }
+/* Celular: el periodo ocupa la fila y «Desde/Hasta» van lado a lado; los filtros, de a dos. */
+.pc-fin-periodo__campos, .pc-fin-filtros { display: grid; gap: var(--pc-space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.pc-fin-periodo__campos > :first-child { grid-column: 1 / -1; }
+/* Los campos de fecha no encogían por debajo de su ancho natural y «Hasta» sobresalía ~14 px a 360 px. */
+.pc-fin-periodo__campos > *, .pc-fin-filtros > * { min-width: 0; }
+.pc-fin-periodo__campos input, .pc-fin-filtros input { min-width: 0; max-width: 100%; }
+@media (min-width: 600px) {
+  .pc-fin-periodo__campos { grid-template-columns: repeat(3, minmax(0, 14rem)); }
+  .pc-fin-periodo__campos > :first-child { grid-column: auto; }
+}
+@media (min-width: 1024px) { .pc-fin-filtros { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pc-fin-periodo__texto { margin: 0; font: var(--pc-text-label); }
+
+/* Gráfico de barras (SVG propio): el largo de cada barra va en atributos, nunca en estilos en línea. */
+.pc-fin-grafica { display: grid; gap: var(--pc-space-2); min-width: 0; }
+.pc-fin-grafica__area {
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-color-bg-elevated);
+  box-shadow: var(--pc-shadow-card);
+  padding: var(--pc-space-3);
+}
+.pc-fin-grafica__area:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; }
+.pc-fin-grafica__svg { display: block; width: 100%; height: 11rem; overflow: visible; }
+@media (min-width: 1024px) { .pc-fin-grafica__svg { height: 14rem; } }
+.pc-fin-grafica__barra { fill: var(--pc-color-primary); }
+.pc-fin-grafica__barra--neg { fill: var(--pc-color-danger-dot); }
+.pc-fin-grafica__zona { fill: transparent; cursor: pointer; }
+/* El punto elegido (o bajo el cursor) lleva una franja de fondo a todo lo alto: se distingue sin depender del color de la barra. */
+.pc-fin-grafica__punto:hover .pc-fin-grafica__zona,
+.pc-fin-grafica__punto--sel .pc-fin-grafica__zona { fill: var(--pc-color-primary-tint-strong); }
+.pc-fin-grafica__punto--sel .pc-fin-grafica__barra { fill: var(--pc-color-primary-hover); }
+.pc-fin-grafica__punto--sel .pc-fin-grafica__barra--neg { fill: var(--pc-color-danger); }
+.pc-fin-grafica__cero { stroke: var(--pc-color-border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pc-fin-grafica__ejes {
+  display: flex; justify-content: space-between; gap: var(--pc-space-2);
+  font: var(--pc-text-caption); color: var(--pc-color-text-muted);
+}
+.pc-fin-grafica__tope { text-align: center; }
+.pc-fin-grafica__lectura { margin: 0; min-height: 2.5rem; font: var(--pc-text-body-sm); color: var(--pc-color-text-secondary); overflow-wrap: anywhere; }
+.pc-fin-tabla-alterna { margin-top: var(--pc-space-3); }
+.pc-fin-tabla-alterna summary {
+  display: inline-flex; align-items: center; min-height: var(--pc-touch-min); cursor: pointer;
+  font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-link);
+}
+.pc-fin-tabla-alterna summary:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; }
+.pc-fin-tabla-alterna[open] summary { margin-bottom: var(--pc-space-2); }
+
+/* Tablas de movimientos y de planes vendidos: textos largos se parten, los montos no. */
+.pc-fin-tabla td { white-space: nowrap; }
+.pc-fin-tabla td.pc-fin__fecha { min-width: 6.5rem; }
+.pc-fin-tabla .pc-fin__concepto { white-space: normal; overflow-wrap: anywhere; min-width: 11rem; }
+.pc-fin__chip { margin-top: 6px; flex-wrap: wrap; align-items: center; gap: var(--pc-space-2); font: var(--pc-text-label); color: var(--pc-color-text-muted); }
+@media (max-width: 719.98px) { .pc-tabla .pc-solo-estrecho.pc-fin__chip { display: flex; } }
+.pc-fin__monto { font-weight: 600; }
+.pc-fin__monto--neg { color: var(--pc-color-danger); }
+@media (max-width: 719.98px) { .pc-fin-tabla td { white-space: normal; } }
+.pc-fin-tabla td.pc-fin__nowrap { white-space: nowrap; }
+
+/* Paginación y descarga */
+.pc-fin-paginas { display: flex; align-items: center; justify-content: space-between; gap: var(--pc-space-3); }
+.pc-fin-paginas__texto { margin: 0; font: var(--pc-text-label); color: var(--pc-color-text-muted); text-align: center; }
+.pc-fin-csv { display: grid; gap: var(--pc-space-2); justify-items: start; }

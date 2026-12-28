@@ -219,3 +219,16 @@ Permisos del rol Personal: `features/06-personal.md`.
 | GET | `/devoluciones/resumen` | `{ pendientes, monto_pendiente, procesadas }`. |
 | PATCH | `/devoluciones/:id/devuelta` | `{ nota }` (3–500): marca como devuelta por fuera de la plataforma; 409 si ya estaba procesada. |
 | POST | `/devoluciones/:id/reintentar` | Reintenta la anulación automática (solo `pasarela` en `Fallida`/`Solicitada`). |
+
+### Finanzas — `/finanzas` (solo Administrador; todo es de lectura)
+
+Reglas completas en [`features/10-finanzas.md`](./features/10-finanzas.md). Cobrado = pagos `Aprobado` + `Reembolsado` por `fecha_pago`; devuelto = devoluciones `Procesada` por `fecha_proceso`; neto = cobrado − devuelto. Los días se cuentan en `America/Bogota`. Solo cuentan los pagos del modo activo (prueba o real, columna `pago.es_prueba`); toda respuesta trae `modo_prueba`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/finanzas/resumen[?desde&hasta]` | `{ desde, hasta, modo_prueba, totales{bruto, devoluciones, neto, cantidad_pagos, por_devolver}, desglose{por_origen{plan,cita}, por_medio[]}, anterior{…, desde, hasta}, granularidad, serie[{fecha,bruto,devoluciones,neto}] }`. Sin fechas: del día 1 del mes a hoy. Máximo 366 días; `serie` es diaria (con ceros) y mensual si pasa de 92 días. |
+| GET | `/finanzas/movimientos` | Filtros `desde, hasta, tipo(pago\|devolucion), origen(plan\|cita), medio_pago, estado, page, limit` (50 por defecto, máx. 100). `{ data[{fecha,tipo,origen,concepto,cliente,mascota,medio_pago,estado,referencia,monto,id_pago}], meta{page,limit,total} }`; `monto` con signo (devolución negativa). `Pendiente`/`Rechazado` solo al filtrarlos y no suman. |
+| GET | `/finanzas/movimientos.csv` | Los mismos filtros sin paginar. UTF‑8 con BOM, separador `;`, fórmulas neutralizadas, sin documento, teléfono, dirección ni correo. Más de 10.000 filas → 422 `RANGO_DEMASIADO_GRANDE`. |
+| GET | `/finanzas/planes` | Una fila por compra con pago aprobado: cliente, mascota, plan, valor, vencimiento, `estado_efectivo` y usos. Filtros `estado, id_plan, vence_en_dias, page, limit`. `{ data, meta, por_plan[{id_plan,plan,cantidad,ingresos}], modo_prueba }`. |
+
+Errores: 400 con rango inválido (`desde > hasta`, más de 366 días, fecha mal escrita) o filtros desconocidos; 401 sin sesión; 403 para Cliente y Personal.

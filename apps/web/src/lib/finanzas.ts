@@ -1,0 +1,147 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { apiFetch } from './api'
+import { dinero, diaDelMes, diaSemanaCorto, fechaDeCalendario, hoyISO, mesCorto, sumarDias } from './format'
+
+// Finanzas del administrador (API: /finanzas). Todo es de lectura. Los montos llegan como números (pesos).
+
+export type TipoPeriodo = 'hoy' | 'semana' | 'mes' | 'rango'
+export interface Rango { desde: string; hasta: string }
+
+export const MAX_DIAS_PERIODO = 366
+const FECHA = /^\d{4}-\d{2}-\d{2}$/
+
+/** Días de calendario entre dos 'YYYY-MM-DD' (hasta − desde). */
+const diasEntre = (desde: string, hasta: string) => Math.round((fechaDeCalendario(hasta).getTime() - fechaDeCalendario(desde).getTime()) / 86400000)
+
+/** Rango de un periodo predefinido (hoy, esta semana desde el lunes, este mes) o el personalizado. */
+export function rangoDe(tipo: TipoPeriodo, desde = '', hasta = ''): Rango {
+  const hoy = hoyISO()
+  if (tipo === 'hoy') return { desde: hoy, hasta: hoy }
+  if (tipo === 'semana') return { desde: sumarDias(hoy, -((fechaDeCalendario(hoy).getUTCDay() + 6) % 7)), hasta: hoy }
+  if (tipo === 'mes') return { desde: `${hoy.slice(0, 8)}01`, hasta: hoy }
+  return { desde, hasta }
+}
+
+/** Mensaje si un rango personalizado no se puede consultar; `null` si es válido. */
+export function errorDeRango({ desde, hasta }: Rango): string | null {
+  if (!FECHA.test(desde) || !FECHA.test(hasta)) return 'Elige la fecha de inicio y la de fin.'
+  if (desde > hasta) return 'La fecha de inicio no puede ser posterior a la de fin.'
+  if (diasEntre(desde, hasta) + 1 > MAX_DIAS_PERIODO) return `El periodo no puede pasar de ${MAX_DIAS_PERIODO} días.`
+  return null
+}
+
+export interface Totales { bruto: number; devoluciones: number; neto: number; cantidad_pagos: number; por_devolver: number }
+export interface PuntoSerie { fecha: string; bruto: number; devoluciones: number; neto: number }
+export interface ResumenFinanzas {
+  desde: string
+  hasta: string
+  modo_prueba: boolean
+  totales: Totales
+  desglose: { por_origen: { plan: number; cita: number }; por_medio: { medio_pago: string; bruto: number }[] }
+  anterior: Totales & Rango
+  granularidad: 'dia' | 'mes'
+  serie: PuntoSerie[]
+}
+
+export interface Movimiento {
+  fecha: string
+  tipo: 'pago' | 'devolucion'
+  origen: 'plan' | 'cita'
+  concepto: string
+  cliente: string
+  mascota: string
+  medio_pago: string
+  estado: string
+  referencia: string
+  /** Con signo: las devoluciones son negativas. */
+  monto: number
+  id_pago: number
+}
+export interface Pagina { page: number; limit: number; total: number }
+export interface MovimientosFinanzas { desde: string; hasta: string; modo_prueba: boolean; data: Movimiento[]; meta: Pagina }
+
+export interface FiltrosMovimientos { tipo?: string; origen?: string; medio_pago?: string; estado?: string }
+
+export interface PlanVendido {
+  id_suscripcion: number
+  id_plan: number
+  plan: string
+  cliente: string
+  mascota: string
+  valor_pagado: number
+  fecha_pago: string
+  fecha_inicio: string
+  fecha_fin: string
+  estado_efectivo: string
+  vigencia_restante_dias: number
+  usos_incluidos: number
+  usos_usados: number
+  usos_restantes: number
+}
+export interface PlanesVendidosRespuesta {
+  modo_prueba: boolean
+  data: PlanVendido[]
+  meta: Pagina
+  por_plan: { id_plan: number; plan: string; cantidad: number; ingresos: number }[]
+}
+export interface FiltrosPlanes { estado?: string; id_plan?: string; vence_en_dias?: string }
+
+/** Querystring solo con lo que tiene valor. */
+export function consulta(params: Record<string, string | number | undefined>): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') q.set(k, String(v))
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
+
+export const useResumenFinanzas = (r: Rango, activo = true) =>
+  useQuery({
+    queryKey: ['finanzas', 'resumen', r.desde, r.hasta],
+    queryFn: ({ signal }) => apiFetch<ResumenFinanzas>('GET', `/finanzas/resumen${consulta({ ...r })}`, { signal }),
+    enabled: activo,
+    placeholderData: keepPreviousData,
+  })
+
+export const rutaMovimientos = (r: Rango, f: FiltrosMovimientos, extra: Record<string, string | number | undefined> = {}) =>
+  consulta({ ...r, tipo: f.tipo, origen: f.origen, medio_pago: f.medio_pago, estado: f.estado, ...extra })
+
+export const useMovimientos = (r: Rango, f: FiltrosMovimientos, page: number, activo = true) =>
+  useQuery({
+    queryKey: ['finanzas', 'movimientos', r.desde, r.hasta, f, page],
+    queryFn: ({ signal }) => apiFetch<MovimientosFinanzas>('GET', `/finanzas/movimientos${rutaMovimientos(r, f, { page, limit: 25 })}`, { signal }),
+    enabled: activo,
+    placeholderData: keepPreviousData,
+  })
+
+export const usePlanesVendidos = (f: FiltrosPlanes, page: number) =>
+  useQuery({
+    queryKey: ['finanzas', 'planes', f, page],
+    queryFn: ({ signal }) => apiFetch<PlanesVendidosRespuesta>('GET', `/finanzas/planes${consulta({ ...f, page, limit: 25 })}`, { signal }),
+    placeholderData: keepPreviousData,
+  })
+
+const FECHA_BOGOTA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' })
+const HORA_BOGOTA = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** Un instante (ISO con zona) → su día y hora en la zona del negocio: { dia: 'YYYY-MM-DD', hhmm: 'HH:MM' }. */
+export function enBogota(iso: string): { dia: string; hhmm: string } {
+  const d = new Date(iso)
+  return { dia: FECHA_BOGOTA.format(d), hhmm: HORA_BOGOTA.format(d) }
+}
+
+/** «lun 8 jun» por día; «jun 2026» cuando la serie es mensual. */
+export function etiquetaPunto(fecha: string, granularidad: 'dia' | 'mes'): string {
+  return granularidad === 'mes' ? `${mesCorto(fecha)} ${fecha.slice(0, 4)}` : `${diaSemanaCorto(fecha)} ${diaDelMes(fecha)} ${mesCorto(fecha)}`
+}
+
+/** Compara el neto con el del periodo anterior de igual duración. Sin datos previos no se inventa un porcentaje. */
+export function comparar(actual: Totales, anterior: Totales): string {
+  if (anterior.bruto === 0 && anterior.devoluciones === 0) return 'Sin datos previos'
+  const delta = actual.neto - anterior.neto
+  if (delta === 0) return 'Igual que el periodo anterior'
+  if (anterior.neto > 0) {
+    const pct = Math.round((Math.abs(delta) / anterior.neto) * 100)
+    return `${pct} % ${delta > 0 ? 'más' : 'menos'} que el periodo anterior`
+  }
+  return `${dinero(Math.abs(delta))} ${delta > 0 ? 'más' : 'menos'} que el periodo anterior`
+}
