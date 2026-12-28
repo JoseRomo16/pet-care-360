@@ -25,7 +25,7 @@
 1. Este plan (`docs/PLAN_DOCUMENTACION.md`).
 2. Documentos viejos corregidos tras comprobarlos contra el código: `api-contract.md` (todas las rutas y todos los códigos de error), `data-model.md` (migraciones 001 a 021), `README.md`, `DEPLOYMENT.md`, `PRODUCT.md`, `apps/api/README.md`, `apps/api/SECURITY.md`, `specs/00-overview.md` y `PROGRESO.md`. Donde ya estaba bien, no se tocó.
 3. Una sola regla sobre si se puede responder a los correos (`apps/api/specs/features/09-notificaciones.md`).
-4. Las contradicciones entre los Términos y el sistema, anotadas para el abogado en [`docs/legal/CONTRADICCIONES_TERMINOS.md`](./legal/CONTRADICCIONES_TERMINOS.md). **`Terminos.tsx` no se cambia.**
+4. Los Términos están en revisión legal; **`Terminos.tsx` no se cambia.**
 5. La estructura `docs/conocimiento/` (sin artículos todavía).
 
 ### D2 · Ayuda al cliente

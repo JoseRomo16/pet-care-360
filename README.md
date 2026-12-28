@@ -120,7 +120,6 @@ Todo lo siguiente está documentado en el repositorio como pendiente; no es una 
 - **Migraciones en la base remota**: las 001 a 021 están aplicadas en Supabase (el propietario las aplica a mano y vuelve a ejecutar `db/security/02_supabase_app_role.sql` después de cada una). La API avisa sola, en el registro y en `/health`, si queda alguna sin aplicar (solo lee; no aplica nada).
 - **Catálogo y personal de producción**: el propietario ya cargó el catálogo oficial desde el panel (servicios, planes y anuales) y desactivó los registros de prueba del catálogo. Falta reemplazar a los dos profesionales de prueba por los reales antes de abrir al público.
 - **«Necesito ayuda»**: la retención (borrado de solicitudes antiguas) está apagada; no se configuran `AYUDA_RETENCION_MESES` ni `AYUDA_RETENCION_DATOS_MESES` hasta que el abogado responda (preguntas en [`docs/legal/PROPUESTA_POLITICA_AYUDA.md`](./docs/legal/PROPUESTA_POLITICA_AYUDA.md)).
-- **Contradicciones entre los Términos y el sistema**: están listadas, para el abogado, en [`docs/legal/CONTRADICCIONES_TERMINOS.md`](./docs/legal/CONTRADICCIONES_TERMINOS.md).
 - **Copias de seguridad**: el plan gratuito de Supabase no las hace; hace falta un `pg_dump` periódico.
 - **Fotos propias del servicio**: las de la portada son imágenes de referencia CC0.
 - **Verificación manual**: lector de pantalla, navegación con teclado y rendimiento en un teléfono real.
@@ -804,7 +803,7 @@ Base: `/api/v1`. Salud: `GET /health` (siempre 200; incluye `migraciones_pendien
 | [`PROGRESO.md`](./PROGRESO.md) | Estado de cada PR, decisiones del propietario y estado real de producción |
 | [`docs/PLAN_DOCUMENTACION.md`](./docs/PLAN_DOCUMENTACION.md) | Secuencia D1 a D5 para ordenar la documentación y preparar un asistente con IA |
 | [`docs/conocimiento/`](./docs/conocimiento/README.md) | Base de conocimiento para clientes, profesionales, administración y soporte: cómo se escribe, glosario y carpetas por audiencia |
-| [`docs/legal/`](./docs/legal) | Notas para el abogado: propuesta de política de «Necesito ayuda» y contradicciones entre los Términos y el sistema |
+| [`docs/legal/`](./docs/legal) | Propuesta de política de «Necesito ayuda» para el abogado |
 | [`apps/web/e2e/README.md`](./apps/web/e2e/README.md) | Pruebas E2E, aislamiento y cómo ejecutarlas |
 | [`docs/UI_SISTEMA.md`](./docs/UI_SISTEMA.md) | Qué componente de la interfaz usar para cada necesidad |
 | [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md) | Portada pública: identidad, planes, librerías, fotos y rendimiento |
