@@ -268,6 +268,31 @@ configura la URL de eventos de producción y repite una compra de bajo valor.
 
 Pasos: aplicar la migración `016_inasistencias.sql` (idempotente) antes de desplegar la API. Los **Términos suben a la versión 2026-12-27**: todos los usuarios deberán aceptarlos de nuevo en su próximo ingreso (la Política de datos y las autorizaciones no cambian). Siguen los avisos «POR COMPLETAR» de `legal/responsable.ts`.
 
+## Migración 019 de Finanzas PR 1 (ingresos)
+
+> **Orden obligatorio: aplica la migración `019_pagos_prueba.sql` en Supabase ANTES de integrar el PR.** La API nueva escribe
+> `pago.es_prueba` al crear cada checkout; sin la columna, **comprar un plan o pagar una atención falla**. La 019 es aditiva e idempotente
+> (agrega la columna solo si no existe y crea dos índices `IF NOT EXISTS`) y no se puede aplicar dos veces con efecto: volver a correrla no
+> cambia ningún pago. Aplícala con `npm run db:migrate` desde `apps/api` (con `DATABASE_URL` de Supabase) y comprueba que `schema_migrations`
+> la registró. No hay tablas nuevas, así que **no hace falta volver a ejecutar** `db/security/02_supabase_app_role.sql` (los permisos de `petcare_app`
+> cubren la tabla completa). Sin variables nuevas.
+
+**Qué hace la migración con los pagos que ya existen:** los marca como **de prueba** (`es_prueba = TRUE`), porque hasta hoy solo se ha usado el sandbox
+de Wompi. Los pagos nuevos nacen con la marca del modo en que estén: `TRUE` si la API usa la pasarela simulada o una llave `pub_test_…`, `FALSE` con
+llaves reales (`pub_prod_…`). Finanzas muestra **solo los pagos del modo activo** y, en modo prueba, un aviso fijo («Estás viendo pagos de prueba, no dinero real»).
+
+**Si ya cobraste dinero real antes de esta migración** (solo en ese caso; esta PR no ejecuta nada de esto en producción): sus pagos quedaron marcados como de
+prueba y no aparecerán en Finanzas con llaves reales. Para corregirlo, en el SQL Editor de Supabase, **después de aplicar la 019**:
+
+1. Revisa qué hay: `SELECT id_pago, referencia, valor, estado, proveedor, fecha_pago FROM pago ORDER BY fecha_pago;`
+2. Los reales son los de `proveedor = 'wompi'` cuya `referencia` corresponde a una transacción de **producción** (compárala con el panel de Wompi en modo producción).
+3. Márcalos: `UPDATE pago SET es_prueba = FALSE WHERE id_pago IN (…ids revisados…);` y comprueba el resultado con la misma consulta.
+
+Si todos tus pagos son de sandbox (lo esperado), no hagas nada: al pasar a llaves reales Finanzas arranca en cero.
+
+**Orden de salida:** 1) aplicar la 019; 2) integrar (Render despliega la API y la web); 3) abrir `/admin/finanzas`. Como la API nueva escribe la columna y la web nueva solo
+lee de la API, desplegarlas en cualquier orden no rompe nada una vez aplicada la 019.
+
 ## Migración 018 del QA PR C (roles conectados)
 
 > **Orden obligatorio: aplica la migración `018_profesional_no_puede.sql` en Supabase ANTES de integrar el PR.** La API nueva lee

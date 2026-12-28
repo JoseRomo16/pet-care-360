@@ -79,6 +79,10 @@ agregan por migración nueva, sin alterar las 13 entidades.
 Los dominios de valores (`estado`, `rol`, `especie`, …) se implementan con
 restricciones `CHECK` para no depender de validación solo en la aplicación.
 
+## Migración 019 — pagos de prueba (Finanzas PR 1)
+- **PAGO**: `es_prueba` `BOOLEAN NOT NULL`. La migración lo agrega **solo si la columna no existe**: los pagos que ya había quedan como prueba (`TRUE`; el propietario solo ha usado el sandbox) y el valor por defecto pasa a `FALSE`. Volver a ejecutarla no reclasifica nada. La API escribe `es_prueba = env.pagos.modoPrueba` al crear cada checkout (proveedor `simulada` o llave `pub_test_…` de Wompi). Finanzas solo muestra los pagos del modo activo.
+- Índices por expresión `idx_pago_dia_bogota` (`fecha_pago`) e `idx_devolucion_dia_bogota` (`fecha_proceso`), ambos sobre `(col AT TIME ZONE 'America/Bogota')::date` (`IF NOT EXISTS`): la misma expresión que usan los reportes de Finanzas.
+
 ## Migración 018 — el profesional avisa que no puede (QA PR C)
 - **CITA**: `no_puede_motivo` `VARCHAR(500)` y `no_puede_en` `TIMESTAMPTZ`, ambos opcionales (`ADD COLUMN IF NOT EXISTS`, idempotente). Los llena `POST /citas/:id/no-puedo`; se limpian al confirmar la visita, reprogramarla o cambiar de profesional (el aviso era de ese horario). No cambian el estado de la cita ni el uso del plan. Solo los ve el equipo (el cliente no recibe `no_puede_*`).
 

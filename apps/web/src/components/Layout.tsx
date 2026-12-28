@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router'
 import {
-  CalendarDays, ClipboardList, Home, LayoutDashboard, LogOut, PawPrint, Tags, Undo2, UserRound, Users, type LucideIcon,
+  CalendarDays, ClipboardList, Home, LayoutDashboard, LogOut, PawPrint, Tags, Undo2, UserRound, Users, Wallet, type LucideIcon,
 } from 'lucide-react'
 import { inicioDeRol, useAuth } from '../lib/auth-context'
 import type { Rol } from '../lib/types'
@@ -28,8 +28,10 @@ const NAV: Record<Rol, ItemNav[]> = {
   Administrador: [
     { to: '/admin', texto: 'Panel', icono: LayoutDashboard, exacto: true },
     { to: '/admin/citas', texto: 'Citas', icono: ClipboardList },
+    { to: '/admin/finanzas', texto: 'Finanzas', icono: Wallet },
     { to: '/admin/catalogo', texto: 'Catálogo', icono: Tags },
-    { to: '/admin/devoluciones', texto: 'Devoluciones', icono: Undo2 },
+    // En móvil se llega desde el Panel («Devoluciones por resolver») y desde Finanzas: con 6 destinos las etiquetas no caben.
+    { to: '/admin/devoluciones', texto: 'Devoluciones', icono: Undo2, soloEscritorio: true },
     { to: '/admin/personal', texto: 'Personal', icono: Users },
     { to: '/admin/perfil', texto: 'Perfil', icono: UserRound, soloEscritorio: true },
   ],

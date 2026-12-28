@@ -8,6 +8,7 @@ import {
 import { useAhora } from '../../lib/useAhora'
 import { erroresPorCampo } from '../../lib/api'
 import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
+import { useResumenFinanzas } from '../../lib/finanzas'
 import { dinero, diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO, sumarDias } from '../../lib/format'
 import type { Cita, CitaDetalle, EstadoCita, MotivoNoAtendida } from '../../lib/types'
 import { CeldaFila, Tabla } from '../../components/kit'
@@ -77,6 +78,7 @@ export default function Panel() {
   const personal = usePersonal()
   const devoluciones = useResumenDevoluciones()
   const hoy = hoyISO()
+  const ingresosHoy = useResumenFinanzas({ desde: hoy, hasta: hoy })
 
   return (
     <div className="pc-pantalla">
@@ -106,6 +108,12 @@ export default function Panel() {
                   contexto={personal.data ? `De ${equipo.length} en el equipo` : undefined} />
                 <Cifra to="/admin/devoluciones" valor={devoluciones.data?.pendientes ?? '–'} label="Devoluciones por resolver"
                   contexto={devoluciones.data ? (devoluciones.data.pendientes === 0 ? 'Nada pendiente.' : `${dinero(devoluciones.data.monto_pendiente)} por devolver.`) : undefined} />
+              </ul>
+              <ul className="pc-resumen pc-resumen--una" aria-label="Ingresos de hoy">
+                <Cifra to="/admin/finanzas?periodo=hoy" valor={ingresosHoy.data ? dinero(ingresosHoy.data.totales.neto) : '–'} label="Ingresos de hoy"
+                  contexto={ingresosHoy.data
+                    ? `${ingresosHoy.data.totales.cantidad_pagos} ${ingresosHoy.data.totales.cantidad_pagos === 1 ? 'pago' : 'pagos'}${ingresosHoy.data.totales.devoluciones > 0 ? ` · ${dinero(ingresosHoy.data.totales.devoluciones)} devueltos` : ''}${ingresosHoy.data.modo_prueba ? ' · de prueba' : ''}`
+                    : undefined} />
               </ul>
               <div className="pc-panel">
                 <Seccion titulo="Visitas de hoy" accion={<Link className="pc-enlace-seccion" to="/admin/citas">Ver todas las citas</Link>}>

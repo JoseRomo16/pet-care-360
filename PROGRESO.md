@@ -12,7 +12,7 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 3b | Arreglo de pruebas que dependían de la fecha y la hora (solo pruebas, sin tocar `src`) | `fix/ci-fechas-y-horas` | Integrado (#24, 28 de diciembre); el CI de `main` volvió a verde. Sección «Arreglo de pruebas…» más abajo |
 | 4 | Planes anuales desde el panel (Tarea B) | `feat/planes-anuales-panel` | **PR abierto, sin integrar** (sale de `main`; sin migración ni variables nuevas). Sección «Planes anuales desde el panel» más abajo |
 | 5 | QA PR C: roles conectados | `feat/roles-conectados` | **PR abierto, sin integrar** (sale de la rama del PR 4; depende de él). **Lleva la migración 018: aplicarla en Supabase ANTES de integrar.** Sección «Roles conectados» más abajo |
-| 6 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | Pendiente. Autorizado por el propietario para esta noche; sale de la rama del PR 5 |
+| 6 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | **PR abierto, sin integrar** (sale de la rama del PR 5; depende de él). **Lleva la migración 019: aplicarla en Supabase ANTES de integrar.** Sección «Finanzas PR 1» más abajo |
 | 7 | Finanzas PR 2: profesionales | `feat/finanzas-profesionales` | Pendiente (depende del PR 6) |
 | 8 | QA PR D: salud y pulido | `feat/salud-y-pulido` | Pendiente |
 
@@ -97,6 +97,14 @@ Solo pruebas: no cambia `src` ni el comportamiento de la aplicación, sin migrac
 - **Fin de la visita relativa:** sumar 30 minutos a un `TIME` da la vuelta a medianoche y viola el CHECK `cita_horas` (`hora_fin > hora_inicio`): pasaba con +45 entre las 22:45 y las 23:14 y con −90 entre la 01:00 y la 01:29. Desde las 23:30 el fin se acota a las 23:59:59.
 
 **Cómo se validó:** `e2e/fechas-relativas.spec.ts` (nueva) simula los 1440 minutos del día con los tres desplazamientos y un año de calendario como «hoy». La prueba de reprogramar se corrió con el reloj congelado a las 00:10, 01:15, 05:30, 12:00, 19:30 y 23:00: la versión anterior falla a las tres primeras y la nueva pasa en las seis.
+
+## Finanzas PR 1: ingresos (`feat/finanzas-ingresos`)
+> **Aplicar la migración `019_pagos_prueba.sql` en Supabase ANTES de integrar** (agrega `pago.es_prueba`; sin ella no se puede pagar). Pasos y qué hacer con pagos reales previos en `DEPLOYMENT.md`. No se marcó ningún pago en producción.
+
+- **Qué hay:** `/admin/finanzas` con tres pestañas: **Resumen** (cobrado, devuelto, neto frente al periodo anterior, gráfico de barras propio con tabla equivalente, por devolver), **Movimientos** (pagos y devoluciones con filtros, paginación y descarga CSV) y **Planes vendidos** (cliente, mascota, plan, vencimiento, estado y usos). Cifra «Ingresos de hoy» en el Panel.
+- **Reglas:** cobrado = pagos Aprobado + Reembolsado por fecha de pago; devuelto = devoluciones Procesada por fecha de proceso; neto = cobrado − devuelto (no descuenta la comisión de la pasarela). Días en America/Bogota. Solo se ven los pagos del modo activo (prueba o real). Detalle: `apps/api/specs/features/10-finanzas.md`.
+- **Decisiones:** (1) «por devolver» es lo pendiente **hoy**, no depende del periodo; (2) la 019 marca como prueba lo que ya existe (el propietario solo usó el sandbox) y no reclasifica al repetirse; (3) en el celular, **Devoluciones** sale de la barra inferior del administrador (6 destinos no caben) y se alcanza desde el Panel («Devoluciones por resolver») y desde Finanzas; (4) el filtro de periodo no aplica a «Planes vendidos» (muestra el estado de hoy); (5) no se agregó `finanzas:demo` (los datos de prueba salen de comprar de verdad con la pasarela simulada).
+- **Pruebas:** `apps/api/tests/finanzas.test.js` (19: permisos, rangos, 23:30 de Bogotá, devolución que mueve el día, pendientes y rechazados fuera, modo real, CSV con fórmulas y suma = neto, límite de 10.000 filas, planes con usos que se recuperan o se pierden, migración 019 en un esquema temporal) y `apps/web/e2e/finanzas.spec.ts` (comprar → ver → filtrar → descargar CSV → plan vendido; un cliente no entra).
 
 ## Roles conectados (`feat/roles-conectados`, QA PR C)
 > **Aplicar la migración `018_profesional_no_puede.sql` en Supabase ANTES de integrar.** Es aditiva e idempotente (dos columnas nulas en `cita`); la API nueva las lee al listar citas, así que sin ella `GET /citas` falla. Sin variables nuevas (usa `ADMIN_AVISOS_CORREO`, que ya existía: si no está, el aviso «no puedo» no sale por correo pero sí se ve en el panel).

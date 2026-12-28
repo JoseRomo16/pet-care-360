@@ -40,6 +40,7 @@ portal web (clientes de esta API).
 | RF-10 | Gestionar catálogo (Administrador) | `catalogo` | PLAN, SERVICIO |
 | RF-11 | Registrar pago | `suscripciones` | PAGO |
 | RF-12 | Calificar la atención | `citas` | CALIFICACION |
+| RF-13 | Consultar finanzas (Administrador): cobrado, devuelto, movimientos y planes vendidos | `finanzas` | PAGO, DEVOLUCION, SUSCRIPCION |
 
 ## Roles
 
