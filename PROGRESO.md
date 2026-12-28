@@ -7,7 +7,7 @@ Reglas: un PR a la vez, cada uno en su rama desde `main` actualizado; se muestra
 |---|----|------|--------|
 | 0 | Documentos del plan (`INFORME_QA_PETCARE.md`, `PLAN_FINANZAS.md`, este archivo) | `docs/plan-qa-y-finanzas` | Integrado (#16) |
 | 1 | QA PR A: visita segura, inasistencias y cancelaciones | `fix/visita-segura` | Integrado (#19). Política de inasistencia **activa por defecto**; incluye `/ayuda` y la ronda de QA (`docs/qa/RONDA_A.md`) |
-| 2 | QA PR B: solo Pasto, reservas con 2 horas y traslado | `feat/pasto-y-reservas` | **PR abierto, sin integrar.** Aplicar la migración 017 en Supabase **antes** de integrar (Render publica al integrar). Qué probar a mano: sección «QA PR B» más abajo |
+| 2 | QA PR B: solo Pasto, reservas con 2 horas y traslado | `feat/pasto-y-reservas` | **PR #22 abierto, sin integrar.** Aplicar la migración 017 en Supabase **antes** de integrar (Render publica al integrar). Qué probar a mano: sección «QA PR B» más abajo |
 | 3 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | Pendiente |
 | 4 | QA PR C: roles conectados | `feat/roles-conectados` | Pendiente |
 | 5 | Finanzas PR 2: profesionales | `feat/finanzas-profesionales` | Pendiente |
@@ -39,7 +39,7 @@ Reglas: un PR a la vez, cada uno en su rama desde `main` actualizado; se muestra
 - La dirección visible del remitente es la del proveedor de correo (brevosend.com); usar la marca exige un dominio propio.
 - Pendiente de probar por el propietario: inicio de sesión y aceptación de los Términos nuevos.
 
-## QA PR B: solo Pasto, reservas con 2 horas y traslado (PR abierto)
+## QA PR B: solo Pasto, reservas con 2 horas y traslado (PR #22 abierto)
 **Antes de integrar:** aplicar `apps/api/db/migrations/017_ciudad_atencion.sql` en Supabase. **Variables en Render** (todas opcionales; estos son los valores por defecto): `CIUDADES_COBERTURA=Pasto`, `CITA_ANTELACION_MIN=120`, `CITA_TRASLADO_MIN=30`.
 
 Qué cambia:
