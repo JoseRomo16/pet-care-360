@@ -11,6 +11,7 @@ import { liberarReservasVencidas, OBS_PAGO_RECHAZADO } from '../citas/retencion.
 import { SQL_TIENE_USOS } from '../suscripciones/uso.js';
 import * as devoluciones from '../devoluciones/devoluciones.service.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
+import { congelarValorDePlan } from '../finanzas/produccion.js';
 
 // Reservas por pagar que un mismo cliente puede mantener a la vez (evita acaparar horarios sin pagar).
 const MAX_RESERVAS_PENDIENTES = 3;
@@ -90,6 +91,8 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
        RETURNING id_suscripcion`,
       [id_mascota, id_plan, plan.vigencia_dias, ahoraNegocio().fecha],
     );
+    // Finanzas: el valor de cada servicio del plan queda congelado con esta compra (editar el plan luego no lo cambia).
+    await congelarValorDePlan(client, sus.rows[0].id_suscripcion, id_plan, plan.precio);
     const r = await client.query(
       `INSERT INTO pago (id_suscripcion, valor, medio_pago, estado, referencia, proveedor, expira_en, es_prueba)
        VALUES ($1, $2, $3, 'Pendiente', $4, $5, now() + ($6 || ' minutes')::interval, $7)

@@ -98,7 +98,7 @@ Leyenda: **Hecho** = implementado en el código, con spec y pruebas · **Parcial
 | PWA instalable | Hecho | El caché guarda solo la aplicación, nunca datos de la API |
 | Modo oscuro | Hecho | Claro, oscuro o el del sistema |
 | Accesibilidad (WCAG 2.2 AA) | Hecho | Objetivo de diseño verificado con pruebas y revisiones; falta validar con lector de pantalla y teléfono reales |
-| Finanzas del administrador (ingresos y costos) | Parcial | Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md): 2 PR. **PR 1 (ingresos) hecho, sin integrar**: resumen, movimientos, CSV y planes vendidos (`/admin/finanzas`). Falta el PR 2 (pagos a profesionales) |
+| Finanzas del administrador (ingresos y pago a profesionales) | Hecho, sin integrar | Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md): 2 PR. **PR 1 (ingresos)**: resumen, movimientos, CSV y planes vendidos. **PR 2 (profesionales)**: valor producido por visita, porcentaje de pago, saldo por pagar y registro de pagos (`/admin/finanzas`). Los gastos quedan para una segunda etapa |
 | Revisión de calidad (QA) | En curso | Informe en [`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md); PR A integrado (visita segura, inasistencias, cancelaciones); siguen B, C y D. Seguimiento en [`PROGRESO.md`](./PROGRESO.md) |
 
 ### Hoja de ruta
@@ -745,7 +745,7 @@ Base: `/api/v1`. Salud: `GET /health` (siempre 200; incluye `migraciones_pendien
 | Suscripciones | `GET /suscripciones` | Cliente |
 | Pagos | `POST /pagos/checkout`, `/pagos/checkout-cita`; `GET /pagos`, `/pagos/:referencia`; `POST /pagos/webhook/wompi`; `POST /pagos/:referencia/simular` (solo desarrollo) | Cliente; el webhook es público con firma |
 | Citas | `GET /citas/disponibilidad`; `POST`/`GET /citas`, `GET /citas/:id`; `PATCH /citas/:id/estado`, `/citas/:id/reprogramar`; `POST /citas/:id/en-camino`, `/tratamiento`, `/calificacion` | Según rol |
-| Personal | `GET`/`POST /personal`, `GET /personal/calificaciones`, `PATCH /personal/:id`, `POST /personal/:id/reenviar-activacion`, `/restablecer-contrasena` | Administrador |
+| Personal | `GET`/`POST /personal`, `GET /personal/calificaciones`, `PATCH /personal/:id` (también `porcentaje_pago`), `POST /personal/:id/reenviar-activacion`, `/restablecer-contrasena` | Administrador |
 | Devoluciones | `GET /devoluciones`, `/devoluciones/resumen`; `PATCH /devoluciones/:id/devuelta`; `POST /devoluciones/:id/reintentar` | Administrador |
 | Interno | `POST /internal/recordatorios` | Cron, con `CRON_SECRET` |
 

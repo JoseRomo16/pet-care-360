@@ -90,4 +90,12 @@ Cada tarea referencia su feature/criterio. `[x]` = hecha, `[ ]` = pendiente.
 - [x] T13.4 web: «Finanzas» (Resumen · Movimientos · Planes vendidos), gráfico SVG propio con tabla equivalente, descarga CSV y cifra «Ingresos de hoy» en el Panel
 - [x] T13.5 pruebas `tests/finanzas.test.js` (19, incluida la migración en un esquema temporal) y `e2e/finanzas.spec.ts`
 
+## T14 · Finanzas del administrador, PR 2: profesionales (RF-13)
+- [x] T14.1 spec (sección «Profesionales» de `features/10-finanzas.md`)
+- [x] T14.2 migración 020 (`porcentaje_pago`, `suscripcion_valor`, `liquidacion`, `produccion`, RLS) y `produccion.js` (`registrarProduccion`, `congelarValorDePlan`, `completarMontos`, `rellenar`)
+- [x] T14.3 captura en `crearCheckout`, `cambiarEstado` y `corregirNoAtendida` (misma transacción)
+- [x] T14.4 `/finanzas/profesionales`, `/profesionales/:id`, `/liquidaciones`; `producido` y `por_prestar` en el resumen; `porcentaje_pago` en `PATCH /personal/:id`
+- [x] T14.5 web: pestaña «Profesionales» (tabla, detalle, «Registrar pago», alertas) y campo «Porcentaje de pago» en Personal
+- [x] T14.6 pruebas `tests/finanzas_profesionales.test.js` y `e2e/finanzas-profesionales.spec.ts`; script `npm run finanzas:rellenar`
+
 > Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente.

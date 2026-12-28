@@ -268,6 +268,24 @@ configura la URL de eventos de producción y repite una compra de bajo valor.
 
 Pasos: aplicar la migración `016_inasistencias.sql` (idempotente) antes de desplegar la API. Los **Términos suben a la versión 2026-12-27**: todos los usuarios deberán aceptarlos de nuevo en su próximo ingreso (la Política de datos y las autorizaciones no cambian). Siguen los avisos «POR COMPLETAR» de `legal/responsable.ts`.
 
+## Migración 020 de Finanzas PR 2 (profesionales)
+
+> **Orden obligatorio: aplica la migración `020_produccion_profesional.sql` en Supabase ANTES de integrar el PR.** La API nueva escribe en las tablas nuevas
+> al comprar un plan y al cerrar una visita (`Realizada` o «Cliente ausente»); sin ellas, **comprar un plan y marcar una visita como realizada fallan**. La 020 es aditiva e
+> idempotente (`IF NOT EXISTS`; agrega `personal.porcentaje_pago` y crea `suscripcion_valor`, `liquidacion` y `produccion` con RLS). Se aplica **después** de la 019
+> (el PR depende del de Finanzas PR 1). Este PR **no** ejecuta nada en producción.
+
+**Orden de lanzamiento (lo ejecuta el propietario):**
+1. Aplicar la 020 con `npm run db:migrate` desde `apps/api` (con `DATABASE_URL` de Supabase) y comprobar que `schema_migrations` la registró.
+2. **Volver a ejecutar `db/security/02_supabase_app_role.sql`** en el SQL Editor de Supabase: hay tablas nuevas y `petcare_app` necesita permisos sobre ellas
+   (es idempotente). Comprobar que las tres tablas nuevas tienen RLS activo.
+3. Integrar (Render despliega la API y luego la web).
+4. En **Personal → Editar**, definir el **Porcentaje de pago** de cada profesional (sin porcentaje, Finanzas muestra «Sin definir» y no calcula su pago).
+5. Solo si ya hay visitas hechas antes de esta versión: `npm run finanzas:rellenar` (simulacro: solo cuenta) y, si el conteo es el esperado, `npm run finanzas:rellenar -- --aplicar`.
+   Usa los precios y el contenido **actuales** de los planes comprados antes de la 020 (no se guardaron al comprar). Marca el modo de cada fila según su pago: si hay
+   pagos reales anteriores, márcalos antes como se explica en la sección de la 019. **Nunca lo corre la automatización.**
+No hay variables nuevas. Las compras de plan hechas **después** de aplicar la 020 guardan su valor y no dependen del script.
+
 ## Migración 019 de Finanzas PR 1 (ingresos)
 
 > **Orden obligatorio: aplica la migración `019_pagos_prueba.sql` en Supabase ANTES de integrar el PR.** La API nueva escribe

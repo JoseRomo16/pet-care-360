@@ -8,9 +8,10 @@ import { enviarActivacion, exigirUnicos, solicitarReset } from '../auth/auth.ser
 import { invalidarSesion, revocarSesiones } from '../../utils/sesiones.js';
 import { exigirContacto } from '../../utils/datosContacto.js';
 import { ciudadParaGuardar } from '../citas/cobertura.js';
+import { completarMontos } from '../finanzas/produccion.js';
 
 const COLS = `p.id_personal, p.id_empresa, p.numero_documento, p.nombres, p.apellidos, p.cargo,
-  p.tarjeta_profesional, p.telefono, p.correo, p.zona_cobertura, p.estado,
+  p.tarjeta_profesional, p.telefono, p.correo, p.zona_cobertura, p.estado, p.porcentaje_pago::float8 AS porcentaje_pago,
   (p.id_usuario IS NOT NULL) AS tiene_cuenta,
   (u.id_usuario IS NOT NULL AND NOT u.correo_verificado) AS activacion_pendiente`;
 const DESDE = 'FROM personal p LEFT JOIN usuario u ON u.id_usuario = p.id_usuario';
@@ -136,6 +137,8 @@ export async function actualizar(idPersonal, entrada) {
       [...campos.map((c) => data[c]), idPersonal],
     );
     const idUsuario = r.rows[0].id_usuario;
+    // Finanzas: al definir el porcentaje se completan SOLO las visitas suyas que estaban «sin definir» (las demás ya están congeladas).
+    if (data.porcentaje_pago != null) await completarMontos(client, idPersonal, data.porcentaje_pago);
     if (data.estado && idUsuario) {
       await client.query('UPDATE usuario SET estado = $1 WHERE id_usuario = $2',
         [data.estado === 'Inactivo' ? 'Inactivo' : 'Activo', idUsuario]);

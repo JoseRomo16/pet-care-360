@@ -21,12 +21,24 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
   const [cargo, setCargo] = useState<Cargo>(p?.cargo ?? 'Médico veterinario')
   const [conCuenta, setConCuenta] = useState(true)
   const [consiente, setConsiente] = useState(false)
+  const [errorPct, setErrorPct] = useState<string>()
 
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const d = datosDeFormulario(e.currentTarget)
+    // Porcentaje de pago (solo al editar): vacío = sin definir (se envía null solo si antes tenía uno).
+    let porcentaje: number | null | undefined
+    if (p) {
+      if (d.porcentaje_pago === undefined) porcentaje = p.porcentaje_pago == null ? undefined : null
+      else {
+        const n = Number(d.porcentaje_pago.replace(',', '.'))
+        if (!Number.isFinite(n) || n < 0 || n > 100 || Math.round(n * 100) / 100 !== n) { setErrorPct('Escribe un número entre 0 y 100, con hasta 2 decimales.'); return }
+        porcentaje = n
+      }
+      setErrorPct(undefined)
+    }
     const body: PersonalEntrada = p
-      ? { telefono: d.telefono, zona_cobertura: d.zona_cobertura, cargo, tarjeta_profesional: d.tarjeta_profesional, estado: d.estado as Personal['estado'] }
+      ? { telefono: d.telefono, zona_cobertura: d.zona_cobertura, cargo, tarjeta_profesional: d.tarjeta_profesional, estado: d.estado as Personal['estado'], porcentaje_pago: porcentaje }
       : {
           tipo_documento: d.tipo_documento as PersonalEntrada['tipo_documento'], numero_documento: d.numero_documento, nombres: d.nombres, apellidos: d.apellidos, cargo, correo: d.correo,
           telefono: d.telefono, zona_cobertura: d.zona_cobertura, tarjeta_profesional: d.tarjeta_profesional,
@@ -77,10 +89,15 @@ function FormPersonal({ p, onListo }: { p?: Personal; onListo: () => void }) {
         <Campo label="Zona de cobertura" name="zona_cobertura" opcional defaultValue={p?.zona_cobertura ?? ''} maxLength={60} />
       </div>
       {p ? (
-        <Selector label="Estado" name="estado" defaultValue={p.estado}
-          ayuda="Inactivo: deja de recibir citas y su cuenta no puede iniciar sesión.">
-          <option>Disponible</option><option>Inactivo</option>
-        </Selector>
+        <>
+          <Selector label="Estado" name="estado" defaultValue={p.estado}
+            ayuda="Inactivo: deja de recibir citas y su cuenta no puede iniciar sesión.">
+            <option>Disponible</option><option>Inactivo</option>
+          </Selector>
+          <Campo label="Porcentaje de pago (%)" name="porcentaje_pago" opcional inputMode="decimal" maxLength={6}
+            defaultValue={p.porcentaje_pago === null ? '' : String(p.porcentaje_pago).replace('.', ',')} error={errorPct ?? campos.porcentaje_pago}
+            ayuda="Se aplica al valor de la visita ya con el descuento del plan. Los cambios rigen para las próximas visitas. Vacío: sin definir (no se calcula su pago)." />
+        </>
       ) : (
         <>
           <label className="pc-check">

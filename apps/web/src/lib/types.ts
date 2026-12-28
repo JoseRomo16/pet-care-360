@@ -285,6 +285,8 @@ export interface Personal {
   tiene_cuenta: boolean
   /** Cuenta creada por la administración que aún no se activó (el profesional no ha elegido contraseña). */
   activacion_pendiente: boolean
+  /** % del valor de cada visita que se le paga (solo lo ve la administración). `null` = sin definir. */
+  porcentaje_pago: number | null
 }
 
 // ── Historial de salud (GET /mascotas/:id/historial) ─────────────────────

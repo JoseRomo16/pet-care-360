@@ -13,6 +13,13 @@ export function useParamsUrl() {
       if (!('pag' in cambios)) n.delete('pag')
       setSp(n, { replace: true })
     },
+    /** Enlace (con la URL actual) con estos cambios: para filas que llevan a otra vista y se pueden abrir en otra pestaña. */
+    enlace(cambios: Record<string, string>) {
+      const n = new URLSearchParams(sp)
+      for (const [k, v] of Object.entries(cambios)) { if (v) n.set(k, v); else n.delete(k) }
+      if (!('pag' in cambios)) n.delete('pag')
+      return `?${n.toString()}`
+    },
     /** Deja solo estos parámetros (cambio de pestaña). */
     solo(conservar: string[], cambios: Record<string, string>) {
       const n = new URLSearchParams()

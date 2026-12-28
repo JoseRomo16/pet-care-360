@@ -76,3 +76,24 @@
 .pc-fin-paginas { display: flex; align-items: center; justify-content: space-between; gap: var(--pc-space-3); }
 .pc-fin-paginas__texto { margin: 0; font: var(--pc-text-label); color: var(--pc-color-text-muted); text-align: center; }
 .pc-fin-csv { display: grid; gap: var(--pc-space-2); justify-items: start; }
+
+/* Profesionales: enlaces de fila, volver y lista de visitas sin cobro. */
+.pc-fin__enlace { font-weight: 600; color: var(--pc-color-link); text-decoration: none; overflow-wrap: anywhere; }
+.pc-fin__enlace:hover { text-decoration: underline; }
+.pc-fin__enlace:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; border-radius: var(--pc-radius-sm); }
+.pc-fin__volver {
+  display: inline-flex; align-items: center; gap: var(--pc-space-2); width: fit-content; min-height: var(--pc-touch-min);
+  font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-link); text-decoration: none;
+}
+.pc-fin__volver:hover { text-decoration: underline; }
+.pc-fin__volver:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; border-radius: var(--pc-radius-sm); }
+.pc-fin__lista { margin: var(--pc-space-2) 0 0; padding-left: var(--pc-space-4); display: grid; gap: var(--pc-space-1); }
+.pc-fin__lista a { overflow-wrap: anywhere; }
+.pc-fin-tabla td.pc-fin__visitas { white-space: normal; min-width: 11rem; }
+
+/* Celular: la cifra se ajusta al ancho de su celda (nunca se parte a mitad de número) y la primera columna cede espacio a los montos. */
+@media (max-width: 719.98px) {
+  .pc-fin-cifras .pc-resumen__celda { container-type: inline-size; }
+  .pc-fin-cifras .pc-resumen__valor { font-size: clamp(1.125rem, 13cqw, 1.75rem); }
+}
+@media (max-width: 479.98px) { .pc-fin-tabla .pc-fin__concepto { min-width: 8rem; } }

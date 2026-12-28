@@ -10,6 +10,7 @@ import * as avisos from '../notificaciones/notificaciones.service.js';
 import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
 import { exigirCobertura } from './cobertura.js';
 import { personalAsignableSql } from '../personal/asignable.js';
+import { registrarProduccion } from '../finanzas/produccion.js';
 
 // Jornada de atención a domicilio (spec 07): 08:00–18:00 en pasos de 30 min.
 const JORNADA_INICIO = 8 * 60;
@@ -682,6 +683,9 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
         rol: user.rol, idUsuario: user.id, motivo: 'El profesional no asistió', forzar: true,
       });
     }
+    // Finanzas: la visita realizada, o con cliente ausente, produce valor para el profesional. Misma transacción: si esto falla,
+    // la cita NO queda cerrada.
+    if (nuevoEstado === 'Realizada' || inasistencia?.motivo === 'Cliente ausente') await registrarProduccion(client, idCita);
     return { fila: r.rows[0], devolucion: dev };
   });
   if (nuevoEstado === 'Confirmada') await avisos.citaConfirmada(idCita); // nunca lanza (P2-2)
@@ -756,6 +760,9 @@ export async function corregirNoAtendida(user, idCita, { motivo, excepcion, razo
         motivo: excepcion ? 'Excepción autorizada' : 'El profesional no asistió',
       })
       : null;
+    // Finanzas: una excepción o un motivo corregido cambian lo que la visita produjo. Si ya se le pagó al profesional → 409 y
+    // todo lo anterior se revierte.
+    await registrarProduccion(client, idCita);
     return { devolucion: dev };
   });
   await devoluciones.despuesDeSolicitar(devolucion);
