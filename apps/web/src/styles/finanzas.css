@@ -20,6 +20,9 @@
 /* Celular: el periodo ocupa la fila y «Desde/Hasta» van lado a lado; los filtros, de a dos. */
 .pc-fin-periodo__campos, .pc-fin-filtros { display: grid; gap: var(--pc-space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .pc-fin-periodo__campos > :first-child { grid-column: 1 / -1; }
+/* Los campos de fecha no encogían por debajo de su ancho natural y «Hasta» sobresalía ~14 px a 360 px. */
+.pc-fin-periodo__campos > *, .pc-fin-filtros > * { min-width: 0; }
+.pc-fin-periodo__campos input, .pc-fin-filtros input { min-width: 0; max-width: 100%; }
 @media (min-width: 600px) {
   .pc-fin-periodo__campos { grid-template-columns: repeat(3, minmax(0, 14rem)); }
   .pc-fin-periodo__campos > :first-child { grid-column: auto; }
