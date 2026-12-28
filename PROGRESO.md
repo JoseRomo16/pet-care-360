@@ -1,6 +1,6 @@
 # Progreso: plan de QA y Finanzas
 
-Orden acordado (28 de diciembre): QA PR A → QA PR B → **Tarea C (migraciones + reintento de pago)** → **planes anuales desde el panel** → Finanzas PR 1 → QA PR C → Finanzas PR 2 → QA PR D.
+Orden acordado (28 de diciembre): QA PR A → QA PR B → Tarea C (migraciones + reintento de pago) → **arreglo de pruebas que dependen de la fecha y la hora** → **planes anuales desde el panel** → Finanzas PR 1 → QA PR C → Finanzas PR 2 → QA PR D.
 Reglas: un PR a la vez, cada uno en su rama desde `main` actualizado; se muestran los archivos a cambiar y se espera aprobación antes de escribir código; al terminar se corren todas las pruebas contra una base local, se abre el PR sin integrarlo y se detiene hasta que el propietario confirme la integración del anterior.
 
 | # | PR | Rama | Estado |
@@ -8,7 +8,8 @@ Reglas: un PR a la vez, cada uno en su rama desde `main` actualizado; se muestra
 | 0 | Documentos del plan (`INFORME_QA_PETCARE.md`, `PLAN_FINANZAS.md`, este archivo) | `docs/plan-qa-y-finanzas` | Integrado (#16) |
 | 1 | QA PR A: visita segura, inasistencias y cancelaciones | `fix/visita-segura` | Integrado (#19). Política de inasistencia **activa por defecto**; incluye `/ayuda` y la ronda de QA (`docs/qa/RONDA_A.md`) |
 | 2 | QA PR B: solo Pasto, reservas con 2 horas y traslado | `feat/pasto-y-reservas` | Integrado (#22, 28 de diciembre). La migración 017 ya estaba aplicada y registrada en Supabase; producción verificada con lecturas (ver «Estado real de producción») |
-| 3 | Tarea C: aviso de migraciones pendientes + reintento de pago con menos de 2 h | `feat/migraciones-y-reintento-pago` | **PR #23 abierto, sin integrar.** Sin migración nueva ni variables nuevas. Qué probar: sección «Tarea C» más abajo |
+| 3 | Tarea C: aviso de migraciones pendientes + reintento de pago con menos de 2 h | `feat/migraciones-y-reintento-pago` | Integrado (#23, 28 de diciembre). Sin migración nueva ni variables nuevas. Producción verificada con lecturas: `/health` con `migraciones_pendientes: 0`. Detalle: sección «Tarea C» |
+| 3b | Arreglo de pruebas que dependían de la fecha y la hora (solo pruebas, sin tocar `src`) | `fix/ci-fechas-y-horas` | **PR abierto, sin integrar.** Sección «Arreglo de pruebas…» más abajo |
 | 4 | Planes anuales desde el panel (Tarea B) | `feat/planes-anuales-panel` | Aprobada, pendiente de lista de archivos. Las cantidades se muestran antes de guardar y no dependen del nombre; el contenido de un plan con compras queda congelado |
 | 5 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | Pendiente (no empezar hasta que el propietario lo ordene) |
 | 6 | QA PR C: roles conectados | `feat/roles-conectados` | Pendiente |
@@ -70,7 +71,7 @@ Qué probar a mano en producción (después de integrar):
 6. Reprogramar: el diálogo abre en el día de la cita; mover a un horario con menos de 2 h dice que no se puede (el administrador sí puede).
 7. `/terminos` y `/privacidad`: muestran Pasto, Nariño, el correo de soporte y la lista de datos por completar; no aparece ninguna nota del abogado.
 
-## Tarea C: aviso de migraciones pendientes y reintento de pago (PR #23 abierto)
+## Tarea C: aviso de migraciones pendientes y reintento de pago (PR #23, integrado)
 Sin migración nueva y sin variables nuevas en Render.
 
 Qué cambia:
@@ -78,10 +79,22 @@ Qué cambia:
 - **`GET /api/v1/health`:** sigue respondiendo siempre `200` y ahora trae `migraciones_pendientes`: **solo la cantidad** (`0` = al día; `null` = todavía no se comprobó o no se pudo leer la tabla). Lee el dato guardado en memoria: no consulta la base en cada ping de Render. Los nombres nunca salen por aquí.
 - **Reintento de pago con menos de 2 h:** si el cliente ya tiene SU reserva pendiente y vigente de ese mismo horario, `POST /api/v1/pagos/checkout-cita` se la devuelve sin exigir otra vez la anticipación (la cumplió al apartarla; el reloj siguió corriendo mientras pagaba). Sigue valiendo todo lo demás: ciudad, mascota, servicio y que la hora no haya pasado. Una reserva **nueva**, de **otro** cliente, **vencida** o de una hora que ya empezó se rechaza como siempre. Un guardia dentro de la transacción cubre la carrera «la reserva vence justo entre la comprobación y el pago».
 
-**Puede pasar en producción:** si el rol `petcare_app` no tiene permiso de lectura sobre `schema_migrations` (la tabla la creó otro rol), `/health` mostrará `null` y el registro dirá `GRANT SELECT ON schema_migrations TO petcare_app;`. No rompe nada. Ese permiso solo lo da el propietario, a mano, en el SQL Editor de Supabase; el código no lo hace.
+**Riesgo que se comprobó (no ocurrió):** si el rol `petcare_app` no tiene permiso de lectura sobre `schema_migrations` (la tabla la creó otro rol), `/health` mostrará `null` y el registro dirá `GRANT SELECT ON schema_migrations TO petcare_app;`. No rompe nada. En producción `/health` mostró `0`, o sea que `petcare_app` sí puede leer la tabla y no hace falta el permiso. Ese permiso, de hacer falta, solo lo da el propietario, a mano, en el SQL Editor de Supabase; el código no lo hace.
 
 Qué probar a mano:
 1. Local: `curl http://localhost:3000/api/v1/health` devuelve `{"status":"ok","service":"petcare360-api","migraciones_pendientes":0}` con la base al día.
 2. Apagar la API, borrar una fila de `schema_migrations` en una base **local** y arrancar de nuevo: el registro avisa con el nombre de la migración y `/health` pasa a `1` (sigue en 200). Volver a insertar la fila: a los 5 minutos `/health` vuelve a `0`.
 3. Reintento: apartar un horario con más de 2 h, esperar a que falten menos de 2 h (o congelar el reloj en las pruebas) y repetir el pago: es la misma reserva, no una nueva. Otro horario con menos de 2 h sigue rechazado.
-4. Producción (después de integrar, solo lectura): `/api/v1/health` debe mostrar `0`. Si muestra `null`, mirar el registro de Render.
+4. Producción (después de integrar, solo lectura): `/api/v1/health` debe mostrar `0`. Si muestra `null`, mirar el registro de Render. **Verificado el 28 de diciembre: `0`.**
+
+## Arreglo de pruebas que dependían de la fecha y la hora (`fix/ci-fechas-y-horas`)
+Solo pruebas: no cambia `src` ni el comportamiento de la aplicación, sin migración ni variables.
+
+**Por qué:** tras integrar el #23 el CI de `main` quedó en rojo por tres pruebas que ya eran frágiles (reproducido también sobre el código anterior al #23). Las tres fallan en la madrugada de Colombia o en ciertas fechas; por eso un PR probado de día salía verde y el mismo código salía rojo de noche.
+- **`reprogramar.test.js` («no reprograma Realizadas»):** «Realizada» solo se permite desde la hora de inicio y la prueba dejaba la cita de HOY a las 10:00, así que fallaba entre las 00:00 y las 10:00. Ahora la cita es de AYER y se comprueba que el cambio a «Realizada» responde 200 (antes no se revisaba y el error salía un paso después).
+- **`plan.spec` (festivo):** `diaFuturo(14)` cayó en el 11 de enero de 2027 (Reyes Magos) y la API rechazó la cita. `diaFuturo(N)` ahora es el N-ésimo día **atendible** (sin festivos; los domingos sí se atienden), por lo que 14 y 15 nunca coinciden. Los festivos salen de la misma función de la API.
+- **`personal.spec` («voy en camino»):** la agenda marca «Siguiente» a la primera visita del día por hora y otras pruebas crean visitas relativas a «ahora» (+45 y −90 min); de madrugada una quedaba antes que la de las 05:00. La visita de esta prueba pasa a las 00:00 y las relativas nunca empiezan antes de las 00:01.
+- **Fin de la visita relativa:** sumar 30 minutos a un `TIME` da la vuelta a medianoche y viola el CHECK `cita_horas` (`hora_fin > hora_inicio`): pasaba con +45 entre las 22:45 y las 23:14 y con −90 entre la 01:00 y la 01:29. Desde las 23:30 el fin se acota a las 23:59:59.
+
+**Cómo se validó:** `e2e/fechas-relativas.spec.ts` (nueva) simula los 1440 minutos del día con los tres desplazamientos y un año de calendario como «hoy». La prueba de reprogramar se corrió con el reloj congelado a las 00:10, 01:15, 05:30, 12:00, 19:30 y 23:00: la versión anterior falla a las tres primeras y la nueva pasa en las seis.
+

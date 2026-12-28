@@ -115,10 +115,17 @@ describe('PATCH /citas/:id/reprogramar', () => {
     expect(rc.body.error.code).toBe('CITA_NO_REPROGRAMABLE');
 
     const re = await escenario();
-    await request(app).patch(`/api/v1/citas/${re.id}/estado`).set(auth(admin)).send({ estado: 'Confirmada' });
-    await query('UPDATE cita SET fecha = $1 WHERE id_cita = $2', [ahoraNegocio().fecha, re.id]);
-    await request(app).patch(`/api/v1/citas/${re.id}/estado`).set(auth(admin)).send({ estado: 'Realizada' });
+    const conf = await request(app).patch(`/api/v1/citas/${re.id}/estado`).set(auth(admin)).send({ estado: 'Confirmada' });
+    expect(conf.status).toBe(200);
+    // «Realizada» solo se permite desde la hora de inicio (la cita del escenario es a las 10:00): con la fecha de HOY,
+    // la prueba fallaba entre las 00:00 y las 10:00 de Colombia. Con la de AYER ya empezó a cualquier hora del día.
+    const ayer = ahoraNegocio(new Date(Date.now() - 86400_000)).fecha;
+    await query('UPDATE cita SET fecha = $1 WHERE id_cita = $2', [ayer, re.id]);
+    const realizada = await request(app).patch(`/api/v1/citas/${re.id}/estado`).set(auth(admin)).send({ estado: 'Realizada' });
+    expect(realizada.status).toBe(200); // antes no se revisaba: el error salía recién en el paso siguiente
+    expect(realizada.body.estado).toBe('Realizada');
     const rr = await mover(re.token, re.id, { fecha: dia(), hora: '09:00' });
+    expect(rr.status).toBe(422);
     expect(rr.body.error.code).toBe('CITA_NO_REPROGRAMABLE');
   });
 
