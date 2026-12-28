@@ -129,13 +129,17 @@ const centavos = (valor) => Math.round(Number(valor) * 100);
 
 /** Minutos que una devolución automática puede seguir «Solicitada» sin confirmación de Wompi; pasado ese plazo queda «Fallida». */
 export const PLAZO_ANULACION_MIN = 60;
+// Notas que hacen de marcador (sin columnas nuevas): cada intento de anulación REEMPLAZA la nota, y la conciliación solo actúa sobre la
+// nota que vio. Así una revisión que se quedó con datos viejos no puede dejar «Fallida» una devolución que otro proceso acaba de reclamar.
+const NOTA_EN_CURSO = 'Anulación en curso con Wompi; se revisa sola';
+const NOTA_SEGUNDA_REVISION = 'Wompi aún no confirma la anulación; se vuelve a revisar y, si sigue sin confirmarse, quedará «Fallida»';
 /** Pausa entre consultas a Wompi justo después de pedir la anulación (las pruebas la ponen en 0). */
 export const ajustes = { esperaConsultaMs: 1500 };
 
 // Devoluciones con una llamada a la pasarela en vuelo en este proceso: una segunda orden idéntica no la repite.
 const enVuelo = new Set();
 
-const SQL_DEVOLUCION_Y_PAGO = `SELECT d.id_devolucion, d.id_pago, d.estado, d.metodo, d.fecha_solicitud,
+const SQL_DEVOLUCION_Y_PAGO = `SELECT d.id_devolucion, d.id_pago, d.estado, d.metodo, d.fecha_solicitud, d.nota,
         floor(extract(epoch FROM (now() - d.fecha_solicitud)) / 60)::int AS minutos_solicitada,
         p.referencia, p.valor, p.estado AS estado_pago, p.proveedor, p.medio_pago, p.id_transaccion
    FROM devolucion d JOIN pago p ON p.id_pago = d.id_pago`;
@@ -252,8 +256,8 @@ export async function intentarAutomatica(idDevolucion, { consultarPrimero = fals
     }
     // Reclamo atómico: solo se pide la anulación si, en este instante, nadie la cerró (p. ej. el administrador a mano).
     const reclamada = await query(
-      `UPDATE devolucion SET estado = 'Solicitada'
-        WHERE id_devolucion = $1 AND metodo = 'pasarela' AND estado IN ('Solicitada','Fallida') RETURNING id_devolucion`, [idDevolucion]);
+      `UPDATE devolucion SET estado = 'Solicitada', nota = $2
+        WHERE id_devolucion = $1 AND metodo = 'pasarela' AND estado IN ('Solicitada','Fallida') RETURNING id_devolucion`, [idDevolucion, NOTA_EN_CURSO]);
     if (reclamada.rowCount === 0) return 'sin_efecto';
     let res = null;
     let error = null;
@@ -284,7 +288,7 @@ export async function intentarAutomatica(idDevolucion, { consultarPrimero = fals
 
 /**
  * Tarea periódica: revisa en Wompi las devoluciones automáticas «Solicitada» o «Fallida» y cierra las que ya están VOIDED (el
- * webhook puede no haber llegado). Si una sigue «Solicitada» pasado el plazo, queda «Fallida» para que el administrador la vea.
+ * webhook puede no haber llegado). Si una sigue «Solicitada» pasado el plazo (y una segunda revisión después), queda «Fallida» para que el administrador la vea.
  * Lote acotado, idempotente y tolerante: un error en una no detiene las demás. Nunca pide anulaciones: solo consulta.
  */
 export async function conciliarAnulaciones({ limite = 10, presupuestoMs = 25_000 } = {}) {
@@ -306,9 +310,19 @@ export async function conciliarAnulaciones({ limite = 10, presupuestoMs = 25_000
       const resuelta = await resolverConsulta(d, c);
       if (resuelta === 'procesada') resumen.cerradas += 1;
       else if (!resuelta && d.estado === 'Solicitada' && d.minutos_solicitada >= PLAZO_ANULACION_MIN) {
-        await marcarFallida(d.id_devolucion,
-          `Wompi no confirmó la anulación en ${PLAZO_ANULACION_MIN} minutos. Revísala en el panel de Wompi y, si ya devolvió el dinero, vuelve a consultarla aquí`);
-        resumen.vencidas += 1;
+        // Dos revisiones: la primera solo avisa (nota de segunda revisión); la siguiente —una vuelta del cron después, ≥ 30 min— la deja
+        // «Fallida». Cada intento de anulación borra esa nota, así que el plazo se cuenta desde el último intento. Ambas se condicionan a
+        // la nota vista: si otro proceso reclamó la devolución entre tanto, no se toca.
+        if (d.nota === NOTA_SEGUNDA_REVISION) {
+          const r2 = await query(
+            `UPDATE devolucion SET estado = 'Fallida', nota = $2 WHERE id_devolucion = $1 AND estado = 'Solicitada' AND nota = $3`,
+            [d.id_devolucion, `Wompi no confirmó la anulación. Revísala en el panel de Wompi y, si ya devolvió el dinero, vuelve a consultarla aquí`, NOTA_SEGUNDA_REVISION]);
+          resumen.vencidas += r2.rowCount;
+        } else {
+          await query(
+            `UPDATE devolucion SET nota = $2 WHERE id_devolucion = $1 AND estado = 'Solicitada' AND nota IS NOT DISTINCT FROM $3`,
+            [d.id_devolucion, NOTA_SEGUNDA_REVISION, d.nota]);
+        }
       }
     } catch (err) {
       console.warn(`[devoluciones] no se pudo conciliar la devolución ${d.id_devolucion}:`, err.message);
@@ -360,7 +374,7 @@ export async function resumen() {
 }
 
 const enProceso = () => new AppError('DEVOLUCION_EN_PROCESO', 409,
-  `Wompi todavía está procesando la anulación de este cobro. Espera unos minutos y vuelve a mirar: si no se confirma, pasa a «Fallida» (a más tardar en ${PLAZO_ANULACION_MIN} minutos) y entonces podrás devolverlo a mano`);
+  `Wompi todavía está procesando la anulación de este cobro. Espera unos minutos y vuelve a mirar: si no se confirma, pasa a «Fallida» (la tarea periódica la revisa pasada ${PLAZO_ANULACION_MIN} minutos, dos veces) y entonces podrás devolverlo a mano`);
 
 /**
  * El administrador devolvió el dinero por fuera (panel de Wompi, banco…) y lo registra con una nota. Si el pago es de tarjeta en

@@ -424,14 +424,55 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
       return respuesta(200, { data: { id: String(url).split('/transactions/')[1], reference: e.ref, amount_in_cents: 6000000, currency: 'COP', status: e.st, payment_method_type: 'CARD' } });
     });
     const r = await conciliarAnulaciones();
-    expect(r).toMatchObject({ revisadas: 2, cerradas: 1, vencidas: 1 });
+    expect(r).toMatchObject({ revisadas: 2, cerradas: 1, vencidas: 0 });
     expect((await devs(a.idCita))[0]).toMatchObject({ estado: 'Procesada', nota: 'Anulada en la pasarela' });
     expect(await estadoPago(a)).toBe('Reembolsado');
     expect(procesadas(a.correo)).toHaveLength(1);
+    // Primera revisión pasado el plazo: solo se marca «segunda revisión»; sigue «Solicitada» y NO se puede devolver a mano todavía.
+    const enRevision = (await devs(b.idCita))[0];
+    expect(enRevision.estado).toBe('Solicitada');
+    expect(enRevision.nota).toMatch(/se vuelve a revisar/);
+    const manual = await request(app).patch(`/api/v1/devoluciones/${enRevision.id_devolucion}/devuelta`).set(auth(await loginAdmin())).send({ nota: 'Transferencia manual' });
+    expect(manual.status).toBe(409);
+    expect(manual.body.error.code).toBe('DEVOLUCION_EN_PROCESO');
+    // Una vuelta del cron después, sigue sin confirmarse: «Fallida» para que el administrador la vea.
+    expect(await conciliarAnulaciones()).toMatchObject({ cerradas: 0, vencidas: 1 });
     const devB = (await devs(b.idCita))[0];
     expect(devB.estado).toBe('Fallida');
     expect(devB.nota).toMatch(/no confirmó la anulación/);
     expect(await estadoPago(b)).toBe('Aprobado');
+  });
+
+  it('un reintento reinicia el plazo: una devolución vieja que sigue sin anularse NO pasa a «Fallida» en la revisión siguiente (no se puede devolver a mano mientras tanto)', async () => {
+    const t = await citaPagada();
+    await comoWompi(t);
+    const w = wompiFalso(t, { anular: 'rechaza' });
+    await cancelar(t, t.idCita);
+    const dev = (await devs(t.idCita))[0];
+    expect(dev.estado).toBe('Fallida');
+    await query(`UPDATE devolucion SET fecha_solicitud = now() - ($2 || ' minutes')::interval WHERE id_devolucion = $1`, [dev.id_devolucion, PLAZO_ANULACION_MIN + 120]);
+    Object.assign(w, { anular: 'aun_no', anulaciones: 0, consultas: 0 });
+    const admin = await loginAdmin();
+    // El administrador reintenta: Wompi responde APPROVED y sigue APPROVED → «Solicitada» (en proceso).
+    const re = await reintentar(dev.id_devolucion, admin);
+    expect(re.status).toBe(200);
+    expect(w.anulaciones).toBe(1);
+    expect((await devs(t.idCita))[0].estado).toBe('Solicitada');
+    // Primera vuelta del cron: ya pasó el plazo desde la solicitud, pero solo se marca «segunda revisión».
+    expect(await conciliarAnulaciones()).toMatchObject({ vencidas: 0 });
+    expect((await devs(t.idCita))[0].estado).toBe('Solicitada');
+    const marcar = () => request(app).patch(`/api/v1/devoluciones/${dev.id_devolucion}/devuelta`).set(auth(admin)).send({ nota: 'Transferencia manual' });
+    expect((await marcar()).status).toBe(409);
+    // Otro intento (reintentar) reemplaza la nota: el plazo vuelve a empezar y la siguiente vuelta del cron NO la deja «Fallida».
+    expect((await reintentar(dev.id_devolucion, admin)).status).toBe(200);
+    expect(await conciliarAnulaciones()).toMatchObject({ vencidas: 0 });
+    expect((await devs(t.idCita))[0].estado).toBe('Solicitada');
+    expect((await marcar()).status).toBe(409);
+    // Y si Wompi la anula después de todo, se cierra sola y una sola vez.
+    w.estado = 'VOIDED';
+    expect(await conciliarAnulaciones()).toMatchObject({ cerradas: 1 });
+    expect((await devs(t.idCita))[0].estado).toBe('Procesada');
+    expect(procesadas(t.correo)).toHaveLength(1);
   });
 
   it('la tarea periódica (procesarRecordatorios) concilia las devoluciones y, si Wompi no responde, los recordatorios no se detienen', async () => {
