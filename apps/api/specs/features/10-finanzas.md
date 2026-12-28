@@ -60,7 +60,7 @@ supera 92 días, un punto por mes (`granularidad: 'mes'`, `fecha` = primer día 
 Sin filtro de `estado` muestra solo lo que compone el neto; `Pendiente` y `Rechazado` aparecen únicamente al filtrarlos, usan `fecha_actualizacion` y no suman.
 
 **CSV:** UTF-8 con BOM, separador `;`, montos como números sin formato, máximo 10.000 filas (si se supera, 422 `RANGO_DEMASIADO_GRANDE` y pide acotar).
-Neutraliza fórmulas: todo texto que empiece por `=`, `+`, `-`, `@`, tabulación o retorno lleva `'` delante. No incluye documento, teléfono, dirección ni correo.
+Defensa contra fórmulas que no depende de cómo el lector parta la celda (Excel usa `;`, pero otros programas parten por `,`, tabulación o salto de línea): todo texto va **entre comillas**; si empieza por `=`, `+`, `-`, `@`, tabulación, retorno o salto (incluso tras espacios) lleva `'` delante, y lo mismo si uno de esos caracteres aparece justo después de `;`, `,`, tabulación, retorno o salto dentro del texto. Los encabezados son constantes nuestras. No incluye documento, teléfono, dirección ni correo.
 La suma de la columna `monto` = el neto del resumen con los mismos filtros de fecha.
 
 **Planes vendidos:** una fila por compra con pago `Aprobado` (del modo activo): cliente, mascota, plan, valor pagado, fecha de pago, vencimiento, estado
@@ -80,6 +80,6 @@ se filtra **antes** de paginar (por eso `meta.total` es exacto). `por_plan` = `[
 - Planes + citas = bruto; la suma de la serie = neto; la suma del CSV = neto.
 - En modo real no aparece ningún pago con `es_prueba = TRUE`.
 - Cliente y Personal reciben 403; sin sesión 401; un rango inválido 400.
-- Un nombre de mascota como `=1+1` sale neutralizado en el CSV.
+- Un nombre de mascota como `=1+1`, o como `x,=1+1`, sale neutralizado en el CSV.
 - Un plan con una visita cancelada recupera el uso en «Planes vendidos»; con «Cliente ausente» lo pierde.
 - Una visita pagada con «Cliente ausente» sigue sumando en el neto.

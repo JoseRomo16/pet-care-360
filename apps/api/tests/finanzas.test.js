@@ -4,7 +4,7 @@ import { app, registrarCliente, loginAdmin, loginPersonal, loginClienteDemo, cre
 import { readFileSync } from 'node:fs';
 import { closePool, pool, query } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
-import { celdaTexto, aCsv } from '../src/modules/finanzas/csv.js';
+import { celdaTexto, celdaNumero, aCsv } from '../src/modules/finanzas/csv.js';
 
 // Finanzas PR 1 (spec features/10-finanzas.md): cuánto entró, cuánto se devolvió y quién compró cada plan.
 // La base se comparte con las demás pruebas: cada escenario usa una ventana de fechas PROPIA (años lejanos) a la que se mueven
@@ -233,8 +233,8 @@ describe('Finanzas · ingresos del periodo', () => {
     const filas = texto.slice(1).trim().split('\r\n');
     expect(filas[0]).toBe('Fecha;Tipo;Origen;Concepto;Cliente;Mascota;Medio de pago;Estado;Referencia;Monto');
     expect(filas).toHaveLength(5); // encabezado + plan, cita, devuelta y su devolución
-    expect(texto).toContain(";'=1+1;"); // la fórmula quedó como texto
-    expect(texto).not.toMatch(/;=1\+1;/);
+    expect(texto).toContain(';"\'=1+1";'); // la fórmula quedó como texto, entre comillas
+    expect(texto).not.toMatch(/;"?=1\+1/);
     const monto = (f) => Number(f.split(';').at(-1));
     expect(filas.slice(1).reduce((a, f) => a + monto(f), 0)).toBe(datos.valorPlan + datos.valorCita);
     const resumen = await get(`/resumen?desde=${W.desde}&hasta=2034-06-19`, admin);
@@ -403,17 +403,32 @@ describe('Finanzas · planes vendidos', () => {
 });
 
 describe('CSV · neutralización de fórmulas', () => {
-  it('todo texto que empiece por = + - @ tabulación o retorno lleva una comilla delante; los demás quedan igual', () => {
-    for (const peligroso of ['=1+1', '+SUMA(A1)', '-2', '@usuario', '\tfila', '\rfila']) {
-      const esperado = /[\r]/.test(peligroso) ? `"'${peligroso}"` : `'${peligroso}`; // el retorno de carro además obliga a encerrar la celda en comillas
-      expect(celdaTexto(peligroso), JSON.stringify(peligroso)).toBe(esperado);
+  it('todo texto va entre comillas y ninguna fórmula queda al inicio de la celda NI tras un separador (; , tabulación o salto de línea)', () => {
+    // Al inicio de la celda (incluso tras espacios, tabulación o saltos de línea).
+    const hayFormula = (celda) => /(^|[,;\t\r\n])\s*[=+\-@]/.test(celda.slice(1, -1).replace(/""/g, '"')); // texto real de la celda, sin las comillas de envoltura
+    for (const peligroso of ['=1+1', '+SUMA(A1)', '-2', '@usuario', '\tfila', '\rfila', '\n=1+1', ' =1+1', '  @x', '\t=cmd', '\r\n=x', ',=1', ';@x']) {
+      const celda = celdaTexto(peligroso);
+      expect(celda.startsWith('"') && celda.endsWith('"'), JSON.stringify(peligroso)).toBe(true);
+      expect(hayFormula(celda), JSON.stringify(peligroso) + ' → ' + JSON.stringify(celda)).toBe(false);
     }
-    expect(celdaTexto('Rocky')).toBe('Rocky');
-    expect(celdaTexto(null)).toBe('');
+    expect(celdaTexto('=1+1')).toBe('"\'=1+1"');
+    expect(celdaTexto(' =1+1')).toBe('"\' =1+1"');
+    // Dentro del texto, justo después de un separador que otro lector podría usar para partir la celda: «,» «;» tabulación, retorno o salto.
+    expect(celdaTexto('x,=1+1')).toBe('"x,\'=1+1"');
+    expect(celdaTexto('a;+SUMA(A1)')).toBe('"a;\'+SUMA(A1)"');
+    expect(celdaTexto('a\t=1')).toBe('"a\t\'=1"');
+    expect(celdaTexto('a\n@b')).toBe('"a\n\'@b"');
+    expect(celdaTexto('a, -3')).toBe('"a, \'-3"');
+    // El texto normal solo se entrecomilla; guiones y signos dentro de una palabra no se tocan.
+    expect(celdaTexto('Rocky')).toBe('"Rocky"');
+    expect(celdaTexto('Ana-María Pérez')).toBe('"Ana-María Pérez"');
+    expect(celdaTexto('2 + 2')).toBe('"2 + 2"');
+    expect(celdaTexto(null)).toBe('""');
     expect(celdaTexto('a;b')).toBe('"a;b"');
     expect(celdaTexto('dice "hola"')).toBe('"dice ""hola"""');
-    expect(celdaTexto('=HYPERLINK("x";"y")')).toBe(`"'=HYPERLINK(""x"";""y"")"`);
-    expect(aCsv(['A', 'B'], [['1', '2']])).toBe('\uFEFFA;B\r\n1;2\r\n');
+    expect(celdaTexto('=HYPERLINK("x";"y")')).toBe('"\'=HYPERLINK(""x"";""y"")"');
+    // Encabezados propios sin comillas; las filas, con sus celdas ya preparadas.
+    expect(aCsv(['A', 'B'], [[celdaTexto('1'), celdaNumero(2)]])).toBe('\uFEFFA;B\r\n"1";2\r\n');
   });
 });
 
