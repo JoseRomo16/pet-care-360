@@ -6,5 +6,5 @@ Disallow: /admin/
 Disallow: /activar
 Disallow: /restablecer
 
-# Reemplazar el dominio por el definitivo (ver apps/web/src/landing/contacto.ts)
-Sitemap: https://petcare360.example/sitemap.xml
+# El dominio se escribe al compilar, desde CONTACTO.sitioUrl (apps/web/src/landing/contacto.ts)
+Sitemap: __SITIO_URL__/sitemap.xml

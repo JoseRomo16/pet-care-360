@@ -127,7 +127,7 @@ SELECT id_cita, 'Consulta de control', 'Chequeo general: buen estado de salud, p
 -- Consentimientos de las cuentas demo (versión vigente de src/modules/consentimientos/versiones.js):
 -- sin ellos, cada ingreso de demostración mostraría la pantalla de reaceptación.
 INSERT INTO consentimiento (id_usuario, tipo, version, aceptado, origen)
-SELECT u.id_usuario, t.tipo, CASE t.tipo WHEN 'terminos' THEN '2026-12-27' ELSE '2026-12-21' END, TRUE, 'registro'
+SELECT u.id_usuario, t.tipo, CASE t.tipo WHEN 'datos_mascota' THEN '2026-12-21' ELSE '2026-12-28' END, TRUE, 'registro'
   FROM usuario u CROSS JOIN (VALUES ('terminos'),('datos_personales'),('datos_mascota')) AS t(tipo)
  WHERE u.correo IN ('admin@petcare360.co','cliente@demo.co','carlos.vet@vetsur.co','diana.estetica@vetsur.co');
 

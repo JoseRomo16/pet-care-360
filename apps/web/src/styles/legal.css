@@ -30,6 +30,11 @@
   padding: 0 var(--pc-space-1); border-radius: var(--pc-radius-sm); font-weight: 600;
   background: var(--pc-color-warning-bg); color: var(--pc-color-warning); outline: 1px dashed var(--pc-color-warning-dot);
 }
+.pc-legal__aviso {
+  margin: var(--pc-space-3) 0 0; padding: var(--pc-space-2) var(--pc-space-3); font: var(--pc-text-body-sm);
+  border-left: 3px solid var(--pc-color-warning-dot); background: var(--pc-color-warning-bg); color: var(--pc-color-warning);
+  border-radius: var(--pc-radius-sm);
+}
 .pc-legal__otro { margin: var(--pc-space-6) 0 0; font: var(--pc-text-body); font-weight: 600; }
 .pc-legal__pie {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--pc-space-3) var(--pc-space-5);

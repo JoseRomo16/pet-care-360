@@ -32,7 +32,7 @@ const SECCIONES: SeccionLegal[] = [
           <li><strong>Cuenta:</strong> contraseña (solo guardamos una huella cifrada, nunca la contraseña), rol, estado, fecha de registro y, si usas «Continuar con Google», el identificador, el correo y el nombre que Google nos entrega.</li>
           <li><strong>Foto de perfil</strong>, si decides subirla.</li>
           <li><strong>Datos de tus mascotas:</strong> nombre, especie, raza, sexo, fecha de nacimiento, peso, color, esterilización, condiciones médicas, fotos, historial de visitas, tratamientos, medicamentos y controles.</li>
-          <li><strong>Datos del servicio:</strong> citas, dirección de atención, observaciones, estado de la visita, calificaciones y mensajes del servicio.</li>
+          <li><strong>Datos del servicio:</strong> citas, dirección y ciudad de la visita (la eliges al agendar; puede diferir de la de tu perfil), observaciones, estado de la visita, calificaciones y mensajes del servicio.</li>
           <li><strong>Pagos:</strong> plan o servicio contratado, valor, fecha, estado y referencia del pago. Los datos de tu tarjeta o cuenta los procesa la pasarela de pagos; PetCare 360° no almacena el número completo de la tarjeta.</li>
           <li><strong>Datos técnicos mínimos:</strong> registros de seguridad (por ejemplo, intentos de ingreso fallidos) y preferencias de la app (tema, avisos).</li>
         </ul>
@@ -141,7 +141,7 @@ const SECCIONES: SeccionLegal[] = [
         <ul>
           <li><strong>Profesionales de atención</strong> (veterinarios y estilistas) asignados a tus citas: ven los datos de la visita, tu mascota y la dirección únicamente de las citas que atienden.</li>
           <li><strong>Supabase:</strong> base de datos y almacenamiento de la información de la plataforma.</li>
-          <li><strong>Vercel:</strong> alojamiento de la aplicación web y de la API.</li>
+          <li><strong>Render:</strong> alojamiento de la aplicación web y de la API.</li>
           <li><strong>Google:</strong> inicio de sesión con «Continuar con Google» (solo si eliges usarlo). Google trata esos datos según su propia política de privacidad.</li>
           <li><strong>Proveedor de correo:</strong> <Dato de="proveedorCorreo" />, para enviarte activaciones, recordatorios y avisos.</li>
           <li><strong>Pasarela de pagos:</strong> <Dato de="pasarelaPagos" />, para procesar tus pagos; trata los datos de pago bajo su propia responsabilidad y estándares de seguridad.</li>

@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
 import { Isotipo } from '../../components/ui'
 import { EnlacesLegales } from '../../components/EnlacesLegales'
-import { RESPONSABLE, VERSIONES_LEGALES, esPendiente } from '../../legal/responsable'
+import { LEGAL_COMPLETO, PENDIENTES_LEGIBLES, RESPONSABLE, VERSIONES_LEGALES, esPendiente } from '../../legal/responsable'
 import '../../styles/legal.css'
 
 export interface SeccionLegal { id: string; titulo: string; contenido: ReactNode }
@@ -40,6 +40,11 @@ export function LegalPagina({ titulo, documento, resumen, secciones, otro }: {
         <h1 className="pc-legal__titulo">{titulo}</h1>
         {documento && <p className="pc-legal__version">Versión {VERSIONES_LEGALES[documento].version} · Vigente desde el {VERSIONES_LEGALES[documento].vigencia}</p>}
         <p className="pc-legal__resumen">{resumen}</p>
+        {documento && !LEGAL_COMPLETO && (
+          <p className="pc-legal__aviso" role="note" data-testid="legal-pendientes">
+            Borrador en revisión: faltan por completar estos datos de la empresa (resaltados abajo): {PENDIENTES_LEGIBLES.join(', ')}.
+          </p>
+        )}
 
         <nav className="pc-legal__indice" aria-labelledby="legal-indice">
           <h2 id="legal-indice" className="pc-legal__indice-titulo">Contenido</h2>

@@ -1,11 +1,12 @@
 /**
  * DATOS DE CONTACTO Y SITIO DE LA PORTADA — ÚNICO LUGAR PARA COMPLETARLOS.
  *
- * ⚠️ PENDIENTE DE LLENAR POR EL NEGOCIO. Todo lo que quede vacío ('') NO se muestra en la portada
- * (ni se inventa): el pie solo pinta los canales que tengan valor. No pongas datos de prueba.
+ * Todo lo que quede vacío ('') NO se muestra (ni en la portada ni en /ayuda ni en el detalle de la cita): solo se pintan los
+ * canales que tengan valor. No pongas datos de prueba ni inventes teléfonos.
  *
- * Al definir el dominio real, además de `sitioUrl` reemplaza «https://petcare360.example» en
- * index.html (canonical, og:*, JSON-LD), public/robots.txt y public/sitemap.xml.
+ * `sitioUrl` es la ÚNICA fuente de la dirección pública: vite.config.ts la usa al compilar para escribir el canonical, og:*
+ * y el JSON-LD de index.html, y robots.txt y sitemap.xml (en esos archivos va el marcador __SITIO_URL__). Al cambiar de
+ * dominio basta con cambiarla aquí. Este archivo no importa nada: lo lee también la configuración de Vite.
  */
 interface Contacto {
   sitioUrl: string; correo: string; telefono: string; whatsapp: string; direccion: string
@@ -13,13 +14,13 @@ interface Contacto {
 }
 
 export const CONTACTO: Contacto = {
-  /** Dominio público definitivo, sin «/» final. Ej.: 'https://www.tudominio.co' */
-  sitioUrl: '',
-  /** Correo de atención. Ej.: 'hola@tudominio.co' */
-  correo: '',
-  /** Teléfono visible, formato libre. Ej.: '+57 300 000 0000' */
+  /** Dirección pública de la web, sin «/» final. Cuando haya dominio propio, cámbiala aquí. */
+  sitioUrl: 'https://petcare-web-765h.onrender.com',
+  /** Correo de soporte y atención (el mismo del responsable de datos en legal/responsable.ts). */
+  correo: 'petcare360.soporte@gmail.com',
+  /** Teléfono visible, formato libre. Ej.: '+57 300 000 0000'. Pendiente: el negocio aún no define un número. */
   telefono: '',
-  /** Solo dígitos con indicativo, para el enlace a WhatsApp. Ej.: '573000000000' */
+  /** Solo dígitos con indicativo, para el enlace a WhatsApp. Ej.: '573000000000'. Pendiente, igual que el teléfono. */
   whatsapp: '',
   /** Dirección u oficina (si aplica). */
   direccion: '',
