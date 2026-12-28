@@ -1,5 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { ahoraNegocio } from '../src/utils/tiempo.js';
+import { nombreFestivo } from '../src/utils/festivos.js';
 
 export const app = createApp();
 
@@ -33,7 +35,9 @@ let seq = 0;
 /** Registra un cliente nuevo con datos únicos y devuelve { token, usuario }. */
 export async function registrarCliente(overrides = {}, opciones = {}) {
   seq += 1;
-  const uniq = `${Date.now()}${seq}`.slice(-9);
+  // Reloj REAL (performance): con el reloj congelado Date.now() no avanza, y dos archivos congelados a la misma hora repetirían
+  // el mismo documento y correo en la base compartida.
+  const uniq = `${Math.floor(performance.timeOrigin + performance.now())}${seq}`.slice(-9);
   const body = {
     tipo_documento: 'CC',
     numero_documento: uniq,
@@ -63,6 +67,32 @@ export async function registrarCliente(overrides = {}, opciones = {}) {
   return { res: r, token, usuario: r.body.usuario };
 }
 
+const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+/**
+ * Huecos únicos (fecha + hora de inicio) para pruebas que reservan con el calendario REAL, sin congelar el reloj. Cada archivo
+ * usa su propio rango (`desdeDias` a partir de hoy, en la zona del negocio), salta festivos y deja 2 horas entre inicios del
+ * mismo día: la visita más larga dura 60 min y entre dos visitas del mismo profesional se exige un traslado de 30, así que
+ * ningún hueco choca con otro aunque sea del mismo profesional. Siempre quedan a más de 2 horas de ahora (anticipación).
+ */
+export function crearHuecos(desdeDias) {
+  const dias = [];
+  let cursor = sumarDias(ahoraNegocio().fecha, desdeDias);
+  const dia = (k) => {
+    while (dias.length <= k) {
+      while (nombreFestivo(cursor)) cursor = sumarDias(cursor, 1);
+      dias.push(cursor);
+      cursor = sumarDias(cursor, 1);
+    }
+    return dias[k];
+  };
+  let n = 0;
+  return () => {
+    const i = n++;
+    return { fecha: dia(Math.floor(i / 5)), hora_inicio: `${String(8 + 2 * (i % 5)).padStart(2, '0')}:00` };
+  };
+}
+
 /**
  * Simula que llegó el día de la cita: la API no deja crear citas en el pasado, así que las pruebas mueven la
  * fecha directamente en la base (hoy, en la zona del negocio). La hora de inicio se fija en 00:00 (ya pasada
@@ -89,14 +119,31 @@ export async function llegaElDiaDe(idCita, { minutosDespues = null } = {}) {
 
 /**
  * Fija la hora «ahora» (zona del negocio) para la API: solo congela `Date` (los temporizadores siguen reales).
- * `hhmm` es la hora de Bogotá de HOY. Devuelve una función que restaura el reloj.
+ * `hhmm` es la hora de Bogotá de HOY o, con `fecha` ('YYYY-MM-DD'), de ese día de calendario del negocio. Con una fecha
+ * futura, crea las sesiones ANTES de congelar y con un JWT de larga vida (ver `conSesionesLargas`): el token vence según el reloj.
+ * Devuelve una función que restaura el reloj.
  */
-export async function congelarAhora(hhmm) {
+export async function congelarAhora(hhmm, fecha = null) {
   const { vi } = await import('vitest');
   const { ahoraNegocio } = await import('../src/utils/tiempo.js');
   vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date(`${ahoraNegocio().fecha}T${hhmm}:00-05:00`));
+  vi.setSystemTime(new Date(`${fecha ?? ahoraNegocio().fecha}T${hhmm}:00-05:00`));
   return () => vi.useRealTimers();
+}
+
+/** Primer día de calendario del negocio (YYYY-MM-DD) que se atiende (no festivo) a `desdeDias` días de hoy o después. */
+export function diaAtendible(desdeDias) {
+  let d = sumarDias(ahoraNegocio().fecha, desdeDias);
+  while (nombreFestivo(d)) d = sumarDias(d, 1);
+  return d;
+}
+
+/** JWT de `dias` días (60 por defecto) mientras dura el bloque de pruebas: así un reloj congelado en días futuros no vence las sesiones. */
+export async function conSesionesLargas(dias = 60) {
+  const { env } = await import('../src/config/env.js');
+  const antes = env.jwtExpires;
+  env.jwtExpires = `${dias}d`;
+  return () => { env.jwtExpires = antes; };
 }
 
 /**

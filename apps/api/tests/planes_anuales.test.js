@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import request from 'supertest';
-import { app, registrarCliente } from './helpers.js';
+import { app, registrarCliente, crearHuecos } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
 
@@ -12,11 +12,7 @@ const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 8640
 const idPlan = async (nombre) => (await query('SELECT id_plan FROM plan WHERE nombre = $1', [nombre])).rows[0].id_plan;
 
 // Huecos propios (días +30…) para no chocar con los demás archivos de prueba.
-let n = 0;
-const hueco = () => {
-  n += 1;
-  return { fecha: sumarDias(ahoraNegocio().fecha, 30 + Math.floor(n / 9)), hora_inicio: `${String(8 + (n % 9)).padStart(2, '0')}:00` };
-};
+const hueco = crearHuecos(30);
 
 async function comprar(nombrePlan, ctx) {
   const t = ctx ?? await (async () => {

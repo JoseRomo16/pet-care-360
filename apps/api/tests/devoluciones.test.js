@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach, vi } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, loginPersonal, llegaElDiaDe, congelarAhora } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, llegaElDiaDe, congelarAhora, crearHuecos } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { env } from '../src/config/env.js';
@@ -11,9 +11,7 @@ afterAll(closePool);
 beforeEach(() => { enviadosEnPruebas.length = 0; vi.restoreAllMocks(); });
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
-const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
-let n = 0;
-const hueco = () => { n += 1; return { fecha: sumarDias(ahoraNegocio().fecha, 20 + Math.floor(n / 9)), hora_inicio: `${String(8 + (n % 9)).padStart(2, '0')}:00` }; };
+const hueco = crearHuecos(20);
 const asuntos = (para) => enviadosEnPruebas.filter((m) => m.to === para).map((m) => m.subject);
 
 /** Cliente con una consulta pagada individualmente (pasarela simulada) y aprobada. */
