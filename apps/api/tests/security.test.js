@@ -32,6 +32,10 @@ describe('Seguridad', () => {
   it('incluye cabeceras de seguridad y oculta X-Powered-By', async () => {
     const r = await request(app).get('/api/v1/health');
     expect(r.status).toBe(200);
+    // /health siempre responde 200 y trae SOLO la cantidad de migraciones pendientes (null = no comprobada); el detalle está en
+    // tests/migraciones.test.js.
+    expect(r.body.status).toBe('ok');
+    expect(r.body).toHaveProperty('migraciones_pendientes');
     expect(r.headers['x-content-type-options']).toBe('nosniff');
     expect(r.headers['content-security-policy']).toContain("default-src 'none'");
     expect(r.headers['x-powered-by']).toBeUndefined();

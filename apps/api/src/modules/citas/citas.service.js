@@ -93,7 +93,7 @@ export function exigirAnticipacion(user, fecha, horaInicio) {
  * profesional. Devuelve el contexto que usan `programar` (con plan) y el checkout de una atención individual (con pago).
  * Todo esto ocurre ANTES de crear la cita o el pago.
  */
-export async function validarReserva(user, data) {
+export async function validarReserva(user, data, { reservaVigente = false } = {}) {
   const m = user.rol === 'Administrador'
     ? await query(
       `SELECT u.direccion, u.ciudad FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
@@ -109,7 +109,10 @@ export async function validarReserva(user, data) {
   // propietario. Siempre debe estar en la lista de cobertura, también para el administrador.
   const ciudad = exigirCobertura(data.ciudad_atencion ?? m.rows[0].ciudad);
   exigirFechaFutura(data.fecha, data.hora_inicio);
-  exigirAnticipacion(user, data.fecha, data.hora_inicio);
+  // `reservaVigente`: el cliente reintenta pagar una reserva suya que sigue pendiente y vigente para ESTE mismo horario
+  // (la devuelve `crearCheckoutCita` tal cual). La anticipación se le exigió cuando la apartó; no se le vuelve a exigir
+  // porque el reloj siguió corriendo mientras pagaba. Todo lo demás (ciudad, mascota, servicio, fecha futura) se valida igual.
+  if (!reservaVigente) exigirAnticipacion(user, data.fecha, data.hora_inicio);
   exigirDiaAtendible(data.fecha);
 
   const s = await query(

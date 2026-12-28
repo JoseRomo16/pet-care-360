@@ -1,24 +1,27 @@
 # Progreso: plan de QA y Finanzas
 
-Orden acordado: QA PR A → QA PR B → Finanzas PR 1 → QA PR C → Finanzas PR 2 → QA PR D.
+Orden acordado (28 de diciembre): QA PR A → QA PR B → **Tarea C (migraciones + reintento de pago)** → **planes anuales desde el panel** → Finanzas PR 1 → QA PR C → Finanzas PR 2 → QA PR D.
 Reglas: un PR a la vez, cada uno en su rama desde `main` actualizado; se muestran los archivos a cambiar y se espera aprobación antes de escribir código; al terminar se corren todas las pruebas contra una base local, se abre el PR sin integrarlo y se detiene hasta que el propietario confirme la integración del anterior.
 
 | # | PR | Rama | Estado |
 |---|----|------|--------|
 | 0 | Documentos del plan (`INFORME_QA_PETCARE.md`, `PLAN_FINANZAS.md`, este archivo) | `docs/plan-qa-y-finanzas` | Integrado (#16) |
 | 1 | QA PR A: visita segura, inasistencias y cancelaciones | `fix/visita-segura` | Integrado (#19). Política de inasistencia **activa por defecto**; incluye `/ayuda` y la ronda de QA (`docs/qa/RONDA_A.md`) |
-| 2 | QA PR B: solo Pasto, reservas con 2 horas y traslado | `feat/pasto-y-reservas` | **PR #22 abierto, sin integrar.** Aplicar la migración 017 en Supabase **antes** de integrar (Render publica al integrar). Qué probar a mano: sección «QA PR B» más abajo |
-| 3 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | Pendiente |
-| 4 | QA PR C: roles conectados | `feat/roles-conectados` | Pendiente |
-| 5 | Finanzas PR 2: profesionales | `feat/finanzas-profesionales` | Pendiente |
-| 6 | QA PR D: salud y pulido | `feat/salud-y-pulido` | Pendiente |
+| 2 | QA PR B: solo Pasto, reservas con 2 horas y traslado | `feat/pasto-y-reservas` | Integrado (#22, 28 de diciembre). La migración 017 ya estaba aplicada y registrada en Supabase; producción verificada con lecturas (ver «Estado real de producción») |
+| 3 | Tarea C: aviso de migraciones pendientes + reintento de pago con menos de 2 h | `feat/migraciones-y-reintento-pago` | **PR abierto, sin integrar.** Sin migración nueva ni variables nuevas. Qué probar: sección «Tarea C» más abajo |
+| 4 | Planes anuales desde el panel (Tarea B) | `feat/planes-anuales-panel` | Aprobada, pendiente de lista de archivos. Las cantidades se muestran antes de guardar y no dependen del nombre; el contenido de un plan con compras queda congelado |
+| 5 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | Pendiente (no empezar hasta que el propietario lo ordene) |
+| 6 | QA PR C: roles conectados | `feat/roles-conectados` | Pendiente |
+| 7 | Finanzas PR 2: profesionales | `feat/finanzas-profesionales` | Pendiente |
+| 8 | QA PR D: salud y pulido | `feat/salud-y-pulido` | Pendiente |
 
 ## Pendiente fuera de estos PR
 - Datos legales y de contacto reales (P1-6): los entrega el propietario; no se inventan.
 - Revisión legal de Términos y Privacidad (Ley 1480). Los Términos v2026-12-27 (cancelación a 2 h, inasistencia) y la política de inasistencia ya están activos; el QA PR B sube Términos y Política de datos a **v2026-12-28** (Pasto, 2 h, traslado, ciudad de la visita) y falta la revisión del abogado antes de abrir al público. Pendientes para esa revisión: la jurisdicción «Pasto, Nariño» y la frase de reprogramación (conserva el pago o el uso; no devuelve nada).
-- Canal de ayuda: con el QA PR B, `landing/contacto.ts` trae el correo de soporte (se ve en `/ayuda`, el pie de la portada y «Mis citas»); teléfono y WhatsApp siguen vacíos y no se muestran hasta que el propietario los entregue. Falta decidir a dónde llegan las respuestas a los correos automáticos (`MAIL_FROM`).
-- QA PR A: la migración 016 ya está aplicada en Supabase y los Términos v2026-12-27 están activos.
-- Migraciones: las 001 a 016 ya están aplicadas en Supabase. La 017 (QA PR B) se aplica **antes** de integrar el PR, porque Render publica al integrar. Es idempotente: `ciudad_atencion` con valor por defecto «Pasto», así que el código anterior sigue funcionando mientras se despliega.
+- Canal de ayuda: con el QA PR B, `landing/contacto.ts` trae el correo de soporte (se ve en `/ayuda`, el pie de la portada y «Mis citas»); teléfono y WhatsApp siguen vacíos y no se muestran hasta que el propietario los entregue. Las respuestas a los correos automáticos ya llegan a `petcare360.soporte@gmail.com` (el «Responder a» de los correos es el buzón de soporte; antes este punto estaba pendiente).
+- QA PR A: la migración 016 ya está aplicada en Supabase y los Términos v2026-12-27 estuvieron activos hasta el QA PR B.
+- Migraciones: las 001 a 017 están aplicadas y registradas en Supabase (la 017, `cita.ciudad_atencion`, se aplicó antes de integrar el #22; verificado: sin nulos, valor por defecto «Pasto», 5 citas en Pasto, `petcare_app` lee y escribe la columna).
+- Catálogo oficial: **todavía no cargado** (se hace desde el panel, no por código; ver «Decisiones del 28 de diciembre»).
 - Datos de la empresa «POR COMPLETAR» en `legal/responsable.ts` (razón social, NIT, domicilio, teléfono, horario, RNBD): la web solo avisa; `LEGAL_COMPLETO` aún no bloquea nada.
 - Contraseña máxima de 15 caracteres: integrada (#17). Si se prefiere un tope de 20 a 32, es un cambio de una constante.
 - Soporte: remitente y buzón configurados (#20; variables `MAIL_FROM`, `SOPORTE_CORREO`, `SOPORTE_NOMBRE`). Falta el formulario «Necesito ayuda» con su tabla de solicitudes y la pantalla de administrador.
@@ -32,15 +35,23 @@ Reglas: un PR a la vez, cada uno en su rama desde `main` actualizado; se muestra
 - **Reprogramar:** conserva el pago o el uso y no devuelve nada; los Términos decían «si cancelamos o reprograma… siempre se devuelve». Se corrige la frase y se lleva a la revisión legal.
 - **Precio del Plan Integral:** $330.000 (migración 015); la tabla de `DEPLOYMENT.md` decía $240.000 y se corrigió.
 
-## Estado real de producción (27 de diciembre de 2026)
-- Supabase: migraciones 001 a 016 aplicadas y registradas; `db:migrate` no repite la 015.
+## Decisiones del 28 de diciembre
+- **Catálogo oficial** (precios y duraciones del seed; **no se carga nada por código ni en producción desde un PR: se hace desde el panel**): Consulta general 40 min $60.000; Vacunación 20 min $45.000; Baño y peluquería 60 min $50.000; Desparasitación 20 min $35.000; Plan Básico $90.000 (30 días), Plan Integral $330.000 (90 días), anuales $918.000 y $1.122.000 (365 días). «Plan Básico QA» y los dos servicios de prueba se **desactivan**, no se borran.
+- **Planes anuales desde el panel** (aprobado, en su propio PR): las cantidades se muestran antes de guardar y no dependen del nombre del plan; un plan que ya tiene compras no puede cambiar su contenido (así editar el plan base no altera los anuales ya vendidos).
+- **Aviso de migraciones** (Tarea C, este PR): solo aviso; sin bloqueo ni variable que bloquee; `/health` responde siempre 200 y muestra solo la cantidad; los nombres van al registro; si había pendientes se vuelve a comprobar cada cierto tiempo.
+- **Reintento de pago** (Tarea C, este PR): si ya existe una reserva pendiente vigente del mismo cliente, se le devuelve sin exigir otra vez la anticipación de 2 h.
+- **«Otra ciudad» en el registro:** no se ofrece por ahora.
+
+## Estado real de producción (28 de diciembre de 2026)
+- Supabase: migraciones 001 a 017 aplicadas y registradas; `db:migrate` no repite la 015.
+- QA PR B (#22) integrado y desplegado en Render. Verificado solo con lecturas: `/api/v1/health` ok; `/api/v1/configuracion` devuelve Pasto, 120 y 30; `/api/v1/catalogo/publico` responde; la web carga y `/terminos` muestra la versión del 28 de diciembre de 2026 (Pasto, Nariño, 2 horas, correo de soporte; sin notas del abogado).
 - La 015 **no creó los planes anuales**: dependen de «Plan Básico» y «Plan Integral», que no existen en producción. Hoy solo existen «Plan Básico QA» ($90.000) y dos servicios de prueba (consulta veterinaria a domicilio, 45 min, $60.000; baño y peluquería a domicilio, 60 min, $45.000). El catálogo oficial está por crear (propuesta aparte).
 - Render tiene desplegado el PR #20 con las variables de correo configuradas. Un correo real de recuperación llegó con el nombre y el «Responder a» correctos.
 - La dirección visible del remitente es la del proveedor de correo (brevosend.com); usar la marca exige un dominio propio.
 - Pendiente de probar por el propietario: inicio de sesión y aceptación de los Términos nuevos.
 
-## QA PR B: solo Pasto, reservas con 2 horas y traslado (PR #22 abierto)
-**Antes de integrar:** aplicar `apps/api/db/migrations/017_ciudad_atencion.sql` en Supabase. **Variables en Render** (todas opcionales; estos son los valores por defecto): `CIUDADES_COBERTURA=Pasto`, `CITA_ANTELACION_MIN=120`, `CITA_TRASLADO_MIN=30`.
+## QA PR B: solo Pasto, reservas con 2 horas y traslado (PR #22, integrado)
+**Hecho:** la migración `apps/api/db/migrations/017_ciudad_atencion.sql` se aplicó en Supabase antes de integrar. **Variables en Render** (todas opcionales; sirven los valores por defecto, no se cambió ninguna): `CIUDADES_COBERTURA=Pasto`, `CITA_ANTELACION_MIN=120`, `CITA_TRASLADO_MIN=30`.
 
 Qué cambia:
 - **Cobertura (P1-4):** la lista de ciudades sale de `CIUDADES_COBERTURA` y la web la lee de `GET /api/v1/configuracion`; agregar una ciudad no pide código. La ciudad es un selector (con una sola ciudad no hay selector: «Atendemos en Pasto»). Registro, perfil, personal (admin) y Agendar usan el mismo componente. La ciudad de la visita se guarda en `cita.ciudad_atencion` y la usan la hoja de visita y «Cómo llegar». La API responde 422 `CIUDAD_SIN_COBERTURA` antes de cobrar en `POST /pagos/checkout-cita` y en `POST /citas`; `POST /pagos/checkout` (planes) solo mira la ciudad del perfil. Quien vive en otra ciudad puede tener cuenta y entrar; el aviso sale al agendar.
@@ -58,3 +69,19 @@ Qué probar a mano en producción (después de integrar):
 5. Detalle de la cita: muestra la ciudad de la visita y «Cómo llegar» abre el mapa con la ciudad. El correo de soporte aparece en el detalle cuando ya no se puede cancelar desde la app (faltan menos de 2 h), en `/ayuda` y en el pie de la portada.
 6. Reprogramar: el diálogo abre en el día de la cita; mover a un horario con menos de 2 h dice que no se puede (el administrador sí puede).
 7. `/terminos` y `/privacidad`: muestran Pasto, Nariño, el correo de soporte y la lista de datos por completar; no aparece ninguna nota del abogado.
+
+## Tarea C: aviso de migraciones pendientes y reintento de pago (PR abierto)
+Sin migración nueva y sin variables nuevas en Render.
+
+Qué cambia:
+- **Aviso de migraciones pendientes:** al arrancar, la API compara los archivos de `db/migrations` con la tabla `schema_migrations` y, si falta alguna, lo dice en el registro (tipo `sistema.migraciones_pendientes`, con la cantidad y los **nombres**). Solo **lee**: no aplica nada, no frena el arranque y no hay ninguna variable que lo vuelva bloqueante. Mientras queden pendientes —o no se pueda leer la tabla— vuelve a comprobar cada 5 minutos y solo vuelve a hablar cuando el resultado cambia; al quedar al día se detiene.
+- **`GET /api/v1/health`:** sigue respondiendo siempre `200` y ahora trae `migraciones_pendientes`: **solo la cantidad** (`0` = al día; `null` = todavía no se comprobó o no se pudo leer la tabla). Lee el dato guardado en memoria: no consulta la base en cada ping de Render. Los nombres nunca salen por aquí.
+- **Reintento de pago con menos de 2 h:** si el cliente ya tiene SU reserva pendiente y vigente de ese mismo horario, `POST /api/v1/pagos/checkout-cita` se la devuelve sin exigir otra vez la anticipación (la cumplió al apartarla; el reloj siguió corriendo mientras pagaba). Sigue valiendo todo lo demás: ciudad, mascota, servicio y que la hora no haya pasado. Una reserva **nueva**, de **otro** cliente, **vencida** o de una hora que ya empezó se rechaza como siempre. Un guardia dentro de la transacción cubre la carrera «la reserva vence justo entre la comprobación y el pago».
+
+**Puede pasar en producción:** si el rol `petcare_app` no tiene permiso de lectura sobre `schema_migrations` (la tabla la creó otro rol), `/health` mostrará `null` y el registro dirá `GRANT SELECT ON schema_migrations TO petcare_app;`. No rompe nada. Ese permiso solo lo da el propietario, a mano, en el SQL Editor de Supabase; el código no lo hace.
+
+Qué probar a mano:
+1. Local: `curl http://localhost:3000/api/v1/health` devuelve `{"status":"ok","service":"petcare360-api","migraciones_pendientes":0}` con la base al día.
+2. Apagar la API, borrar una fila de `schema_migrations` en una base **local** y arrancar de nuevo: el registro avisa con el nombre de la migración y `/health` pasa a `1` (sigue en 200). Volver a insertar la fila: a los 5 minutos `/health` vuelve a `0`.
+3. Reintento: apartar un horario con más de 2 h, esperar a que falten menos de 2 h (o congelar el reloj en las pruebas) y repetir el pago: es la misma reserva, no una nueva. Otro horario con menos de 2 h sigue rechazado.
+4. Producción (después de integrar, solo lectura): `/api/v1/health` debe mostrar `0`. Si muestra `null`, mirar el registro de Render.

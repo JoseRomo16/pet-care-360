@@ -115,7 +115,7 @@ Todo lo siguiente está documentado en el repositorio como pendiente; no es una 
 - **Datos legales y de contacto de la empresa**: `apps/web/src/legal/responsable.ts` conserva marcadores «POR COMPLETAR», y el pie legal de los correos usa variables `EMPRESA_*` sin valores por defecto.
 - **Revisión legal** de los términos y la política de privacidad (hoy son borradores).
 - **Pruebas de pago real**: validar la compra, el webhook y las devoluciones en el sandbox de Wompi y hacer una compra de bajo valor en producción. Las tarifas de Wompi las fija Wompi; consúltelas antes de cobrar.
-- **Migraciones en la base remota**: las 001 a 016 están aplicadas en Supabase (la 017 del QA PR B se aplica **antes** de integrar ese PR: Render publica al integrar). La 015 no creó los planes anuales porque dependen de «Plan Básico» y «Plan Integral», que aún no existen en producción: el catálogo oficial se crea desde el panel de administración.
+- **Migraciones en la base remota**: las 001 a 017 están aplicadas en Supabase. Desde la tarea C la API avisa sola, en el registro y en `/health`, si queda alguna sin aplicar (solo lee; no aplica nada). La 015 no creó los planes anuales porque dependen de «Plan Básico» y «Plan Integral», que aún no existen en producción: el catálogo oficial se crea desde el panel de administración.
 - **Catálogo y personal de producción**: crear el administrador, el catálogo oficial y al menos un profesional por tipo de servicio; desactivar los registros de prueba antes de abrir al público.
 - **Copias de seguridad**: el plan gratuito de Supabase no las hace; hace falta un `pg_dump` periódico.
 - **Fotos propias del servicio**: las de la portada son imágenes de referencia CC0.
@@ -732,7 +732,7 @@ Nunca se versionan valores secretos.
 
 ## API: resumen de endpoints
 
-Base: `/api/v1`. Salud: `GET /health`. El contrato completo, con errores y transiciones, está en
+Base: `/api/v1`. Salud: `GET /health` (siempre 200; incluye `migraciones_pendientes`, la cantidad de migraciones sin aplicar: `0` = al día, `null` = no comprobada). El contrato completo, con errores y transiciones, está en
 [`apps/api/specs/api-contract.md`](./apps/api/specs/api-contract.md).
 
 | Módulo | Rutas | Quién |
