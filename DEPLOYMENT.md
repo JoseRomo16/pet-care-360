@@ -208,7 +208,7 @@ El proveedor se elige con `PAGOS_PROVEEDOR`. **En producción debe ser `wompi`**
 ### 5.2 ter Planes anuales y nuevo precio del Integral (migración 015)
 - Aplica `npm run db:migrate` **como paso explícito del lanzamiento**: es aditiva e idempotente y no toca suscripciones ni pagos
   existentes (ver `apps/api/specs/features/04-suscripciones.md`). Cambia el Plan Integral a $330.000 y crea Básico Anual ($918.000) e
-  Integral Anual ($1.122.000). No se aplicó a ninguna base remota desde el desarrollo.
+  Integral Anual ($1.122.000). Ya está registrada en Supabase, pero **no creó los planes anuales** en producción (dependen de «Plan Básico» y «Plan Integral», que allí no existen): el catálogo oficial se crea desde el panel de administración (sección 5.2).
 - La portada lee los precios de `GET /catalogo/publico`; si la API no responde muestra una copia estática con los mismos valores.
 
 ### 5.2 bis Atenciones individuales y devoluciones (migraciones 012 y 013)
