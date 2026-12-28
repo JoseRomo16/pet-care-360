@@ -7,6 +7,7 @@
 import { query, withTransaction } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
+import { logSecurityEvent } from '../../utils/logger.js';
 import { ahoraNegocio, aMinutos } from '../../utils/tiempo.js';
 import { wompi } from '../pagos/pasarelas/index.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
@@ -121,6 +122,10 @@ const centavos = (valor) => Math.round(Number(valor) * 100);
 //     pago y luego la devolución (mismo orden que el webhook) y vuelven a comprobar el estado: una devolución «Procesada» no
 //     retrocede y el correo sale una sola vez.
 //  4. Antes de aceptar que una transacción está anulada se comprueba que su referencia y su monto sean los del pago.
+//  5. El dinero no puede salir dos veces. Justo antes de pedir la anulación la devolución se RECLAMA con un UPDATE condicionado
+//     («Solicitada» = hay una anulación en curso o pendiente de confirmar): si el administrador la cerró a mano entre tanto, no se
+//     pide nada a Wompi. Y «Marcar como devuelta» se niega mientras la devolución automática esté «Solicitada»: no hace falta ningún
+//     marcador nuevo en la base ni una migración, y la protección vale también entre procesos distintos.
 
 /** Minutos que una devolución automática puede seguir «Solicitada» sin confirmación de Wompi; pasado ese plazo queda «Fallida». */
 export const PLAZO_ANULACION_MIN = 60;
@@ -189,7 +194,12 @@ async function bloquear(client, idDevolucion) {
 async function cerrarAnulada(idDevolucion, { idExterno = null, nota = 'Anulada en la pasarela' } = {}) {
   const cerrada = await withTransaction(async (client) => {
     const d = await bloquear(client, idDevolucion);
-    if (!d || d.estado === 'Procesada') return false;
+    if (!d) return false;
+    if (d.estado === 'Procesada') {
+      // La pasarela anuló un cobro que ya se había devuelto a mano: el cliente pudo recibir el dinero dos veces. Que se vea en los logs.
+      if (d.metodo === 'manual') logSecurityEvent('devolucion_anulada_tras_cierre_manual', { idDevolucion });
+      return false;
+    }
     await client.query(
       `UPDATE devolucion SET estado = 'Procesada', fecha_proceso = now(), id_externo = COALESCE($2, id_externo), nota = $3
         WHERE id_devolucion = $1`, [idDevolucion, idExterno, nota]);
@@ -240,6 +250,11 @@ export async function intentarAutomatica(idDevolucion, { consultarPrimero = fals
       const previa = await resolverConsulta(d, await consultarEnPasarela(d));
       if (previa) return previa;
     }
+    // Reclamo atómico: solo se pide la anulación si, en este instante, nadie la cerró (p. ej. el administrador a mano).
+    const reclamada = await query(
+      `UPDATE devolucion SET estado = 'Solicitada'
+        WHERE id_devolucion = $1 AND metodo = 'pasarela' AND estado IN ('Solicitada','Fallida') RETURNING id_devolucion`, [idDevolucion]);
+    if (reclamada.rowCount === 0) return 'sin_efecto';
     let res = null;
     let error = null;
     try {
@@ -344,6 +359,9 @@ export async function resumen() {
   return r.rows[0];
 }
 
+const enProceso = () => new AppError('DEVOLUCION_EN_PROCESO', 409,
+  `Wompi todavía está procesando la anulación de este cobro. Espera unos minutos y vuelve a mirar: si no se confirma, pasa a «Fallida» (a más tardar en ${PLAZO_ANULACION_MIN} minutos) y entonces podrás devolverlo a mano`);
+
 /**
  * El administrador devolvió el dinero por fuera (panel de Wompi, banco…) y lo registra con una nota. Si el pago es de tarjeta en
  * Wompi se le pregunta ANTES a la pasarela: si ya lo anuló, la devolución se cierra como «Procesada» (no se devuelve otra vez) y la
@@ -355,6 +373,7 @@ export async function marcarDevuelta(idAdmin, idDevolucion, nota) {
   if (d.estado === 'Procesada') throw AppError.conflicto('Esta devolución ya está marcada como devuelta');
   if (d.estado_pago === 'Reembolsado') throw AppError.conflicto('El pago ya fue anulado en la pasarela: no lo devuelvas de nuevo por fuera');
   if (metodoDe(d) === 'pasarela') {
+    if (enVuelo.has(idDevolucion)) throw enProceso();
     const c = await consultarEnPasarela(d); // fuera de toda transacción: Wompi puede tardar
     if (c.estado === 'VOIDED') {
       await cerrarAnulada(idDevolucion, { idExterno: c.id ?? null, nota: 'Anulada en la pasarela (confirmada al consultar a Wompi)' });
@@ -375,6 +394,8 @@ export async function marcarDevuelta(idAdmin, idDevolucion, nota) {
     const x = await bloquear(client, idDevolucion);
     if (!x) throw AppError.noEncontrado('Devolución no encontrada');
     if (x.estado === 'Procesada') throw AppError.conflicto('Esta devolución ya está marcada como devuelta');
+    // «Solicitada» + pasarela = hay una anulación en curso o esperando confirmación: devolverlo por fuera ahora podría pagar dos veces.
+    if (x.metodo === 'pasarela' && x.estado === 'Solicitada') throw enProceso();
     // Si la pasarela ya anuló el cobro, devolver otra vez por fuera sería pagar dos veces.
     if (x.estado_pago === 'Reembolsado') {
       throw AppError.conflicto('El pago ya fue anulado en la pasarela: no lo devuelvas de nuevo por fuera');

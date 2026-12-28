@@ -182,6 +182,7 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
         return respuesta(200, tx('APPROVED')); // aun_no
       }
       w.consultas += 1;
+      if (w.alConsultar) await w.alConsultar();
       if (w.consulta === 'caida') throw new TypeError('fetch failed');
       return respuesta(200, { data: datos(w.estado) }); // GET …/transactions/{id}: { data: {…} }
     });
@@ -310,6 +311,50 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
     expect(avisos[0]).toMatch(/ya se está procesando/);
     expect((await devs(t.idCita))[0].estado).toBe('Procesada');
     expect(await estadoPago(t)).toBe('Reembolsado');
+    expect(procesadas(t.correo)).toHaveLength(1);
+  });
+
+  it('el administrador la cierra a mano justo entre la consulta y el «anular»: no se pide nada a Wompi (no se devuelve dos veces)', async () => {
+    const t = await citaPagada();
+    await comoWompi(t);
+    const w = wompiFalso(t, { anular: 'rechaza' });
+    await cancelar(t, t.idCita);
+    const dev = (await devs(t.idCita))[0];
+    expect(dev.estado).toBe('Fallida');
+    Object.assign(w, { anular: 'inmediato', anulaciones: 0, consultas: 0 });
+    // El «Reintentar» consulta primero; mientras Wompi contesta, el administrador marca la devolución como hecha a mano.
+    w.alConsultar = async () => {
+      w.alConsultar = null;
+      await query(`UPDATE devolucion SET estado = 'Procesada', metodo = 'manual', nota = 'a mano', fecha_proceso = now() WHERE id_devolucion = $1`, [dev.id_devolucion]);
+      await query(`UPDATE pago SET estado = 'Reembolsado' WHERE id_pago = $1`, [t.idPago]);
+    };
+    const r = await reintentar(dev.id_devolucion, await loginAdmin());
+    expect(r.status).toBe(200);
+    expect(w.anulaciones).toBe(0);
+    expect((await devs(t.idCita))[0]).toMatchObject({ estado: 'Procesada', metodo: 'manual' });
+  });
+
+  it('«Marcar como devuelta» mientras la anulación sigue en proceso (Solicitada, Wompi aún no la anula): 409 y no cambia nada', async () => {
+    const { t, dev } = await anulacionPendiente();
+    const r = await request(app).patch(`/api/v1/devoluciones/${dev.id_devolucion}/devuelta`).set(auth(await loginAdmin())).send({ nota: 'Transferencia manual' });
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe('DEVOLUCION_EN_PROCESO');
+    expect((await devs(t.idCita))[0]).toMatchObject({ estado: 'Solicitada', metodo: 'pasarela' });
+    expect(await estadoPago(t)).toBe('Aprobado');
+    expect(procesadas(t.correo)).toHaveLength(0);
+  });
+
+  it('«Marcar como devuelta» mientras el «anular» sigue en vuelo: 409, y la anulación termina sola (un solo correo)', async () => {
+    const { t, w, dev } = await anulacionPendiente();
+    w.demoraMs = 200;
+    const admin = await loginAdmin();
+    const marcar = () => request(app).patch(`/api/v1/devoluciones/${dev.id_devolucion}/devuelta`).set(auth(admin)).send({ nota: 'Transferencia manual' });
+    const [re, ma] = await Promise.all([reintentar(dev.id_devolucion, admin), (async () => { await dormir(60); return marcar(); })()]);
+    expect(re.status).toBe(200);
+    expect(ma.status).toBe(409);
+    expect(ma.body.error.code).toBe('DEVOLUCION_EN_PROCESO');
+    expect(w.anulaciones).toBe(1);
+    expect((await devs(t.idCita))[0]).toMatchObject({ estado: 'Procesada', metodo: 'pasarela' });
     expect(procesadas(t.correo)).toHaveLength(1);
   });
 

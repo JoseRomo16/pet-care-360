@@ -96,6 +96,7 @@ pagado (`id_pago` UNIQUE: una por pago). Una cita cubierta por plan no genera de
   una `Solicitada` sin confirmar pasados 60 min (`PLAZO_ANULACION_MIN`) pasa a `Fallida` para que el administrador la vea. Un fallo aquí no detiene los recordatorios.
   «Reintentar anulación» consulta primero y, si ya está `VOIDED`, la cierra sin enviar otro «anular». «Marcar como devuelta» en un pago de tarjeta por Wompi consulta primero: si ya está `VOIDED` la cierra y avisa
   que Wompi ya devolvió el dinero; si Wompi no responde, no la marca (503 `PASARELA_NO_RESPONDE`).
+  **Sin doble devolución entre procesos:** justo antes de pedir el «anular», la devolución se reclama con un `UPDATE` condicionado a `Solicitada`/`Fallida` (si el administrador la cerró a mano entre tanto, no se pide nada a Wompi) y «Marcar como devuelta» se niega (409 `DEVOLUCION_EN_PROCESO`) mientras la devolución de tarjeta esté `Solicitada`: `Solicitada` es el marcador de «anulación en curso», sin columnas nuevas. Si aun así Wompi anula un cobro ya devuelto a mano, queda el evento `security.devolucion_anulada_tras_cierre_manual` en los logs.
   La documentación de Wompi solo confirma el endpoint y que aplica a tarjetas en ciertos estados; el cuerpo, el plazo y el parcial no están documentados.
   (Antes: cualquier respuesta sin `VOIDED` pasaba a `Fallida` y se podía devolver el dinero dos veces.)
 - `metodo = manual` (PSE, simulada, etc.): `Pendiente manual`. El administrador la cierra con `PATCH /devoluciones/:id/devuelta { nota }`.
