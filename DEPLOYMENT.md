@@ -268,6 +268,16 @@ configura la URL de eventos de producción y repite una compra de bajo valor.
 
 Pasos: aplicar la migración `016_inasistencias.sql` (idempotente) antes de desplegar la API. Los **Términos suben a la versión 2026-12-27**: todos los usuarios deberán aceptarlos de nuevo en su próximo ingreso (la Política de datos y las autorizaciones no cambian). Siguen los avisos «POR COMPLETAR» de `legal/responsable.ts`.
 
+## Salud y pulido del QA PR D (sin migración ni variables)
+
+> El #29 no tiene migración ni variables nuevas: se integra al final de la cadena (#25 → #26 → #27 → #28 → #29) y no depende de nada que haya que aplicar aparte.
+
+**La lista de vacunas debe revisarla un veterinario antes de abrir la plataforma al público.** Es una **propuesta técnica, no criterio clínico**: al registrar una
+vacunación el profesional elige la vacuna de una lista (primero las que la mascota ya tiene) y, por especie, se ofrecen los nombres comunes de
+`apps/web/src/lib/vacunas.ts` (`COMUNES`: Canino, Felino y Otro). Quien revise debe confirmar o ajustar los nombres y qué especie lleva cada vacuna, y cualquier cambio se hace
+**solo en ese archivo**. Mientras no se revise, el profesional siempre puede escribir otra vacuna con «Otra (escribir el nombre)», así que **no bloquea la integración del #29**;
+sí debe quedar resuelto antes de abrir al público. Las vacunas ya registradas no cambian y la tarjeta «Vacuna vencida» del cliente solo usa lo que el veterinario registró.
+
 ## Migración 020 de Finanzas PR 2 (profesionales)
 
 > **Orden obligatorio: aplica la migración `020_produccion_profesional.sql` en Supabase ANTES de integrar el PR.** La API nueva escribe en las tablas nuevas
