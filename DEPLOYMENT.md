@@ -179,6 +179,15 @@ falla usa el último catálogo guardado en el navegador (indicando la fecha).
 Los registros de prueba (p. ej. «Plan Básico QA») deben desactivarse o borrarse antes del lanzamiento: lo que esté
 activo se publica en la portada.
 
+**Planes anuales desde el panel (orden de carga).** Los anuales ($918.000 y $1.122.000, 365 días) se crean en *Catálogo → Nuevo plan → Tipo de plan: Anual*, **después** de cargar sus planes por periodo:
+1. Crea los servicios oficiales.
+2. Crea «Plan Básico» (30 días) y «Plan Integral» (90 días) con sus servicios.
+3. Crea cada anual: elige el plan base y el panel muestra, **antes de guardar**, lo que incluirá (el base × 12 para 30 días, × 4 para 90). Eso sale de la **vigencia** del base, no de su nombre: `floor(365 ÷ vigencia)`, así que un plan de 100 días daría 3. Pon el precio y el nombre.
+4. El anual es una **copia**: después, editar o desactivar el base no lo cambia.
+- Un plan que **ya tiene compras** no deja cambiar sus servicios ni sus cantidades (error 409): desactívalo y crea otro con un nombre distinto. Nombre, descripción, precio y estado sí se pueden editar.
+- La portada muestra cada anual junto a su plan base: si **desactivas el base**, el anual deja de verse aunque siga activo (el panel lo avisa; no se desactiva solo).
+- No se carga nada por código ni desde un PR: todo esto lo hace el propietario desde el panel.
+
 ## 5. Pagos con Wompi (Colombia)
 
 **Costos (sin cifras verificadas):** crear la cuenta y usar el *sandbox* no cuesta. En producción Wompi

@@ -50,6 +50,7 @@ agregan por migración nueva, sin alterar las 13 entidades.
 - **MASCOTA** pertenece a un USUARIO. `especie ∈ {Canino, Felino, Otro}`,
   `sexo ∈ {M, H}`, `estado ∈ {Activa, Inactiva, Fallecida}`.
 - **PLAN.vigencia_dias ∈ {30, 90, 365}** (típico). `precio` en COP.
+- **PLAN.periodo ∈ {Periodo, Anual}** (migración 015). Un anual dura siempre 365 días y su `id_plan_base` apunta al plan por periodo del que es versión; su `plan_servicio` es una **copia** del base × `floor(365 ÷ vigencia_dias del base)`, fijada al crearlo. `nombre` es único.
 - **SERVICIO.requiere_veterinario** fuerza que la cita de ese servicio se asigne a
   un PERSONAL con cargo *Médico veterinario*.
 - **PLAN_SERVICIO** tiene PK compuesta (id_plan, id_servicio) y `cantidad_incluida`.

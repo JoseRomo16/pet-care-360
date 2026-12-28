@@ -70,6 +70,8 @@ export interface Plan {
   /** 'Anual': pago único de 365 días (versión de 12 o 4 planes por periodo). Ausente en respuestas antiguas. */
   periodo?: 'Periodo' | 'Anual'
   id_plan_base?: number | null
+  /** Cuántas veces cabe un plan por periodo en un año (30 días → 12, 100 → 3); 0 = no tiene versión anual. Siempre 0 en los anuales. */
+  periodos_anuales?: number
   servicios: ServicioDePlan[]
   /** Suma de precio de lista × unidades incluidas. */
   valor_por_separado: number

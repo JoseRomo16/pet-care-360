@@ -69,4 +69,10 @@ Cada tarea referencia su feature/criterio. `[x]` = hecha, `[ ]` = pendiente.
 - [x] T10.5 catálogo `?todos=true` (Admin) y `PATCH /auth/me`
 - [x] T10.6 pruebas `tests/soporte.test.js`
 
+## T11 · Planes anuales desde el panel (spec 03)
+- [x] T11.1 spec `features/03-catalogo.md`: anual = base × `floor(365/vigencia)`, plan con compras congelado, concurrencia
+- [x] T11.2 `POST /planes` con `periodo: "Anual"`; `periodos_anuales` en `GET /planes`; vigencia del anual fija
+- [x] T11.3 `PATCH /planes/:id`: 409 `PLAN_CON_COMPRAS` solo si el contenido cambia de verdad; transacción con `FOR UPDATE`
+- [x] T11.4 pruebas `tests/planes_anuales_panel.test.js` (incluye las dos carreras) y `e2e/catalogo.spec.ts`
+
 > Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente.
