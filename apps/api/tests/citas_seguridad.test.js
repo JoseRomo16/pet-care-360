@@ -94,7 +94,7 @@ describe('Una sola regla de consumo en todos los lugares', () => {
       VALUES ('Paridad', 'x', 1000, 365, 'Inactivo') RETURNING id_plan`)).rows[0];
     await query('INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES ($1, 1, 2)', [pl.id_plan]);
     const s = (await query(`INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
-      VALUES ($1, $2, CURRENT_DATE, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [c.idMascota, pl.id_plan])).rows[0];
+      VALUES ($1, $2, (NOW() AT TIME ZONE 'America/Bogota')::date, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [c.idMascota, pl.id_plan])).rows[0];
     void plan;
     const cita = async (hora, est) => {
       const r = await request(app).post('/api/v1/citas').set(auth(c.token)).send({
@@ -183,7 +183,7 @@ async function conPlan() {
     VALUES ('Una consulta ' || $1::text, 'x', 1000, 365, 'Inactivo') RETURNING id_plan`, [`${Date.now()}-${Math.random()}`])).rows[0];
   await query('INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES ($1, 1, 1)', [pl.id_plan]);
   const sus = (await query(`INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
-    VALUES ($1, $2, CURRENT_DATE, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [c.idMascota, pl.id_plan])).rows[0];
+    VALUES ($1, $2, (NOW() AT TIME ZONE 'America/Bogota')::date, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [c.idMascota, pl.id_plan])).rows[0];
   const r = await request(app).post('/api/v1/citas').set(auth(c.token)).send({
     id_mascota: c.idMascota, id_servicio: 1, id_personal: 1, id_suscripcion: sus.id_suscripcion, fecha: diaNuevo(), hora_inicio: '08:00' });
   expect(r.status).toBe(201);
@@ -437,7 +437,7 @@ describe('§6.2 Qué pasa con el dinero y con el uso', () => {
   it('si el plan ya venció, el uso devuelto pide ampliar la vigencia; el administrador la amplía y queda registrada', async () => {
     const admin = await loginAdmin();
     const c = await conPlan();
-    await query(`UPDATE suscripcion SET fecha_inicio = CURRENT_DATE - 40, fecha_fin = CURRENT_DATE - 1 WHERE id_suscripcion = $1`, [c.idSuscripcion]);
+    await query(`UPDATE suscripcion SET fecha_inicio = (NOW() AT TIME ZONE 'America/Bogota')::date - 40, fecha_fin = (NOW() AT TIME ZONE 'America/Bogota')::date - 1 WHERE id_suscripcion = $1`, [c.idSuscripcion]);
     await hoyA(c.idCita, '10:00', '10:40');
     const restaurar = await congelarAhora('10:30');
     let r;
@@ -462,7 +462,7 @@ describe('§6.2 Qué pasa con el dinero y con el uso', () => {
     for (const correo of ['', 'avisos@petcare360.local']) {
       env.adminAvisosCorreo = correo;
       const c = await conPlan();
-      await query(`UPDATE suscripcion SET fecha_inicio = CURRENT_DATE - 40, fecha_fin = CURRENT_DATE - 1 WHERE id_suscripcion = $1`, [c.idSuscripcion]);
+      await query(`UPDATE suscripcion SET fecha_inicio = (NOW() AT TIME ZONE 'America/Bogota')::date - 40, fecha_fin = (NOW() AT TIME ZONE 'America/Bogota')::date - 1 WHERE id_suscripcion = $1`, [c.idSuscripcion]);
       await hoyA(c.idCita, '10:00', '10:40');
       enviadosEnPruebas.length = 0;
       const restaurar = await congelarAhora('10:30');
@@ -478,7 +478,7 @@ describe('§6.2 Qué pasa con el dinero y con el uso', () => {
     const pl = (await query(`INSERT INTO plan (nombre, descripcion, precio, vigencia_dias, estado) VALUES ('Paridad 2', 'x', 1000, 365, 'Inactivo') RETURNING id_plan`)).rows[0];
     await query('INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES ($1, 1, 3)', [pl.id_plan]);
     const sus = (await query(`INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
-      VALUES ($1, $2, CURRENT_DATE, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [c.idMascota, pl.id_plan])).rows[0];
+      VALUES ($1, $2, (NOW() AT TIME ZONE 'America/Bogota')::date, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [c.idMascota, pl.id_plan])).rows[0];
     const cita = async (hora, est, motivo = null, excepcion = false) => {
       const r = await request(app).post('/api/v1/citas').set(auth(c.token)).send({
         id_mascota: c.idMascota, id_servicio: 1, id_personal: 1, id_suscripcion: sus.id_suscripcion, fecha: diaNuevo(), hora_inicio: hora });

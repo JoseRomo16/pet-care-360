@@ -94,7 +94,7 @@ describe('Consumo del plan al agendar', () => {
 
   it('plan vencido por fecha → 422 PLAN_VENCIDO («Tu plan … venció el …») y estado «Vencido»', async () => {
     const t = await conPlan();
-    await query(`UPDATE suscripcion SET fecha_inicio = CURRENT_DATE - 40, fecha_fin = CURRENT_DATE - 3 WHERE id_suscripcion = $1`, [t.idSuscripcion]);
+    await query(`UPDATE suscripcion SET fecha_inicio = (NOW() AT TIME ZONE 'America/Bogota')::date - 40, fecha_fin = (NOW() AT TIME ZONE 'America/Bogota')::date - 3 WHERE id_suscripcion = $1`, [t.idSuscripcion]);
     const r = await citaConPlan(t);
     expect(r.status).toBe(422);
     expect(r.body.error.code).toBe('PLAN_VENCIDO');
@@ -189,7 +189,7 @@ describe('Volver a comprar un plan', () => {
 
   it('vencido por fecha → se puede comprar el mismo plan otra vez', async () => {
     const t = await conPlan();
-    await query(`UPDATE suscripcion SET fecha_inicio = CURRENT_DATE - 40, fecha_fin = CURRENT_DATE - 3 WHERE id_suscripcion = $1`, [t.idSuscripcion]);
+    await query(`UPDATE suscripcion SET fecha_inicio = (NOW() AT TIME ZONE 'America/Bogota')::date - 40, fecha_fin = (NOW() AT TIME ZONE 'America/Bogota')::date - 3 WHERE id_suscripcion = $1`, [t.idSuscripcion]);
     expect((await checkout(t)).status).toBe(201);
   });
 });

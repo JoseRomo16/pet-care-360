@@ -97,13 +97,13 @@ Leyenda: **Hecho** = implementado en el código, con spec y pruebas · **Parcial
 | PWA instalable | Hecho | El caché guarda solo la aplicación, nunca datos de la API |
 | Modo oscuro | Hecho | Claro, oscuro o el del sistema |
 | Accesibilidad (WCAG 2.2 AA) | Hecho | Objetivo de diseño verificado con pruebas y revisiones; falta validar con lector de pantalla y teléfono reales |
-| Finanzas del administrador (ingresos y costos) | Pendiente | Plan en preparación |
-| Revisión de calidad (QA) | Pendiente | Documento de plan en preparación |
+| Finanzas del administrador (ingresos y costos) | Pendiente | Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md): 2 PR (ingresos; pagos a profesionales) |
+| Revisión de calidad (QA) | En curso | Informe en [`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md); PR A integrado (visita segura, inasistencias, cancelaciones); siguen B, C y D. Seguimiento en [`PROGRESO.md`](./PROGRESO.md) |
 
 ### Hoja de ruta
 
-- **Finanzas para el administrador**: ver ingresos y costos del negocio. Documento de plan en preparación.
-- **Revisión de QA**: ajustes derivados de una revisión de calidad. Documento de plan en preparación.
+- **Finanzas para el administrador**: ver ingresos y costos del negocio. Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md).
+- **Revisión de QA**: ajustes derivados de una revisión de calidad ([`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md)); el PR A ya está integrado y el B (solo Pasto, reservas con 2 horas y traslado de 30 min) es el siguiente.
 - **Rendimiento de la portada**: el LCP en móvil simulado ronda 5 s por el CSS global y el JS de arranque; la mejora propuesta está en [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md).
 - Fuera de alcance por ahora: notificaciones push, rutas optimizadas y app móvil nativa.
 
@@ -114,7 +114,7 @@ Todo lo siguiente está documentado en el repositorio como pendiente; no es una 
 - **Datos legales y de contacto de la empresa**: `apps/web/src/legal/responsable.ts` conserva marcadores «POR COMPLETAR», y el pie legal de los correos usa variables `EMPRESA_*` sin valores por defecto.
 - **Revisión legal** de los términos y la política de privacidad (hoy son borradores).
 - **Pruebas de pago real**: validar la compra, el webhook y las devoluciones en el sandbox de Wompi y hacer una compra de bajo valor en producción. Las tarifas de Wompi las fija Wompi; consúltelas antes de cobrar.
-- **Migraciones en la base remota**: la 015 (planes anuales y nuevo precio del Integral) no se ha aplicado a ninguna base remota desde el desarrollo.
+- **Migraciones en la base remota**: las 001 a 016 están aplicadas en Supabase. La 015 no creó los planes anuales porque dependen de «Plan Básico» y «Plan Integral», que aún no existen en producción: el catálogo oficial se crea desde el panel de administración.
 - **Catálogo y personal de producción**: crear el administrador, el catálogo oficial y al menos un profesional por tipo de servicio; desactivar los registros de prueba antes de abrir al público.
 - **Copias de seguridad**: el plan gratuito de Supabase no las hace; hace falta un `pg_dump` periódico.
 - **Fotos propias del servicio**: las de la portada son imágenes de referencia CC0.
@@ -244,7 +244,7 @@ Las pruebas E2E levantan su propia pila aislada (API en :3100, web en :5273 y la
 ### Modelo de datos
 
 Resumen con las tablas del dominio y las técnicas más relevantes (campos clave, no todos). El esquema
-vive en [`apps/api/db/migrations`](./apps/api/db/migrations) (001 a 015) y su referencia en
+vive en [`apps/api/db/migrations`](./apps/api/db/migrations) (001 a 016) y su referencia en
 [`apps/api/specs/data-model.md`](./apps/api/specs/data-model.md).
 
 ```mermaid
@@ -598,7 +598,7 @@ Versiones leídas de `apps/api/package.json` y `apps/web/package.json` (rangos d
 │   │   │   ├── config/ utils/    entorno, pool de PostgreSQL, JWT, contraseñas
 │   │   │   └── app.js server.js
 │   │   ├── db/
-│   │   │   ├── migrations/       001 a 015 (SQL plano, aditivas e idempotentes)
+│   │   │   ├── migrations/       001 a 016 (SQL plano, aditivas e idempotentes)
 │   │   │   ├── security/         roles de mínimo privilegio (local y Supabase)
 │   │   │   └── seed.sql          datos de demostración (solo local)
 │   │   ├── scripts/              migrate, seed, create-admin, recordatorios
@@ -673,7 +673,7 @@ docker compose up -d            # PostgreSQL :5432 y Mailpit (SMTP :1025, interf
 # 2. API  →  http://localhost:3000/api/v1
 npm ci
 cp .env.example .env            # pagos simulados por defecto; ajusta SMTP si quieres ver los correos
-npm run db:migrate              # aplica las migraciones 001 a 015
+npm run db:migrate              # aplica las migraciones 001 a 016
 npm run db:seed                 # datos de demostración (solo base local)
 npm run dev
 
