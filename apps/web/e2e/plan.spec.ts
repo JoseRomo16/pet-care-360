@@ -69,7 +69,7 @@ test('plan agotado: la opción del plan desaparece con el motivo, se paga la ate
     await expect(page.getByRole('link', { name: 'Ver planes y comprar otro' })).toBeVisible()
     await page.getByRole('button', { name: /^Continuar al pago/ }).click()
     await pagarYAprobar(page)
-    await expect(page.getByRole('heading', { level: 1, name: 'Pago recibido: tu cita está confirmada' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pago recibido: tu cita está programada' })).toBeVisible()
     await page.getByRole('link', { name: 'Ver mi cita' }).click()
     await expect(page.getByText('Programada').first()).toBeVisible()
   })

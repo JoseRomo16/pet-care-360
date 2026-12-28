@@ -231,6 +231,87 @@ export const citaEnCamino = (idCita) => avisarCita(idCita, {
   }),
 });
 
+/** El profesional confirmó la visita (el pago o el plan la dejaron «Programada»). Una vez por confirmación: reprogramar o cambiar de profesional libera el aviso. */
+export const citaConfirmada = (idCita) => avisarCita(idCita, {
+  tipo: 'cita_confirmada',
+  cliente: (c) => plantillas.citaConfirmada({
+    nombres: c.u_nombres, ...datosCita(c), profesional: nombreCompleto(c),
+    url: enlace(`/cliente/citas/${c.id_cita}`), gestion: gestionCliente(),
+  }),
+});
+
+/** La visita quedó «Realizada»: resumen e invitación a calificar. Una sola vez por cita. */
+export const visitaTerminada = (idCita) => avisarCita(idCita, {
+  tipo: 'cita_realizada',
+  cliente: (c) => plantillas.visitaTerminada({
+    nombres: c.u_nombres, ...datosCita(c), profesional: nombreCompleto(c),
+    url: enlace(`/cliente/citas/${c.id_cita}`), gestion: gestionCliente(),
+  }),
+});
+
+/**
+ * Un profesional avisó que no podrá atender: correo a la administración (si hay uno configurado). El cliente NO se entera
+ * hasta que el administrador decida (cambiar de profesional o cancelar). Un correo por AVISO: `avisadoEn` es el instante en
+ * que se registró (cita.no_puede_en) y es la «ocurrencia» de la reclamación. Así un aviso nuevo de la misma cita (tras una
+ * reasignación, una reprogramación o una confirmación que retiró el anterior) llega, y repetir el MISMO aviso no lo duplica.
+ */
+export async function profesionalNoPuede(idCita, motivo, avisadoEn) {
+  if (!env.adminAvisosCorreo) return;
+  try {
+    const c = (await query(SQL_CITA, [idCita])).rows[0];
+    // La tabla de envíos exige un usuario: se reclama con el primer administrador.
+    const admin = (await query(`SELECT id_usuario FROM usuario WHERE rol = 'Administrador' ORDER BY id_usuario LIMIT 1`)).rows[0];
+    if (!c || !admin) return;
+    await enviarUnaVez({
+      idUsuario: admin.id_usuario, correo: env.adminAvisosCorreo, tipo: 'profesional_no_puede', idEntidad: idCita,
+      ocurrencia: String(new Date(avisadoEn).getTime()),
+      compone: () => plantillas.profesionalNoPuede({
+        ...datosCita(c), profesional: nombreCompleto(c), motivo, url: enlace(`/admin/citas/${idCita}`),
+      }),
+    });
+  } catch (err) {
+    logSecurityEvent('notificacion_fallida', { tipo: 'profesional_no_puede', idEntidad: idCita, error: err.code ?? err.message });
+  }
+}
+
+/**
+ * La administración cambió al profesional de una visita. Cambia quién llega a la casa: al cliente le llega aunque haya
+ * desactivado los recordatorios; el nuevo profesional recibe la visita en su agenda y el anterior, que su horario quedó libre.
+ * `previo` = { idPersonalAnterior, nombreAnterior }.
+ */
+export async function profesionalCambiado(idCita, previo) {
+  const ocurrencia = String(Date.now());
+  await avisarCita(idCita, {
+    tipo: 'cita_profesional_cambiado', ocurrencia, ignorarPreferenciaCliente: true,
+    cliente: (c) => plantillas.profesionalCambiado({
+      nombres: c.u_nombres, ...datosCita(c), profesional: nombreCompleto(c), anterior: previo.nombreAnterior,
+      url: enlace(`/cliente/citas/${c.id_cita}`), gestion: gestionCliente(),
+    }),
+    personal: (c) => plantillas.agendaNueva({
+      nombres: c.p_nombres, ...datosCita(c),
+      url: enlace(`/personal/citas/${c.id_cita}`), gestion: gestionPersonal(),
+    }),
+  });
+  if (!previo.idPersonalAnterior) return;
+  try {
+    const r = await query(
+      `SELECT p.nombres, p.correo, p.id_usuario, COALESCE(pp.correo_agenda, TRUE) AS quiere
+         FROM personal p LEFT JOIN usuario_preferencias pp ON pp.id_usuario = p.id_usuario
+        WHERE p.id_personal = $1`, [previo.idPersonalAnterior]);
+    const p = r.rows[0];
+    const c = (await query(SQL_CITA, [idCita])).rows[0];
+    if (!p?.id_usuario || !p.quiere || !c) return;
+    await enviarUnaVez({
+      idUsuario: p.id_usuario, correo: p.correo, tipo: 'cita_profesional_liberada', idEntidad: idCita, ocurrencia,
+      compone: () => plantillas.agendaCancelada({
+        nombres: p.nombres, ...datosCita(c), url: enlace('/personal'), gestion: gestionPersonal(),
+      }),
+    });
+  } catch (err) {
+    logSecurityEvent('notificacion_fallida', { tipo: 'cita_profesional_liberada', idEntidad: idCita, error: err.code ?? err.message });
+  }
+}
+
 // ── Recordatorios programados ────────────────────────────────────────────────────────────
 
 const INICIO_CITA = `((c.fecha + c.hora_inicio) AT TIME ZONE ${ZONA})`;

@@ -3,6 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { conAhorro } from './ahorro.js';
 import { MAX_CANTIDAD_POR_SERVICIO, VIGENCIA_ANUAL, periodosAnuales, serviciosAnuales } from '../../utils/planesAnuales.js';
 import { cargoRequerido } from '../citas/citas.service.js';
+import { personalAsignableSql } from '../personal/asignable.js';
 
 // ───────── Servicios ─────────
 const SERV_COLS = `id_servicio, nombre, categoria, descripcion, duracion_min,
@@ -13,7 +14,7 @@ const SERV_COLS = `id_servicio, nombre, categoria, descripcion, duracion_min,
  * exige (veterinario, estilista, o cualquiera). No quita servicios: solo informa.
  */
 async function conAtendible(servicios) {
-  const r = await query(`SELECT DISTINCT cargo FROM personal WHERE estado = 'Disponible'`);
+  const r = await query(`SELECT DISTINCT p.cargo FROM personal p WHERE ${personalAsignableSql('p')}`);
   const cargos = new Set(r.rows.map((x) => x.cargo));
   return servicios.map((s) => {
     const cargo = cargoRequerido(s);

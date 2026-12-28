@@ -85,3 +85,13 @@ export const disponibilidadQuerySchema = z.object({
   // Al reprogramar, la propia cita no ocupa horario (permite moverla a un tramo contiguo).
   excluir_cita: z.coerce.number().int().positive().max(2147483647).optional(),
 }).strict();
+
+// El profesional avisa que no podrá atender una visita: el motivo es obligatorio (lo lee la administración).
+export const noPuedoSchema = z.object({
+  motivo: z.string().trim().min(5, 'Cuenta brevemente el motivo (mínimo 5 caracteres)').max(500),
+}).strict();
+
+// Solo el administrador: pasar la visita a otro profesional, en la misma fecha y hora.
+export const cambiarProfesionalSchema = z.object({
+  id_personal: z.number().int().positive().max(2147483647),
+}).strict();

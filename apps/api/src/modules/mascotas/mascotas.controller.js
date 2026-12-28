@@ -40,3 +40,8 @@ export async function historial(req, res, next) {
     res.status(200).json(await service.historial(req.user, req.params.id));
   } catch (err) { next(err); }
 }
+
+export async function buscar(req, res, next) {
+  try { res.status(200).json(await service.buscarParaAdmin(req.query.q)); }
+  catch (err) { next(err); }
+}

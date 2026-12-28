@@ -81,3 +81,9 @@ export async function citaConfirmadaEn(idMascota: number, direccion: string, o: 
     o.fecha ? [idMascota, direccion, o.fecha, o.hora ?? '09:00'] : [idMascota, direccion, String(o.minutos ?? 0)])
   return c.id_cita
 }
+
+/** Deja de recibir visitas un profesional creado por una prueba (ficha y cuenta inactivas): no debe afectar a las demás. */
+export async function retirarProfesional(idPersonal: number) {
+  await sql(`UPDATE usuario SET estado = 'Inactivo' WHERE id_usuario IN (SELECT id_usuario FROM personal WHERE id_personal = $1)`, [idPersonal])
+  await sql(`UPDATE personal SET estado = 'Inactivo' WHERE id_personal = $1`, [idPersonal])
+}

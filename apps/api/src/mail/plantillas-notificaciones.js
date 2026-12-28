@@ -269,3 +269,74 @@ export function planVencidoUsoDevuelto({ url, ...cita }) {
     motivo: 'Recibes este aviso porque tu correo está configurado como destinatario de avisos de administración.',
   });
 }
+
+/** Cliente: el profesional confirmó la visita (el pago ya la había dejado programada). */
+export function citaConfirmada({ nombres, url, gestion, profesional, ...cita }) {
+  const primer = String(profesional).split(' ')[0];
+  return componer({
+    asunto: `${primer} confirmó tu visita: ${cita.servicio} para ${cita.mascota}`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}`,
+    titulo: 'Tu visita está confirmada',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [
+      `${primer} confirmó que atenderá a ${cita.mascota}. Ya está todo listo para la visita:`,
+    ],
+    detalles: detallesCita({ ...cita, profesional }),
+    boton: { texto: 'Ver mi cita', url },
+    nota: 'El día de la visita te avisaremos cuando el profesional salga hacia tu casa.',
+    gestion,
+  });
+}
+
+/** Cliente: la visita terminó; resumen y enlace para calificar. */
+export function visitaTerminada({ nombres, url, gestion, profesional, ...cita }) {
+  const primer = String(profesional).split(' ')[0];
+  return componer({
+    asunto: `Terminó la visita de ${cita.mascota}: cuéntanos cómo te fue`,
+    previo: `${primer} registró la visita como realizada.`,
+    titulo: 'Tu visita terminó',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [
+      `${primer} registró la visita de ${cita.mascota} como realizada. Este es el resumen:`,
+      'En tu cita encontrarás lo que se hizo y las recomendaciones. Tu opinión nos ayuda a cuidar la calidad del servicio: ¿cómo fue la atención?',
+    ],
+    detalles: detallesCita({ ...cita, profesional }),
+    boton: { texto: 'Ver la visita y calificar', url },
+    gestion,
+  });
+}
+
+/** Administración: un profesional avisó que no podrá atender una visita. */
+export function profesionalNoPuede({ url, profesional, motivo, ...cita }) {
+  return componer({
+    asunto: `${profesional} no puede atender una visita: ${cita.mascota}`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}. Hay que decidir.`,
+    titulo: 'Un profesional no podrá atender',
+    saludo: 'Hola:',
+    parrafos: [
+      `${profesional} avisó que no podrá atender la visita de ${cita.servicio} para ${cita.mascota} (${fechaLarga(cita.fecha)}, ${horaCorta(cita.hora)}).`,
+      `Motivo que escribió: ${motivo}`,
+      'La visita sigue a nombre de ese profesional y el cliente aún no sabe nada. Abre la cita para asignarla a otro profesional o cancelarla.',
+    ],
+    boton: { texto: 'Abrir la cita', url },
+    motivo: 'Recibes este aviso porque tu correo está configurado como destinatario de avisos de administración.',
+  });
+}
+
+/** Cliente: la administración le asignó otro profesional (cambia quién llega a su casa). */
+export function profesionalCambiado({ nombres, url, gestion, profesional, anterior, ...cita }) {
+  const primer = String(profesional).split(' ')[0];
+  return componer({
+    asunto: `Cambió tu profesional: ahora te atiende ${primer}`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}`,
+    titulo: 'Tu visita tiene un nuevo profesional',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [
+      `La fecha y la hora de la visita no cambian, pero ahora la atenderá ${profesional}${anterior ? ` en lugar de ${anterior}` : ''}.`,
+      'Te avisaremos cuando confirme la visita.',
+    ],
+    detalles: detallesCita({ ...cita, profesional }),
+    boton: { texto: 'Ver mi cita', url },
+    gestion,
+  });
+}

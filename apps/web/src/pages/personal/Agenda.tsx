@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { CalendarCheck, Car, CheckCircle2, ChevronRight, ClipboardPlus, Clock, MapPin, Navigation, RefreshCw, UserX } from 'lucide-react'
+import { CalendarCheck, CalendarX, Car, CheckCircle2, ChevronRight, ClipboardPlus, Clock, MapPin, Navigation, RefreshCw, UserX } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
 import {
-  useCambiarEstadoCita, useCita, useCitas, useEnCamino, useHistorialMascota, usePoliticas, useRegistrarTratamiento,
+  useCambiarEstadoCita, useCita, useCitas, useEnCamino, useHistorialMascota, useNoPuedoAtender, usePoliticas, useRegistrarTratamiento,
 } from '../../lib/queries'
 import {
   diaDelMes, diaSemanaCorto, fechaFila, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias,
 } from '../../lib/format'
 import { useAhora } from '../../lib/useAhora'
 import { ApiError, erroresPorCampo } from '../../lib/api'
-import { estadoVisible, lugarDeVisita, urlMapa } from '../../lib/citas'
+import { estadoVisible, lugarDeVisita, urlMapa, visitaYaEmpezo } from '../../lib/citas'
 import type { Cita, CitaDetalle } from '../../lib/types'
 import type { NuevoTratamiento } from '../../lib/queries'
 import { esEstetica, textosAtencion } from '../../lib/atencion'
@@ -380,6 +380,32 @@ function FormNoAtendida({ cita, activa, espera, cargando, error, onVolver, onCon
   )
 }
 
+/**
+ * «No puedo atenderla» (QA P2-3): avisa a la administración con un motivo. No cambia el estado ni avisa al cliente: la
+ * administración decide si pasa la visita a otro profesional o la cancela. Se monta al abrir (cada apertura empieza vacía).
+ */
+function FormNoPuedo({ cita, cargando, error, onVolver, onEnviar }: {
+  cita: CitaDetalle; cargando: boolean; error: unknown; onVolver: () => void; onEnviar: (motivo: string) => void
+}) {
+  const [motivo, setMotivo] = useState('')
+  const campos = erroresPorCampo(error)
+  return (
+    <form className="pc-form" onSubmit={(e) => { e.preventDefault(); onEnviar(motivo.trim()) }}>
+      <p className="pc-texto">
+        Avisamos a la administración para que reasigne la visita de <strong>{cita.mascota.nombre}</strong>.
+        {' '}El cliente no recibe ningún aviso hasta que la administración decida; mientras tanto la visita sigue a tu nombre.
+      </p>
+      <AreaTexto label="¿Por qué no puedes atenderla?" name="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)}
+        maxLength={500} contador ayuda="Lo lee la administración. Mínimo 5 letras." error={campos.motivo} />
+      <AlertaError error={error} />
+      <div className="pc-dialogo__acciones">
+        <Boton variante="secondary" onClick={onVolver}>Volver</Boton>
+        <Boton type="submit" cargando={cargando} disabled={motivo.trim().length < 5}>Avisar a la administración</Boton>
+      </div>
+    </form>
+  )
+}
+
 /** Atención de una visita (CU-03): confirmar → realizada → tratamiento; o no atendida. */
 export function AtencionCita() {
   const id = Number(useParams().id)
@@ -390,6 +416,8 @@ export function AtencionCita() {
   const avisar = useAviso()
   const [tratamiento, setTratamiento] = useState(false)
   const [ausente, setAusente] = useState(false)
+  const [declinando, setDeclinando] = useState(false)
+  const noPuedo = useNoPuedoAtender(id)
   const volver = { to: '/personal', texto: 'Volver a la agenda' }
   /** ¿Ya llegó el instante que fijó la API? (sin fecha: sin restricción). */
   const llego = (desde?: string | null) => !desde || ahora >= Date.parse(desde)
@@ -407,8 +435,23 @@ export function AtencionCita() {
           return (
             <div className="pc-detalle pc-detalle--atencion">
               <div className="pc-detalle__principal">
+                {c.no_puede_en && (c.estado === 'Programada' || c.estado === 'Confirmada') && (
+                  <Alerta tipo="aviso">
+                    <p><strong>Avisaste que no puedes atenderla.</strong> La administración ya lo sabe y reasignará la visita. No hace falta que hagas nada más; si te cambia el plan y sí puedes, confírmala y se retira el aviso.</p>
+                    {c.no_puede_motivo && <p className="pc-texto">Tu motivo: «{c.no_puede_motivo}»</p>}
+                  </Alerta>
+                )}
                 <FichaCita cita={c} />
                 <SaludEnVisita cita={c} />
+                {/* Avisar sirve para que la administración reasigne con tiempo: con la visita en marcha la API ya no lo admite. */}
+                {!c.no_puede_en && (c.estado === 'Programada' || c.estado === 'Confirmada') && !visitaYaEmpezo(c.fecha, c.hora_inicio, ahora) && (
+                  <Seccion titulo="¿No puedes atender esta visita?">
+                    <div className="pc-tarjeta">
+                      <p className="pc-texto">Avisa a la administración con tiempo para que la pase a otro profesional. El cliente no se entera hasta que se decida.</p>
+                      <Boton variante="secondary" icono={CalendarX} onClick={() => setDeclinando(true)}>No puedo atenderla</Boton>
+                    </div>
+                  </Seccion>
+                )}
               </div>
               <aside className={`pc-detalle__lateral pc-atencion${conAcciones ? ' pc-atencion--fija' : ''}`} aria-labelledby="atencion-titulo">
                 <div className="pc-tarjeta pc-atencion__tarjeta">
@@ -458,6 +501,10 @@ export function AtencionCita() {
               </aside>
               <Dialogo abierto={tratamiento} onCerrar={() => setTratamiento(false)} titulo={textosAtencion(c.categoria).titulo(c.mascota.nombre)}>
                 <FormTratamiento cita={c} onListo={() => setTratamiento(false)} />
+              </Dialogo>
+              <Dialogo abierto={declinando} onCerrar={() => { setDeclinando(false); noPuedo.reset() }} titulo="No puedo atender esta visita">
+                <FormNoPuedo cita={c} cargando={noPuedo.isPending} error={noPuedo.error} onVolver={() => { setDeclinando(false); noPuedo.reset() }}
+                  onEnviar={(motivo) => noPuedo.mutate(motivo, { onSuccess: () => { setDeclinando(false); avisar('Avisamos a la administración') } })} />
               </Dialogo>
               <Dialogo abierto={ausente} onCerrar={() => { setAusente(false); estado.reset() }} titulo="¿Marcar como no atendida?">
                 <FormNoAtendida cita={c} activa={politicas?.politica_no_atendida_activa ?? true} espera={politicas?.no_atendida_espera_min ?? 15}

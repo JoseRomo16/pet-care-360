@@ -1,14 +1,21 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, UserX, X, XCircle } from 'lucide-react'
-import { useCambiarEstadoCita, useCita, useCitas, useCorregirNoAtendida, useExtenderPlan, usePersonal, usePoliticas } from '../../lib/queries'
+import { CalendarPlus, ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, TriangleAlert, UserCog, UserX, X, XCircle } from 'lucide-react'
+import {
+  useCambiarEstadoCita, useCambiarProfesional, useCita, useCitas, useCorregirNoAtendida, useExtenderPlan, usePersonal, usePoliticas,
+  useProfesionalesParaCambio,
+} from '../../lib/queries'
 import { useAhora } from '../../lib/useAhora'
+import { visitaYaEmpezo } from '../../lib/citas'
 import { erroresPorCampo } from '../../lib/api'
 import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
 import { dinero, diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO, sumarDias } from '../../lib/format'
 import type { Cita, CitaDetalle, EstadoCita, MotivoNoAtendida } from '../../lib/types'
 import { CeldaFila, Tabla } from '../../components/kit'
-import { Alerta, AlertaError, AreaTexto, Boton, Campo, ChipEstado, Consulta, Datos, Dialogo, Encabezado, Seccion, Selector, Vacio } from '../../components/ui'
+import {
+  Alerta, AlertaError, AreaTexto, Boton, BotonEnlace, Campo, Cargando, Chip, ChipEstado, Consulta, Datos, Dialogo, Encabezado, ErrorCarga, Seccion, Selector, Vacio,
+} from '../../components/ui'
+import { EstrellasFijas } from '../../components/Estrellas'
 import { useAviso } from '../../components/aviso-context'
 import { FichaCita } from '../../components/DetalleCita'
 import { ReprogramarCita } from '../../components/ReprogramarCita'
@@ -84,7 +91,8 @@ export default function Panel() {
           const ahora = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
           const siguienteHoy = deHoy.find((c) => c.hora_inicio.slice(0, 5) >= ahora && (c.estado === 'Programada' || c.estado === 'Confirmada'))
           const equipo = personal.data ?? []
-          const disponibles = equipo.filter((p) => p.estado === 'Disponible').length
+          // Igual que la API: «Disponible» y, si tiene cuenta, con la cuenta ya activada (un invitado sin activar no recibe visitas).
+          const disponibles = equipo.filter((p) => p.estado === 'Disponible' && !p.activacion_pendiente).length
           const porEstado = ESTADOS.map((e) => [e, cs.filter((c) => c.estado === e).length] as [string, number])
           const porServicio = Object.entries(cs.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.servicio]: (acc[c.servicio] ?? 0) + 1 }), {}))
             .sort((a, b) => b[1] - a[1]).slice(0, 6)
@@ -134,6 +142,13 @@ export default function Panel() {
  * y su contenido baja como segunda línea de la celda principal. Toda la fila lleva al detalle.
  * Con teclado: j/k recorren las filas y Enter u o abren la activa (useAtajosTabla).
  */
+/** El profesional avisó que no podrá atender esta visita y nadie lo ha resuelto todavía. */
+const avisoNoPuede = (c: Pick<Cita, 'estado' | 'no_puede_en'>) => !!c.no_puede_en && (c.estado === 'Programada' || c.estado === 'Confirmada')
+
+function AvisoNoPuede() {
+  return <Chip tono="aviso" icono={TriangleAlert}>Avisó que no puede</Chip>
+}
+
 function TablaCitas({ citas, conFecha = true, etiqueta, alta }: {
   citas: Cita[]; conFecha?: boolean; etiqueta: string; alta?: boolean
 }) {
@@ -144,6 +159,7 @@ function TablaCitas({ citas, conFecha = true, etiqueta, alta }: {
       { texto: 'Hora', amplia: conFecha },
       { texto: 'Servicio' },
       { texto: 'Mascota', amplia: true },
+      ...(conFecha ? [{ texto: 'Cliente', amplia: true }] : []),
       ...(conFecha ? [{ texto: 'Dirección', amplia: true }] : []),
       { texto: 'Profesional', amplia: true },
       { texto: 'Estado', amplia: true },
@@ -160,12 +176,13 @@ function TablaCitas({ citas, conFecha = true, etiqueta, alta }: {
               <td className={`pc-citas__hora${conFecha ? ' pc-col-amplia' : ''}`}>{hora(c.hora_inicio)}</td>
               <CeldaFila className="pc-citas__servicio">
                 <Link className="pc-tabla__enlace" to={`/admin/citas/${c.id_cita}`} {...nav.foco(i)}>{c.servicio}</Link>
-                <span className="pc-tabla__secundario pc-solo-estrecho">{c.mascota} con {c.personal}</span>
-                <span className="pc-citas__chip pc-solo-estrecho"><ChipEstado estado={c.estado} /></span>
+                <span className="pc-tabla__secundario pc-solo-estrecho">{c.mascota}{conFecha && c.cliente ? ` de ${c.cliente}` : ''} con {c.personal}</span>
+                <span className="pc-citas__chip pc-solo-estrecho"><ChipEstado estado={c.estado} />{avisoNoPuede(c) && <AvisoNoPuede />}</span>
               </CeldaFila>
-              <td className="pc-col-amplia">{c.mascota}</td>
+              <td className="pc-col-amplia pc-citas__mascota">{c.mascota}</td>
+              {conFecha && <td className="pc-col-amplia pc-citas__cliente">{c.cliente}</td>}
               {conFecha && <td className="pc-col-amplia pc-citas__direccion">{c.direccion_atencion}</td>}
-              <td className="pc-col-amplia pc-citas__persona">{c.personal}</td>
+              <td className="pc-col-amplia pc-citas__persona">{c.personal}{avisoNoPuede(c) && <AvisoNoPuede />}</td>
               <td className="pc-col-amplia"><ChipEstado estado={c.estado} /></td>
             </tr>
           ))}
@@ -187,7 +204,7 @@ export function CitasAdmin() {
   return (
     <div className="pc-pantalla">
       <Encabezado titulo="Citas" sub="Todas las visitas agendadas, ordenadas de la fecha más reciente a la más antigua."
-        acciones={<AtajosTeclado />} />
+        acciones={<><AtajosTeclado /><BotonEnlace to="/admin/citas/nueva" icono={CalendarPlus}>Nueva cita</BotonEnlace></>} />
       <details className="pc-filtros" open={abiertos} onToggle={(e) => setAbiertos(e.currentTarget.open)}>
         <summary className="pc-filtros__resumen">
           <SlidersHorizontal size={16} aria-hidden="true" />Filtrar{activos > 0 && <span className="pc-filtros__cuenta">{activos} {activos === 1 ? 'activo' : 'activos'}</span>}
@@ -254,6 +271,62 @@ function DialogoMotivo({ abierto, onCerrar, titulo, ...resto }: {
     <Dialogo abierto={abierto} onCerrar={onCerrar} titulo={titulo}>
       <FormMotivo {...resto} tono={resto.tono ?? 'destructive'} onVolver={onCerrar} />
     </Dialogo>
+  )
+}
+
+/** Quién atiende, cómo se cubrió o se pagó y qué calificación dejó el cliente: todo de la misma cita (QA P2-5). */
+function ResumenAdmin({ c }: { c: CitaDetalle }) {
+  const usoPlan = c.plan?.uso === 'incluido' ? 'cuenta como un uso del plan' : c.plan?.uso === 'descontado' ? 'se descontó el uso (el cliente no estuvo)' : 'el uso volvió al plan'
+  const items: { etiqueta: ReactNode; valor: ReactNode }[] = [
+    { etiqueta: 'Profesional', valor: `${c.personal.nombre} · ${c.personal.cargo}` },
+    c.plan
+      ? { etiqueta: 'Cobertura', valor: `Plan «${c.plan.nombre}»: ${usoPlan}` }
+      : c.cobro
+        ? { etiqueta: 'Pago', valor: <><strong className="pc-numerico">{dinero(c.cobro.valor)}</strong> · {c.cobro.medio_pago} · <span className="pc-numerico">{c.cobro.referencia}</span></> }
+        : { etiqueta: 'Cobro', valor: c.estado === 'Pendiente de pago' ? 'Pago pendiente: el cliente aún no paga' : 'Sin cobro registrado (la agendó la administración)' },
+    ...(c.devolucion ? [{ etiqueta: 'Devolución', valor: `${c.devolucion.estado} · ${dinero(c.devolucion.monto)}` }] : []),
+    ...(c.calificacion
+      ? [{ etiqueta: 'Calificación', valor: <><EstrellasFijas puntaje={c.calificacion.puntaje} />{c.calificacion.comentario && <> «{c.calificacion.comentario}»</>}</> }]
+      : c.estado === 'Realizada' ? [{ etiqueta: 'Calificación', valor: 'Aún sin calificar' }] : []),
+  ]
+  return (
+    <Seccion titulo="Profesional, cobro y calificación">
+      <div className="pc-tarjeta pc-datos-en-linea"><Datos items={items} /></div>
+    </Seccion>
+  )
+}
+
+/** Cambio de profesional (QA P2-4): solo aparecen quienes pueden tomar la visita. Se monta al abrir el diálogo. */
+function FormCambiarProfesional({ c, onVolver, onListo }: { c: CitaDetalle; onVolver: () => void; onListo: () => void }) {
+  const opciones = useProfesionalesParaCambio(c.id_cita)
+  const cambiar = useCambiarProfesional(c.id_cita)
+  const [elegido, setElegido] = useState('')
+  const enviar = () => { if (elegido && !cambiar.isPending) cambiar.mutate(Number(elegido), { onSuccess: onListo }) }
+  return (
+    <form className="pc-form" onSubmit={(e) => { e.preventDefault(); enviar() }}>
+      <p className="pc-texto">
+        La visita sigue el <strong>{fechaLarga(c.fecha)}</strong> a las <strong>{hora(c.hora_inicio)}</strong> Solo aparecen los profesionales habilitados,
+        con el cargo que exige el servicio y libres a esa hora (con el traslado).
+      </p>
+      {opciones.isPending ? <Cargando filas={2} etiqueta="Buscando profesionales" /> : opciones.error ? (
+        <ErrorCarga error={opciones.error} reintentar={() => void opciones.refetch()} />
+      ) : opciones.data.length === 0 ? (
+        <Alerta tipo="aviso">No hay otro profesional libre a esa hora. Puedes reprogramar la visita o cancelarla.</Alerta>
+      ) : (
+        <Selector label="Nuevo profesional" value={elegido} onChange={(e) => setElegido(e.target.value)}>
+          <option value="">Elige uno</option>
+          {opciones.data.map((p) => <option key={p.id_personal} value={p.id_personal}>{p.nombre} · {p.cargo}</option>)}
+        </Selector>
+      )}
+      <p className="pc-texto pc-muted">
+        La visita vuelve a «Programada»: el nuevo profesional debe confirmarla. Avisamos al cliente, al nuevo profesional y al anterior.
+      </p>
+      <AlertaError error={cambiar.error} />
+      <div className="pc-dialogo__acciones">
+        <Boton variante="secondary" onClick={onVolver}>Volver</Boton>
+        <Boton type="submit" cargando={cambiar.isPending} disabled={!elegido}>Cambiar profesional</Boton>
+      </div>
+    </form>
   )
 }
 
@@ -329,6 +402,7 @@ export function DetalleCitaAdmin() {
   const [cancelando, setCancelando] = useState(false)
   const [inasistencia, setInasistencia] = useState<MotivoNoAtendida>()
   const [corrigiendo, setCorrigiendo] = useState<'motivo' | 'excepcion'>()
+  const [cambiando, setCambiando] = useState(false)
   const volver = { to: '/admin/citas', texto: 'Volver a citas' }
   return (
     <div className="pc-pantalla">
@@ -340,11 +414,25 @@ export function DetalleCitaAdmin() {
           const iniciada = !!politicas?.politica_no_atendida_activa && !!c.no_atendida_desde && ahora >= Date.parse(c.no_atendida_desde)
           const iniciadaAntes = !!politicas?.politica_no_atendida_activa && abierta && ahora >= Date.parse(`${c.fecha}T${c.hora_inicio.slice(0, 5)}:00-05:00`)
           const puedeInasistencia = c.estado === 'Confirmada' ? iniciada : iniciadaAntes
+          // Con la visita en marcha la API ya no deja cambiar de profesional (CITA_YA_INICIADA).
+          const yaEmpezo = abierta && visitaYaEmpezo(c.fecha, c.hora_inicio, ahora)
           return (
             <div className="pc-detalle">
               <div className="pc-detalle__principal">
                 <AmpliarPlan c={c} />
+                {abierta && c.no_puede_en && (
+                  <Alerta tipo="aviso">
+                    <p><strong>{c.personal.nombre} avisó que no puede atender esta visita.</strong> El cliente todavía no lo sabe.</p>
+                    {c.no_puede_motivo && <p className="pc-texto">Motivo: «{c.no_puede_motivo}»</p>}
+                    <p className="pc-texto">
+                      {yaEmpezo
+                        ? 'La visita ya empezó, así que ya no se puede cambiar de profesional: ciérrala desde «Gestión».'
+                        : 'Pásala a otro profesional con «Cambiar profesional» o cancélala. Si el profesional puede, confirma la cita y el aviso se retira.'}
+                    </p>
+                  </Alerta>
+                )}
                 <FichaCita cita={c} />
+                <ResumenAdmin c={c} />
                 <ResumenInasistencia c={c} />
                 {c.motivo_cancelacion && c.estado === 'Cancelada' && (
                   <Seccion titulo="Motivo de la cancelación"><div className="pc-tarjeta"><p className="pc-texto">{c.motivo_cancelacion}</p></div></Seccion>
@@ -360,6 +448,7 @@ export function DetalleCitaAdmin() {
                   {abierta ? (
                     <>
                       <ReprogramarCita cita={c} />
+                      {!yaEmpezo && <Boton variante="secondary" bloque icono={UserCog} onClick={() => setCambiando(true)}>Cambiar profesional</Boton>}
                       <Boton variante="secondary" bloque icono={XCircle} onClick={() => setCancelando(true)}>Cancelar cita</Boton>
                       {puedeInasistencia && (
                         <>
@@ -383,6 +472,9 @@ export function DetalleCitaAdmin() {
                   )}
                 </div>
               </aside>
+              <Dialogo abierto={cambiando} onCerrar={() => setCambiando(false)} titulo="Cambiar profesional">
+                <FormCambiarProfesional c={c} onVolver={() => setCambiando(false)} onListo={() => { setCambiando(false); avisar('Profesional cambiado') }} />
+              </Dialogo>
               {/* Confirmación destructiva: el diálogo protege el foco antes de liberar el horario. El motivo lo verá el cliente. */}
               <DialogoMotivo abierto={cancelando} onCerrar={() => { setCancelando(false); estado.reset() }} titulo="¿Cancelar esta cita?"
                 texto="Avisa al cliente: el horario quedará libre." nota={efectoDeCancelar(c, 'equipo')} label="Motivo de la cancelación"

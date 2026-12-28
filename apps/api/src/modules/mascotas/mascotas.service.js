@@ -158,3 +158,21 @@ export async function historial(user, idMascota) {
 
   return { tratamientos, pesos, vacunas };
 }
+
+/**
+ * Búsqueda del administrador para agendar una cita a nombre de un cliente: por nombre de la mascota, del propietario o
+ * correo del propietario. Devuelve lo mínimo para elegir (sin teléfono ni correo) y como máximo 20 coincidencias de
+ * mascotas activas de cuentas activas.
+ */
+export async function buscarParaAdmin(texto) {
+  const patron = `%${String(texto).trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const r = await query(
+    `SELECT m.id_mascota, m.nombre, m.especie, m.raza, u.nombres || ' ' || u.apellidos AS propietario, u.ciudad
+       FROM mascota m JOIN usuario u ON u.id_usuario = m.id_usuario
+      WHERE m.estado = 'Activa' AND u.estado = 'Activo' AND u.rol = 'Cliente'
+        AND (m.nombre ILIKE $1 OR (u.nombres || ' ' || u.apellidos) ILIKE $1 OR u.correo ILIKE $1)
+      ORDER BY u.nombres, u.apellidos, m.nombre LIMIT 20`,
+    [patron],
+  );
+  return r.rows;
+}

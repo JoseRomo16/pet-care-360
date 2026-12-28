@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import type {
-  Cita, CitaDetalle, Devolucion, Disponibilidad, EstadoCita, Mascota, MotivoNoAtendida, Politicas,
-  HistorialMascota, Personal, Plan, Servicio, Suscripcion, Usuario,
+  Cita, CitaDetalle, Devolucion, Disponibilidad, EstadoCita, Mascota, MascotaEncontrada, MotivoNoAtendida, Politicas,
+  HistorialMascota, Personal, Plan, ProfesionalOpcion, Servicio, Suscripcion, Usuario,
 } from './types'
 import { hoyISO } from './format'
 
@@ -159,6 +159,40 @@ export function useReprogramarCita(id: number) {
     onSuccess: () => invalidar(id),
   })
 }
+
+/** El profesional avisa a la administración que no podrá atender esta visita (no cambia su estado). */
+export function useNoPuedoAtender(id: number) {
+  const invalidar = useInvalidarCitas()
+  return useMutation({
+    mutationFn: (motivo: string) => apiFetch<CitaDetalle>('POST', `/citas/${id}/no-puedo`, { body: { motivo } }),
+    onSuccess: () => invalidar(id),
+  })
+}
+
+/** Administrador: profesionales que podrían tomar la visita (asignables, del cargo que exige y libres a esa hora). */
+export const useProfesionalesParaCambio = (id: number, habilitado = true) =>
+  useQuery({
+    queryKey: ['citas', 'profesionales', id] as const,
+    queryFn: ({ signal }) => apiFetch<ProfesionalOpcion[]>('GET', `/citas/${id}/profesionales`, { signal }),
+    enabled: habilitado,
+    staleTime: 0,
+  })
+
+export function useCambiarProfesional(id: number) {
+  const invalidar = useInvalidarCitas()
+  return useMutation({
+    mutationFn: (idPersonal: number) => apiFetch<Cita>('PATCH', `/citas/${id}/profesional`, { body: { id_personal: idPersonal } }),
+    onSuccess: () => invalidar(id),
+  })
+}
+
+/** Administrador: busca la mascota de un cliente (mínimo 2 letras) para agendarle una cita. */
+export const useBuscarMascotas = (texto: string) =>
+  useQuery({
+    queryKey: ['mascotas', 'buscar', texto] as const,
+    queryFn: ({ signal }) => apiFetch<MascotaEncontrada[]>('GET', `/mascotas/buscar${qs({ q: texto })}`, { signal }),
+    enabled: texto.trim().length >= 2,
+  })
 
 type EstadoNuevo = Exclude<EstadoCita, 'Programada' | 'Pendiente de pago'>
 

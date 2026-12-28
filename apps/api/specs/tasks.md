@@ -75,4 +75,12 @@ Cada tarea referencia su feature/criterio. `[x]` = hecha, `[ ]` = pendiente.
 - [x] T11.3 `PATCH /planes/:id`: 409 `PLAN_CON_COMPRAS` solo si el contenido cambia de verdad; transacción con `FOR UPDATE`
 - [x] T11.4 pruebas `tests/planes_anuales_panel.test.js` (incluye las dos carreras) y `e2e/catalogo.spec.ts`
 
+## T12 · Roles conectados (QA PR C)
+- [x] T12.1 migración 018 (`cita.no_puede_motivo/no_puede_en`) y `personal/asignable.js` (P2‑7)
+- [x] T12.2 avisos de cita confirmada y visita terminada; el comprobante dice «programada» (P2‑1, P2‑2)
+- [x] T12.3 `POST /citas/:id/no-puedo` y su aviso a la administración (P2‑3)
+- [x] T12.4 `GET /mascotas/buscar`, `GET /citas/:id/profesionales`, `PATCH /citas/:id/profesional` (P2‑4)
+- [x] T12.5 panel del administrador: cliente en la lista, detalle completo, «Nueva cita», «Cambiar profesional» (P2‑4, P2‑5)
+- [x] T12.6 pruebas `tests/roles_conectados.test.js` (incluye las dos carreras) y `e2e/roles-conectados.spec.ts` (de punta a punta)
+
 > Nota: T0–T7 reflejan el cierre del primer incremento; T8–T9, la iteración siguiente.

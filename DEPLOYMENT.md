@@ -264,9 +264,25 @@ configura la URL de eventos de producción y repite una compra de bajo valor.
 | `CITA_CANCELAR_ANTELACION_MIN` | `120` (defecto) | Minutos antes de la visita hasta los que el cliente puede cancelar desde la app. |
 | `CITA_NO_ATENDIDA_ESPERA_MIN` | `15` (defecto) | Espera del profesional antes de poder marcar «No atendida». |
 | `POLITICA_NO_ATENDIDA_ACTIVA` | `true` (defecto, también en producción) | Política de inasistencia (Realizada desde la hora de inicio, «No atendida» tras la espera con nota, el uso se descuenta si el cliente no estuvo). **Activa por decisión del propietario**; `false` es solo un interruptor de emergencia que vuelve al comportamiento anterior. **Sigue pendiente la revisión legal de los Términos** (Ley 1480 de 2011) antes de abrir al público. La cancelación a 2 horas y los motivos de cancelación no dependen del interruptor. |
-| `ADMIN_AVISOS_CORREO` | opcional | Correo al que se avisa cuando un uso devuelto cae en un plan ya vencido. |
+| `ADMIN_AVISOS_CORREO` | **configurar en Render** (ver «Migración 018») | Correo de la administración al que llegan los avisos operativos: un uso devuelto que cae en un plan ya vencido y un profesional que avisa «no puedo atenderla». |
 
 Pasos: aplicar la migración `016_inasistencias.sql` (idempotente) antes de desplegar la API. Los **Términos suben a la versión 2026-12-27**: todos los usuarios deberán aceptarlos de nuevo en su próximo ingreso (la Política de datos y las autorizaciones no cambian). Siguen los avisos «POR COMPLETAR» de `legal/responsable.ts`.
+
+## Migración 018 del QA PR C (roles conectados)
+
+> **Orden obligatorio: aplica la migración `018_profesional_no_puede.sql` en Supabase ANTES de integrar el PR.** La API nueva lee
+> `cita.no_puede_en` al listar citas; sin la columna, `GET /citas` falla. La 018 es aditiva e idempotente
+> (`ADD COLUMN IF NOT EXISTS`, dos columnas nulas), así que **también funciona con el código anterior**. Aplícala con
+> `npm run db:migrate` desde `apps/api` y comprueba que `schema_migrations` la registró.
+
+> **Configura `ADMIN_AVISOS_CORREO` en Render (variable de entorno de la API) para recibir esos avisos.** Sin ella, cuando un
+> profesional avisa «no puedo atenderla» **nadie recibe correo**: el aviso queda guardado y se ve en el panel (chip «Avisó que no
+> puede» y alerta en la cita), pero la administración solo se entera si abre el panel. Con la variable definida llega un correo por
+> cada aviso (también el segundo aviso de una misma cita, tras reasignarla o reprogramarla). Es un correo, no una lista. Tras
+> cambiarla, reinicia la API (Render lo hace al guardar la variable).
+>
+> **Reglas de tiempo del aviso:** «No puedo atenderla» y «Cambiar profesional» solo se ofrecen **antes de la hora de inicio**; con la
+> visita ya empezada la API responde `CITA_YA_INICIADA` y la web oculta los botones.
 
 ## Variables nuevas del QA PR B (solo Pasto, reservas con 2 horas y traslado)
 

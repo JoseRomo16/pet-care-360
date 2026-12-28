@@ -14,6 +14,11 @@ Los correos de cuenta (activación, recuperación) y de seguridad no son opciona
 | `cita_reprogramada_personal` | Personal (con cuenta) | agenda | al reprogramar (cliente o admin) |
 | `cita_reprogramada_liberada` | Personal anterior, si hubo reasignación | agenda | su horario original queda libre (usa la plantilla de cita cancelada) |
 | `cita_en_camino` | Cliente | recordatorio_cita | `PATCH /citas/:id/en-camino`; una vez por cita (repetir solo actualiza la llegada) |
+| `cita_confirmada` | Cliente | recordatorio_cita | el profesional (o el administrador) pasa la cita a `Confirmada`; una vez por confirmación |
+| `cita_realizada` | Cliente | recordatorio_cita | la cita pasa a `Realizada`: resumen e invitación a calificar; una vez por cita |
+| `profesional_no_puede` | `ADMIN_AVISOS_CORREO` (si existe) | — (aviso operativo) | `POST /citas/:id/no-puedo`; un correo por aviso (`ocurrencia` = instante del aviso: uno nuevo tras reasignar, reprogramar o confirmar sí llega; el doble clic no lo duplica); el motivo se escapa en el correo |
+| `cita_profesional_cambiado` | Cliente | siempre (cambia quién llega a su casa) | `PATCH /citas/:id/profesional`; además el **nuevo** profesional recibe `agendaNueva`; `ocurrencia` = instante del cambio |
+| `cita_profesional_liberada` | Profesional anterior | agenda | su horario queda libre tras el cambio |
 | `cita_recordatorio_24h` | Cliente | recordatorio_cita | cita Programada/Confirmada que empieza en (3 h, 24 h] |
 | `cita_recordatorio_2h` | Cliente | recordatorio_cita | cita que empieza en (0, 2 h] |
 | `vacuna_recordatorio` / `control_recordatorio` | Cliente | control_salud | `tratamiento.proximo_control` a 7–2 días (hito `7d`), 1 día (`1d`) y el mismo día (`0d`) |
@@ -30,7 +35,7 @@ Reglas:
   reclama antes de enviarse; si el envío falla, la reclamación se libera y se reintenta en la siguiente ejecución.
   `ocurrencia`: `fecha hora` de la cita (recordatorios) o `hito:fecha` (salud); `1` en los demás.
 - Al reprogramar se borran en la misma transacción las filas de `notificacion_enviada` de esa cita con tipo
-  `cita_recordatorio_24h/2h`, `cita_en_camino(_personal)` y `cita_reprogramada*`: los recordatorios y el aviso
+  `cita_recordatorio_24h/2h`, `cita_confirmada`, `cita_en_camino(_personal)` y `cita_reprogramada*`: los recordatorios y el aviso
   «en camino» del nuevo horario se envían de nuevo; los de la fecha anterior no (las consultas usan la fecha vigente).
   `ocurrencia` de `cita_reprogramada*` = `nuevo`. Si la cita se reprograma dentro de las 24 h previas y ya cumplía la
   regla de creación, el recordatorio de 24 h puede salir enseguida del siguiente cron.

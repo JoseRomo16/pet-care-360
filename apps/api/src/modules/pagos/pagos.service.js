@@ -257,12 +257,14 @@ const SELECT_VISTA = `SELECT ${COLS_PAGO},
          pl.nombre AS plan, m.nombre AS mascota, s.estado AS estado_suscripcion, s.id_plan, m.id_mascota,
          s.fecha_inicio, s.fecha_fin,
          dv.estado AS estado_devolucion, dv.monto AS monto_devolucion,
-         sv.nombre AS servicio, c.fecha AS fecha_cita, to_char(c.hora_inicio, 'HH24:MI') AS hora_cita, c.estado AS estado_cita
+         sv.nombre AS servicio, c.fecha AS fecha_cita, to_char(c.hora_inicio, 'HH24:MI') AS hora_cita, c.estado AS estado_cita,
+         pe.nombres || ' ' || pe.apellidos AS profesional
     FROM pago p
     LEFT JOIN suscripcion s ON s.id_suscripcion = p.id_suscripcion
     LEFT JOIN plan pl ON pl.id_plan = s.id_plan
     LEFT JOIN cita c ON c.id_cita = p.id_cita
     LEFT JOIN servicio sv ON sv.id_servicio = c.id_servicio
+    LEFT JOIN personal pe ON pe.id_personal = c.id_personal
     LEFT JOIN devolucion dv ON dv.id_pago = p.id_pago
     JOIN mascota m ON m.id_mascota = COALESCE(s.id_mascota, c.id_mascota)`;
 

@@ -11,6 +11,14 @@ function emit(level, type, data) {
   else console.log(line);
 }
 
+/**
+ * Ruta de la solicitud para los logs: SIN la query string. Los filtros y búsquedas viajan ahí (nombres, correos…) y los logs
+ * quedan en el proveedor del servidor; lo que alguien busca no es información para guardar.
+ */
+export function rutaParaLog(req) {
+  return String(req.originalUrl ?? req.url ?? '').split('?')[0];
+}
+
 /** Evento de seguridad (login fallido, acceso denegado, rate limit, reset…). */
 export function logSecurityEvent(type, data = {}) {
   emit('warn', `security.${type}`, data);
