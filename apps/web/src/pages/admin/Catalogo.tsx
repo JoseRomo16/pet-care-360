@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Pencil, Plus, Tags, X } from 'lucide-react'
+import { Pencil, Plus, Tags, TriangleAlert, X } from 'lucide-react'
 import { useGuardarPlan, useGuardarServicio, usePlanes, useServicios } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
 import { dinero } from '../../lib/format'
 import type { Plan, Servicio } from '../../lib/types'
 import {
-  AlertaError, AreaTexto, Boton, Campo, ChipEstado, Consulta, Encabezado, Pestanas, Selector, Vacio,
+  Alerta, AlertaError, AreaTexto, Boton, Campo, Chip, ChipEstado, Consulta, Encabezado, Pestanas, Selector, Vacio,
 } from '../../components/ui'
 import { CeldaFila, Tabla } from '../../components/kit'
 import { BotonIcono } from '../../components/tooltip'
@@ -90,47 +90,133 @@ function FormServicio({ s, onListo }: { s?: Servicio; onListo: () => void }) {
   )
 }
 
-function FormPlan({ p, servicios, onListo }: { p?: Plan; servicios: Servicio[]; onListo: () => void }) {
+const VIGENCIA_ANUAL = 365
+
+/** ¿La portada muestra este plan anual? Solo si el plan del que es versión sigue activo (la portada parte de los planes por periodo). */
+const anualOculto = (a: Plan, planes: Plan[]) =>
+  a.periodo === 'Anual' && a.estado === 'Activo' && planes.some((b) => b.id_plan === a.id_plan_base && b.estado !== 'Activo')
+
+function FormPlan({ p, planes, servicios, onListo }: { p?: Plan; planes: Plan[]; servicios: Servicio[]; onListo: () => void }) {
   const guardar = useGuardarPlan(p?.id_plan)
   const avisar = useAviso()
   const campos = erroresPorCampo(guardar.error)
   const [incluidos, setIncluidos] = useState<Record<number, number>>(
     () => Object.fromEntries((p?.servicios ?? []).map((s) => [s.id_servicio, s.cantidad_incluida])),
   )
+  const [estado, setEstado] = useState<Plan['estado']>(p?.estado ?? 'Activo')
+
+  // Al crear se elige el tipo; al editar el tipo y el plan base quedan fijos.
+  const [tipo, setTipo] = useState<'Periodo' | 'Anual'>('Periodo')
+  const esAnual = p ? p.periodo === 'Anual' : tipo === 'Anual'
+  const tieneAnual = (b: Plan) => planes.some((a) => a.periodo === 'Anual' && a.estado === 'Activo' && a.id_plan_base === b.id_plan)
+  const elegibles = planes.filter((b) => b.periodo !== 'Anual' && b.estado === 'Activo' && (b.periodos_anuales ?? 0) >= 2 && b.servicios.length > 0)
+  const libres = elegibles.filter((b) => !tieneAnual(b))
+  const [idBase, setIdBase] = useState('')
+  const base = libres.find((b) => String(b.id_plan) === idBase) ?? libres[0]
+  const padre = p?.id_plan_base ? planes.find((b) => b.id_plan === p.id_plan_base) : undefined
+  const periodos = base?.periodos_anuales ?? 0
+
+  // Avisos del punto «la portada»: nunca se desactiva nada solo.
+  const anualesActivos = p && p.periodo !== 'Anual' ? planes.filter((a) => a.periodo === 'Anual' && a.estado === 'Activo' && a.id_plan_base === p.id_plan) : []
+  const avisoBaseInactivo = anualesActivos.length > 0 && estado === 'Inactivo'
+  const avisoPadreInactivo = !!p && p.periodo === 'Anual' && estado === 'Activo' && !!padre && padre.estado !== 'Activo'
+
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const d = datosDeFormulario(e.currentTarget)
+    const comunes = { nombre: d.nombre, descripcion: d.descripcion, precio: Number(d.precio) }
+    const alGuardar = { onSuccess: () => { avisar(p ? 'Plan actualizado' : 'Plan creado'); onListo() } }
+    if (!p && esAnual) {
+      // El contenido del anual lo calcula la API (el del base × periodos): aquí solo se elige el base.
+      if (base) guardar.mutate({ ...comunes, periodo: 'Anual', id_plan_base: base.id_plan }, alGuardar)
+      return
+    }
     guardar.mutate({
-      nombre: d.nombre, descripcion: d.descripcion, precio: Number(d.precio), vigencia_dias: Number(d.vigencia_dias),
+      ...comunes, vigencia_dias: Number(d.vigencia_dias),
       servicios: Object.entries(incluidos).filter(([, n]) => n > 0).map(([id, n]) => ({ id_servicio: Number(id), cantidad_incluida: n })),
-      ...(p ? { estado: d.estado as Plan['estado'] } : {}),
-    }, { onSuccess: () => { avisar(p ? 'Plan actualizado' : 'Plan creado'); onListo() } })
+      ...(p ? { estado } : {}),
+    }, alGuardar)
   }
   return (
     <form className="pc-form" onSubmit={enviar}>
       <AlertaError error={guardar.error} titulo="No se pudo guardar" />
+      {!p && (
+        <Selector label="Tipo de plan" name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value as 'Periodo' | 'Anual')}
+          ayuda={esAnual ? 'Pago único de 365 días: equivale a comprar varias veces un plan por periodo.' : undefined}>
+          <option value="Periodo">Por periodo (30, 90 días…)</option>
+          <option value="Anual">Anual (pago único de 365 días)</option>
+        </Selector>
+      )}
+      {p?.periodo === 'Anual' && (
+        <p className="pc-texto pc-muted">Versión anual de «{padre?.nombre ?? 'un plan base'}». Dura siempre {VIGENCIA_ANUAL} días.</p>
+      )}
+      {avisoPadreInactivo && (
+        <Alerta tipo="aviso">El plan base «{padre?.nombre}» está inactivo, así que la portada no muestra este anual aunque esté activo. Activa el base o desactiva este plan.</Alerta>
+      )}
       <Campo label="Nombre" name="nombre" defaultValue={p?.nombre} maxLength={60} error={campos.nombre} />
       <AreaTexto label="Descripción" name="descripcion" defaultValue={p?.descripcion} maxLength={2000} error={campos.descripcion} />
       <div className="pc-form__fila">
         <Campo label="Precio (COP)" name="precio" type="number" min={0} step={1000} defaultValue={p ? Number(p.precio) : ''} error={campos.precio} />
-        <Campo label="Vigencia (días)" name="vigencia_dias" type="number" min={1} max={3650} defaultValue={p?.vigencia_dias ?? 30} error={campos.vigencia_dias} />
+        {esAnual
+          ? <Campo label="Vigencia (días)" name="vigencia_dias" type="number" value={VIGENCIA_ANUAL} readOnly ayuda="Un plan anual siempre dura 365 días." />
+          : <Campo label="Vigencia (días)" name="vigencia_dias" type="number" min={1} max={3650} defaultValue={p?.vigencia_dias ?? 30} error={campos.vigencia_dias} />}
       </div>
       {p && (
-        <Selector label="Estado" name="estado" defaultValue={p.estado}><option>Activo</option><option>Inactivo</option></Selector>
+        <Selector label="Estado" name="estado" value={estado} onChange={(e) => setEstado(e.target.value as Plan['estado'])}>
+          <option>Activo</option><option>Inactivo</option>
+        </Selector>
       )}
-      <fieldset className="pc-incluidos">
-        <legend className="pc-campo__label">Servicios incluidos (cantidad por vigencia)</legend>
-        {servicios.map((s) => (
-          <label key={s.id_servicio} className="pc-incluidos__fila">
-            <input className="pc-campo__control pc-incluidos__cantidad" type="number" min={0} max={1000} inputMode="numeric"
-              value={incluidos[s.id_servicio] ?? 0}
-              onChange={(e) => setIncluidos({ ...incluidos, [s.id_servicio]: Math.max(0, Number(e.target.value) || 0) })} />
-            <span>{s.nombre}{s.estado === 'Inactivo' ? ' (inactivo)' : ''}</span>
-          </label>
-        ))}
-      </fieldset>
+      {avisoBaseInactivo && (
+        <Alerta tipo="aviso">
+          Si lo guardas como Inactivo, la portada dejará de mostrar {anualesActivos.length === 1 ? 'su plan anual' : 'sus planes anuales'} ({anualesActivos.map((a) => `«${a.nombre}»`).join(', ')}), aunque {anualesActivos.length === 1 ? 'siga activo' : 'sigan activos'}.
+          No se desactiva solo: si tampoco quieres ofrecerlo, desactívalo aparte.
+        </Alerta>
+      )}
+      {!p && esAnual ? (
+        <fieldset className="pc-incluidos">
+          <legend className="pc-campo__label">Plan base</legend>
+          {libres.length === 0 ? (
+            <Alerta tipo="aviso">
+              No hay un plan por periodo al que hacerle versión anual: debe estar activo, incluir servicios, durar 182 días o menos y no tener ya un anual activo.
+              {elegibles.length > 0 && ` Ya tienen anual activo: ${elegibles.filter(tieneAnual).map((b) => `«${b.nombre}»`).join(', ')}.`}
+            </Alerta>
+          ) : (
+            <>
+              <Selector label="Versión anual de" name="id_plan_base" value={base ? String(base.id_plan) : ''} onChange={(e) => setIdBase(e.target.value)} error={campos.id_plan_base}>
+                {libres.map((b) => <option key={b.id_plan} value={b.id_plan}>{b.nombre} ({b.vigencia_dias} días)</option>)}
+              </Selector>
+              {base && (
+                <div className="pc-incluidos__vista" aria-live="polite">
+                  <p className="pc-texto"><strong>Incluirá {periodos} veces «{base.nombre}»</strong> (365 ÷ {base.vigencia_dias} días, redondeado hacia abajo):</p>
+                  <ul className="pc-catalogo__incluye">
+                    {base.servicios.map((s) => (
+                      <li key={s.id_servicio}><span className="pc-numerico">{s.cantidad_incluida * periodos}</span> × {s.nombre} <span className="pc-muted">({s.cantidad_incluida} × {periodos})</span></li>
+                    ))}
+                  </ul>
+                  <p className="pc-texto pc-muted">Es una copia: después, editar o desactivar «{base.nombre}» no cambia este plan.</p>
+                </div>
+              )}
+            </>
+          )}
+        </fieldset>
+      ) : (
+        <fieldset className="pc-incluidos">
+          <legend className="pc-campo__label">{esAnual ? 'Servicios incluidos (en total, por los 365 días)' : 'Servicios incluidos (cantidad por vigencia)'}</legend>
+          {servicios.map((s) => (
+            <label key={s.id_servicio} className="pc-incluidos__fila">
+              <input className="pc-campo__control pc-incluidos__cantidad" type="number" min={0} max={1000} inputMode="numeric"
+                value={incluidos[s.id_servicio] ?? 0}
+                onChange={(e) => setIncluidos({ ...incluidos, [s.id_servicio]: Math.max(0, Number(e.target.value) || 0) })} />
+              <span>{s.nombre}{s.estado === 'Inactivo' ? ' (inactivo)' : ''}</span>
+            </label>
+          ))}
+          {p && p.periodo !== 'Anual' && planes.some((a) => a.periodo === 'Anual' && a.id_plan_base === p.id_plan) && (
+            <p className="pc-texto pc-muted">Sus planes anuales ya creados no cambian al editar este plan.</p>
+          )}
+        </fieldset>
+      )}
       <div className="pc-edicion__acciones">
-        <Boton type="submit" cargando={guardar.isPending}>{p ? 'Guardar cambios' : 'Crear plan'}</Boton>
+        <Boton type="submit" cargando={guardar.isPending} disabled={!p && esAnual && !base}>{p ? 'Guardar cambios' : 'Crear plan'}</Boton>
         <Boton variante="secondary" onClick={onListo}>Cancelar</Boton>
       </div>
     </form>
@@ -177,6 +263,12 @@ export default function Catalogo() {
                             <CeldaFila className="pc-catalogo__nombre">
                               {p.nombre}
                               <span className="pc-tabla__secundario pc-solo-estrecho">Por {p.vigencia_dias} días</span>
+                              {p.periodo === 'Anual' && (
+                                <span className="pc-tabla__secundario">Anual · versión de «{(ps.find((b) => b.id_plan === p.id_plan_base))?.nombre ?? 'plan base'}»</span>
+                              )}
+                              {anualOculto(p, ps) && (
+                                <Chip tono="aviso" icono={TriangleAlert}>No se ve en la portada: su plan base está inactivo</Chip>
+                              )}
                             </CeldaFila>
                             <td className="pc-tabla__num">{dinero(p.precio)}</td>
                             <td className="pc-tabla__num pc-col-amplia">{p.vigencia_dias} días</td>
@@ -225,7 +317,7 @@ export default function Catalogo() {
         {edicion && (
           <PanelEdicion titulo={tituloEdicion} onCerrar={cerrar}>
             {edicion.tipo === 'plan'
-              ? <FormPlan key={edicion.p?.id_plan ?? 'nuevo'} p={edicion.p} servicios={servicios.data ?? []} onListo={cerrar} />
+              ? <FormPlan key={edicion.p?.id_plan ?? 'nuevo'} p={edicion.p} planes={planes.data ?? []} servicios={servicios.data ?? []} onListo={cerrar} />
               : <FormServicio key={edicion.s?.id_servicio ?? 'nuevo'} s={edicion.s} onListo={cerrar} />}
           </PanelEdicion>
         )}

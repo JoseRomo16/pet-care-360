@@ -75,10 +75,10 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
 | GET | `/catalogo/publico` | Pública | RF-04 | Servicios y planes **activos** para la portada, sin datos personales: `{servicios:[{id_servicio,nombre,categoria,descripcion,duracion_min,precio_base,requiere_veterinario}], planes:[{id_plan,nombre,descripcion,precio,vigencia_dias,servicios:[{id_servicio,nombre,cantidad_incluida}]}], actualizado_en}`. Precios en pesos COP enteros. Sujeta al rate limit global. `Cache-Control: public, max-age=300`. |
-| GET | `/planes` | JWT | RF-04 | Lista planes activos (incluye servicios del plan). Admin con `?todos=true`: también inactivos. |
+| GET | `/planes` | JWT | RF-04 | Lista planes activos (incluye servicios del plan y `periodos_anuales`: cuántas veces cabe el plan en 365 días, `floor(365 ÷ vigencia_dias)`; `0` si no tiene versión anual: menos de 2 periodos, o ya es un anual). Admin con `?todos=true`: también inactivos. |
 | GET | `/planes/:id` | JWT | RF-04 | Detalle de un plan con sus servicios. |
-| POST | `/planes` | Administrador | RF-10 | Crea un plan. |
-| PATCH | `/planes/:id` | Administrador | RF-10 | Edita/activa/desactiva un plan. |
+| POST | `/planes` | Administrador | RF-10 | Crea un plan. Por defecto `periodo: "Periodo"` (con `vigencia_dias` y `servicios`). Con `periodo: "Anual"` se envía `id_plan_base` y **no** `servicios` ni otra vigencia: la API fija 365 días y copia los servicios del base × `floor(365 ÷ vigencia_dias del base)`. `422 PLAN_BASE_INVALIDO` (base inexistente, inactiva, anual, sin servicios, de más de 182 días o que pase de 1000 unidades por servicio); `409 PLAN_ANUAL_DUPLICADO` si el base ya tiene un anual activo. |
+| PATCH | `/planes/:id` | Administrador | RF-10 | Edita/activa/desactiva un plan. Los `servicios` solo se reescriben si **de verdad cambian** (reenviar la misma lista es inocuo). Si el plan **ya tiene compras** (suscripción pagada o en proceso de pago), cambiar servicios o cantidades responde `409 PLAN_CON_COMPRAS` y no cambia nada; la comprobación y el cambio van en una transacción con la fila del plan bloqueada (`FOR UPDATE`). Nombre, descripción, precio, estado y vigencia siguen editables. En un plan anual la vigencia es siempre 365 (`422 PLAN_ANUAL_VIGENCIA_FIJA` si se envía otra); reactivar un anual con otro activo del mismo base responde `409 PLAN_ANUAL_DUPLICADO`. |
 | GET | `/servicios` | JWT | RF-04 | Lista servicios activos. Admin con `?todos=true`: también inactivos. |
 | POST | `/servicios` | Administrador | RF-10 | Crea un servicio. |
 | PATCH | `/servicios/:id` | Administrador | RF-10 | Edita un servicio. |

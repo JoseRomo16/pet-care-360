@@ -204,6 +204,10 @@
 .pc-incluidos legend { margin-bottom: var(--pc-space-2); padding: 0; }
 .pc-incluidos__fila { display: flex; align-items: center; gap: var(--pc-space-3); font: var(--pc-text-body-sm); }
 .pc-incluidos__cantidad { flex: none; width: 5.5rem; font-variant-numeric: tabular-nums; }
+/* Vista previa de un plan anual: lo que incluirá, calculado a partir del plan base (se ve antes de guardar). */
+.pc-incluidos__vista { display: grid; gap: var(--pc-space-2); padding: var(--pc-space-3); border: 1px solid var(--pc-color-border); border-radius: var(--pc-radius-md); }
+.pc-incluidos__vista p { margin: 0; }
+.pc-incluidos__vista .pc-catalogo__incluye { font: var(--pc-text-body-sm); color: var(--pc-color-text); }
 
 /* ── Personal: buscador y celda de persona ─────────────────────────────── */
 .pc-buscador { position: relative; max-width: 24rem; }

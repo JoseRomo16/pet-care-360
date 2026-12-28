@@ -1,7 +1,7 @@
 # Progreso: plan de QA y Finanzas
 
-Orden acordado (28 de diciembre): QA PR A → QA PR B → Tarea C (migraciones + reintento de pago) → **arreglo de pruebas que dependen de la fecha y la hora** → **planes anuales desde el panel** → Finanzas PR 1 → QA PR C → Finanzas PR 2 → QA PR D.
-Reglas: un PR a la vez, cada uno en su rama desde `main` actualizado; se muestran los archivos a cambiar y se espera aprobación antes de escribir código; al terminar se corren todas las pruebas contra una base local, se abre el PR sin integrarlo y se detiene hasta que el propietario confirme la integración del anterior.
+Orden vigente (cola de la noche del 28 al 29 de diciembre; sustituye al anterior): **planes anuales desde el panel** → QA PR C (roles conectados) → Finanzas PR 1 (ingresos) → Finanzas PR 2 (profesionales) → QA PR D (salud y pulido) → docs/orden-y-vigencia (solo si existe `PLAN_DOCUMENTACION_RAG.md`). Cada rama sale de la anterior y cada PR dice de cuál depende; **ninguno se integra solo: los integra el propietario, en ese orden**.
+Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se abre el PR sin integrarlo y se espera su CI en verde. Esta noche el propietario autorizó seguir de un PR al siguiente sin esperar aprobación de las listas de archivos; la integración sigue siendo suya.
 
 | # | PR | Rama | Estado |
 |---|----|------|--------|
@@ -9,11 +9,11 @@ Reglas: un PR a la vez, cada uno en su rama desde `main` actualizado; se muestra
 | 1 | QA PR A: visita segura, inasistencias y cancelaciones | `fix/visita-segura` | Integrado (#19). Política de inasistencia **activa por defecto**; incluye `/ayuda` y la ronda de QA (`docs/qa/RONDA_A.md`) |
 | 2 | QA PR B: solo Pasto, reservas con 2 horas y traslado | `feat/pasto-y-reservas` | Integrado (#22, 28 de diciembre). La migración 017 ya estaba aplicada y registrada en Supabase; producción verificada con lecturas (ver «Estado real de producción») |
 | 3 | Tarea C: aviso de migraciones pendientes + reintento de pago con menos de 2 h | `feat/migraciones-y-reintento-pago` | Integrado (#23, 28 de diciembre). Sin migración nueva ni variables nuevas. Producción verificada con lecturas: `/health` con `migraciones_pendientes: 0`. Detalle: sección «Tarea C» |
-| 3b | Arreglo de pruebas que dependían de la fecha y la hora (solo pruebas, sin tocar `src`) | `fix/ci-fechas-y-horas` | **PR abierto, sin integrar.** Sección «Arreglo de pruebas…» más abajo |
-| 4 | Planes anuales desde el panel (Tarea B) | `feat/planes-anuales-panel` | Aprobada, pendiente de lista de archivos. Las cantidades se muestran antes de guardar y no dependen del nombre; el contenido de un plan con compras queda congelado |
-| 5 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | Pendiente (no empezar hasta que el propietario lo ordene) |
-| 6 | QA PR C: roles conectados | `feat/roles-conectados` | Pendiente |
-| 7 | Finanzas PR 2: profesionales | `feat/finanzas-profesionales` | Pendiente |
+| 3b | Arreglo de pruebas que dependían de la fecha y la hora (solo pruebas, sin tocar `src`) | `fix/ci-fechas-y-horas` | Integrado (#24, 28 de diciembre); el CI de `main` volvió a verde. Sección «Arreglo de pruebas…» más abajo |
+| 4 | Planes anuales desde el panel (Tarea B) | `feat/planes-anuales-panel` | **PR abierto, sin integrar** (sale de `main`; sin migración ni variables nuevas). Sección «Planes anuales desde el panel» más abajo |
+| 5 | QA PR C: roles conectados | `feat/roles-conectados` | Pendiente (sale de la rama del PR 4) |
+| 6 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | Pendiente. Autorizado por el propietario para esta noche; sale de la rama del PR 5 |
+| 7 | Finanzas PR 2: profesionales | `feat/finanzas-profesionales` | Pendiente (depende del PR 6) |
 | 8 | QA PR D: salud y pulido | `feat/salud-y-pulido` | Pendiente |
 
 ## Pendiente fuera de estos PR
@@ -98,3 +98,15 @@ Solo pruebas: no cambia `src` ni el comportamiento de la aplicación, sin migrac
 
 **Cómo se validó:** `e2e/fechas-relativas.spec.ts` (nueva) simula los 1440 minutos del día con los tres desplazamientos y un año de calendario como «hoy». La prueba de reprogramar se corrió con el reloj congelado a las 00:10, 01:15, 05:30, 12:00, 19:30 y 23:00: la versión anterior falla a las tres primeras y la nueva pasa en las seis.
 
+## Planes anuales desde el panel (`feat/planes-anuales-panel`)
+Sin migración y sin variables nuevas. **No carga nada en producción: el catálogo oficial lo crea el propietario desde el panel** (orden en `DEPLOYMENT.md`, sección 4.1).
+
+- **Crear un anual:** *Catálogo → Nuevo plan → Tipo de plan: Anual*. Se elige el plan base y el panel muestra, **antes de guardar**, lo que incluirá. La API fija 365 días y copia los servicios del base × `floor(365 ÷ vigencia del base)` (30 días → 12, 90 → 4, 100 → 3). El número sale de la vigencia, no del nombre.
+- **Es una copia:** editar o desactivar el base después no cambia el anual ni lo que ya compraron.
+- **La vigencia de un anual no se edita** (siempre 365).
+- **Un plan con compras no cambia de contenido:** cambiar sus servicios o cantidades responde 409 con lo que hay que hacer (desactivarlo y crear otro con un nombre distinto). Solo cuenta un cambio **real**: el panel reenvía siempre los servicios y, si son los mismos, cambiar el precio funciona. «Con compras» incluye un pago en proceso.
+- **Compras simultáneas:** la edición bloquea la fila del plan y comprueba las compras en la misma transacción. Una compra o espera a que la edición termine (y nace con el contenido final) o ya está confirmada cuando la edición mira (y esta responde 409). Probado con las dos carreras.
+- **Portada:** si se desactiva el plan base, la portada deja de mostrar su anual aunque siga activo. El panel lo avisa en el formulario del base, en el del anual y en la tabla; no se desactiva nada solo.
+- Un base tiene un solo anual **activo**.
+
+Qué probar a mano (local): crear un base de 100 días y su anual (debe decir 3 veces); comprar el anual con la pasarela simulada y probar que cambiar una cantidad del plan vendido da el aviso; desactivar el base y ver el aviso en la tabla.

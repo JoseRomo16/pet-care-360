@@ -20,6 +20,26 @@ Gestión (solo Administrador): `POST/PATCH /planes`, `POST/PATCH /servicios`.
 - Desactivar un plan (`estado=Inactivo`) no elimina suscripciones existentes.
 - Solo Administrador escribe; un Cliente que intente POST/PATCH → 403 `SIN_PERMISO`.
 
+### Planes anuales y plan con compras (migración 015 + panel)
+- `plan.periodo` es `Periodo` (por defecto) o `Anual`. Un anual es un pago único de **365 días** y su `id_plan_base` es el plan por periodo del que es versión.
+- **Crear un anual** (`POST /planes` con `periodo: "Anual"` e `id_plan_base`): la API fija la vigencia en 365 y **copia los servicios del base × periodos**, con `periodos = floor(365 ÷ vigencia_dias del base)` (30 → 12, 90 → 4, 100 → 3). El número sale de la vigencia, **nunca del nombre**. No se envían `servicios` ni otra vigencia (400). El anual es una **copia**: después, editar o desactivar el base no lo cambia.
+- Base válido (422 `PLAN_BASE_INVALIDO`): existe, es por periodo, está `Activo`, incluye servicios, cabe al menos 2 veces en el año (vigencia ≤ 182 días) y ninguna cantidad resultante pasa de 1000. Un base tiene **un solo anual activo** (409 `PLAN_ANUAL_DUPLICADO`, también al reactivar otro).
+- `GET /planes` añade `periodos_anuales` a cada plan (0 si no tiene versión anual).
+- La vigencia de un anual **no se edita** (siempre 365): enviar otra → 422 `PLAN_ANUAL_VIGENCIA_FIJA`; reenviar 365 es inocuo.
+- **Un plan con compras queda congelado**: «tiene compras» = alguna suscripción suya pagada o en proceso de pago (las canceladas que nunca se cobraron no cuentan). Cambiar sus `servicios` o cantidades responde 409 `PLAN_CON_COMPRAS`, con el mensaje de qué hacer (desactivarlo y crear otro con un nombre distinto), y no cambia nada. Solo cuenta un cambio **real**: el panel envía siempre la lista, y reenviar la misma (en cualquier orden) responde 200. Nombre, descripción, precio, estado y vigencia (de los planes por periodo) siguen editables: precio y fechas se guardan al comprar.
+- **Concurrencia:** la edición bloquea la fila del plan (`FOR UPDATE`) y recién después comprueba las compras, en la misma transacción. Una compra inserta su suscripción (la llave foránea toma un candado compartido sobre esa fila): o espera a que la edición termine y nace con el contenido final, o ya está confirmada cuando la edición mira y esta responde 409. Nunca queda a medias.
+- La portada muestra cada anual junto a su plan base: si el base se desactiva, el anual deja de verse aunque siga activo. El panel lo advierte; **no se desactiva automáticamente**.
+
+**Anual desde el panel**
+- Dado un base de 30 días con 2 consultas
+- Cuando el administrador crea un anual con ese `id_plan_base`, sin importar el nombre de ninguno de los dos
+- Entonces 201 con `vigencia_dias = 365` y 24 consultas.
+
+**Cambiar solo el precio de un plan vendido**
+- Dado un plan con una compra aprobada
+- Cuando `PATCH /planes/:id` con `precio` y la misma lista de `servicios`
+- Entonces 200; y con una cantidad distinta, 409 `PLAN_CON_COMPRAS`.
+
 ## Escenarios de aceptación
 
 **Catálogo público**
