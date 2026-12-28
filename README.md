@@ -97,13 +97,13 @@ Leyenda: **Hecho** = implementado en el código, con spec y pruebas · **Parcial
 | PWA instalable | Hecho | El caché guarda solo la aplicación, nunca datos de la API |
 | Modo oscuro | Hecho | Claro, oscuro o el del sistema |
 | Accesibilidad (WCAG 2.2 AA) | Hecho | Objetivo de diseño verificado con pruebas y revisiones; falta validar con lector de pantalla y teléfono reales |
-| Finanzas del administrador (ingresos y costos) | Pendiente | Plan en preparación |
-| Revisión de calidad (QA) | Pendiente | Documento de plan en preparación |
+| Finanzas del administrador (ingresos y costos) | Pendiente | Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md): 2 PR (ingresos; pagos a profesionales) |
+| Revisión de calidad (QA) | En curso | Informe en [`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md); PR A integrado (visita segura, inasistencias, cancelaciones); siguen B, C y D. Seguimiento en [`PROGRESO.md`](./PROGRESO.md) |
 
 ### Hoja de ruta
 
-- **Finanzas para el administrador**: ver ingresos y costos del negocio. Documento de plan en preparación.
-- **Revisión de QA**: ajustes derivados de una revisión de calidad. Documento de plan en preparación.
+- **Finanzas para el administrador**: ver ingresos y costos del negocio. Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md).
+- **Revisión de QA**: ajustes derivados de una revisión de calidad ([`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md)); el PR A ya está integrado y el B (solo Pasto, reservas con 2 horas y traslado de 30 min) es el siguiente.
 - **Rendimiento de la portada**: el LCP en móvil simulado ronda 5 s por el CSS global y el JS de arranque; la mejora propuesta está en [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md).
 - Fuera de alcance por ahora: notificaciones push, rutas optimizadas y app móvil nativa.
 

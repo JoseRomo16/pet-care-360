@@ -173,7 +173,7 @@ falla usa el último catálogo guardado en el navegador (indicando la fecha).
 | Plan | Precio (COP) | Vigencia | Incluye |
 |---|---|---|---|
 | Plan Básico | $ 90.000 | 30 días | 1 consulta general, 1 baño y peluquería |
-| Plan Integral | $ 240.000 | 90 días | 3 consultas generales, 2 vacunaciones, 3 baños y peluquería, 1 desparasitación |
+| Plan Integral | $ 330.000 | 90 días | 3 consultas generales, 2 vacunaciones, 3 baños y peluquería, 1 desparasitación |
 
 Los registros de prueba (p. ej. «Plan Básico QA») deben desactivarse o borrarse antes del lanzamiento: lo que esté
 activo se publica en la portada.
