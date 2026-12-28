@@ -91,3 +91,17 @@ test('un cliente no puede entrar a Finanzas: vuelve a su inicio', async ({ page 
   await expect(page).toHaveURL(/\/cliente$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Finanzas' })).toHaveCount(0)
 })
+
+test('a 360 px los campos de fecha del periodo caben en la columna (no sobresale «Hasta»)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await iniciarSesion(page, DEMO.admin.correo, DEMO.admin.contrasena)
+  await expect(page).toHaveURL(/\/admin$/)
+  await page.goto('/admin/finanzas')
+  const periodo = page.getByLabel('Periodo', { exact: true }) // sin exact, también coincide la lista «Cifras del periodo»
+  await periodo.selectOption('rango')
+  const hasta = page.getByLabel('Hasta')
+  await expect(hasta).toBeVisible()
+  // El borde derecho de «Hasta» no pasa del de la lista «Periodo», que ocupa todo el ancho de la columna.
+  const [campo, columna] = await Promise.all([hasta.boundingBox(), periodo.boundingBox()])
+  expect(campo!.x + campo!.width).toBeLessThanOrEqual(columna!.x + columna!.width + 0.5)
+})
