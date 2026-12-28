@@ -78,6 +78,10 @@ agregan por migración nueva, sin alterar las 13 entidades.
 Los dominios de valores (`estado`, `rol`, `especie`, …) se implementan con
 restricciones `CHECK` para no depender de validación solo en la aplicación.
 
+## Migración 017 — ciudad de la visita (QA PR B)
+- **CITA**: `ciudad_atencion` `VARCHAR(60) NOT NULL DEFAULT 'Pasto'` (la ciudad donde se hace la visita; la elige quien agenda y puede diferir de `usuario.ciudad`). Las citas anteriores quedan en «Pasto» (la única ciudad donde se atendía) y el DEFAULT hace que el código anterior siga funcionando mientras se despliega. Se compara contra `CIUDADES_COBERTURA` sin importar mayúsculas, tildes ni espacios, y se guarda con el nombre oficial.
+- **USUARIO**: `telefono` se guarda siempre como 10 dígitos sin prefijo (`3001234567`); `numero_documento` de CC solo con dígitos y el de CE/PAS en mayúsculas. Las filas anteriores no se tocan.
+
 ## Migración 016 — inasistencias (QA PR A)
 - **CITA**: `motivo_no_atendida` (`Cliente ausente` | `Profesional no asistió`, CHECK; NULL = visitas anteriores a la política, que devolvían el uso), `nota_no_atendida` (≤500, solo equipo), `excepcion_devolucion` (bool), `excepcion_por` (FK USUARIO), `excepcion_en`, `excepcion_motivo` (≤255, solo Administrador), `motivo_cancelacion` (≤500, el cliente lo ve).
 - **SUSCRIPCION**: `extension_por`, `extension_en`, `extension_motivo` (quién amplió la vigencia y por qué).

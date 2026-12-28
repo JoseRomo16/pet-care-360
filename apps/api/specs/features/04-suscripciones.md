@@ -102,5 +102,10 @@ pagado (`id_pago` UNIQUE: una por pago). Una cita cubierta por plan no genera de
 - Si en el futuro se cambian las **cantidades** de un plan con suscripciones vigentes, el consumo (que lee `plan_servicio` en vivo) cambiaría
   para ellas: en ese caso crea un plan nuevo y marca el viejo `Inactivo` en vez de editarlo.
 
+## Cobertura, anticipación y traslado (QA PR B)
+- `POST /pagos/checkout` (planes) solo valida la **ciudad del perfil** del cliente contra `CIUDADES_COBERTURA`: sin cobertura → 422 `CIUDAD_SIN_COBERTURA` y no se crea suscripción ni pago. No exige anticipación (un plan no tiene horario).
+- `POST /pagos/checkout-cita` valida ciudad de la visita y anticipación mínima **antes** de cobrar (422 y no se crea cita ni pago).
+- Pago aprobado tarde (`aplicarACita`): el horario retenido puede haberse perdido. Se vuelve a comprobar solo la **ocupación con traslado** (no la anticipación mínima); si ya no está libre, la cita se cancela y se mantiene la devolución de siempre.
+
 ## Inasistencia y consumo (migración 016, QA PR A)
 Una visita «No atendida» por **Cliente ausente** consume el uso (el pago individual no se devuelve); por **Profesional no asistió** devuelve el uso o crea la devolución; la excepción del administrador devuelve una sola vez (idempotente por pago). Si el uso vuelve a un plan vencido, la respuesta trae `plan_requiere_extension` y el administrador puede ampliar la vigencia (queda registrado); con `ADMIN_AVISOS_CORREO` se le avisa por correo. La regla de consumo vive solo en `suscripciones/uso.js` (SQL y JS).

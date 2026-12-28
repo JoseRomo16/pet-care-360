@@ -55,8 +55,9 @@ es el centro del producto (no una clínica ni un catálogo de productos).
 
 **Contexto de operación** (de [`PRODUCT.md`](./PRODUCT.md)): Colombia, español (es-CO), zona horaria
 `America/Bogota`, precios en COP sin decimales, jornada de atención de 08:00 a 18:00 en franjas de
-30 minutos, y el sistema asigna el profesional menos cargado entre los elegibles. No agenda en
-festivos de Colombia. El registro pide autorización de tratamiento de datos (Ley 1581 de 2012) y
+30 minutos, y el sistema asigna el profesional menos cargado entre los elegibles. **Por ahora solo se atiende en Pasto** (`CIUDADES_COBERTURA`);
+las visitas se reservan con **2 horas de anticipación** y entre dos visitas del mismo profesional hay **30 minutos de traslado**.
+No agenda en festivos de Colombia. El registro pide autorización de tratamiento de datos (Ley 1581 de 2012) y
 declaración de mayoría de edad.
 
 > Los datos que ve en las capturas y en el entorno local son de demostración. No hay clientes,
@@ -87,7 +88,7 @@ Leyenda: **Hecho** = implementado en el código, con spec y pruebas · **Parcial
 | Mascotas e historial de salud | Hecho | Tratamientos, curva de peso y estado de vacunas |
 | Catálogo de servicios y planes | Hecho | Gestión del administrador; portada con precios reales vía API |
 | Planes y suscripciones | Hecho | Control de usos, vigencia, cambio de plan y planes anuales (−15 %) |
-| Citas y agenda | Hecho | Horarios libres reales, asignación por carga, festivos de Colombia |
+| Citas y agenda | Hecho | Horarios libres reales, asignación por carga, festivos de Colombia; solo Pasto, 2 h de anticipación y 30 min de traslado (QA PR B) |
 | Aviso «en camino» | Hecho | Llegada estimada declarada por el profesional (sin GPS) |
 | Reprogramación | Hecho | Hasta 2 h antes (configurable) |
 | Calificaciones | Hecho | Una por cita realizada; vista de calificaciones para el administrador |
@@ -103,7 +104,7 @@ Leyenda: **Hecho** = implementado en el código, con spec y pruebas · **Parcial
 ### Hoja de ruta
 
 - **Finanzas para el administrador**: ver ingresos y costos del negocio. Plan en [`PLAN_FINANZAS.md`](./PLAN_FINANZAS.md).
-- **Revisión de QA**: ajustes derivados de una revisión de calidad ([`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md)); el PR A ya está integrado y el B (solo Pasto, reservas con 2 horas y traslado de 30 min) es el siguiente.
+- **Revisión de QA**: ajustes derivados de una revisión de calidad ([`INFORME_QA_PETCARE.md`](./INFORME_QA_PETCARE.md)); el PR A ya está integrado y el B (solo Pasto, reservas con 2 horas y traslado de 30 min) está abierto: exige aplicar la migración 017 en Supabase antes de integrar.
 - **Rendimiento de la portada**: el LCP en móvil simulado ronda 5 s por el CSS global y el JS de arranque; la mejora propuesta está en [`docs/PORTADA_EDITORIAL.md`](./docs/PORTADA_EDITORIAL.md).
 - Fuera de alcance por ahora: notificaciones push, rutas optimizadas y app móvil nativa.
 
@@ -114,7 +115,7 @@ Todo lo siguiente está documentado en el repositorio como pendiente; no es una 
 - **Datos legales y de contacto de la empresa**: `apps/web/src/legal/responsable.ts` conserva marcadores «POR COMPLETAR», y el pie legal de los correos usa variables `EMPRESA_*` sin valores por defecto.
 - **Revisión legal** de los términos y la política de privacidad (hoy son borradores).
 - **Pruebas de pago real**: validar la compra, el webhook y las devoluciones en el sandbox de Wompi y hacer una compra de bajo valor en producción. Las tarifas de Wompi las fija Wompi; consúltelas antes de cobrar.
-- **Migraciones en la base remota**: las 001 a 016 están aplicadas en Supabase. La 015 no creó los planes anuales porque dependen de «Plan Básico» y «Plan Integral», que aún no existen en producción: el catálogo oficial se crea desde el panel de administración.
+- **Migraciones en la base remota**: las 001 a 016 están aplicadas en Supabase (la 017 del QA PR B se aplica **antes** de integrar ese PR: Render publica al integrar). La 015 no creó los planes anuales porque dependen de «Plan Básico» y «Plan Integral», que aún no existen en producción: el catálogo oficial se crea desde el panel de administración.
 - **Catálogo y personal de producción**: crear el administrador, el catálogo oficial y al menos un profesional por tipo de servicio; desactivar los registros de prueba antes de abrir al público.
 - **Copias de seguridad**: el plan gratuito de Supabase no las hace; hace falta un `pg_dump` periódico.
 - **Fotos propias del servicio**: las de la portada son imágenes de referencia CC0.
@@ -244,7 +245,7 @@ Las pruebas E2E levantan su propia pila aislada (API en :3100, web en :5273 y la
 ### Modelo de datos
 
 Resumen con las tablas del dominio y las técnicas más relevantes (campos clave, no todos). El esquema
-vive en [`apps/api/db/migrations`](./apps/api/db/migrations) (001 a 016) y su referencia en
+vive en [`apps/api/db/migrations`](./apps/api/db/migrations) (001 a 017) y su referencia en
 [`apps/api/specs/data-model.md`](./apps/api/specs/data-model.md).
 
 ```mermaid
@@ -556,8 +557,8 @@ Resumen; el detalle está en [`apps/api/specs`](./apps/api/specs) (constitución
 | Registrar y editar mascotas propias | Sí | No | No |
 | Ver el historial de salud de una mascota | Solo las suyas | Solo las que ha atendido o atenderá | Sí |
 | Contratar planes y pagar atenciones | Sí | No | No |
-| Agendar una cita | Propia, con plan o pagando | No | Para cualquier cliente, sin cobro |
-| Reprogramar una cita | Propia (≥ 2 h antes) | No | Sí |
+| Agendar una cita | Propia, con plan o pagando; solo en ciudades de cobertura y con 2 h de anticipación | No | Para cualquier cliente, sin cobro y sin el mínimo de 2 h (respeta ciudad y traslado) |
+| Reprogramar una cita | Propia (≥ 2 h antes; el nuevo horario también con 2 h de anticipación) | No | Sí (sin el mínimo de 2 h) |
 | Cancelar una cita | Propia (hasta 2 h antes) | Las asignadas, antes de que empiece y con nota | Sí, con motivo |
 | Confirmar, marcar realizada o no atendida | No | Las asignadas | Sí |
 | Avisar «voy en camino» | No | Solo las asignadas y de hoy | No |
@@ -598,7 +599,7 @@ Versiones leídas de `apps/api/package.json` y `apps/web/package.json` (rangos d
 │   │   │   ├── config/ utils/    entorno, pool de PostgreSQL, JWT, contraseñas
 │   │   │   └── app.js server.js
 │   │   ├── db/
-│   │   │   ├── migrations/       001 a 016 (SQL plano, aditivas e idempotentes)
+│   │   │   ├── migrations/       001 a 017 (SQL plano, aditivas e idempotentes)
 │   │   │   ├── security/         roles de mínimo privilegio (local y Supabase)
 │   │   │   └── seed.sql          datos de demostración (solo local)
 │   │   ├── scripts/              migrate, seed, create-admin, recordatorios
@@ -673,7 +674,7 @@ docker compose up -d            # PostgreSQL :5432 y Mailpit (SMTP :1025, interf
 # 2. API  →  http://localhost:3000/api/v1
 npm ci
 cp .env.example .env            # pagos simulados por defecto; ajusta SMTP si quieres ver los correos
-npm run db:migrate              # aplica las migraciones 001 a 016
+npm run db:migrate              # aplica las migraciones 001 a 017
 npm run db:seed                 # datos de demostración (solo base local)
 npm run dev
 
@@ -725,6 +726,7 @@ Nunca se versionan valores secretos.
 | `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_EVENTS_SECRET`, `WOMPI_INTEGRITY_SECRET` | API | Llaves de Wompi (obligatorias con `wompi`) |
 | `CRON_SECRET` | API y GitHub Actions | Protege `POST /internal/recordatorios` |
 | `PAGOS_EXPIRA_MIN`, `CITA_CANCELAR_ANTELACION_MIN`, `CITA_REPROGRAMAR_ANTELACION_MIN`, `CITA_NO_ATENDIDA_ESPERA_MIN`, `POLITICA_NO_ATENDIDA_ACTIVA` | API | Reglas de negocio ajustables |
+| `CIUDADES_COBERTURA` (defecto `Pasto`), `CITA_ANTELACION_MIN` (`120`), `CITA_TRASLADO_MIN` (`30`) | API | Cobertura por ciudad, anticipación mínima y traslado entre visitas (QA PR B); la web los lee de `GET /api/v1/configuracion` |
 | `EMPRESA_RAZON_SOCIAL`, `EMPRESA_NIT`, `EMPRESA_DIRECCION`, `EMPRESA_CORREO_CONTACTO` | API | Pie legal de los correos (opcional) |
 | `VITE_API_URL` | Web | URL base de la API, incluido `/api/v1` (el build falla si falta) |
 
