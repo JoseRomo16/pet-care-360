@@ -11,10 +11,14 @@ const linea = (v) => String(v ?? '').replace(/[\r\n]+/g, ' ').trim();
  */
 export async function avisarASoporte({ asunto, html, texto, clienteCorreo, clienteNombre }) {
   if (!env.soporte.correo) return false;
-  const replyTo = clienteNombre
+  return enviarCorreo(env.soporte.correo, { asunto: linea(asunto), html, texto, replyTo: direccionCliente(clienteCorreo, clienteNombre) });
+}
+
+/** «Nombre» <correo> del cliente para el «responder a» de un aviso a soporte (sin saltos de línea ni comillas sueltas). */
+export function direccionCliente(clienteCorreo, clienteNombre) {
+  return clienteNombre
     ? `"${linea(clienteNombre).replace(/["\\]/g, '')}" <${linea(clienteCorreo)}>`
     : linea(clienteCorreo);
-  return enviarCorreo(env.soporte.correo, { asunto: linea(asunto), html, texto, replyTo });
 }
 
 /** Respuesta al cliente: «responder a» es el buzón de soporte, para que su contestación llegue ahí. */

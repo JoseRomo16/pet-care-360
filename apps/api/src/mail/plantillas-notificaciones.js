@@ -340,3 +340,63 @@ export function profesionalCambiado({ nombres, url, gestion, profesional, anteri
     gestion,
   });
 }
+
+// ── «Necesito ayuda» (transaccionales: responden a algo que la persona pidió, no dependen de las preferencias) ──
+
+/** Párrafos de un texto de varias líneas: uno por bloque separado por línea en blanco (cada uno se escapa al componer). */
+const enParrafos = (texto) => String(texto).split(/\n{2,}/).map((p) => p.replace(/\n/g, ' ').trim()).filter(Boolean);
+
+/** Persona: confirmamos que recibimos su solicitud. En «datos personales» dice el plazo legal que ya publica la Política. */
+export function ayudaRecibida({ nombres, id, asunto, categoria, plazo, url }) {
+  return componer({
+    asunto: `Recibimos tu solicitud #${id}`,
+    previo: `${asunto}. Te responderemos por la app y por este correo.`,
+    titulo: 'Recibimos tu solicitud',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: [
+      `Recibimos tu solicitud #${id} («${asunto}», categoría ${categoria}). Un integrante del equipo la revisará y te responderá desde la app; cuando lo haga, también te avisaremos por este correo.`,
+      ...(plazo
+        ? [`Es una ${plazo.tipo === 'reclamo' ? 'solicitud de reclamo' : 'consulta'} sobre tus datos personales: según nuestra Política de tratamiento de datos, la respondemos en máximo ${plazo.dias} días hábiles (hasta el ${fechaLarga(plazo.fecha).toLowerCase()}).`]
+        : []),
+      'Si quieres agregar algo, puedes escribir en la misma conversación.',
+    ],
+    boton: { texto: 'Ver mi solicitud', url },
+    motivo: 'Recibes este aviso porque enviaste una solicitud de ayuda desde tu cuenta de PetCare 360°.',
+  });
+}
+
+/** Soporte: llegó una solicitud (o la persona volvió a escribir). «Datos personales» no lleva el texto: solo aviso y enlace. */
+export function ayudaNueva({ id, persona, rol, categoria, asunto, extracto, plazo, nueva, url }) {
+  return componer({
+    asunto: `${nueva ? 'Nueva solicitud' : 'Nuevo mensaje en la solicitud'} #${id}: ${asunto}`,
+    previo: `${persona} (${rol}) · ${categoria}`,
+    titulo: nueva ? 'Nueva solicitud de ayuda' : 'La persona volvió a escribir',
+    saludo: 'Hola:',
+    parrafos: [
+      `${persona} (${rol}) ${nueva ? 'envió una solicitud' : 'respondió en la solicitud'} #${id} · ${categoria}: «${asunto}».`,
+      ...(plazo
+        ? [`Es una ${plazo.tipo === 'reclamo' ? 'solicitud de reclamo' : 'consulta'} de datos personales: hay que responder antes del ${fechaLarga(plazo.fecha).toLowerCase()} (${plazo.dias} días hábiles desde que se recibió).`]
+        : []),
+      ...(extracto ? [`Empieza así: ${extracto}`] : ['Por ser de datos personales, el contenido solo se ve en la bandeja.']),
+      'Responde desde la bandeja de la app: así queda el registro y la persona recibe el aviso.',
+    ],
+    boton: { texto: 'Abrir la solicitud', url },
+    motivo: 'Recibes este aviso porque tu correo es el buzón de soporte de PetCare 360°.',
+  });
+}
+
+/** Persona: el equipo respondió. Con el texto, salvo en «datos personales» (ahí solo aviso y enlace). */
+export function ayudaRespuesta({ nombres, id, asunto, texto, url }) {
+  return componer({
+    asunto: `Respuesta a tu solicitud #${id}`,
+    previo: texto ? 'El equipo de PetCare 360° respondió tu solicitud.' : 'Tienes una respuesta nueva en la app.',
+    titulo: 'Respondimos tu solicitud',
+    saludo: `Hola, ${nombres}:`,
+    parrafos: texto
+      ? [`El equipo de PetCare 360° respondió tu solicitud #${id} («${asunto}»):`, ...enParrafos(texto)]
+      : [`Tienes una respuesta nueva en tu solicitud #${id} («${asunto}»). Por ser un tema de datos personales, la respuesta solo se muestra dentro de la app: ábrela con tu sesión iniciada.`],
+    boton: { texto: 'Ver la conversación', url },
+    nota: 'Puedes contestar desde la app, en la misma conversación.',
+    motivo: 'Recibes este aviso porque enviaste una solicitud de ayuda desde tu cuenta de PetCare 360°.',
+  });
+}

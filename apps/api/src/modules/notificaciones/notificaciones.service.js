@@ -11,6 +11,8 @@ import { enviarCorreo } from '../../mail/transporte.js';
 import { logSecurityEvent } from '../../utils/logger.js';
 import { ahoraNegocio } from '../../utils/tiempo.js';
 import * as plantillas from '../../mail/plantillas-notificaciones.js';
+import { direccionCliente } from '../../mail/soporte.js';
+import { CATEGORIAS, TIPOS_DATOS } from '../ayuda/ayuda.schema.js';
 import { liberarReservasVencidas } from '../citas/retencion.js';
 
 const ZONA = "'America/Bogota'";
@@ -458,3 +460,74 @@ export const devolucionSolicitada = (id) => avisarDevolucion(id, 'devolucion_sol
 /** La devolución se completó. */
 export const devolucionProcesada = (id) => avisarDevolucion(id, 'devolucion_procesada',
   (d) => plantillas.devolucionProcesada({ nombres: d.nombres, monto: d.monto, servicio: d.servicio, mascota: d.mascota, url: d.url }));
+
+// ── «Necesito ayuda» (transaccionales; nunca lanzan: un fallo de correo no impide guardar ni responder) ──────────────────
+
+const SQL_AYUDA = `
+  SELECT s.id_solicitud, s.asunto, s.categoria, s.tipo_datos, s.rol_origen, to_char(s.fecha_limite,'YYYY-MM-DD') AS fecha_limite,
+         u.id_usuario, u.nombres, u.apellidos, u.correo
+    FROM soporte_solicitud s JOIN usuario u ON u.id_usuario = s.id_usuario
+   WHERE s.id_solicitud = $1`;
+
+const plazoAyuda = (s) => (s.categoria === 'datos'
+  ? { tipo: s.tipo_datos, dias: TIPOS_DATOS[s.tipo_datos], fecha: s.fecha_limite } : null);
+const enlacePersona = (s) => enlace(`/${s.rol_origen === 'Personal' ? 'personal' : 'cliente'}/ayuda/${s.id_solicitud}`);
+
+async function avisarAyuda(idSolicitud, tipo, hacer) {
+  try {
+    const s = (await query(SQL_AYUDA, [idSolicitud])).rows[0];
+    if (!s) return 'sin_solicitud';
+    return await hacer(s);
+  } catch (err) {
+    logSecurityEvent('notificacion_fallida', { tipo, idEntidad: idSolicitud, error: err.code ?? err.message });
+    return 'fallido';
+  }
+}
+
+/** A la persona: «Recibimos tu solicitud #N». Una vez por solicitud. */
+export const ayudaRecibida = (idSolicitud) => avisarAyuda(idSolicitud, 'ayuda_recibida', (s) => enviarUnaVez({
+  idUsuario: s.id_usuario, correo: s.correo, tipo: 'ayuda_recibida', idEntidad: s.id_solicitud,
+  compone: () => plantillas.ayudaRecibida({
+    nombres: s.nombres, id: s.id_solicitud, asunto: s.asunto, categoria: CATEGORIAS[s.categoria], plazo: plazoAyuda(s), url: enlacePersona(s),
+  }),
+}));
+
+/**
+ * Al buzón de soporte (SOPORTE_CORREO): llegó una solicitud, o la persona volvió a escribir tras una respuesta. «Responder a»
+ * es la persona. «Datos personales» no lleva el texto. Tope por hora (AYUDA_AVISOS_MAX_HORA): lo que sobra queda en la
+ * bandeja sin correo, para no gastar el cupo diario del proveedor. Un correo por mensaje (idMensaje es la «ocurrencia»).
+ */
+export const ayudaAvisoSoporte = (idSolicitud, idMensaje, { nueva }) => avisarAyuda(idSolicitud, 'ayuda_aviso_soporte', async (s) => {
+  if (!env.soporte.correo) return 'sin_buzon';
+  const { n } = (await query(
+    `SELECT count(*)::int AS n FROM notificacion_enviada WHERE tipo = 'ayuda_aviso_soporte' AND enviada_en > now() - interval '1 hour'`,
+  )).rows[0];
+  if (n >= env.ayuda.avisosMaxHora) {
+    logSecurityEvent('ayuda_aviso_omitido', { motivo: 'tope_por_hora', idEntidad: idSolicitud });
+    return 'omitido';
+  }
+  const m = (await query('SELECT texto FROM soporte_mensaje WHERE id_mensaje = $1 AND id_solicitud = $2', [idMensaje, idSolicitud])).rows[0];
+  const extracto = s.categoria === 'datos' || !m ? null : (m.texto.length > 300 ? `${m.texto.slice(0, 300).trim()}…` : m.texto).replace(/\s+/g, ' ');
+  return enviarUnaVez({
+    idUsuario: s.id_usuario, correo: env.soporte.correo, tipo: 'ayuda_aviso_soporte', idEntidad: s.id_solicitud, ocurrencia: String(idMensaje),
+    compone: () => ({
+      ...plantillas.ayudaNueva({
+        id: s.id_solicitud, persona: `${s.nombres} ${s.apellidos}`.trim(), rol: s.rol_origen === 'Personal' ? 'profesional' : 'cliente',
+        categoria: CATEGORIAS[s.categoria], asunto: s.asunto, extracto, plazo: plazoAyuda(s), nueva, url: enlace(`/admin/ayuda/${s.id_solicitud}`),
+      }),
+      replyTo: direccionCliente(s.correo, `${s.nombres} ${s.apellidos}`),
+    }),
+  });
+});
+
+/** A la persona: el equipo respondió. Con el texto de la respuesta, salvo en «datos personales» (solo aviso y enlace). */
+export const ayudaRespuesta = (idSolicitud, idMensaje) => avisarAyuda(idSolicitud, 'ayuda_respuesta', async (s) => {
+  const m = (await query('SELECT texto FROM soporte_mensaje WHERE id_mensaje = $1 AND id_solicitud = $2', [idMensaje, idSolicitud])).rows[0];
+  if (!m) return 'sin_mensaje';
+  return enviarUnaVez({
+    idUsuario: s.id_usuario, correo: s.correo, tipo: 'ayuda_respuesta', idEntidad: s.id_solicitud, ocurrencia: String(idMensaje),
+    compone: () => plantillas.ayudaRespuesta({
+      nombres: s.nombres, id: s.id_solicitud, asunto: s.asunto, texto: s.categoria === 'datos' ? null : m.texto, url: enlacePersona(s),
+    }),
+  });
+});

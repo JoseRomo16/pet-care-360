@@ -5,6 +5,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { env } from '../../config/env.js';
 import { logSecurityEvent } from '../../utils/logger.js';
 import { procesarRecordatorios } from './notificaciones.service.js';
+import { mantenimiento as mantenimientoAyuda } from '../ayuda/ayuda.service.js';
 
 const router = Router();
 
@@ -30,7 +31,16 @@ router.post('/recordatorios', async (req, res, next) => {
   }
   try {
     const limite = Number(req.body?.limite ?? req.query.limite) || undefined;
-    res.json(await procesarRecordatorios({ limite }));
+    const resultado = await procesarRecordatorios({ limite });
+    // «Necesito ayuda»: cierre de las respondidas sin contestar y retención (apagada si no está configurada). Si esto falla, los
+    // recordatorios ya se enviaron: se registra y la respuesta sigue siendo 200.
+    let ayuda = null;
+    try {
+      ayuda = await mantenimientoAyuda({ simulacro: req.body?.simulacro_ayuda === true });
+    } catch (e) {
+      logSecurityEvent('ayuda_mantenimiento_fallido', { error: e.code ?? e.message });
+    }
+    res.json({ ...resultado, ayuda });
   } catch (err) {
     next(err);
   }

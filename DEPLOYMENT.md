@@ -278,6 +278,37 @@ vacunación el profesional elige la vacuna de una lista (primero las que la masc
 **solo en ese archivo**. Mientras no se revise, el profesional siempre puede escribir otra vacuna con «Otra (escribir el nombre)», así que **no bloquea la integración del #29**;
 sí debe quedar resuelto antes de abrir al público. Las vacunas ya registradas no cambian y la tarjeta «Vacuna vencida» del cliente solo usa lo que el veterinario registró.
 
+## Migración 021 de «Necesito ayuda» (solicitudes y bandeja del administrador)
+
+> **Orden obligatorio: aplica la migración `021_ayuda_solicitudes.sql` Y `db/security/02_supabase_app_role.sql` en Supabase ANTES de integrar el PR.** La API nueva guarda las solicitudes
+> en las tablas `soporte_solicitud` y `soporte_mensaje`; sin ellas, **el formulario «Necesito ayuda» y la bandeja fallan** (el resto de la app sigue funcionando, y `/health` muestra 1 migración pendiente).
+> La 021 es aditiva e idempotente (`CREATE TABLE/INDEX IF NOT EXISTS`; no toca ninguna tabla existente; RLS activo en las dos; el `GRANT` a `petcare_app` solo corre si el rol existe).
+> Se aplica **después** de la 020. Este PR **no** ejecuta nada en producción.
+
+**Orden de lanzamiento (lo ejecuta el propietario):**
+1. Aplicar la 021 con `npm run db:migrate` desde `apps/api` (con `DATABASE_URL` de Supabase) y comprobar que `schema_migrations` la registró.
+2. **Volver a ejecutar `db/security/02_supabase_app_role.sql`** en el SQL Editor de Supabase (es idempotente): `petcare_app` necesita permisos sobre las dos tablas nuevas.
+3. Verificar (solo lectura) que las tablas tienen RLS y que `petcare_app` puede usarlas:
+   ```sql
+   SELECT c.relname, c.relrowsecurity,
+          has_table_privilege('petcare_app', c.oid, 'SELECT,INSERT,UPDATE,DELETE') AS app_ok
+     FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relname IN ('soporte_solicitud','soporte_mensaje');
+   SELECT has_sequence_privilege('petcare_app', 'soporte_solicitud_id_solicitud_seq', 'USAGE') AND
+          has_sequence_privilege('petcare_app', 'soporte_mensaje_id_mensaje_seq', 'USAGE') AS secuencias_ok;
+   ```
+   Las dos filas deben decir `relrowsecurity = true` y `app_ok = true`, y `secuencias_ok = true`.
+4. Integrar (Render despliega la API y luego la web).
+
+**Variables (todas opcionales; valores por defecto entre paréntesis; ver `apps/api/.env.example`):** el aviso de cada solicitud nueva llega a `SOPORTE_CORREO`. Topes por persona: `AYUDA_MAX_ABIERTAS` (3), `AYUDA_MAX_NUEVAS_DIA` (5),
+`AYUDA_DATOS_MAX_ABIERTAS` (10) y `AYUDA_DATOS_MAX_NUEVAS_DIA` (10) para «Mis datos personales», `AYUDA_MAX_MENSAJES_SOLICITUD` (20), `AYUDA_MAX_MENSAJES_DIA` (30); por IP: `AYUDA_LIMITE_IP_MAX` (10 cada 15 min);
+avisos a soporte por hora: `AYUDA_AVISOS_MAX_HORA` (30; confirma el cupo diario de tu cuenta de Brevo); `AYUDA_AUTOCIERRE_DIAS` (14; 0 = nunca).
+
+**Retención: APAGADA.** `AYUDA_RETENCION_MESES` y `AYUDA_RETENCION_DATOS_MESES` **no tienen valor por defecto**: sin ellas (o en 0) **no se borra nada**. No las configures hasta que el abogado fije los plazos
+(la propuesta es 12 y 24 meses, en `docs/legal/PROPUESTA_POLITICA_AYUDA.md`). Para ver qué borraría **sin borrar nada**: `npm run ayuda:mantenimiento -- --simulacro` desde `apps/api`
+(o `{"simulacro_ayuda": true}` en el cuerpo de `POST /internal/recordatorios`). El cierre automático y la retención corren con el planificador de recordatorios (cada 30 minutos); no hace falta un cron nuevo.
+
+**Revertir:** `git revert` del PR. Las dos tablas quedan en la base sin usarse (no estorban); no hay nada que deshacer en producción.
+
 ## Migración 020 de Finanzas PR 2 (profesionales)
 
 > **Orden obligatorio: aplica la migración `020_produccion_profesional.sql` en Supabase ANTES de integrar el PR.** La API nueva escribe en las tablas nuevas
