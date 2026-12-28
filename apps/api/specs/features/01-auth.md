@@ -131,7 +131,7 @@ PASSWORD_RESET (tabla técnica, migración `002_password_reset.sql`; ver data-mo
 - Token aleatorio de 32 bytes, solo se guarda su SHA-256 (`ACTIVACION_CUENTA`), vence en
   **24 horas**, un solo uso; emitir uno nuevo anula los anteriores.
 - `POST /auth/activar { token, contrasena }` → 200; inválido, usado, vencido o contraseña distinta a la del registro → 422 `TOKEN_INVALIDO`. La contraseña evita el pre-secuestro: quien registra el correo de otra persona con una clave suya no puede activar la cuenta cuando la víctima abre el enlace.
-  No entrega sesión. Al activar se envía el correo de bienvenida.
+  No entrega sesión (ni token ni cookie): responde `{ mensaje, correo }` y la web inicia sesión con ese `correo` y la contraseña que la persona acaba de escribir, por el inicio de sesión de siempre (QA P3‑1); si eso falla, queda el aviso «Tu cuenta está activa» con el botón para iniciar sesión. Al activar se envía el correo de bienvenida.
 - La web activa con un clic explícito (los analizadores de correo que abren enlaces no
   consumen el token).
 - Login sin activar: 403 `CUENTA_NO_ACTIVADA`, **solo** con la contraseña correcta.

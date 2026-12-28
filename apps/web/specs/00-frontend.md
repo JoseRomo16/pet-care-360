@@ -31,7 +31,7 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 | `/registro/google` | Cliente | 04 Registro | `POST /auth/google/registro` (paso «Completa tus datos») |
 | `/activar?token=` | Cliente | 04 Registro | `POST /auth/activar` (con clic explícito) |
 | `/recuperar`, `/restablecer` | todos | 05 | `POST /auth/forgot-password`, `/reset-password` |
-| `/cliente` | Cliente | 06 Inicio | `GET /citas`, `GET /mascotas` |
+| `/cliente` | Cliente | 06 Inicio | `GET /citas`, `GET /mascotas`, `GET /mascotas/vacunas-pendientes` (tarjeta «Vacuna vencida»; QA P2‑8) |
 | `/cliente/mascotas`, `/nueva`, `/:id`, `/:id/editar` | Cliente | 07, 11 | `/mascotas`, `GET /citas?id_mascota` |
 | `/cliente/planes`, `/:id` | Cliente | 08, 09 | `GET /planes`, `POST /pagos/checkout`, `GET /pagos` |
 | `/cliente/pagos/:referencia` | Cliente | Resultado | `GET /pagos/:ref` (sondeo mientras Pendiente) |
@@ -42,6 +42,7 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 > Contraseñas: `Campo type="password"` incluye el botón «Mostrar/Ocultar contraseña» (`aria-pressed`, 44 px) y, con `requisitos`, la lista en vivo (`aria-live="polite"`, icono + «cumplido/pendiente»); reglas espejo de la API en `lib/contrasena.ts`. Un 401 `SESION_REVOCADA` cierra la sesión y `Acceso` muestra un aviso neutro. `/activar?modo=crear` es la activación de un profesional invitado (elige su contraseña).
 | `/personal` | Personal | 17 Agenda | `GET /citas?fecha` |
 | `/personal/citas/:id` | Personal | 17–18 | `GET /citas/:id`, `PATCH estado`, `POST tratamiento` |
+| `/personal/historial` | Personal | — | `GET /citas/historial?page` (QA P3‑9: visitas atendidas, promedio y comentarios; sin datos del cliente) |
 | `/admin` | Admin | Panel | `GET /citas`, `/planes`, `/personal` |
 | `/admin/citas` | Admin | — | `GET /citas` con filtros |
 | `/admin/finanzas` | Admin | — | `GET /finanzas/resumen`, `/finanzas/movimientos`, `/finanzas/movimientos.csv`, `/finanzas/planes`, `/finanzas/profesionales[/:id]`, `/finanzas/liquidaciones` (`POST` registra un pago). Pestañas Resumen · Movimientos · Planes vendidos · Profesionales (tabla comparativa y, con `prof` en la URL, el detalle de uno con «Registrar pago» e historial; alertas de profesionales sin porcentaje y de visitas sin cobro; «Sin definir» cuando no hay porcentaje, nunca $0); la pestaña, el periodo (`periodo`, `desde`, `hasta`) y los filtros viven en la URL |
@@ -88,6 +89,13 @@ Ver `apps/api/specs/features/09-legal-consentimientos.md`. Rutas públicas `/pri
 marcar en el registro (términos + datos) y en la primera mascota (datos de salud); pantalla bloqueante de reaceptación por rol;
 «Mis autorizaciones» en el perfil. Estilos en `styles/legal.css` (solo variables de tokens). Los datos de la empresa se
 completan únicamente en `src/legal/responsable.ts`.
+
+## Salud y pulido (QA PR D)
+- **Vacuna vencida (P2‑8)**: `Inicio` muestra una `Alerta` por mascota con la vacuna y la fecha; «Agendar vacunación» va a `/cliente/agendar?mascota=ID&servicio=ID` (el servicio es el primero activo y atendible cuyo nombre contiene «vacun»; Agendar lo preselecciona).
+- **Vacuna de una lista (P2‑9)**: en `FormTratamiento`, si el servicio es de vacunación, `CampoVacuna` reemplaza el texto libre: las vacunas ya aplicadas a la mascota (del historial) y las comunes por especie (`lib/vacunas.ts`), más «Otra». Se guarda en `tipo_tratamiento`.
+- **Activación (P3‑1)**: `Activacion` inicia sesión con el `correo` que devuelve la API y la contraseña escrita; si falla, deja el aviso de siempre.
+- **Agendar (P3‑4)**: precio fijo y «Incluido en tu plan · te quedan N usos» por servicio (`planParaServicio`).
+- **Profesional**: ítem «Historial» en el menú; página `personal/Historial.tsx` con resumen, lista y paginación.
 
 ## Plan o pago individual (Agendar y Planes)
 - **Agendar, paso «Pago y confirmación»:** con mascota+servicio+día elegidos se muestra `<fieldset>` de radios: «Usar mi plan {nombre} — te quedan N de M {servicio}, vence {fecha}»

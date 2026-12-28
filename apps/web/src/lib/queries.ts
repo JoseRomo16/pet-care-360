@@ -1,8 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import type {
   Cita, CitaDetalle, Devolucion, Disponibilidad, EstadoCita, Mascota, MascotaEncontrada, MotivoNoAtendida, Politicas,
-  HistorialMascota, Personal, Plan, ProfesionalOpcion, Servicio, Suscripcion, Usuario,
+  HistorialMascota, HistorialProfesional, Personal, Plan, ProfesionalOpcion, Servicio, Suscripcion, Usuario, VacunaPendiente,
 } from './types'
 import { hoyISO } from './format'
 
@@ -59,6 +59,21 @@ export const useHistorialMascota = (id: number, enabled = true) =>
     queryKey: claves.historial(id),
     queryFn: ({ signal }) => apiFetch<HistorialMascota>('GET', `/mascotas/${id}/historial`, { signal }),
     enabled: enabled && id > 0,
+  })
+
+/** Vacunas vencidas de todas las mascotas del cliente (tarjeta del Inicio). */
+export const useVacunasPendientes = () =>
+  useQuery({
+    queryKey: ['vacunas-pendientes'] as const,
+    queryFn: ({ signal }) => apiFetch<VacunaPendiente[]>('GET', '/mascotas/vacunas-pendientes', { signal }),
+  })
+
+/** Historial del profesional: sus visitas atendidas con la calificación de cada una. */
+export const useHistorialProfesional = (page: number) =>
+  useQuery({
+    queryKey: ['historial-profesional', page] as const,
+    queryFn: ({ signal }) => apiFetch<HistorialProfesional>('GET', `/citas/historial${qs({ page, limit: 20 })}`, { signal }),
+    placeholderData: keepPreviousData,
   })
 
 export type MascotaEntrada = Partial<Omit<Mascota, 'id_mascota' | 'estado' | 'peso_kg'>> & { peso_kg?: number }

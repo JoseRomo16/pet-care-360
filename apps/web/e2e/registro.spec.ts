@@ -59,13 +59,14 @@ test('registro con consentimientos, activación por correo real y primer acceso'
     await expect(page).toHaveURL(/\/acceso$/)
   })
 
-  await test.step('el correo llega a Mailpit y su enlace activa la cuenta', async () => {
+  await test.step('el correo llega a Mailpit y su enlace activa la cuenta y deja la sesión iniciada (sin pedir la contraseña otra vez)', async () => {
     const enlace = await activacionDe(p.correo)
     await page.goto(enlace)
     await expect(page.getByRole('heading', { name: 'Activa tu cuenta' })).toBeVisible()
     await page.getByLabel('Contraseña', { exact: true }).fill(p.contrasena)
     await page.getByRole('button', { name: 'Activar mi cuenta' }).click()
-    await expect(page.getByText('Tu cuenta está activa. Ya puedes iniciar sesión.')).toBeVisible()
+    await expect(page).toHaveURL(/\/cliente$/)
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible()
     // Llega también el correo de bienvenida.
     await esperarCorreo(p.correo, /Bienvenido a PetCare 360/)
   })
@@ -77,8 +78,8 @@ test('registro con consentimientos, activación por correo real y primer acceso'
     await expect(page.getByRole('alert')).toBeVisible()
   })
 
-  await test.step('ahora sí inicia sesión', async () => {
-    await iniciarSesion(page, p.correo, p.contrasena)
+  await test.step('la sesión sigue iniciada al volver a abrir la app', async () => {
+    await page.goto('/cliente')
     await expect(page).toHaveURL(/\/cliente$/)
     await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible()
   })

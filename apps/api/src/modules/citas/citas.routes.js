@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import {
   idParamSchema, programarSchema, reprogramarSchema, cambiarEstadoSchema,
   tratamientoSchema, calificacionSchema, enCaminoSchema, listarQuerySchema, disponibilidadQuerySchema,
-  corregirNoAtendidaSchema, extenderPlanSchema, noPuedoSchema, cambiarProfesionalSchema,
+  corregirNoAtendidaSchema, extenderPlanSchema, noPuedoSchema, cambiarProfesionalSchema, historialQuerySchema,
 } from './citas.schema.js';
 
 const router = Router();
@@ -14,6 +14,9 @@ router.use(requireAuth);
 // Horarios libres para agendar. Debe ir antes de '/:id' para no capturarse como id.
 router.get('/disponibilidad', requireRole('Cliente', 'Administrador'),
   validate(disponibilidadQuerySchema, 'query'), controller.disponibilidad);
+
+// Solo el profesional: sus visitas ya atendidas con la calificación de cada una. Antes de '/:id'.
+router.get('/historial', requireRole('Personal'), validate(historialQuerySchema, 'query'), controller.historial);
 
 // Políticas de tiempo (cancelar, reprogramar, espera de «No atendida»): la web las muestra, no las repite.
 router.get('/politicas', controller.politicas);

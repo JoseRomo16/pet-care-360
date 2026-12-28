@@ -66,6 +66,9 @@
   --pc-color-primary-hover: var(--pc-pino-deep);
   --pc-color-on-primary: #FFFFFF;
 }
+/* El icono del bloque vacío (QA P3-2): con el relleno de superficie del tema oscuro el pino quedaba casi invisible sobre el mango;
+   un círculo claro devuelve el contraste (pino sobre blanco ≥ 12:1). */
+:root[data-tema='oscuro'] .pc-inicio__visita .pc-vacio__icono { background: #FFFFFF; color: var(--pc-pino); }
 /* El panel «va en camino» sigue siendo una superficie oscura dentro del bloque mango: recupera el texto claro del
    tema oscuro (si no, heredaba la tinta oscura del bloque y el nombre del profesional no se leía). */
 :root[data-tema='oscuro'] .pc-inicio__visita .pc-encamino {

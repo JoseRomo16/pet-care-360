@@ -63,10 +63,10 @@ const AVISOS: { clave: Aviso; texto: string; detalle: string }[] = [
   { clave: 'correo_agenda', texto: 'Cambios en mi agenda', detalle: 'Citas nuevas o canceladas que te asignen.' },
 ]
 
+// «Efectivo» no se ofrece: la app no cobra así (QA P3-8). La API lo sigue aceptando por si alguien ya lo tenía guardado.
 const MEDIOS: { valor: MedioPago; texto: string }[] = [
   { valor: 'Tarjeta', texto: 'Tarjeta débito o crédito' },
   { valor: 'PSE', texto: 'PSE' },
-  { valor: 'Efectivo', texto: 'Efectivo' },
   { valor: 'Otro', texto: 'Otro medio' },
 ]
 
@@ -85,7 +85,7 @@ export function PreferenciasRol({ preferencias }: { preferencias: Preferencias }
       {preferencias.medio_pago_preferido !== undefined && (
         <Seccion titulo="Pagos">
           <div className="pc-card">
-            <Selector label="Medio de pago preferido" opcional value={valores.medio_pago_preferido ?? ''}
+            <Selector label="Medio de pago preferido" opcional value={MEDIOS.some((m) => m.valor === valores.medio_pago_preferido) ? valores.medio_pago_preferido! : ''}
               ayuda="Aparecerá elegido cuando contrates un plan."
               onChange={(e) => cambiar({ medio_pago_preferido: (e.target.value || null) as MedioPago | null })}>
               <option value="">Sin preferencia</option>

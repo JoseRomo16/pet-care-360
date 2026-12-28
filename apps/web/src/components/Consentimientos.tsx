@@ -141,13 +141,15 @@ export function ConsentimientosPerfil() {
   const retirar = useRetirarConsentimiento()
   const otorgar = useOtorgarConsentimientos()
   const [confirmar, setConfirmar] = useState(false)
+  const { usuario } = useAuth()
 
   return (
     <Seccion titulo="Mis autorizaciones">
       <div className="pc-card">
         {q.isPending && <Cargando filas={2} />}
         <AlertaError error={q.error ?? retirar.error ?? otorgar.error} titulo="No se pudo actualizar" />
-        {q.data?.consentimientos.map((c) => (
+        {/* «Datos de salud de tus mascotas» solo le corresponde a quien registra mascotas: el cliente (QA P3-8). */}
+        {q.data?.consentimientos.filter((c) => c.tipo !== 'datos_mascota' || usuario?.rol === 'Cliente').map((c) => (
           <div key={c.tipo} className="pc-consent-fila">
             <div className="pc-consent-fila__cabeza">
               <span className="pc-consent-fila__nombre">{NOMBRES[c.tipo].nombre}</span>

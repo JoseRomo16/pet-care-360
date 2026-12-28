@@ -79,6 +79,11 @@ export const listarQuerySchema = z.object({
   id_mascota: z.coerce.number().int().positive().max(2147483647).optional(),
 }).strict();
 
+export const historialQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+}).strict();
+
 export const disponibilidadQuerySchema = z.object({
   id_servicio: z.coerce.number().int().positive().max(2147483647),
   fecha: z.string().date(),

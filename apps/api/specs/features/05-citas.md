@@ -116,6 +116,13 @@ Lo que hace cada rol se ve en los otros dos.
 - `puntaje` entero 1..5. Una cita se califica **una sola vez** (UQ) →
   segundo intento 422 `YA_CALIFICADA`.
 
+## Historial del profesional (QA P3‑9) — GET /citas/historial
+- Solo Personal; su `id_personal` sale de la sesión, así que nadie ve el de otro. `?page` (≥ 1) y `?limit` (1‑50, por defecto 20) estrictos: cualquier otro valor → 400.
+- `resumen`: visitas `Realizada` y promedio de calificación con su cantidad (sobre todas sus citas, no solo la página).
+- `data`: visitas `Realizada` y `No atendida` (con su `motivo`), de la más reciente a la más antigua, con la calificación y el comentario del cliente si los dejó.
+  No trae ningún dato del cliente: ni nombre, ni correo, ni teléfono. Las canceladas no son visitas atendidas y no figuran.
+- La web lo muestra en «Historial» (menú del profesional): cifras arriba, la lista y paginación.
+
 ## Escenarios de aceptación
 
 **CP-05 — Programar cita (feliz):** cliente con mascota propia y servicio activo →

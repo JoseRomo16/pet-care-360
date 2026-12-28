@@ -14,7 +14,7 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 5 | QA PR C: roles conectados | `feat/roles-conectados` | **PR abierto, sin integrar** (sale de la rama del PR 4; depende de él). **Lleva la migración 018: aplicarla en Supabase ANTES de integrar.** Sección «Roles conectados» más abajo |
 | 6 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | **PR abierto, sin integrar** (sale de la rama del PR 5; depende de él). **Lleva la migración 019: aplicarla en Supabase ANTES de integrar.** Sección «Finanzas PR 1» más abajo |
 | 7 | Finanzas PR 2: profesionales | `feat/finanzas-profesionales` | **PR abierto, sin integrar** (sale de la rama del PR 6; depende de él). **Lleva la migración 020: aplicarla en Supabase ANTES de integrar y volver a ejecutar `02_supabase_app_role.sql`.** Sección «Finanzas PR 2» más abajo |
-| 8 | QA PR D: salud y pulido | `feat/salud-y-pulido` | Pendiente |
+| 8 | QA PR D: salud y pulido | `feat/salud-y-pulido` | **PR abierto, sin integrar** (sale de la rama del PR 7; **no depende de Finanzas en el código**: va después solo por el orden de la cola). **Sin migración.** Sección «Salud y pulido» más abajo |
 
 ## Pendiente fuera de estos PR
 - Datos legales y de contacto reales (P1-6): los entrega el propietario; no se inventan.
@@ -127,6 +127,20 @@ Qué cambia, por punto del informe de QA (§4):
 - Pruebas: `apps/api/tests/roles_conectados.test.js` (24; incluye doble clic y dos cambios simultáneos) y `apps/web/e2e/roles-conectados.spec.ts` (3: el flujo de punta a punta pedido, «No puedo atenderla» → cambio de profesional, y «Nueva cita»). Con la mutación del criterio de «asignable» y quitando los avisos, las pruebas fallan (comprobado).
 
 Qué probar a mano (local): crear un profesional con cuenta y mirar que no aparece para agendar hasta activarla; pagar una cita, entrar como el profesional (ve la alergia), confirmar y mirar el correo en Mailpit; pulsar «No puedo atenderla» y, como administrador, «Cambiar profesional»; crear una cita desde «Nueva cita».
+
+## Salud y pulido (`feat/salud-y-pulido`, QA PR D)
+> **Sin migración.** Cambios de API aditivos: `GET /mascotas/vacunas-pendientes`, `GET /citas/historial`, `cargo_requerido` en los servicios y `correo` en la respuesta de `POST /auth/activar`. Nada se carga ni se toca en producción.
+
+Qué cambia, por punto del informe de QA (§5):
+- **P2‑8** El Inicio del cliente muestra una tarjeta «Vacuna vencida» por mascota (`GET /mascotas/vacunas-pendientes`, solo `Vencida`) con el botón «Agendar vacunación», que abre Agendar con la mascota y el servicio de vacunación ya elegidos (`?mascota=&servicio=`).
+- **P2‑9** Al registrar una vacunación el profesional elige la vacuna de una lista: primero las que la mascota ya tiene (con su mismo texto, así la nueva aplicación cuenta como la misma y la anterior deja de figurar «Vencida»), luego unas pocas comunes por especie y «Otra». La lista (`apps/web/src/lib/vacunas.ts`) es una **propuesta mía para que la revise el equipo veterinario**; se cambia en un solo sitio.
+- **P3‑1** Al activar la cuenta se entra sola, con la contraseña recién escrita (la API devuelve `correo`; la web usa el inicio de sesión de siempre; la API **no** emite sesión al activar). Si falla, queda el aviso «Tu cuenta está activa» con su botón.
+- **P3‑2** El icono del bloque «No tienes visitas programadas» ya se ve en el tema oscuro. **P3‑3** Con el cliente sin mascotas, la tarjeta de visitas lleva a «Registra tu primera mascota». **P3‑4** Agendar muestra el precio fijo (sin «desde») y marca «Incluido en tu plan» en cada servicio que el plan de la mascota cubre.
+- **P3‑7** El catálogo dice qué profesional atiende cada servicio (Veterinario / Estilista / Cualquiera) con el mismo criterio con que se asigna (`cargo_requerido`), no solo «requiere veterinario». **P3‑8** El perfil ya no ofrece «Efectivo» (la API lo sigue aceptando por si alguien lo tenía guardado) y solo el cliente ve la autorización de datos de mascotas.
+- **P3‑9** «Historial» en el menú del profesional (`GET /citas/historial`): visitas atendidas, calificación promedio y el comentario del cliente en cada una; paginado; sin ningún dato del cliente.
+- **Verificado, sin cambios:** P3‑5 (la antelación mínima ya es configurable, PR B) y P3‑6 (reprogramar abre en la fecha de la cita).
+- **Pruebas:** `apps/api/tests/salud_pulido.test.js` (9) y `apps/web/e2e/salud-pulido.spec.ts` (5); `registro.spec.ts` y `profesional.spec.ts` ahora comprueban que la activación deja la sesión iniciada. Revisión visual a 390, 360 y 1280 px en claro y oscuro, sin desbordes.
+- **Revertir:** `git revert` del PR; no hay datos ni migración que deshacer.
 
 ## Planes anuales desde el panel (`feat/planes-anuales-panel`)
 Sin migración y sin variables nuevas. **No carga nada en producción: el catálogo oficial lo crea el propietario desde el panel** (orden en `DEPLOYMENT.md`, sección 4.1).

@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import Agenda, { AtencionCita } from '../pages/personal/Agenda'
+import Historial from '../pages/personal/Historial'
 import Perfil from '../pages/Perfil'
 import { Protegida, Raiz } from './comun'
 
@@ -10,6 +11,7 @@ export default function AreaPersonal() {
       <Route element={<Protegida rol="Personal" />}>
         <Route index element={<Agenda />} />
         <Route path="citas/:id" element={<AtencionCita />} />
+        <Route path="historial" element={<Historial />} />
         <Route path="perfil" element={<Perfil />} />
       </Route>
       <Route path="*" element={<Raiz />} />

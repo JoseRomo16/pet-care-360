@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { profesionalInvitado } from './support/api'
 import { invitacionDe } from './support/correo'
 import { propietarioNuevo } from './support/datos'
-import { iniciarSesion } from './support/sesion'
+import { cerrarSesion, iniciarSesion } from './support/sesion'
 
 test('profesional creado por la administración: invitación, contraseña propia y primer acceso', async ({ page }) => {
   const p = propietarioNuevo('profesional')
@@ -37,10 +37,12 @@ test('profesional creado por la administración: invitación, contraseña propia
 
     await expect(activar).toBeEnabled()
     await activar.click()
-    await expect(page.getByText('Tu cuenta está activa. Ya puedes iniciar sesión.')).toBeVisible()
+    // Entra directo con la contraseña que acaba de elegir, sin escribirla de nuevo.
+    await expect(page).toHaveURL(/\/personal$/)
   })
 
-  await test.step('ahora inicia sesión con la contraseña que eligió', async () => {
+  await test.step('la contraseña que eligió también sirve para volver a entrar', async () => {
+    await cerrarSesion(page)
     await iniciarSesion(page, p.correo, p.contrasena)
     await expect(page).toHaveURL(/\/personal$/)
   })

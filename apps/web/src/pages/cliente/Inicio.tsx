@@ -1,11 +1,11 @@
-import { CalendarDays, CalendarPlus, ChevronRight, PawPrint, Plus, Tag } from 'lucide-react'
+import { CalendarDays, CalendarPlus, ChevronRight, PawPrint, Plus, Syringe, Tag } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '../../lib/auth-context'
-import { useCita, useCitas, useMascotas } from '../../lib/queries'
-import { edad, fechaFila, hora, nombreCorto } from '../../lib/format'
+import { useCita, useCitas, useMascotas, useServicios, useVacunasPendientes } from '../../lib/queries'
+import { edad, fechaCorta, fechaFila, hora, nombreCorto } from '../../lib/format'
 import { estadoVisible, lugarDeVisita, proximas } from '../../lib/citas'
 import type { Cita, Mascota } from '../../lib/types'
-import { Accesos, Avatar, BotonEnlace, Cargando, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
+import { Accesos, Alerta, Avatar, BotonEnlace, Cargando, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { Visita } from '../../components/Visita'
 import { IconoEspecie } from '../../components/Filas'
 import { FilaCitaCliente } from './Citas'
@@ -55,6 +55,38 @@ function FilaMascota({ m, siguiente, yaArriba }: { m: Mascota; siguiente?: Cita;
   )
 }
 
+/**
+ * Una tarjeta por mascota con vacunas vencidas (QA P2-8). El botón abre «Programar cita» con la mascota y el servicio de vacunación
+ * ya elegidos; si el catálogo no tiene un servicio de vacunación atendible, solo con la mascota.
+ */
+function VacunasVencidas() {
+  const pendientes = useVacunasPendientes()
+  const servicios = useServicios()
+  const vacunacion = servicios.data?.find((s) => /vacun/i.test(s.nombre) && s.atendible !== false)
+  if (!pendientes.data?.length) return null
+  const porMascota = new Map<number, { nombre: string; vacunas: { vacuna: string; proxima: string | null }[] }>()
+  for (const v of pendientes.data) {
+    const m = porMascota.get(v.id_mascota) ?? { nombre: v.mascota, vacunas: [] }
+    m.vacunas.push({ vacuna: v.vacuna, proxima: v.proxima })
+    porMascota.set(v.id_mascota, m)
+  }
+  return (
+    <div className="pc-inicio__vacunas">
+      {[...porMascota].map(([id, m]) => (
+        <Alerta key={id} tipo="aviso">
+          <div className="pc-alerta__cuerpo">
+            <strong>{m.nombre} tiene {m.vacunas.length === 1 ? 'una vacuna vencida' : `${m.vacunas.length} vacunas vencidas`}</strong>
+            <p>{m.vacunas.map((v) => (v.proxima ? `${v.vacuna} (venció el ${fechaCorta(v.proxima)})` : v.vacuna)).join(' · ')}</p>
+            <BotonEnlace to={`/cliente/agendar?mascota=${id}${vacunacion ? `&servicio=${vacunacion.id_servicio}` : ''}`} icono={Syringe} variante="secondary">
+              Agendar vacunación<span className="pc-sr"> de {m.nombre}</span>
+            </BotonEnlace>
+          </div>
+        </Alerta>
+      ))}
+    </div>
+  )
+}
+
 const ACCESOS = [
   { to: '/cliente/agendar', texto: 'Agendar visita', icono: CalendarPlus },
   { to: '/cliente/mascotas', texto: 'Mis mascotas', icono: PawPrint },
@@ -72,6 +104,7 @@ export default function Inicio() {
   return (
     <div className="pc-pantalla">
       <Encabezado titulo={`Hola, ${nombreCorto(usuario?.nombres ?? '')}`} />
+      <VacunasVencidas />
 
       {/* Móvil: visita, accesos, mascotas, después (orden del DOM). Escritorio: visita y «Después» a la
           izquierda; accesos y mascotas en la columna lateral. */}
@@ -81,10 +114,13 @@ export default function Inicio() {
             {citas.isPending ? <Cargando filas={2} etiqueta="Cargando tu próxima visita" /> : primera ? (
               <ProximaVisita cita={primera} />
             ) : (
-              // Sin mascotas, la acción útil es registrarla (más abajo); aquí no se duplica.
+              // Sin mascotas aún no se puede agendar: la acción es registrar la primera (QA P3-3), que es lo que sigue.
               <Vacio icono={CalendarDays} nivel="h3" titulo="No tienes visitas programadas"
-                texto="Agenda una consulta, vacuna o baño y el profesional irá hasta tu casa."
-                accion={sinMascotas ? undefined : <BotonEnlace to="/cliente/agendar" icono={CalendarPlus}>Programar cita</BotonEnlace>} />
+                texto={sinMascotas ? 'Primero registra a tu mascota; después podrás agendar una consulta, vacuna o baño y el profesional irá hasta tu casa.'
+                  : 'Agenda una consulta, vacuna o baño y el profesional irá hasta tu casa.'}
+                accion={sinMascotas
+                  ? <BotonEnlace to="/cliente/mascotas/nueva" icono={PawPrint}>Registra tu primera mascota</BotonEnlace>
+                  : <BotonEnlace to="/cliente/agendar" icono={CalendarPlus}>Programar cita</BotonEnlace>} />
             )}
           </Seccion>
         </div>
@@ -98,7 +134,7 @@ export default function Inicio() {
               {(ms) => ms.length === 0 ? (
                 <Vacio icono={PawPrint} nivel="h3" titulo="Registra tu primera mascota"
                   texto="Necesitamos sus datos para agendar citas y guardar su historial."
-                  accion={<BotonEnlace to="/cliente/mascotas/nueva" variante={primera ? 'secondary' : 'primary'}>Registrar mascota</BotonEnlace>} />
+                  accion={<BotonEnlace to="/cliente/mascotas/nueva" variante="secondary">Registrar mascota</BotonEnlace>} />
               ) : (
                 <ul className="pc-lista">
                   {ms.map((m) => (

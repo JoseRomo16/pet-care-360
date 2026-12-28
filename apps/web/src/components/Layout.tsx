@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router'
 import {
-  CalendarDays, ClipboardList, Home, LayoutDashboard, LogOut, PawPrint, Tags, Undo2, UserRound, Users, Wallet, type LucideIcon,
+  CalendarDays, ClipboardList, History, Home, LayoutDashboard, LogOut, PawPrint, Tags, Undo2, UserRound, Users, Wallet, type LucideIcon,
 } from 'lucide-react'
 import { inicioDeRol, useAuth } from '../lib/auth-context'
 import type { Rol } from '../lib/types'
@@ -23,6 +23,7 @@ const NAV: Record<Rol, ItemNav[]> = {
   ],
   Personal: [
     { to: '/personal', texto: 'Agenda', icono: CalendarDays, exacto: true, incluye: '/personal/citas' },
+    { to: '/personal/historial', texto: 'Historial', icono: History },
     { to: '/personal/perfil', texto: 'Perfil', icono: UserRound },
   ],
   Administrador: [

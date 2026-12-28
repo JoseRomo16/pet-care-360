@@ -19,6 +19,8 @@ router.get('/buscar', requireRole('Administrador'), validate(buscarQuerySchema, 
 // El resto requiere un Cliente autenticado.
 router.use(requireRole('Cliente'));
 
+// Antes de «/:id»: si no, «vacunas-pendientes» se leería como un id.
+router.get('/vacunas-pendientes', controller.vacunasPendientes);
 router.post('/', validate(crearMascotaSchema), controller.crear);
 router.get('/', controller.listar);
 router.get('/:id', validate(idParamSchema, 'params'), controller.obtener);

@@ -1,4 +1,5 @@
 import * as service from './citas.service.js';
+import { historialDelProfesional } from './historial.js';
 
 export async function programar(req, res, next) {
   try { res.status(201).json(await service.programar(req.user, req.body)); }
@@ -32,6 +33,11 @@ export async function enCamino(req, res, next) {
 
 export async function registrarTratamiento(req, res, next) {
   try { res.status(201).json(await service.registrarTratamiento(req.user, req.params.id, req.body)); }
+  catch (e) { next(e); }
+}
+
+export async function historial(req, res, next) {
+  try { res.status(200).json(await historialDelProfesional(req.user, req.query)); }
   catch (e) { next(e); }
 }
 

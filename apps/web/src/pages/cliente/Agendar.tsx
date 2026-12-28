@@ -12,7 +12,7 @@ import { planMasConveniente, planParaServicio } from '../../lib/planes'
 import { dinero, fechaLarga, hora, primerDiaAgendable } from '../../lib/format'
 import { useConfiguracion } from '../../lib/configuracion'
 import { avisoSinCobertura, buscarCiudad, listaLegible } from '../../lib/ciudades'
-import type { Horario, MedioPago } from '../../lib/types'
+import type { Horario, MedioPago, Servicio, Suscripcion } from '../../lib/types'
 import { ApiError, erroresPorCampo } from '../../lib/api'
 import { inicioDeVisita, textoLimite } from '../../lib/citas'
 import {
@@ -49,6 +49,14 @@ function Grupo({ id, titulo, children }: { id: string; titulo: string; children:
       {children}
     </div>
   )
+}
+
+/** Aviso en la tarjeta de un servicio: el plan de la mascota lo cubre (QA P3-4: antes solo se sabía en el paso 3). */
+function IncluidoEnPlan({ subs, idMascota, servicio, fecha }: { subs: Suscripcion[]; idMascota: number; servicio: Servicio; fecha: string }) {
+  const usable = planParaServicio(subs, idMascota, servicio, fecha).usable
+  if (!usable) return null
+  const quedan = usable.uso.restantes
+  return <span className="pc-opcion__meta pc-opcion__plan">Incluido en tu plan · {quedan === 1 ? 'te queda 1 uso' : `te quedan ${quedan} usos`}</span>
 }
 
 /** Indicador compacto del asistente: es una secuencia, así que se numera. */
@@ -92,7 +100,9 @@ export default function Agendar() {
   const avisar = useAviso()
 
   const [idElegida, setIdElegida] = useState<number | undefined>(() => Number(params.get('mascota')) || undefined)
+  // `?servicio=` llega, por ejemplo, desde la tarjeta «Vacuna vencida» del Inicio; solo vale si el servicio existe en el catálogo.
   const [servicioElegido, setIdServicio] = useState<number>()
+  const servicioDelEnlace = Number(params.get('servicio')) || undefined
   // Lo elegido en la portada (si lo hubo) llega prellenado; el horario se elige con la disponibilidad real.
   const [preferencia] = useState(leerPreferencia)
   // El día solo queda fijo cuando la persona lo toca; mientras tanto se propone el primer día con cupos (hoy, o mañana
@@ -105,7 +115,9 @@ export default function Agendar() {
   const [elegida, setElegida] = useState<'plan' | 'pago'>()
 
   // Sin elección propia todavía, vale el servicio que se escogió en la portada.
-  const idServicio = servicioElegido ?? servicios.data?.find((s) => s.nombre === preferencia?.servicio)?.id_servicio
+  const idServicio = servicioElegido
+    ?? servicios.data?.find((s) => s.id_servicio === servicioDelEnlace && s.atendible !== false)?.id_servicio
+    ?? servicios.data?.find((s) => s.nombre === preferencia?.servicio)?.id_servicio
   // Se usa una sola vez: queda en el estado de esta pantalla y se borra del navegador.
   useEffect(() => { if (preferencia) borrarPreferencia() }, [preferencia])
 
@@ -265,9 +277,10 @@ export default function Agendar() {
                         <span className="pc-opcion__texto">
                           <span className="pc-opcion__titulo">{s.nombre}</span>
                           <span className="pc-opcion__meta">
-                            {s.duracion_min} min, desde <span className="pc-numerico">{dinero(s.precio_base)}</span>
+                            {s.duracion_min} min, <span className="pc-numerico">{dinero(s.precio_base)}</span>
                             {s.requiere_veterinario ? ', con veterinario' : ''}
                           </span>
+                          {idMascota && subs.data && <IncluidoEnPlan subs={subs.data} idMascota={idMascota} servicio={s} fecha={fecha} />}
                           {s.atendible === false && <span className="pc-opcion__meta">Por ahora no hay un profesional disponible para este servicio.</span>}
                         </span>
                         {idServicio === s.id_servicio && <Check className="pc-opcion__marca" size={22} aria-hidden="true" />}

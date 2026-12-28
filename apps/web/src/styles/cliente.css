@@ -264,3 +264,17 @@
 /* Avisos de Agendar (límite para cancelar, alguien que reciba al profesional) */
 .pc-agendar__avisos { display: grid; gap: var(--pc-space-2); }
 .pc-agendar__avisos p { margin: 0; }
+
+/* Inicio: una tarjeta «Vacuna vencida» por mascota, antes de la próxima visita. */
+.pc-inicio__vacunas { display: grid; gap: var(--pc-space-3); }
+.pc-inicio__vacunas:empty { display: none; }
+
+/* Agendar: el servicio que cubre el plan de la mascota se distingue de un vistazo. */
+.pc-opcion__plan { color: var(--pc-color-primary-tint-text); font-weight: 600; }
+
+/* Historial del profesional: cifras arriba, visitas con su calificación y el comentario del cliente. */
+.pc-historial-pro__cifras { margin: 0; }
+.pc-historial-pro__nota { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; white-space: nowrap; }
+.pc-historial-pro__nota svg { color: var(--pc-color-warning); fill: currentColor; }
+.pc-historial-pro__comentario { display: block; margin-top: 4px; font: var(--pc-text-body-sm); color: var(--pc-color-text-secondary); overflow-wrap: anywhere; }
+.pc-historial-pro__paginas { display: flex; align-items: center; justify-content: space-between; gap: var(--pc-space-3); margin-top: var(--pc-space-4); }

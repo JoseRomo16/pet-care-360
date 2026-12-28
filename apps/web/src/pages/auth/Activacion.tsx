@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { MailCheck } from 'lucide-react'
 import { ApiError, apiFetch, erroresPorCampo } from '../../lib/api'
+import { inicioDeRol, useAuth } from '../../lib/auth-context'
 import { Alerta, AlertaError, Boton, BotonEnlace, Campo } from '../../components/ui'
 import { contrasenaCumple } from '../../lib/contrasena'
 import { AuthMarco } from './AuthMarco'
@@ -29,6 +30,8 @@ const SIN_TOKEN = new ApiError(0, 'ENLACE_INVALIDO', 'El enlace de activación e
 /** Destino del enlace del correo. Activa con un clic: los antivirus que abren enlaces no lo consumen. */
 export default function Activar() {
   const [params] = useSearchParams()
+  const { iniciarSesion } = useAuth()
+  const navegar = useNavigate()
   const token = params.get('token') ?? ''
   // «crear»: cuenta de profesional creada por la administración; elige su contraseña aquí.
   const crear = params.get('modo') === 'crear'
@@ -42,7 +45,16 @@ export default function Activar() {
     setEnviando(true)
     setError(null)
     try {
-      await apiFetch('POST', '/auth/activar', { body: { token, contrasena }, anonimo: true })
+      const r = await apiFetch<{ correo?: string }>('POST', '/auth/activar', { body: { token, contrasena }, anonimo: true })
+      // La persona acaba de escribir su contraseña: entra con ella por el inicio de sesión de siempre, sin pedírsela otra vez (QA P3-1).
+      // Si algo falla, queda el aviso de «cuenta activa» y el botón para iniciar sesión.
+      if (r.correo) {
+        try {
+          const u = await iniciarSesion(r.correo, contrasena)
+          navegar(inicioDeRol(u.rol), { replace: true })
+          return
+        } catch { /* sigue al aviso de abajo */ }
+      }
       setHecho(true)
     } catch (err) {
       setError(err)
