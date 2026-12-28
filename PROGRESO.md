@@ -8,7 +8,7 @@ Reglas: un PR a la vez, cada uno en su rama desde `main` actualizado; se muestra
 | 0 | Documentos del plan (`INFORME_QA_PETCARE.md`, `PLAN_FINANZAS.md`, este archivo) | `docs/plan-qa-y-finanzas` | Integrado (#16) |
 | 1 | QA PR A: visita segura, inasistencias y cancelaciones | `fix/visita-segura` | Integrado (#19). Política de inasistencia **activa por defecto**; incluye `/ayuda` y la ronda de QA (`docs/qa/RONDA_A.md`) |
 | 2 | QA PR B: solo Pasto, reservas con 2 horas y traslado | `feat/pasto-y-reservas` | Integrado (#22, 28 de diciembre). La migración 017 ya estaba aplicada y registrada en Supabase; producción verificada con lecturas (ver «Estado real de producción») |
-| 3 | Tarea C: aviso de migraciones pendientes + reintento de pago con menos de 2 h | `feat/migraciones-y-reintento-pago` | **PR abierto, sin integrar.** Sin migración nueva ni variables nuevas. Qué probar: sección «Tarea C» más abajo |
+| 3 | Tarea C: aviso de migraciones pendientes + reintento de pago con menos de 2 h | `feat/migraciones-y-reintento-pago` | **PR #23 abierto, sin integrar.** Sin migración nueva ni variables nuevas. Qué probar: sección «Tarea C» más abajo |
 | 4 | Planes anuales desde el panel (Tarea B) | `feat/planes-anuales-panel` | Aprobada, pendiente de lista de archivos. Las cantidades se muestran antes de guardar y no dependen del nombre; el contenido de un plan con compras queda congelado |
 | 5 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | Pendiente (no empezar hasta que el propietario lo ordene) |
 | 6 | QA PR C: roles conectados | `feat/roles-conectados` | Pendiente |
@@ -70,7 +70,7 @@ Qué probar a mano en producción (después de integrar):
 6. Reprogramar: el diálogo abre en el día de la cita; mover a un horario con menos de 2 h dice que no se puede (el administrador sí puede).
 7. `/terminos` y `/privacidad`: muestran Pasto, Nariño, el correo de soporte y la lista de datos por completar; no aparece ninguna nota del abogado.
 
-## Tarea C: aviso de migraciones pendientes y reintento de pago (PR abierto)
+## Tarea C: aviso de migraciones pendientes y reintento de pago (PR #23 abierto)
 Sin migración nueva y sin variables nuevas en Render.
 
 Qué cambia:
