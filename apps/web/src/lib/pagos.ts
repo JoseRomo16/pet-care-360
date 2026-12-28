@@ -30,6 +30,8 @@ export interface Pago {
   fecha_cita: string | null
   hora_cita: string | null
   estado_cita: string | null
+  /** Quién atenderá la cita (solo en pagos de una atención). */
+  profesional: string | null
   estado_devolucion: string | null
   monto_devolucion: string | null
 }

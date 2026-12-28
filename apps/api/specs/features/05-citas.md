@@ -92,6 +92,15 @@ Sin GPS: el profesional declara cuántos minutos estima tardar.
 - Al pasar la cita a `Realizada`, `No atendida` o `Cancelada` ambos campos se ponen en
   `null`: el aviso solo tiene sentido mientras la cita sigue Confirmada.
 
+## Roles conectados (QA PR C)
+Lo que hace cada rol se ve en los otros dos.
+- **P2‑1 · comprobante:** tras pagar, la cita queda `Programada`: el título dice «Pago recibido: tu cita está programada» (o «confirmada» solo si `estado_cita` ya lo es) y que el cliente será avisado cuando el profesional la confirme. `GET /pagos` trae `profesional`.
+- **P2‑2 · avisos:** al pasar a `Confirmada` el cliente recibe «{Profesional} confirmó tu visita» (respeta `correo_recordatorio_cita`; una vez por confirmación). Al pasar a `Realizada` recibe **un** correo con el resumen y la invitación a calificar (una sola vez por cita, no depende de que se registre el tratamiento; el detalle de lo hecho queda en la app). Reprogramar o cambiar de profesional libera el aviso de confirmación.
+- **P2‑3 · «No puedo atenderla»:** `POST /citas/:id/no-puedo { motivo }` (ver contrato). No cambia el estado, no avisa al cliente y no libera el horario: la administración decide. El aviso se retira al confirmar, reprogramar o cambiar de profesional (era de ese horario). La agenda del profesional muestra «Avisaste que no puedes atenderla» con su motivo; el panel muestra el chip «Avisó que no puede» y una alerta en el detalle.
+- **P2‑4 · agendar y cambiar de profesional (Administrador):** «Nueva cita» busca la mascota (`GET /mascotas/buscar`), elige servicio y horario libre y usa `POST /citas` como Administrador (**sin cobro**: cortesías o atenciones cobradas fuera de la plataforma). «Cambiar profesional» usa `GET /citas/:id/profesionales` y `PATCH /citas/:id/profesional`. Dos cambios simultáneos: uno gana y el otro recibe 422 `CITA_MODIFICADA` o `PROFESIONAL_NO_DISPONIBLE`.
+- **P2‑5 · panel completo:** `GET /citas` (Administrador) trae `cliente`; el detalle muestra profesional y cargo, cobertura (plan y su uso) o pago (valor, medio, referencia), devolución y calificación. Una cita creada por el administrador dice «Sin cobro registrado».
+- **P2‑7 · quién recibe visitas:** un profesional es **asignable** si su ficha está `Disponible` y, si tiene cuenta, la cuenta está activada y activa (`personal/asignable.js`). Los invitados que aún no activan no aparecen en el catálogo (`atendible`), ni en la disponibilidad, ni como opción al agendar o cambiar. Las fichas sin cuenta siguen siendo asignables mientras estén `Disponible`.
+
 ## Tratamiento (RF-08) — POST /citas/:id/tratamiento
 - Solo el Personal asignado (o Admin). Acceso del Personal: ver `06-personal.md`.
 - La cita debe estar `Realizada` → si no, 422 `ESTADO_INVALIDO`.

@@ -58,3 +58,18 @@ export async function extenderPlan(req, res, next) {
   try { res.json(await service.extenderPlan(req.user, req.params.id, req.body)); }
   catch (e) { next(e); }
 }
+
+export async function noPuedoAtender(req, res, next) {
+  try { res.json(await service.noPuedoAtender(req.user, req.params.id, req.body)); }
+  catch (e) { next(e); }
+}
+
+export async function profesionalesParaCambio(req, res, next) {
+  try { res.json(await service.profesionalesParaCambio(req.user, req.params.id)); }
+  catch (e) { next(e); }
+}
+
+export async function cambiarProfesional(req, res, next) {
+  try { res.json(await service.cambiarProfesional(req.user, req.params.id, req.body.id_personal)); }
+  catch (e) { next(e); }
+}

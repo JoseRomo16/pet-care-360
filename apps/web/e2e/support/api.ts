@@ -1,6 +1,7 @@
 import { nombreFestivo } from '../../../api/src/utils/festivos.js'
 import { API_URL, WEB_URL } from './entorno'
-import { activacionDe } from './correo'
+import { activacionDe, invitacionDe } from './correo'
+import { concederConsentimientos, sql } from './bd'
 import type { Propietario } from './datos'
 
 async function llamar<T>(metodo: string, ruta: string, opciones: { body?: unknown; token?: string } = {}): Promise<T> {
@@ -85,4 +86,24 @@ export async function profesionalInvitado(p: Propietario): Promise<void> {
       cuenta: { direccion: p.direccion, ciudad: p.ciudad, autoriza_datos: true },
     },
   })
+}
+
+/**
+ * Un veterinario nuevo con la cuenta ya ACTIVADA (invitación por correo y contraseña propia) y con los consentimientos legales
+ * aceptados, para que entre directo a su agenda. Desde ese momento puede recibir visitas de cualquiera: la prueba que lo crea lo retira al terminar (`retirarProfesional`). Devuelve su id_personal.
+ */
+export async function veterinarioActivo(p: Propietario): Promise<number> {
+  const admin = await llamar<{ token: string }>('POST', '/auth/login', { body: { correo: 'admin@petcare360.co', contrasena: 'Admin123*' } })
+  const r = await llamar<{ id_personal: number }>('POST', '/personal', {
+    token: admin.token,
+    body: {
+      numero_documento: p.documento, nombres: p.nombres, apellidos: p.apellidos, cargo: 'Médico veterinario', tarjeta_profesional: `TP-${p.documento}`,
+      telefono: p.celular, correo: p.correo, cuenta: { direccion: p.direccion, ciudad: p.ciudad, autoriza_datos: true },
+    },
+  })
+  const token = new URL(await invitacionDe(p.correo), WEB_URL).searchParams.get('token')
+  await llamar('POST', '/auth/activar', { body: { token, contrasena: p.contrasena } })
+  const [u] = await sql<{ id_usuario: number }>('SELECT id_usuario FROM personal WHERE id_personal = $1', [r.id_personal])
+  await concederConsentimientos(u.id_usuario)
+  return r.id_personal
 }

@@ -9,6 +9,7 @@ import { exigirDiaAtendible, motivoSinAtencion } from '../../utils/festivos.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
 import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
 import { exigirCobertura } from './cobertura.js';
+import { personalAsignableSql } from '../personal/asignable.js';
 
 // Jornada de atención a domicilio (spec 07): 08:00–18:00 en pasos de 30 min.
 const JORNADA_INICIO = 8 * 60;
@@ -126,10 +127,10 @@ export async function validarReserva(user, data, { reservaVigente = false } = {}
   // La duración la fija el servicio (nunca el cliente) y la visita debe caber en la jornada.
   exigirDentroDeJornada(data.hora_inicio, servicio.duracion_min);
 
-  const per = await query(`SELECT cargo, estado FROM personal WHERE id_personal = $1`, [data.id_personal]);
+  const per = await query(`SELECT p.cargo, ${personalAsignableSql('p')} AS asignable FROM personal p WHERE p.id_personal = $1`, [data.id_personal]);
   if (per.rowCount === 0) throw AppError.noEncontrado('Personal no encontrado');
   const personal = per.rows[0];
-  if (personal.estado !== 'Disponible') {
+  if (!personal.asignable) {
     throw AppError.negocio('PERSONAL_NO_DISPONIBLE', 'El profesional no está disponible');
   }
   const cargo = cargoRequerido(servicio);
@@ -289,8 +290,8 @@ export function politicas() {
  */
 async function profesionalParaHorario(client, { servicio, fecha, ini, fin, idCita, idPersonalActual }) {
   const elegibles = (await client.query(
-    `SELECT id_personal FROM personal
-      WHERE estado = 'Disponible' AND ($1::text IS NULL OR cargo = $1) ORDER BY id_personal`,
+    `SELECT p.id_personal FROM personal p
+      WHERE ${personalAsignableSql('p')} AND ($1::text IS NULL OR p.cargo = $1) ORDER BY p.id_personal`,
     [cargoRequerido(servicio)],
   )).rows.map((p) => p.id_personal);
   const ocupadas = await citasOcupadas(client, { fecha, excluirCita: idCita });
@@ -359,13 +360,15 @@ export async function reprogramar(user, idCita, { fecha, hora }) {
     // "en camino" del nuevo horario deben poder enviarse de nuevo.
     await client.query(
       `DELETE FROM notificacion_enviada WHERE id_entidad = $1
-        AND tipo IN ('cita_recordatorio_24h','cita_recordatorio_2h','cita_en_camino','cita_en_camino_personal',
+        AND tipo IN ('cita_confirmada','cita_recordatorio_24h','cita_recordatorio_2h','cita_en_camino','cita_en_camino_personal',
                      'cita_reprogramada','cita_reprogramada_personal','cita_reprogramada_liberada')`,
       [idCita],
     );
     const r = await client.query(
       `UPDATE cita SET fecha = $2, hora_inicio = $3, hora_fin = $4, id_personal = $5, estado = 'Programada',
-              en_camino_desde = NULL, llegada_estimada = NULL
+              en_camino_desde = NULL, llegada_estimada = NULL,
+              -- El aviso «no puedo atenderla» era de ese horario: si cambia la fecha, la hora o el profesional, deja de valer.
+              no_puede_motivo = NULL, no_puede_en = NULL
         WHERE id_cita = $1 RETURNING ${CITA_COLS}`,
       [idCita, fecha, hora, horaFin, idPersonal],
     );
@@ -408,11 +411,15 @@ export async function listar(user, filtros = {}) {
   if (filtros.id_mascota) { cond.push(`c.id_mascota = $${i++}`); params.push(filtros.id_mascota); }
 
   const where = cond.length ? `WHERE ${cond.join(' AND ')}` : '';
+  // Solo el equipo ve si el profesional avisó que no puede atender; solo el administrador, el nombre del cliente (P2-5).
+  const extra = user.rol === 'Cliente' ? ''
+    : `, c.no_puede_en${user.rol === 'Administrador' ? ", u.nombres || ' ' || u.apellidos AS cliente" : ''}`;
   const r = await query(
     `SELECT ${qualify(CITA_COLS, 'c')}, m.nombre AS mascota, m.especie, s.nombre AS servicio,
-            p.nombres || ' ' || p.apellidos AS personal
+            p.nombres || ' ' || p.apellidos AS personal${extra}
        FROM cita c
        JOIN mascota m  ON m.id_mascota = c.id_mascota
+       JOIN usuario u  ON u.id_usuario = m.id_usuario
        JOIN servicio s ON s.id_servicio = c.id_servicio
        JOIN personal p ON p.id_personal = c.id_personal
        ${where}
@@ -536,6 +543,8 @@ export async function obtener(user, idCita) {
     delete detalle.excepcion_por;
     delete detalle.excepcion_en;
     delete detalle.excepcion_motivo;
+    delete detalle.no_puede_motivo; // aviso interno del profesional a la administración
+    delete detalle.no_puede_en;
     // La devolución se proyecta a lo que el cliente necesita saber: nada de motivos internos ni de notas del equipo.
     if (detalle.devolucion) {
       const { id_devolucion, estado, metodo, monto, fecha_solicitud, fecha_proceso } = detalle.devolucion;
@@ -647,7 +656,10 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
               llegada_estimada = CASE WHEN $3 THEN NULL ELSE llegada_estimada END,
               motivo_no_atendida = COALESCE($4, motivo_no_atendida),
               nota_no_atendida   = COALESCE($5, nota_no_atendida),
-              motivo_cancelacion = COALESCE($6, motivo_cancelacion)
+              motivo_cancelacion = COALESCE($6, motivo_cancelacion),
+              -- Quien confirma (el profesional o la administración) resuelve el aviso «no puedo atenderla».
+              no_puede_motivo = CASE WHEN $3 THEN no_puede_motivo ELSE NULL END,
+              no_puede_en     = CASE WHEN $3 THEN no_puede_en     ELSE NULL END
         WHERE id_cita = $2 RETURNING ${CITA_COLS}`,
       [nuevoEstado, idCita, nuevoEstado !== 'Confirmada', inasistencia?.motivo ?? null, inasistencia?.nota ?? null,
         cancelaEquipo ? extra.nota : null],
@@ -667,6 +679,8 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
     }
     return { fila: r.rows[0], devolucion: dev };
   });
+  if (nuevoEstado === 'Confirmada') await avisos.citaConfirmada(idCita); // nunca lanza (P2-2)
+  if (nuevoEstado === 'Realizada') await avisos.visitaTerminada(idCita);  // nunca lanza (P2-2)
   if (nuevoEstado === 'Cancelada') await avisos.citaCancelada(idCita, user.rol, cancelaEquipo ? extra.nota : null);
   if (inasistencia) await avisos.citaNoAtendida(idCita, inasistencia.motivo);
   await devoluciones.despuesDeSolicitar(devolucion);
@@ -792,6 +806,102 @@ export async function enCamino(user, idCita, minutos) {
   return obtener(user, idCita);
 }
 
+/**
+ * El profesional avisa a la administración que no podrá atender una visita (P2-3). NO cambia el estado de la cita ni avisa
+ * al cliente: guarda el motivo y el instante, y la administración decide (cambiar de profesional o cancelar). Una sola vez
+ * por visita: un segundo toque (doble clic) recibe 409 sin duplicar el correo.
+ */
+export async function noPuedoAtender(user, idCita, { motivo }) {
+  const cita = await obtener(user, idCita); // 404 si la visita no es de este profesional
+  if (!['Programada', 'Confirmada'].includes(cita.estado)) {
+    throw AppError.negocio('ESTADO_INVALIDO', `Una visita ${cita.estado.toLowerCase()} ya no se puede declinar`);
+  }
+  // Condicional y atómico: dos solicitudes simultáneas no pueden registrar dos avisos.
+  const r = await query(
+    `UPDATE cita SET no_puede_motivo = $2, no_puede_en = now()
+      WHERE id_cita = $1 AND estado IN ('Programada','Confirmada') AND no_puede_en IS NULL RETURNING id_cita`,
+    [idCita, motivo]);
+  if (r.rowCount === 0) {
+    throw new AppError('YA_AVISADO', 409, 'Ya avisaste a la administración que no puedes atender esta visita');
+  }
+  await avisos.profesionalNoPuede(idCita, motivo); // nunca lanza
+  return obtener(user, idCita);
+}
+
+/** Profesionales que podrían tomar esta cita: asignables, del cargo que exige el servicio y libres a esa hora (traslado incluido). */
+async function candidatosParaCita(db, cita, servicio) {
+  const fecha = String(cita.fecha).slice(0, 10);
+  const ini = aMinutos(String(cita.hora_inicio).slice(0, 5));
+  const fin = aMinutos(String(cita.hora_fin).slice(0, 5));
+  const elegibles = (await db.query(
+    `SELECT p.id_personal, p.nombres || ' ' || p.apellidos AS nombre, p.cargo FROM personal p
+      WHERE ${personalAsignableSql('p')} AND ($1::text IS NULL OR p.cargo = $1) AND p.id_personal <> $2
+      ORDER BY p.nombres, p.apellidos, p.id_personal`,
+    [cargoRequerido(servicio), cita.id_personal])).rows;
+  const ocupadas = await citasOcupadas(db, { fecha, excluirCita: cita.id_cita });
+  return elegibles.filter((p) => !hayChoque(ini, fin, ocupadas.filter((c) => c.id_personal === p.id_personal)));
+}
+
+const SQL_SERVICIO_DE_CITA = `SELECT s.requiere_veterinario, s.categoria FROM cita c JOIN servicio s ON s.id_servicio = c.id_servicio WHERE c.id_cita = $1`;
+
+/** Opciones para «Cambiar profesional» (solo administrador). */
+export async function profesionalesParaCambio(user, idCita) {
+  const cita = await obtener(user, idCita);
+  if (!['Programada', 'Confirmada'].includes(cita.estado)) {
+    throw AppError.negocio('CITA_NO_REASIGNABLE', `A una cita ${cita.estado.toLowerCase()} no se le cambia el profesional`);
+  }
+  const servicio = (await query(SQL_SERVICIO_DE_CITA, [idCita])).rows[0];
+  return candidatosParaCita({ query }, cita, servicio);
+}
+
+/**
+ * Cambia al profesional de una cita Programada o Confirmada, en la misma fecha y hora (solo administrador, P2-4). El nuevo
+ * debe ser asignable, del cargo que exige el servicio y estar libre (traslado incluido). La visita vuelve a «Programada»:
+ * el nuevo profesional debe confirmarla. Se avisa al cliente, al nuevo profesional y al anterior.
+ */
+export async function cambiarProfesional(user, idCita, idPersonal) {
+  const cita = await obtener(user, idCita);
+  if (!['Programada', 'Confirmada'].includes(cita.estado)) {
+    throw AppError.negocio('CITA_NO_REASIGNABLE', `A una cita ${cita.estado.toLowerCase()} no se le cambia el profesional`);
+  }
+  if (cita.id_personal === idPersonal) {
+    throw AppError.negocio('PROFESIONAL_SIN_CAMBIOS', 'Esa visita ya la atiende ese profesional');
+  }
+  const servicio = (await query(SQL_SERVICIO_DE_CITA, [idCita])).rows[0];
+  const fecha = String(cita.fecha).slice(0, 10);
+  const previo = await withTransaction(async (client) => {
+    await bloquearAgendaDelDia(client, fecha); // serializa a quienes toman horarios ese día
+    const vigente = (await client.query('SELECT estado, id_personal, fecha, hora_inicio, hora_fin FROM cita WHERE id_cita = $1 FOR UPDATE', [idCita])).rows[0];
+    if (!['Programada', 'Confirmada'].includes(vigente.estado)) {
+      throw AppError.negocio('CITA_NO_REASIGNABLE', `A una cita ${vigente.estado.toLowerCase()} no se le cambia el profesional`);
+    }
+    // Otra solicitud pudo mover la cita entre la lectura y el bloqueo: los horarios de abajo serían de otro día u hora.
+    if (String(vigente.fecha).slice(0, 10) !== fecha || String(vigente.hora_inicio).slice(0, 5) !== String(cita.hora_inicio).slice(0, 5)) {
+      throw AppError.negocio('CITA_MODIFICADA', 'La cita cambió mientras la revisabas. Ábrela de nuevo e inténtalo otra vez');
+    }
+    if (vigente.id_personal === idPersonal) {
+      throw AppError.negocio('PROFESIONAL_SIN_CAMBIOS', 'Esa visita ya la atiende ese profesional');
+    }
+    const libres = await candidatosParaCita(client, { ...cita, id_personal: vigente.id_personal }, servicio);
+    if (!libres.some((p) => p.id_personal === idPersonal)) {
+      throw AppError.negocio('PROFESIONAL_NO_DISPONIBLE',
+        'Ese profesional no puede tomar la visita: no está habilitado, no tiene el cargo que exige el servicio o tiene otra visita muy cerca de ese horario');
+    }
+    const anterior = (await client.query(`SELECT nombres || ' ' || apellidos AS nombre FROM personal WHERE id_personal = $1`, [vigente.id_personal])).rows[0];
+    await client.query(
+      `UPDATE cita SET id_personal = $2, estado = 'Programada', en_camino_desde = NULL, llegada_estimada = NULL,
+              no_puede_motivo = NULL, no_puede_en = NULL
+        WHERE id_cita = $1`, [idCita, idPersonal]);
+    // Lo que el profesional anterior generó (confirmación, «en camino») no vale para el nuevo.
+    await client.query(
+      `DELETE FROM notificacion_enviada WHERE id_entidad = $1
+        AND tipo IN ('cita_confirmada','cita_en_camino','cita_en_camino_personal')`, [idCita]);
+    return { idPersonalAnterior: vigente.id_personal, nombreAnterior: anterior?.nombre ?? null };
+  });
+  await avisos.profesionalCambiado(idCita, previo); // nunca lanza
+  return obtener(user, idCita);
+}
+
 /** Registra el tratamiento de una cita Realizada (Personal asignado o Administrador). */
 export async function registrarTratamiento(user, idCita, data) {
   const cita = await obtener(user, idCita);
@@ -858,9 +968,9 @@ export async function disponibilidad(user, { id_servicio, fecha, excluir_cita: e
   if (servicio.estado !== 'Activo') throw AppError.negocio('SERVICIO_INACTIVO', 'El servicio no está disponible');
 
   const elegibles = (await query(
-    `SELECT id_personal, nombres || ' ' || apellidos AS nombre FROM personal
-      WHERE estado = 'Disponible' AND ($1::text IS NULL OR cargo = $1)
-      ORDER BY id_personal`,
+    `SELECT p.id_personal, p.nombres || ' ' || p.apellidos AS nombre FROM personal p
+      WHERE ${personalAsignableSql('p')} AND ($1::text IS NULL OR p.cargo = $1)
+      ORDER BY p.id_personal`,
     [cargoRequerido(servicio)],
   )).rows;
 

@@ -32,7 +32,7 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
 
   // Servicios y personal distintos por proyecto: el escritorio y el móvil corren en paralelo y no deben competir por el mismo horario.
   const servicio = movil ? 'Consulta general' : 'Baño y peluquería'
-  await test.step('sin plan: paga solo esta atención con la pasarela simulada y la cita queda confirmada', async () => {
+  await test.step('sin plan: paga solo esta atención con la pasarela simulada y la cita queda programada (la confirma el profesional)', async () => {
     await page.goto('/cliente/agendar')
     await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
     await page.getByRole('button', { name: new RegExp(`^${servicio}`) }).click()
@@ -56,7 +56,7 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
     await expect(page).toHaveURL(/\/cliente\/pagos\/[\w-]+/)
     await expect(page.getByRole('heading', { level: 1, name: 'Estamos confirmando tu pago' })).toBeVisible()
     await page.getByRole('button', { name: 'Simular pago aprobado' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Pago recibido: tu cita está confirmada' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pago recibido: tu cita está programada' })).toBeVisible()
     await page.getByRole('link', { name: 'Ver mi cita' }).click()
     await expect(page).toHaveURL(/\/cliente\/citas\/\d+$/)
     await expect(page.getByRole('heading', { level: 1, name: servicio })).toBeVisible()

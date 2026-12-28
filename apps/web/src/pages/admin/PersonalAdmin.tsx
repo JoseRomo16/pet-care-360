@@ -124,7 +124,7 @@ function AccesoPersonal({ p }: { p: Personal }) {
       <p className="pc-campo__label">Acceso a la app: {pendiente ? 'Pendiente de activación' : 'Con acceso'}</p>
       <p className="pc-campo__ayuda">
         {pendiente
-          ? `${p.correo} aún no activó la cuenta ni eligió su contraseña. El enlace vence en 24 horas.`
+          ? `${p.correo} aún no activó la cuenta ni eligió su contraseña. El enlace vence en 24 horas. Mientras no la active no se le asignan visitas.`
           : `Si ${p.nombres} olvidó su contraseña, envíale un enlace a ${p.correo} para crear una nueva.`}
       </p>
       <AlertaError error={accion.error} titulo="No se pudo enviar el correo" />

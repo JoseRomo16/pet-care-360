@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import Panel, { CitasAdmin, DetalleCitaAdmin } from '../pages/admin/Panel'
+import NuevaCita from '../pages/admin/NuevaCita'
 import Devoluciones from '../pages/admin/Devoluciones'
 import Catalogo from '../pages/admin/Catalogo'
 import Calificaciones from '../pages/admin/Calificaciones'
@@ -14,6 +15,7 @@ export default function AreaAdmin() {
       <Route element={<Protegida rol="Administrador" />}>
         <Route index element={<Panel />} />
         <Route path="citas" element={<CitasAdmin />} />
+        <Route path="citas/nueva" element={<NuevaCita />} />
         <Route path="citas/:id" element={<DetalleCitaAdmin />} />
         <Route path="catalogo" element={<Catalogo />} />
         <Route path="devoluciones" element={<Devoluciones />} />

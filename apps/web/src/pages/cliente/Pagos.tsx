@@ -57,9 +57,10 @@ export function ResultadoPago() {
   const q = usePago(referencia, sp.get('id') ?? undefined)
   const estado = q.data?.estado
   const tipo = q.data?.tipo
+  const programada = tipo === 'cita' && q.data?.estado_cita !== 'Confirmada'
   useEffect(() => {
-    document.title = `${estado === 'Aprobado' ? (tipo === 'cita' ? 'Cita confirmada' : 'Plan activado') : estado === 'Rechazado' ? 'Pago no completado' : 'Pago en proceso'} · PetCare 360°`
-  }, [estado, tipo])
+    document.title = `${estado === 'Aprobado' ? (tipo === 'cita' ? (programada ? 'Cita programada' : 'Cita confirmada') : 'Plan activado') : estado === 'Rechazado' ? 'Pago no completado' : 'Pago en proceso'} · PetCare 360°`
+  }, [estado, tipo, programada])
 
   return (
     <div className="pc-pantalla">
@@ -71,9 +72,14 @@ export function ResultadoPago() {
             {p.estado === 'Aprobado' && (
               <div className="pc-comprobante">
                 <div className="pc-comprobante__icono"><CheckCircle2 size={28} aria-hidden="true" /></div>
-                <h1 className="pc-comprobante__titulo">{p.tipo === 'cita' ? 'Pago recibido: tu cita está confirmada' : 'Plan activado'}</h1>
+                {/* Tras pagar la visita queda «Programada»: la confirma el profesional. No se promete lo que aún no pasó. */}
+                <h1 className="pc-comprobante__titulo">{p.tipo === 'cita' ? `Pago recibido: tu cita está ${p.estado_cita === 'Confirmada' ? 'confirmada' : 'programada'}` : 'Plan activado'}</h1>
                 <p className="pc-texto pc-muted">
-                  {p.tipo === 'cita' ? `${p.servicio} para ${p.mascota}: te enviamos los datos por correo.` : `${p.plan} ya cubre a ${p.mascota}.`}
+                  {p.tipo === 'cita'
+                    ? (p.estado_cita === 'Confirmada'
+                      ? `${p.servicio} para ${p.mascota}: te enviamos los datos por correo.`
+                      : `${p.servicio} para ${p.mascota}: te enviamos los datos por correo y te avisaremos cuando ${p.profesional ? p.profesional.split(' ')[0] : 'el profesional'} la confirme.`)
+                    : `${p.plan} ya cubre a ${p.mascota}.`}
                 </p>
               </div>
             )}

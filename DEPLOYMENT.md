@@ -268,6 +268,14 @@ configura la URL de eventos de producción y repite una compra de bajo valor.
 
 Pasos: aplicar la migración `016_inasistencias.sql` (idempotente) antes de desplegar la API. Los **Términos suben a la versión 2026-12-27**: todos los usuarios deberán aceptarlos de nuevo en su próximo ingreso (la Política de datos y las autorizaciones no cambian). Siguen los avisos «POR COMPLETAR» de `legal/responsable.ts`.
 
+## Migración 018 del QA PR C (roles conectados)
+
+> **Orden obligatorio: aplica la migración `018_profesional_no_puede.sql` en Supabase ANTES de integrar el PR.** La API nueva lee
+> `cita.no_puede_en` al listar citas; sin la columna, `GET /citas` falla. La 018 es aditiva e idempotente
+> (`ADD COLUMN IF NOT EXISTS`, dos columnas nulas), así que **también funciona con el código anterior**. Aplícala con
+> `npm run db:migrate` desde `apps/api` y comprueba que `schema_migrations` la registró. Sin variables nuevas: el aviso «no puedo» usa
+> `ADMIN_AVISOS_CORREO`, que ya existe (si no está definida, no se envía el correo y el aviso se ve solo en el panel).
+
 ## Variables nuevas del QA PR B (solo Pasto, reservas con 2 horas y traslado)
 
 > **Orden obligatorio: aplica la migración `017_ciudad_atencion.sql` en Supabase ANTES de integrar el PR.** Render publica la API

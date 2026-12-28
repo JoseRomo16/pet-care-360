@@ -11,7 +11,7 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 3 | Tarea C: aviso de migraciones pendientes + reintento de pago con menos de 2 h | `feat/migraciones-y-reintento-pago` | Integrado (#23, 28 de diciembre). Sin migración nueva ni variables nuevas. Producción verificada con lecturas: `/health` con `migraciones_pendientes: 0`. Detalle: sección «Tarea C» |
 | 3b | Arreglo de pruebas que dependían de la fecha y la hora (solo pruebas, sin tocar `src`) | `fix/ci-fechas-y-horas` | Integrado (#24, 28 de diciembre); el CI de `main` volvió a verde. Sección «Arreglo de pruebas…» más abajo |
 | 4 | Planes anuales desde el panel (Tarea B) | `feat/planes-anuales-panel` | **PR abierto, sin integrar** (sale de `main`; sin migración ni variables nuevas). Sección «Planes anuales desde el panel» más abajo |
-| 5 | QA PR C: roles conectados | `feat/roles-conectados` | Pendiente (sale de la rama del PR 4) |
+| 5 | QA PR C: roles conectados | `feat/roles-conectados` | **PR abierto, sin integrar** (sale de la rama del PR 4; depende de él). **Lleva la migración 018: aplicarla en Supabase ANTES de integrar.** Sección «Roles conectados» más abajo |
 | 6 | Finanzas PR 1: ingresos | `feat/finanzas-ingresos` | Pendiente. Autorizado por el propietario para esta noche; sale de la rama del PR 5 |
 | 7 | Finanzas PR 2: profesionales | `feat/finanzas-profesionales` | Pendiente (depende del PR 6) |
 | 8 | QA PR D: salud y pulido | `feat/salud-y-pulido` | Pendiente |
@@ -97,6 +97,20 @@ Solo pruebas: no cambia `src` ni el comportamiento de la aplicación, sin migrac
 - **Fin de la visita relativa:** sumar 30 minutos a un `TIME` da la vuelta a medianoche y viola el CHECK `cita_horas` (`hora_fin > hora_inicio`): pasaba con +45 entre las 22:45 y las 23:14 y con −90 entre la 01:00 y la 01:29. Desde las 23:30 el fin se acota a las 23:59:59.
 
 **Cómo se validó:** `e2e/fechas-relativas.spec.ts` (nueva) simula los 1440 minutos del día con los tres desplazamientos y un año de calendario como «hoy». La prueba de reprogramar se corrió con el reloj congelado a las 00:10, 01:15, 05:30, 12:00, 19:30 y 23:00: la versión anterior falla a las tres primeras y la nueva pasa en las seis.
+
+## Roles conectados (`feat/roles-conectados`, QA PR C)
+> **Aplicar la migración `018_profesional_no_puede.sql` en Supabase ANTES de integrar.** Es aditiva e idempotente (dos columnas nulas en `cita`); la API nueva las lee al listar citas, así que sin ella `GET /citas` falla. Sin variables nuevas (usa `ADMIN_AVISOS_CORREO`, que ya existía: si no está, el aviso «no puedo» no sale por correo pero sí se ve en el panel).
+
+Qué cambia, por punto del informe de QA (§4):
+- **P2‑1** El comprobante del pago dice «tu cita está programada» (la cita queda `Programada` hasta que el profesional la confirma), con su nombre y qué esperar.
+- **P2‑2** Correo al cliente cuando el profesional **confirma** y **uno** al terminar la visita (resumen + invitación a calificar). No hay un tercero al registrar el tratamiento: el detalle de lo hecho queda en la app.
+- **P2‑3** «No puedo atenderla» en la visita del profesional (motivo obligatorio). No cambia el estado ni avisa al cliente; la administración lo ve (chip «Avisó que no puede», alerta en el detalle y correo).
+- **P2‑4** El administrador puede **agendar una cita** («Nueva cita»: busca la mascota, servicio y horario libre; sin cobro) y **cambiar al profesional** de una visita (solo aparecen quienes pueden tomarla; la visita vuelve a «Programada» y se avisa al cliente, al nuevo y al anterior).
+- **P2‑5** La lista de citas del administrador muestra al cliente; el detalle suma profesional, cobertura o pago, devolución y calificación.
+- **P2‑7** Un profesional invitado que aún no activó su cuenta **no recibe visitas** (ni aparece en el catálogo, la disponibilidad ni las opciones de cambio). El panel de Personal lo dice y el contador «Profesionales disponibles» ya no lo cuenta.
+- Pruebas: `apps/api/tests/roles_conectados.test.js` (24; incluye doble clic y dos cambios simultáneos) y `apps/web/e2e/roles-conectados.spec.ts` (3: el flujo de punta a punta pedido, «No puedo atenderla» → cambio de profesional, y «Nueva cita»). Con la mutación del criterio de «asignable» y quitando los avisos, las pruebas fallan (comprobado).
+
+Qué probar a mano (local): crear un profesional con cuenta y mirar que no aparece para agendar hasta activarla; pagar una cita, entrar como el profesional (ve la alergia), confirmar y mirar el correo en Mailpit; pulsar «No puedo atenderla» y, como administrador, «Cambiar profesional»; crear una cita desde «Nueva cita».
 
 ## Planes anuales desde el panel (`feat/planes-anuales-panel`)
 Sin migración y sin variables nuevas. **No carga nada en producción: el catálogo oficial lo crea el propietario desde el panel** (orden en `DEPLOYMENT.md`, sección 4.1).

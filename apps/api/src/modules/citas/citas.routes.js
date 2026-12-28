@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import {
   idParamSchema, programarSchema, reprogramarSchema, cambiarEstadoSchema,
   tratamientoSchema, calificacionSchema, enCaminoSchema, listarQuerySchema, disponibilidadQuerySchema,
-  corregirNoAtendidaSchema, extenderPlanSchema,
+  corregirNoAtendidaSchema, extenderPlanSchema, noPuedoSchema, cambiarProfesionalSchema,
 } from './citas.schema.js';
 
 const router = Router();
@@ -37,6 +37,16 @@ router.patch('/:id/no-atendida', requireRole('Administrador'),
   validate(idParamSchema, 'params'), validate(corregirNoAtendidaSchema), controller.corregirNoAtendida);
 router.patch('/:id/extender-plan', requireRole('Administrador'),
   validate(idParamSchema, 'params'), validate(extenderPlanSchema), controller.extenderPlan);
+
+// Solo el profesional asignado avisa a la administración que no podrá atender (no cambia el estado ni avisa al cliente).
+router.post('/:id/no-puedo', requireRole('Personal'),
+  validate(idParamSchema, 'params'), validate(noPuedoSchema), controller.noPuedoAtender);
+
+// Solo el administrador: quién puede tomar la visita y el cambio de profesional.
+router.get('/:id/profesionales', requireRole('Administrador'),
+  validate(idParamSchema, 'params'), controller.profesionalesParaCambio);
+router.patch('/:id/profesional', requireRole('Administrador'),
+  validate(idParamSchema, 'params'), validate(cambiarProfesionalSchema), controller.cambiarProfesional);
 
 // Solo el profesional asignado avisa que va en camino (ETA declarada, sin GPS).
 router.post('/:id/en-camino', requireRole('Personal'),

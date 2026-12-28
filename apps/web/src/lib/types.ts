@@ -106,6 +106,27 @@ export interface Cita {
   llegada_estimada: string | null
   /** Quién no estuvo cuando la visita quedó «No atendida»; null en las antiguas o en otros estados. */
   motivo_no_atendida?: MotivoNoAtendida | null
+  /** Solo equipo: cuándo el profesional avisó que no podrá atender (null si no avisó). El cliente nunca lo recibe. */
+  no_puede_en?: string | null
+  /** Solo administrador: nombre del propietario. */
+  cliente?: string
+}
+
+/** Mascota encontrada por el administrador para agendarle una cita (sin datos de contacto). */
+export interface MascotaEncontrada {
+  id_mascota: number
+  nombre: string
+  especie: Especie
+  raza: string | null
+  propietario: string
+  ciudad: string | null
+}
+
+/** Profesional que podría tomar una visita (cambio de profesional). */
+export interface ProfesionalOpcion {
+  id_personal: number
+  nombre: string
+  cargo: string
 }
 
 export type MotivoNoAtendida = 'Cliente ausente' | 'Profesional no asistió'
@@ -136,7 +157,9 @@ export interface Calificacion {
   fecha: string
 }
 
-export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'personal'> {
+export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'personal' | 'cliente'> {
+  /** Solo equipo: lo que escribió el profesional al avisar que no podrá atender. */
+  no_puede_motivo?: string | null
   mascota: {
     nombre: string; especie: Especie; raza: string | null
     /** Solo para el profesional y el administrador: información de seguridad de la mascota. */

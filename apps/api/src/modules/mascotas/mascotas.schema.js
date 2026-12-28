@@ -21,3 +21,8 @@ export const actualizarMascotaSchema = crearMascotaSchema.partial().refine(
 export const idParamSchema = z.object({
   id: z.coerce.number().int().positive().max(2147483647),
 });
+
+// Búsqueda del administrador (mínimo 2 letras: no se vuelca la lista completa de clientes).
+export const buscarQuerySchema = z.object({
+  q: z.string().trim().min(2, 'Escribe al menos 2 letras').max(60),
+}).strict();

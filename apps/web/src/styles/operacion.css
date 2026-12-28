@@ -278,3 +278,13 @@
 .pc-atajos__teclas { margin: 0; display: flex; align-items: center; gap: var(--pc-space-1); flex: none; }
 .pc-atajos__combo { display: inline-flex; align-items: center; gap: var(--pc-space-1); }
 .pc-atajos__o { font: var(--pc-text-label); color: var(--pc-color-text-muted); }
+
+/* ── Roles conectados (QA PR C): aviso «no puede» en la tabla y «Nueva cita» del administrador ── */
+.pc-citas__persona .pc-chip { display: flex; width: fit-content; margin-top: var(--pc-space-1); }
+/* Nombres largos (mascota y cliente) se parten en líneas: no deben ensanchar la tabla ni empujar las demás columnas. */
+.pc-citas td.pc-citas__cliente, .pc-citas td.pc-citas__mascota { white-space: normal; overflow-wrap: anywhere; }
+.pc-citas__cliente { min-width: 8rem; max-width: 13rem; }
+.pc-citas__mascota { min-width: 6rem; max-width: 11rem; }
+.pc-alerta p + p { margin-top: var(--pc-space-2); }
+.pc-tabla .pc-citas__chip { display: flex; flex-wrap: wrap; gap: var(--pc-space-1); }
+.pc-agendar-admin { display: grid; gap: var(--pc-space-4); max-width: 44rem; }
