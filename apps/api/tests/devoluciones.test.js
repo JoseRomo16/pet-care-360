@@ -5,6 +5,8 @@ import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { env } from '../src/config/env.js';
 import { aplicarResultado } from '../src/modules/pagos/pagos.service.js';
+import { ajustes, conciliarAnulaciones, intentarAutomatica, PLAZO_ANULACION_MIN } from '../src/modules/devoluciones/devoluciones.service.js';
+import { procesarRecordatorios } from '../src/modules/notificaciones/notificaciones.service.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
 
 afterAll(closePool);
@@ -147,6 +149,56 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
   /** Convierte el pago simulado en uno de Wompi con tarjeta y transacción, como llegaría tras aprobarse. */
   const comoWompi = (t) => query(`UPDATE pago SET proveedor = 'wompi', medio_pago = 'Tarjeta', id_transaccion = 'tx-demo' WHERE id_pago = $1`, [t.idPago]);
   const respuesta = (status, body) => ({ ok: status < 400, status, json: async () => body });
+  const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+  const procesadas = (correo) => asuntos(correo).filter((a) => a.startsWith('Devolución procesada'));
+  const estadoPago = async (t) => (await query('SELECT estado FROM pago WHERE id_pago = $1', [t.idPago])).rows[0].estado;
+
+  // Estas pruebas trabajan con devoluciones por la pasarela: se dejan resueltas las de pruebas anteriores para que la
+  // conciliación (que revisa TODAS las pendientes) solo vea las de cada caso.
+  beforeEach(async () => {
+    ajustes.esperaConsultaMs = 0;
+    await query(`UPDATE devolucion SET estado = 'Procesada', nota = 'limpieza de pruebas' WHERE metodo = 'pasarela' AND estado IN ('Solicitada','Fallida')`);
+  });
+
+  /**
+   * Wompi simulado con estado propio (reemplaza a `fetch`). Qué hace el «anular» (`anular`):
+   *  'inmediato' responde VOIDED · 'tardio' responde APPROVED y la transacción pasa a VOIDED un instante después (lo que Wompi
+   *  hizo en pruebas) · 'aun_no' responde APPROVED y sigue APPROVED · 'rechaza' responde 422 · 'cortado' la llamada se corta por
+   *  tiempo y Wompi SÍ anuló · 'cortado_sin_anular' se corta y Wompi no anuló. `consulta: 'caida'` hace fallar el GET.
+   */
+  function wompiFalso(t, { anular = 'inmediato', demoraMs = 0, consulta = 'ok' } = {}) {
+    const w = { estado: 'APPROVED', anular, demoraMs, consulta, referencia: t.ref, monto: 6000000, anulaciones: 0, consultas: 0 };
+    const datos = (status) => ({ id: 'tx-demo', reference: w.referencia, amount_in_cents: w.monto, currency: 'COP', status, payment_method_type: 'CARD' });
+    const tx = (status) => ({ data: { transaction: datos(status) } }); // POST …/void: { data: { transaction } }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init = {}) => {
+      if (String(url).endsWith('/void') && init.method === 'POST') {
+        w.anulaciones += 1;
+        if (w.demoraMs) await dormir(w.demoraMs);
+        if (w.anular === 'rechaza') return respuesta(422, { error: { type: 'INPUT_VALIDATION_ERROR' } });
+        if (w.anular === 'cortado') { w.estado = 'VOIDED'; throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }); }
+        if (w.anular === 'cortado_sin_anular') throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+        if (w.anular === 'inmediato') { w.estado = 'VOIDED'; return respuesta(200, tx('VOIDED')); }
+        if (w.anular === 'tardio') { w.estado = 'VOIDED'; return respuesta(200, tx('APPROVED')); }
+        return respuesta(200, tx('APPROVED')); // aun_no
+      }
+      w.consultas += 1;
+      if (w.consulta === 'caida') throw new TypeError('fetch failed');
+      return respuesta(200, { data: datos(w.estado) }); // GET …/transactions/{id}: { data: {…} }
+    });
+    return w;
+  }
+  /** Una cita pagada por Wompi, cancelada, cuya anulación quedó «Solicitada» (Wompi sin responder). */
+  async function anulacionPendiente() {
+    const t = await citaPagada();
+    await comoWompi(t);
+    const w = wompiFalso(t, { anular: 'cortado_sin_anular', consulta: 'caida' });
+    expect((await cancelar(t, t.idCita)).status).toBe(200);
+    const dev = (await devs(t.idCita))[0];
+    expect(dev.estado).toBe('Solicitada');
+    Object.assign(w, { anular: 'tardio', consulta: 'ok', anulaciones: 0, consultas: 0 });
+    return { t, w, dev };
+  }
+  const reintentar = (id, token) => request(app).post(`/api/v1/devoluciones/${id}/reintentar`).set(auth(token));
 
   it('void confirmado (VOIDED) → Procesada, pago Reembolsado y correo; la llamada usa la llave privada', async () => {
     const t = await citaPagada();
@@ -158,7 +210,7 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
     expect(f.mock.calls[0][1].method).toBe('POST');
     const dev = (await devs(t.idCita))[0];
     expect(dev).toMatchObject({ estado: 'Procesada', metodo: 'pasarela' });
-    expect((await query('SELECT estado FROM pago WHERE id_pago = $1', [t.idPago])).rows[0].estado).toBe('Reembolsado');
+    expect(await estadoPago(t)).toBe('Reembolsado');
     expect(r.status).toBe(200);
     const asu = asuntos(t.correo);
     expect(asu.some((a) => a.startsWith('Devolución en proceso'))).toBe(true);
@@ -167,62 +219,279 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
     expect(mail.text).toContain('mismo medio de pago');
   });
 
-  it('si la pasarela falla → «Fallida» (nota con el motivo); el administrador reintenta y queda Procesada', async () => {
+  it('el void responde APPROVED y un instante después la transacción es VOIDED → se consulta y queda Procesada (un solo correo, sin esperar al webhook)', async () => {
     const t = await citaPagada();
     await comoWompi(t);
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(respuesta(422, { error: { type: 'INPUT_VALIDATION_ERROR' } }));
+    const w = wompiFalso(t, { anular: 'tardio' });
+    expect((await cancelar(t, t.idCita)).status).toBe(200);
+    const dev = (await devs(t.idCita))[0];
+    expect(dev).toMatchObject({ estado: 'Procesada', metodo: 'pasarela', nota: 'Anulada en la pasarela' });
+    expect(dev.fecha_proceso).not.toBeNull();
+    expect(await estadoPago(t)).toBe('Reembolsado');
+    expect(w.anulaciones).toBe(1);
+    expect(w.consultas).toBeGreaterThanOrEqual(1);
+    expect(procesadas(t.correo)).toHaveLength(1);
+  });
+
+  it('Wompi aún no la anula (sigue APPROVED) → «Solicitada» (en proceso), NUNCA «Fallida»; la tarea periódica la cierra cuando pasa a VOIDED, una sola vez', async () => {
+    const t = await citaPagada();
+    await comoWompi(t);
+    const w = wompiFalso(t, { anular: 'aun_no' });
+    expect((await cancelar(t, t.idCita)).status).toBe(200);
+    const dev = (await devs(t.idCita))[0];
+    expect(dev.estado).toBe('Solicitada');
+    expect(dev.nota).toMatch(/pendiente de confirmación/);
+    expect(await estadoPago(t)).toBe('Aprobado');
+    expect(procesadas(t.correo)).toHaveLength(0);
+
+    w.estado = 'VOIDED'; // Wompi termina la anulación; el webhook nunca llegó
+    const antes = w.anulaciones;
+    expect(await conciliarAnulaciones()).toMatchObject({ revisadas: 1, cerradas: 1 });
+    expect((await devs(t.idCita))[0]).toMatchObject({ estado: 'Procesada', metodo: 'pasarela' });
+    expect(await estadoPago(t)).toBe('Reembolsado');
+    expect(w.anulaciones).toBe(antes); // la conciliación solo consulta: nunca pide otro «anular»
+    expect(procesadas(t.correo)).toHaveLength(1);
+    // Idempotente: otra pasada no la vuelve a tocar ni repite el correo
+    expect(await conciliarAnulaciones()).toMatchObject({ revisadas: 0, cerradas: 0 });
+    expect(procesadas(t.correo)).toHaveLength(1);
+  });
+
+  it('Wompi rechaza el void (422) y la transacción sigue aprobada → «Fallida» con el motivo; reintentar con Wompi ya anulada la cierra SIN enviar otro void', async () => {
+    const t = await citaPagada();
+    await comoWompi(t);
+    const w = wompiFalso(t, { anular: 'rechaza' });
     const r = await cancelar(t, t.idCita);
     expect(r.status).toBe(200); // la cancelación no depende de la pasarela
     const dev = (await devs(t.idCita))[0];
     expect(dev.estado).toBe('Fallida');
     expect(dev.nota).toContain('422');
-    expect((await query('SELECT estado FROM pago WHERE id_pago = $1', [t.idPago])).rows[0].estado).toBe('Aprobado');
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(respuesta(200, { data: { transaction: { status: 'VOIDED' } } }));
+    expect(await estadoPago(t)).toBe('Aprobado');
+    expect(w.anulaciones).toBe(1);
+
+    w.estado = 'VOIDED'; // alguien la anuló desde el panel de Wompi
     const admin = await loginAdmin();
-    const re = await request(app).post(`/api/v1/devoluciones/${dev.id_devolucion}/reintentar`).set(auth(admin));
+    const re = await reintentar(dev.id_devolucion, admin);
+    expect(re.status).toBe(200);
     expect(re.body.estado).toBe('Procesada');
-    // No se reintenta lo ya procesado ni lo manual
-    expect((await request(app).post(`/api/v1/devoluciones/${dev.id_devolucion}/reintentar`).set(auth(admin))).status).toBe(422);
+    expect(w.anulaciones).toBe(1); // no se envió un segundo void
+    expect(await estadoPago(t)).toBe('Reembolsado');
+    expect(procesadas(t.correo)).toHaveLength(1);
+    // No se reintenta lo ya procesado
+    expect((await reintentar(dev.id_devolucion, admin)).status).toBe(422);
   });
 
-  it('devolución «Pendiente manual» + VOIDED de la pasarela → Procesada y pago Reembolsado; marcarla a mano después se rechaza (sin doble devolución)', async () => {
-    const t = await citaPagada();
-    const r = await cancelar(t, t.idCita); // pasarela simulada → cola manual
-    expect(r.body.devolucion.estado).toBe('Pendiente manual');
-    await comoWompi(t); // la pasarela real anula el cobro por su cuenta
-    const res = await aplicarResultado({
-      referencia: t.ref, estado: 'Rechazado', estado_pasarela: 'VOIDED', id_transaccion: 'tx-demo',
-      monto_centavos: 6000000, moneda: 'COP', checksum: 'void-manual-1',
-    }, 'wompi');
-    expect(res).toBe('aplicado');
-    const dev = (await devs(t.idCita))[0];
-    expect(dev.estado).toBe('Procesada');
-    expect((await query('SELECT estado FROM pago WHERE id_pago = $1', [t.idPago])).rows[0].estado).toBe('Reembolsado');
-    const admin = await loginAdmin();
-    const x = await request(app).patch(`/api/v1/devoluciones/${dev.id_devolucion}/devuelta`).set(auth(admin)).send({ nota: 'Devuelto a mano' });
-    expect(x.status).toBe(409);
-    // Caso extremo: pago ya Reembolsado con la devolución aún pendiente → tampoco se marca
-    const t2 = await citaPagada();
-    const r2 = await cancelar(t2, t2.idCita);
-    await query(`UPDATE pago SET estado = 'Reembolsado' WHERE id_pago = $1`, [t2.idPago]);
-    const y = await request(app).patch(`/api/v1/devoluciones/${r2.body.devolucion.id_devolucion}/devuelta`).set(auth(admin)).send({ nota: 'Devuelto a mano' });
-    expect(y.status).toBe(409);
-    expect((await devs(t2.idCita))[0].estado).toBe('Pendiente manual');
-  });
-
-  it('respuesta sin VOIDED → Fallida («no confirmó»); un evento VOIDED posterior de la pasarela la cierra', async () => {
+  it('reintentar una «Fallida» que Wompi todavía puede anular: consulta primero y entonces sí envía el void', async () => {
     const t = await citaPagada();
     await comoWompi(t);
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(respuesta(200, { data: { transaction: { status: 'APPROVED' } } }));
+    const w = wompiFalso(t, { anular: 'rechaza' });
     await cancelar(t, t.idCita);
-    expect((await devs(t.idCita))[0].estado).toBe('Fallida');
-    const res = await aplicarResultado({
-      referencia: t.ref, estado: 'Rechazado', estado_pasarela: 'VOIDED', id_transaccion: 'tx-demo',
-      monto_centavos: 6000000, moneda: 'COP', checksum: 'void-1',
-    }, 'wompi');
-    expect(res).toBe('aplicado');
+    const dev = (await devs(t.idCita))[0];
+    expect(dev.estado).toBe('Fallida');
+    Object.assign(w, { anular: 'inmediato', anulaciones: 0, consultas: 0 });
+    const re = await reintentar(dev.id_devolucion, await loginAdmin());
+    expect(re.body.estado).toBe('Procesada');
+    expect(w.consultas).toBeGreaterThanOrEqual(1); // preguntó antes de anular
+    expect(w.anulaciones).toBe(1);
+    // Una devolución manual tampoco se reintenta
+    const m = await citaPagada();
+    const c = await cancelar(m, m.idCita);
+    expect((await reintentar(c.body.devolucion.id_devolucion, await loginAdmin())).status).toBe(422);
+  });
+
+  it('el void tarda en responder: sigue siendo una sola anulación y un solo correo, aunque dos personas pulsen «Reintentar» a la vez', async () => {
+    const { t, w, dev } = await anulacionPendiente();
+    w.demoraMs = 120;
+    const admin = await loginAdmin();
+    const [a, b] = await Promise.all([reintentar(dev.id_devolucion, admin), reintentar(dev.id_devolucion, admin)]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(w.anulaciones).toBe(1); // la segunda orden no repitió el void
+    const avisos = [a.body.aviso, b.body.aviso].filter(Boolean);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatch(/ya se está procesando/);
     expect((await devs(t.idCita))[0].estado).toBe('Procesada');
-    expect(await aplicarResultado({ referencia: t.ref, estado: 'Rechazado', estado_pasarela: 'VOIDED', id_transaccion: 'tx-demo',
-      monto_centavos: 6000000, moneda: 'COP', checksum: 'void-1' }, 'wompi')).toBe('duplicado');
+    expect(await estadoPago(t)).toBe('Reembolsado');
+    expect(procesadas(t.correo)).toHaveLength(1);
+  });
+
+  it('dos procesos distintos a la vez (el void y el webhook VOIDED de Wompi) cierran la devolución UNA vez: un solo correo, pago Reembolsado', async () => {
+    const { t, w, dev } = await anulacionPendiente();
+    w.demoraMs = 80;
+    const evento = { referencia: t.ref, estado: 'Rechazado', estado_pasarela: 'VOIDED', id_transaccion: 'tx-demo', monto_centavos: 6000000, moneda: 'COP', checksum: 'void-concurrente-1' };
+    const [re, wh] = await Promise.all([reintentar(dev.id_devolucion, await loginAdmin()), aplicarResultado(evento, 'wompi')]);
+    expect(re.status).toBe(200);
+    expect(['aplicado', 'ya_final']).toContain(wh);
+    const fila = (await devs(t.idCita))[0];
+    expect(fila.estado).toBe('Procesada');
+    expect(await estadoPago(t)).toBe('Reembolsado');
+    expect(procesadas(t.correo)).toHaveLength(1);
+  });
+
+  it('el void se corta por tiempo pero Wompi SÍ anuló → se pregunta y queda Procesada; si no la anuló queda «Solicitada», nunca «Fallida»', async () => {
+    const a = await citaPagada();
+    await comoWompi(a);
+    wompiFalso(a, { anular: 'cortado' });
+    await cancelar(a, a.idCita);
+    expect((await devs(a.idCita))[0].estado).toBe('Procesada');
+    expect(await estadoPago(a)).toBe('Reembolsado');
+    expect(procesadas(a.correo)).toHaveLength(1);
+
+    const b = await citaPagada();
+    await comoWompi(b);
+    wompiFalso(b, { anular: 'cortado_sin_anular' });
+    await cancelar(b, b.idCita);
+    const dev = (await devs(b.idCita))[0];
+    expect(dev.estado).toBe('Solicitada');
+    expect(dev.nota).toMatch(/sin respuesta a tiempo/);
+    expect(await estadoPago(b)).toBe('Aprobado');
+  });
+
+  it('si Wompi no responde ni al consultar, la devolución queda «Solicitada» y la conciliación no falla ni la toca', async () => {
+    const { t, w, dev } = await anulacionPendiente();
+    w.consulta = 'caida';
+    const r = await conciliarAnulaciones();
+    expect(r).toMatchObject({ revisadas: 1, cerradas: 0, vencidas: 0, sin_respuesta: 1 });
+    expect((await devs(t.idCita))[0]).toMatchObject({ id_devolucion: dev.id_devolucion, estado: 'Solicitada' });
+  });
+
+  it('conciliación: cierra una «Fallida» que en realidad Wompi anuló (el caso de producción) y deja «Fallida» la «Solicitada» que no se confirma pasado el plazo', async () => {
+    // A) «Fallida: la pasarela no confirmó la anulación (estado: APPROVED)» pero Wompi ya la tiene VOIDED
+    const a = await citaPagada();
+    await comoWompi(a);
+    const wa = wompiFalso(a, { anular: 'rechaza' });
+    await cancelar(a, a.idCita);
+    // La nota que dejaba el código anterior ante la respuesta APPROVED de Wompi
+    await query(`UPDATE devolucion SET nota = 'La pasarela no confirmó la anulación (estado: APPROVED)' WHERE id_cita = $1`, [a.idCita]);
+    expect((await devs(a.idCita))[0].estado).toBe('Fallida');
+    enviadosEnPruebas.length = 0;
+    wa.estado = 'VOIDED';
+    // B) «Solicitada» sin confirmar pasado el plazo
+    const b = await citaPagada();
+    await comoWompi(b);
+    wompiFalso(b, { anular: 'aun_no' });
+    await cancelar(b, b.idCita);
+    await query(`UPDATE devolucion SET fecha_solicitud = now() - ($2 || ' minutes')::interval WHERE id_cita = $1`, [b.idCita, PLAZO_ANULACION_MIN + 1]);
+    // Wompi simulado para ambas (una sola transacción 'tx-demo' en el simulador): cada pago tiene su propia referencia
+    await query(`UPDATE pago SET id_transaccion = 'tx-a' WHERE id_pago = $1`, [a.idPago]);
+    await query(`UPDATE pago SET id_transaccion = 'tx-b' WHERE id_pago = $1`, [b.idPago]);
+    const estados = { 'tx-a': { ref: a.ref, st: 'VOIDED' }, 'tx-b': { ref: b.ref, st: 'APPROVED' } };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const e = estados[decodeURIComponent(String(url).split('/transactions/')[1])];
+      return respuesta(200, { data: { id: String(url).split('/transactions/')[1], reference: e.ref, amount_in_cents: 6000000, currency: 'COP', status: e.st, payment_method_type: 'CARD' } });
+    });
+    const r = await conciliarAnulaciones();
+    expect(r).toMatchObject({ revisadas: 2, cerradas: 1, vencidas: 1 });
+    expect((await devs(a.idCita))[0]).toMatchObject({ estado: 'Procesada', nota: 'Anulada en la pasarela' });
+    expect(await estadoPago(a)).toBe('Reembolsado');
+    expect(procesadas(a.correo)).toHaveLength(1);
+    const devB = (await devs(b.idCita))[0];
+    expect(devB.estado).toBe('Fallida');
+    expect(devB.nota).toMatch(/no confirmó la anulación/);
+    expect(await estadoPago(b)).toBe('Aprobado');
+  });
+
+  it('la tarea periódica (procesarRecordatorios) concilia las devoluciones y, si Wompi no responde, los recordatorios no se detienen', async () => {
+    const { t, w } = await anulacionPendiente();
+    w.estado = 'VOIDED';
+    const ok = await procesarRecordatorios({});
+    expect(ok.devoluciones).toMatchObject({ revisadas: 1, cerradas: 1 });
+    expect((await devs(t.idCita))[0].estado).toBe('Procesada');
+
+    const otra = await anulacionPendiente();
+    otra.w.consulta = 'caida';
+    const caida = await procesarRecordatorios({});
+    expect(caida.cita24h).toBeDefined();
+    expect(caida.salud).toBeDefined();
+    expect(caida.devoluciones).toMatchObject({ revisadas: 1, cerradas: 0, sin_respuesta: 1 });
+  });
+
+  it('la transacción consultada debe ser la del pago: otra referencia u otro monto → «Fallida» («no coincide»), nunca se cierra', async () => {
+    const a = await citaPagada();
+    await comoWompi(a);
+    const wa = wompiFalso(a, { anular: 'tardio' });
+    wa.referencia = 'PC-DE-OTRO-PAGO';
+    await cancelar(a, a.idCita);
+    expect((await devs(a.idCita))[0]).toMatchObject({ estado: 'Fallida' });
+    expect((await devs(a.idCita))[0].nota).toMatch(/no coincide con este pago/);
+    expect(await estadoPago(a)).toBe('Aprobado');
+    expect(procesadas(a.correo)).toHaveLength(0);
+
+    const b = await citaPagada();
+    await comoWompi(b);
+    const wb = wompiFalso(b, { anular: 'tardio' });
+    wb.monto = 100;
+    await cancelar(b, b.idCita);
+    expect((await devs(b.idCita))[0].estado).toBe('Fallida');
+    expect(await estadoPago(b)).toBe('Aprobado');
+  });
+
+  it('con otra pasarela o sin transacción no se llama a Wompi (intentarAutomatica no tiene efecto)', async () => {
+    const t = await citaPagada();
+    const c = await cancelar(t, t.idCita); // simulada → cola manual
+    const f = vi.spyOn(globalThis, 'fetch');
+    expect(await intentarAutomatica(c.body.devolucion.id_devolucion)).toBe('sin_efecto');
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  describe('«Marcar como devuelta» de un pago de tarjeta en Wompi', () => {
+    const marcar = (id, token, nota = 'Devuelto desde el panel de Wompi') => request(app).patch(`/api/v1/devoluciones/${id}/devuelta`).set(auth(token)).send({ nota });
+    /** Devolución «Fallida» de un pago de Wompi que sigue aprobado. */
+    async function fallida() {
+      const t = await citaPagada();
+      await comoWompi(t);
+      const w = wompiFalso(t, { anular: 'rechaza' });
+      await cancelar(t, t.idCita);
+      const dev = (await devs(t.idCita))[0];
+      expect(dev.estado).toBe('Fallida');
+      Object.assign(w, { anular: 'inmediato', anulaciones: 0, consultas: 0 });
+      return { t, w, dev };
+    }
+
+    it('Wompi ya la anuló (VOIDED): se cierra, se avisa que no se devuelva otra vez y el cliente recibe un solo correo', async () => {
+      const { t, w, dev } = await fallida();
+      w.estado = 'VOIDED';
+      enviadosEnPruebas.length = 0;
+      const r = await marcar(dev.id_devolucion, await loginAdmin());
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ estado: 'Procesada', metodo: 'pasarela' });
+      expect(r.body.aviso).toMatch(/Wompi ya había devuelto este dinero/);
+      expect(r.body.aviso).toMatch(/no lo devuelvas otra vez/);
+      expect(await estadoPago(t)).toBe('Reembolsado');
+      expect(procesadas(t.correo)).toHaveLength(1);
+      expect(w.anulaciones).toBe(0);
+      // Marcarla otra vez se rechaza
+      expect((await marcar(dev.id_devolucion, await loginAdmin())).status).toBe(409);
+      expect(procesadas(t.correo)).toHaveLength(1);
+    });
+
+    it('Wompi no responde: no se marca como devuelta y se pide intentarlo más tarde (503)', async () => {
+      const { t, w, dev } = await fallida();
+      w.consulta = 'caida';
+      const r = await marcar(dev.id_devolucion, await loginAdmin());
+      expect(r.status).toBe(503);
+      expect(r.body.error.code).toBe('PASARELA_NO_RESPONDE');
+      expect(r.body.error.message).toMatch(/inténtalo de nuevo/);
+      expect((await devs(t.idCita))[0].estado).toBe('Fallida');
+      expect(await estadoPago(t)).toBe('Aprobado');
+      expect(procesadas(t.correo)).toHaveLength(0);
+    });
+
+    it('Wompi confirma que NO la anuló: sí se puede marcar como devuelta a mano', async () => {
+      const { t, dev } = await fallida();
+      const r = await marcar(dev.id_devolucion, await loginAdmin(), 'Transferencia manual');
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ estado: 'Procesada', metodo: 'manual', nota: 'Transferencia manual' });
+      expect(r.body.aviso).toBeUndefined();
+      expect(await estadoPago(t)).toBe('Reembolsado');
+      expect(procesadas(t.correo)).toHaveLength(1);
+    });
+
+    it('la transacción que informa Wompi no es la de este pago: 422 TRANSACCION_NO_COINCIDE y no se marca', async () => {
+      const { t, w, dev } = await fallida();
+      w.referencia = 'PC-OTRO';
+      const r = await marcar(dev.id_devolucion, await loginAdmin());
+      expect(r.status).toBe(422);
+      expect(r.body.error.code).toBe('TRANSACCION_NO_COINCIDE');
+      expect((await devs(t.idCita))[0].estado).toBe('Fallida');
+    });
   });
 });

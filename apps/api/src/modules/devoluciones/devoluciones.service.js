@@ -109,41 +109,205 @@ export async function despuesDeSolicitar(dev) {
 const cerrarPago = (client, idPago) =>
   client.query(`UPDATE pago SET estado = 'Reembolsado', fecha_actualizacion = now() WHERE id_pago = $1`, [idPago]);
 
-/** Anulación por la pasarela (bajo bloqueo de fila: nunca dos intentos a la vez). Falla → «Fallida». */
-export async function intentarAutomatica(idDevolucion) {
-  let procesada = false;
-  await withTransaction(async (client) => {
-    const r = await client.query(
-      `SELECT d.id_devolucion, d.id_pago, d.estado, d.metodo, p.id_transaccion
-         FROM devolucion d JOIN pago p ON p.id_pago = d.id_pago WHERE d.id_devolucion = $1 FOR UPDATE OF d`, [idDevolucion]);
-    const d = r.rows[0];
-    if (!d || d.metodo !== 'pasarela' || !['Solicitada', 'Fallida'].includes(d.estado)) return;
-    let res;
+const centavos = (valor) => Math.round(Number(valor) * 100);
+
+// ── Anulación en la pasarela ─────────────────────────────────────────────────────────────
+// Reglas (se aprendieron con pagos reales en modo de pruebas de Wompi):
+//  1. Wompi responde a «anular» con la transacción todavía en APPROVED y un segundo después la deja en VOIDED. Esa respuesta NO es
+//     un fracaso: se vuelve a preguntar (GET) y solo entonces se decide. El webhook ayuda pero no se espera: puede no llegar.
+//  2. «Fallida» significa que Wompi rechazó la anulación (o que la transacción no coincide con el pago): un caso que el
+//     administrador debe mirar. Un tiempo agotado, un error de red o un «aún no» dejan la devolución «Solicitada» (en proceso).
+//  3. Nunca hay una transacción de base de datos abierta mientras se espera a Wompi. Los cambios de estado son cortos, bloquean el
+//     pago y luego la devolución (mismo orden que el webhook) y vuelven a comprobar el estado: una devolución «Procesada» no
+//     retrocede y el correo sale una sola vez.
+//  4. Antes de aceptar que una transacción está anulada se comprueba que su referencia y su monto sean los del pago.
+
+/** Minutos que una devolución automática puede seguir «Solicitada» sin confirmación de Wompi; pasado ese plazo queda «Fallida». */
+export const PLAZO_ANULACION_MIN = 60;
+/** Pausa entre consultas a Wompi justo después de pedir la anulación (las pruebas la ponen en 0). */
+export const ajustes = { esperaConsultaMs: 1500 };
+
+// Devoluciones con una llamada a la pasarela en vuelo en este proceso: una segunda orden idéntica no la repite.
+const enVuelo = new Set();
+
+const SQL_DEVOLUCION_Y_PAGO = `SELECT d.id_devolucion, d.id_pago, d.estado, d.metodo, d.fecha_solicitud,
+        floor(extract(epoch FROM (now() - d.fecha_solicitud)) / 60)::int AS minutos_solicitada,
+        p.referencia, p.valor, p.estado AS estado_pago, p.proveedor, p.medio_pago, p.id_transaccion
+   FROM devolucion d JOIN pago p ON p.id_pago = d.id_pago`;
+
+/** ¿Este pago es de una tarjeta cobrada por Wompi (el único caso que la pasarela puede anular)? */
+const esDeWompi = (d) => d.proveedor === 'wompi' && !!d.id_transaccion;
+
+/**
+ * Pregunta a Wompi cómo está la transacción del pago y comprueba que sea la suya. Nunca lanza. Devuelve
+ * { estado, id } (estado de Wompi: APPROVED, VOIDED…), { incoherente: true } si referencia, monto o moneda no coinciden con
+ * el pago, o { desconocido: true } si Wompi no respondió.
+ */
+async function consultarEnPasarela(d) {
+  let tx;
+  try {
+    tx = await wompi.consultarTransaccion(d.id_transaccion);
+  } catch (err) {
+    return { desconocido: true, motivo: err.message };
+  }
+  if (!tx) return { desconocido: true };
+  if (tx.referencia !== d.referencia || tx.monto_centavos !== centavos(d.valor) || (tx.moneda && tx.moneda !== 'COP')
+      || (tx.id_transaccion && tx.id_transaccion !== d.id_transaccion)) {
+    console.warn(`[devoluciones] la transacción consultada no coincide con el pago ${d.referencia}`);
+    return { incoherente: true };
+  }
+  return { estado: tx.estado_pasarela, id: tx.id_transaccion };
+}
+
+const espera = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
+const FINALES = ['VOIDED', 'DECLINED', 'ERROR'];
+
+/** Como `consultarEnPasarela`, pero mientras Wompi diga que sigue aprobada espera un instante y vuelve a preguntar (`repeticiones`). */
+async function consultarAnulacion(d, repeticiones = 0) {
+  let c = await consultarEnPasarela(d);
+  for (let i = 0; i < repeticiones && c.estado && !FINALES.includes(c.estado); i += 1) {
+    await espera(ajustes.esperaConsultaMs);
+    c = await consultarEnPasarela(d);
+  }
+  return c;
+}
+
+/** Bloquea el pago y luego la devolución (el orden del webhook, para que no se crucen). Devuelve la devolución o null. */
+async function bloquear(client, idDevolucion) {
+  const previa = await client.query('SELECT id_pago FROM devolucion WHERE id_devolucion = $1', [idDevolucion]);
+  if (previa.rowCount === 0) return null;
+  const pago = (await client.query('SELECT estado FROM pago WHERE id_pago = $1 FOR UPDATE', [previa.rows[0].id_pago])).rows[0];
+  const dev = (await client.query(
+    'SELECT id_devolucion, id_pago, estado, metodo FROM devolucion WHERE id_devolucion = $1 FOR UPDATE', [idDevolucion])).rows[0];
+  return dev ? { ...dev, estado_pago: pago?.estado } : null;
+}
+
+/**
+ * La pasarela anuló el cobro: devolución «Procesada», pago «Reembolsado» y UN solo correo. Idempotente: si otro proceso, el
+ * webhook o una consulta ya la cerraron no hace nada (devuelve false). El correo solo sale de quien la cerró.
+ */
+async function cerrarAnulada(idDevolucion, { idExterno = null, nota = 'Anulada en la pasarela' } = {}) {
+  const cerrada = await withTransaction(async (client) => {
+    const d = await bloquear(client, idDevolucion);
+    if (!d || d.estado === 'Procesada') return false;
+    await client.query(
+      `UPDATE devolucion SET estado = 'Procesada', fecha_proceso = now(), id_externo = COALESCE($2, id_externo), nota = $3
+        WHERE id_devolucion = $1`, [idDevolucion, idExterno, nota]);
+    await cerrarPago(client, d.id_pago);
+    return true;
+  });
+  if (cerrada) await avisos.devolucionProcesada(idDevolucion); // nunca lanza y envía una sola vez
+  return cerrada;
+}
+
+// Un solo UPDATE condicionado: si otro proceso ya la cerró («Procesada») no la toca, sea cual sea el orden en que lleguen.
+const marcarFallida = (idDevolucion, nota) => query(
+  `UPDATE devolucion SET estado = 'Fallida', nota = $2 WHERE id_devolucion = $1 AND estado IN ('Solicitada','Fallida')`,
+  [idDevolucion, String(nota).slice(0, 480)]);
+const marcarEnProceso = (idDevolucion, nota) => query(
+  `UPDATE devolucion SET estado = 'Solicitada', nota = $2 WHERE id_devolucion = $1 AND estado IN ('Solicitada','Fallida')`,
+  [idDevolucion, String(nota).slice(0, 480)]);
+
+/** Qué hacer con lo que dijo Wompi al consultar: 'procesada' / 'fallida' si ya se resolvió, o null si sigue sin anularse. */
+async function resolverConsulta(d, c) {
+  if (c.estado === 'VOIDED') {
+    await cerrarAnulada(d.id_devolucion, { idExterno: c.id ?? null });
+    return 'procesada';
+  }
+  if (c.incoherente) {
+    await marcarFallida(d.id_devolucion, 'La transacción que informa Wompi no coincide con este pago (referencia o monto): no se anuló. Revísala en el panel de Wompi');
+    return 'fallida';
+  }
+  if (c.estado === 'DECLINED' || c.estado === 'ERROR') {
+    await marcarFallida(d.id_devolucion, `Wompi informa que la transacción está en estado ${c.estado}: no hay nada que anular. Revísala en el panel de Wompi`);
+    return 'fallida';
+  }
+  return null;
+}
+
+/**
+ * Anula el cobro en la pasarela. Devuelve 'procesada' | 'fallida' | 'en_proceso' | 'en_curso' (otra orden idéntica ya está en
+ * marcha) | 'sin_efecto' (no corresponde). `consultarPrimero`: pregunta antes de pedir la anulación (reintentos), para no enviar
+ * un segundo «anular» sobre una transacción que Wompi ya anuló.
+ */
+export async function intentarAutomatica(idDevolucion, { consultarPrimero = false } = {}) {
+  const d = (await query(`${SQL_DEVOLUCION_Y_PAGO} WHERE d.id_devolucion = $1`, [idDevolucion])).rows[0];
+  if (!d || d.metodo !== 'pasarela' || !['Solicitada', 'Fallida'].includes(d.estado) || !d.id_transaccion) return 'sin_efecto';
+  if (enVuelo.has(idDevolucion)) return 'en_curso';
+  enVuelo.add(idDevolucion);
+  try {
+    if (consultarPrimero) {
+      const previa = await resolverConsulta(d, await consultarEnPasarela(d));
+      if (previa) return previa;
+    }
+    let res = null;
+    let error = null;
     try {
       res = await wompi.anularTransaccion(d.id_transaccion);
     } catch (err) {
-      await client.query(`UPDATE devolucion SET estado = 'Fallida', nota = $2 WHERE id_devolucion = $1`,
-        [idDevolucion, String(err.message).slice(0, 480)]);
-      return;
+      error = err;
     }
-    if (res.ok) {
-      await client.query(
-        `UPDATE devolucion SET estado = 'Procesada', fecha_proceso = now(), id_externo = $2, nota = 'Anulada en la pasarela' WHERE id_devolucion = $1`,
-        [idDevolucion, res.id]);
-      await cerrarPago(client, d.id_pago);
-      procesada = true;
-    } else {
-      await client.query(`UPDATE devolucion SET estado = 'Fallida', nota = $2 WHERE id_devolucion = $1`,
-        [idDevolucion, `La pasarela no confirmó la anulación (estado: ${res.estado ?? 'desconocido'})`]);
+    if (res?.ok) {
+      await cerrarAnulada(idDevolucion, { idExterno: res.id });
+      return 'procesada';
     }
-  });
-  if (procesada) await avisos.devolucionProcesada(idDevolucion);
+    // Sin confirmación inmediata (respuesta APPROVED, tiempo agotado, error de red…): se pregunta antes de decidir.
+    const resuelta = await resolverConsulta(d, await consultarAnulacion(d, 2));
+    if (resuelta) return resuelta;
+    if (error?.definitivo) {
+      await marcarFallida(idDevolucion, error.message);
+      return 'fallida';
+    }
+    await marcarEnProceso(idDevolucion, error
+      ? 'No se pudo confirmar la anulación con Wompi (sin respuesta a tiempo); se vuelve a revisar sola'
+      : 'Anulación pedida a Wompi, pendiente de confirmación; se vuelve a revisar sola');
+    return 'en_proceso';
+  } finally {
+    enVuelo.delete(idDevolucion);
+  }
+}
+
+/**
+ * Tarea periódica: revisa en Wompi las devoluciones automáticas «Solicitada» o «Fallida» y cierra las que ya están VOIDED (el
+ * webhook puede no haber llegado). Si una sigue «Solicitada» pasado el plazo, queda «Fallida» para que el administrador la vea.
+ * Lote acotado, idempotente y tolerante: un error en una no detiene las demás. Nunca pide anulaciones: solo consulta.
+ */
+export async function conciliarAnulaciones({ limite = 10, presupuestoMs = 25_000 } = {}) {
+  const inicio = Date.now();
+  const r = await query(
+    `${SQL_DEVOLUCION_Y_PAGO}
+      WHERE d.metodo = 'pasarela' AND d.estado IN ('Solicitada','Fallida') AND p.proveedor = 'wompi' AND p.id_transaccion IS NOT NULL
+        AND d.fecha_solicitud > now() - interval '30 days'
+      ORDER BY d.fecha_solicitud DESC LIMIT $1`, [Math.min(Math.max(Number(limite) || 10, 1), 50)]);
+  const resumen = { revisadas: 0, cerradas: 0, vencidas: 0, sin_respuesta: 0 };
+  for (const d of r.rows) {
+    if (Date.now() - inicio > presupuestoMs) break;
+    if (enVuelo.has(d.id_devolucion)) continue;
+    enVuelo.add(d.id_devolucion);
+    try {
+      resumen.revisadas += 1;
+      const c = await consultarEnPasarela(d);
+      if (c.desconocido) { resumen.sin_respuesta += 1; continue; }
+      const resuelta = await resolverConsulta(d, c);
+      if (resuelta === 'procesada') resumen.cerradas += 1;
+      else if (!resuelta && d.estado === 'Solicitada' && d.minutos_solicitada >= PLAZO_ANULACION_MIN) {
+        await marcarFallida(d.id_devolucion,
+          `Wompi no confirmó la anulación en ${PLAZO_ANULACION_MIN} minutos. Revísala en el panel de Wompi y, si ya devolvió el dinero, vuelve a consultarla aquí`);
+        resumen.vencidas += 1;
+      }
+    } catch (err) {
+      console.warn(`[devoluciones] no se pudo conciliar la devolución ${d.id_devolucion}:`, err.message);
+    } finally {
+      enVuelo.delete(d.id_devolucion);
+    }
+  }
+  return resumen;
 }
 
 /** Un evento de la pasarela confirmó la anulación (VOIDED) de un pago ya aprobado. */
 export async function confirmarAnulacionPasarela(client, idPago) {
   const r = await client.query(
-    `UPDATE devolucion SET estado = 'Procesada', fecha_proceso = now(), nota = COALESCE(nota, 'Anulada en la pasarela')
+    `UPDATE devolucion SET estado = 'Procesada', fecha_proceso = now(), nota = 'Anulada en la pasarela'
       WHERE id_pago = $1 AND estado = ANY($2) RETURNING id_devolucion`, [idPago, ESTADOS_PENDIENTES]);
   if (r.rowCount > 0) await cerrarPago(client, idPago);
   return r.rows[0]?.id_devolucion ?? null;
@@ -151,7 +315,7 @@ export async function confirmarAnulacionPasarela(client, idPago) {
 
 // ── Cola del administrador ───────────────────────────────────────────────────────────────
 
-export async function listar({ estado } = {}) {
+async function filas({ estado, id } = {}) {
   const r = await query(
     `SELECT ${COLS}, p.referencia, p.medio_pago, p.proveedor,
             u.nombres || ' ' || u.apellidos AS cliente, u.correo AS cliente_correo,
@@ -163,12 +327,14 @@ export async function listar({ estado } = {}) {
        LEFT JOIN servicio s ON s.id_servicio = c.id_servicio
        LEFT JOIN mascota m ON m.id_mascota = c.id_mascota
        LEFT JOIN usuario u ON u.id_usuario = m.id_usuario
-      WHERE ($1::text IS NULL OR d.estado = $1)
+      WHERE ($1::text IS NULL OR d.estado = $1) AND ($3::int IS NULL OR d.id_devolucion = $3)
       ORDER BY (d.estado = ANY($2)) DESC, d.fecha_solicitud DESC LIMIT 200`,
-    [estado ?? null, ESTADOS_PENDIENTES],
+    [estado ?? null, ESTADOS_PENDIENTES, id ?? null],
   );
   return r.rows;
 }
+
+export const listar = ({ estado } = {}) => filas({ estado });
 
 export async function resumen() {
   const r = await query(
@@ -178,29 +344,55 @@ export async function resumen() {
   return r.rows[0];
 }
 
-/** El administrador devolvió el dinero por fuera (panel de Wompi, banco…) y lo registra con una nota. */
+/**
+ * El administrador devolvió el dinero por fuera (panel de Wompi, banco…) y lo registra con una nota. Si el pago es de tarjeta en
+ * Wompi se le pregunta ANTES a la pasarela: si ya lo anuló, la devolución se cierra como «Procesada» (no se devuelve otra vez) y la
+ * respuesta lo advierte en `aviso`; si Wompi no responde no se marca nada y se pide intentarlo más tarde.
+ */
 export async function marcarDevuelta(idAdmin, idDevolucion, nota) {
+  const d = (await query(`${SQL_DEVOLUCION_Y_PAGO} WHERE d.id_devolucion = $1`, [idDevolucion])).rows[0];
+  if (!d) throw AppError.noEncontrado('Devolución no encontrada');
+  if (d.estado === 'Procesada') throw AppError.conflicto('Esta devolución ya está marcada como devuelta');
+  if (d.estado_pago === 'Reembolsado') throw AppError.conflicto('El pago ya fue anulado en la pasarela: no lo devuelvas de nuevo por fuera');
+  if (metodoDe(d) === 'pasarela') {
+    const c = await consultarEnPasarela(d); // fuera de toda transacción: Wompi puede tardar
+    if (c.estado === 'VOIDED') {
+      await cerrarAnulada(idDevolucion, { idExterno: c.id ?? null, nota: 'Anulada en la pasarela (confirmada al consultar a Wompi)' });
+      return {
+        ...(await filas({ id: idDevolucion }))[0],
+        aviso: 'Wompi ya había devuelto este dinero a la tarjeta del cliente. La devolución quedó cerrada: no lo devuelvas otra vez por fuera.',
+      };
+    }
+    if (c.incoherente) {
+      throw AppError.negocio('TRANSACCION_NO_COINCIDE', 'La transacción que informa Wompi no coincide con este pago. Revísala en el panel de Wompi antes de devolver el dinero');
+    }
+    if (c.desconocido) {
+      throw new AppError('PASARELA_NO_RESPONDE', 503,
+        'No pudimos confirmar con Wompi si este dinero ya fue devuelto. No la marques como devuelta todavía: inténtalo de nuevo en unos minutos');
+    }
+  }
   const hecho = await withTransaction(async (client) => {
-    const r = await client.query('SELECT id_devolucion, id_pago, estado FROM devolucion WHERE id_devolucion = $1 FOR UPDATE', [idDevolucion]);
-    const d = r.rows[0];
-    if (!d) throw AppError.noEncontrado('Devolución no encontrada');
-    if (d.estado === 'Procesada') throw AppError.conflicto('Esta devolución ya está marcada como devuelta');
+    const x = await bloquear(client, idDevolucion);
+    if (!x) throw AppError.noEncontrado('Devolución no encontrada');
+    if (x.estado === 'Procesada') throw AppError.conflicto('Esta devolución ya está marcada como devuelta');
     // Si la pasarela ya anuló el cobro, devolver otra vez por fuera sería pagar dos veces.
-    const pago = (await client.query('SELECT estado FROM pago WHERE id_pago = $1 FOR UPDATE', [d.id_pago])).rows[0];
-    if (pago?.estado === 'Reembolsado') {
+    if (x.estado_pago === 'Reembolsado') {
       throw AppError.conflicto('El pago ya fue anulado en la pasarela: no lo devuelvas de nuevo por fuera');
     }
     await client.query(
       `UPDATE devolucion SET estado = 'Procesada', metodo = 'manual', nota = $2, fecha_proceso = now(), id_procesa = $3
         WHERE id_devolucion = $1`, [idDevolucion, nota, idAdmin]);
-    await cerrarPago(client, d.id_pago);
+    await cerrarPago(client, x.id_pago);
     return true;
   });
   if (hecho) await avisos.devolucionProcesada(idDevolucion);
-  return (await listar()).find((x) => x.id_devolucion === idDevolucion);
+  return (await filas({ id: idDevolucion }))[0];
 }
 
-/** Reintenta la anulación automática de una devolución «Fallida» (o «Solicitada» atascada). */
+/**
+ * Reintenta la anulación automática de una devolución «Fallida» (o «Solicitada» atascada). Primero consulta a Wompi: si ya está
+ * anulada la cierra sin enviar otro «anular».
+ */
 export async function reintentar(idDevolucion) {
   const r = await query('SELECT estado, metodo FROM devolucion WHERE id_devolucion = $1', [idDevolucion]);
   if (r.rowCount === 0) throw AppError.noEncontrado('Devolución no encontrada');
@@ -208,8 +400,11 @@ export async function reintentar(idDevolucion) {
   if (metodo !== 'pasarela' || !['Fallida', 'Solicitada'].includes(estado)) {
     throw AppError.negocio('DEVOLUCION_NO_REINTENTABLE', 'Solo se reintentan devoluciones automáticas fallidas; las manuales se marcan como devueltas');
   }
-  await intentarAutomatica(idDevolucion);
-  return (await listar()).find((x) => x.id_devolucion === idDevolucion);
+  const resultado = await intentarAutomatica(idDevolucion, { consultarPrimero: true });
+  const fila = (await filas({ id: idDevolucion }))[0];
+  if (resultado === 'en_curso') return { ...fila, aviso: 'Esta anulación ya se está procesando en este momento. Vuelve a mirar en unos segundos.' };
+  if (resultado === 'en_proceso') return { ...fila, aviso: 'Wompi todavía no confirma la anulación. Se revisa sola cada cierto tiempo.' };
+  return fila;
 }
 
 /** Devolución de una cita (para su detalle). */

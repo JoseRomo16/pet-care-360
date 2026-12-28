@@ -54,7 +54,7 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
     await expect(page.getByText(/cada .* te saldría en ≈/)).toBeVisible()
     await page.getByRole('button', { name: /^Continuar al pago/ }).click()
     await expect(page).toHaveURL(/\/cliente\/pagos\/[\w-]+/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Estamos confirmando tu pago' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Tu pago está pendiente' })).toBeVisible()
     // Con el pago confirmado la cita queda «Programada» y la confirma el profesional: no se promete otra cosa.
     await expect(page.getByText(/tu cita quedará programada y te avisaremos cuando .* la confirme/)).toBeVisible()
     await expect(page.getByText(/confirmaremos la cita/)).toHaveCount(0)
@@ -109,7 +109,7 @@ test('plan de bienestar: pago con la pasarela simulada hasta quedar activo', asy
   await page.getByRole('button', { name: /^Pagar/ }).click()
 
   await expect(page).toHaveURL(/\/cliente\/pagos\/[\w-]+/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Estamos confirmando tu pago' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu pago está pendiente' })).toBeVisible()
   // El plan NO se activa solo por llegar a esta pantalla: hace falta la confirmación (aquí, el simulador del webhook).
   await page.getByRole('button', { name: 'Simular pago aprobado' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Plan activado' })).toBeVisible()

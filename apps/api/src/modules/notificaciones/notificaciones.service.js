@@ -14,6 +14,7 @@ import * as plantillas from '../../mail/plantillas-notificaciones.js';
 import { direccionCliente } from '../../mail/soporte.js';
 import { CATEGORIAS, TIPOS_DATOS } from '../ayuda/ayuda.schema.js';
 import { liberarReservasVencidas } from '../citas/retencion.js';
+import { conciliarAnulaciones } from '../devoluciones/devoluciones.service.js';
 
 const ZONA = "'America/Bogota'";
 const enlace = (ruta) => `${env.appUrl}${ruta}`;
@@ -428,7 +429,15 @@ export async function procesarRecordatorios({ ahora = new Date(), limite = 100 }
   const cita24h = await recordatoriosCita({ ...ctx, etiqueta: '24h', desdeHoras: 3, hastaHoras: 24 });
   const cita2h = await recordatoriosCita({ ...ctx, etiqueta: '2h', desdeHoras: 0, hastaHoras: 2 });
   const salud = await recordatoriosSalud({ ahora, limite: tope });
-  return { ahora: ctx.ahora, cita24h, cita2h, salud, reservasLiberadas };
+  // Devoluciones por tarjeta que Wompi ya anuló pero que el webhook no cerró (o que quedaron en proceso). Al final y con su propio
+  // try/catch: si Wompi no responde, los recordatorios ya salieron y esta tarea sigue su curso.
+  let devoluciones = null;
+  try {
+    devoluciones = await conciliarAnulaciones();
+  } catch (err) {
+    logSecurityEvent('devoluciones_conciliacion_fallida', { error: err.code ?? err.message });
+  }
+  return { ahora: ctx.ahora, cita24h, cita2h, salud, reservasLiberadas, devoluciones };
 }
 
 // ── Devoluciones (transaccionales: se envían siempre, sin depender de las preferencias del perfil) ──

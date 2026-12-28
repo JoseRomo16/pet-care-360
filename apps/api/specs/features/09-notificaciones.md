@@ -53,7 +53,7 @@ Reglas:
 | Tipo | Destinatario | Cuándo |
 |---|---|---|
 | `devolucion_solicitada` | Cliente | al cancelar una cita pagada (texto distinto si es automática por la pasarela o manual) |
-| `devolucion_procesada` | Cliente | cuando la devolución queda `Procesada` (anulación en la pasarela o marcada por el administrador) |
+| `devolucion_procesada` | Cliente | cuando la devolución queda `Procesada` (anulación en la pasarela —confirmada por la respuesta, por una consulta a Wompi, por el webhook o por la conciliación— o marcada por el administrador); **una sola vez** aunque varios procesos la cierren |
 
 ## Inasistencia y cancelación (QA PR A)
 - `cita_no_atendida` (transaccional, se envía siempre): explica el motivo, si se devuelve o descuenta, y cómo pedir revisión (escribir desde «Ayuda»; el correo no se responde: ver «Responder a los correos»).

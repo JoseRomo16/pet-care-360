@@ -71,8 +71,10 @@ y reglas de horario que `POST /citas`) crea la cita `Pendiente de pago` (**retie
 `servicio.precio_base` con `id_cita` (el CHECK `pago_objeto_unico` exige suscripción XOR cita), `expira_en` = `PAGOS_EXPIRA_MIN`.
 Responde `{ pago, cita, checkout }`. Orden de bloqueos: reservas del usuario (`pg_advisory_xact_lock('reservas:<id>')`) → agenda del día → suscripción; el tope de 3 reservas no se salta con solicitudes simultáneas. Doble envío (misma mascota/servicio/profesional/fecha/hora) reutiliza el pago; máximo 3 reservas por pagar por cliente (409 `DEMASIADAS_RESERVAS_PENDIENTES`).
 - `aplicarResultado` (único camino de aprobación, idempotente): `Aprobado` → cita `Programada` y **solo entonces** salen los avisos de cita programada;
-  `Rechazado` → cita `Cancelada` («Pago rechazado: horario liberado»). Aprobación tardía (tras vencer, o con el horario ya iniciado): se recupera el horario si sigue libre y no ha empezado; si no,
-  la cita queda `Cancelada` («devolución pendiente») y se crea una devolución `Pendiente manual` por lo pagado (idempotente; el dinero nunca se pierde en silencio).
+  `Rechazado` → cita `Cancelada` con `cita.motivo_cancelacion = «Pago rechazado: horario liberado»` (los motivos del sistema —rechazado, vencido, aprobado tarde— van **solo** en `motivo_cancelacion`; `cita.observaciones` son las indicaciones del cliente y no se tocan). Aprobación tardía (tras vencer, o con el horario ya iniciado): se recupera el horario si sigue libre y no ha empezado; si no,
+  la cita queda `Cancelada` (`motivo_cancelacion` «devolución pendiente») y se crea una devolución `Pendiente manual` por lo pagado (idempotente; el dinero nunca se pierde en silencio).
+- **Retomar un pago sin terminar** (`POST /pagos/:referencia/checkout`, Cliente dueño): el pago `Pendiente`, vigente y **sin** `id_transaccion` vuelve a dar su `checkout` firmado (`checkoutDe`, la firma se regenera con la misma referencia, monto y `expira_en`); no crea otro pago, otra cita ni otra suscripción, y sirve para citas y planes. `GET /pagos` y `GET /pagos/:referencia` traen `reanudable` e `id_transaccion`. Con transacción en curso (PSE) → 409 `PAGO_EN_PROCESO`; vencido, aprobado, rechazado, devuelto o de otra pasarela → 422 `PAGO_NO_PENDIENTE`; ajeno → 404. La web (`/cliente/pagos/:referencia`) muestra «Tu pago está pendiente» + hora límite + «Continuar al pago» sin transacción, y «Estamos confirmando tu pago» solo si ya hay transacción o el cliente vuelve de Wompi con `?id=`.
+- `GET /citas/:id` añade `cancelada_por_pago` (la reserva se canceló por el pago: nunca estuvo `Programada`; la web no marca ese paso) junto con `motivo_cancelacion`.
 - Liberación de reservas vencidas (`liberarReservasVencidas`): perezosa (disponibilidad, reservar, listar/consultar pagos y citas del cliente) y en el procesador
   de `POST /internal/recordatorios` (`reservasLiberadas`). Un pago con transacción en curso conserva el horario hasta resolverse.
 - Las citas `Pendiente de pago` no salen en la agenda del personal ni en el listado del administrador (salvo `?estado=Pendiente de pago`), ni generan
@@ -84,8 +86,18 @@ Cancelar una cita `Programada`/`Confirmada` **pagada individualmente** crea (en 
 pagado (`id_pago` UNIQUE: una por pago). Una cita cubierta por plan no genera devolución (la unidad vuelve sola); tampoco la `Pendiente de pago`
 (no se cobró), `Realizada`/`No atendida` ni `reprogramar`. Política vigente: el cliente solo cancela hasta `CITA_CANCELAR_ANTELACION_MIN` (120) antes y entonces siempre se devuelve; el equipo que cancela antes de la visita → siempre devuelve.
 - `metodo = pasarela` (Wompi + tarjeta + transacción): tras confirmar la cancelación se intenta la **anulación** `POST /v1/transactions/{id}/void` (llave privada);
-  `VOIDED` → `Procesada` y pago `Reembolsado`; error o respuesta sin `VOIDED` → `Fallida` (nota) para reintento/cierre manual. Un evento `VOIDED` posterior también la cierra.
-  La documentación de Wompi solo confirma el endpoint y que aplica a tarjetas en ciertos estados; **no** especifica cuerpo, plazo, parcial ni sandbox: sin verificar contra Wompi real.
+  **La respuesta al «anular» no decide.** En pruebas con Wompi (sandbox), la llamada respondió con la transacción aún en `APPROVED` y un segundo después la transacción estaba en `VOIDED`
+  (sin evento por webhook minutos después). Por eso, si la respuesta no dice `VOIDED`, o la llamada se corta (tiempo agotado, red, 5xx), se consulta `GET /v1/transactions/{id}` (hasta 3 veces,
+  con una pausa corta) comprobando que `reference` y `amount_in_cents` sean los del pago: `VOIDED` → `Procesada`, pago `Reembolsado` y **un** correo; aún no → `Solicitada` (en proceso, con nota);
+  `Fallida` solo si Wompi **rechaza** el «anular» (4xx) o la transacción no coincide con el pago. Un evento `VOIDED` posterior también la cierra (idempotente).
+  Sin transacción de base de datos abierta mientras se espera a Wompi; los cambios de estado son cortos, bloquean pago y devolución en el orden del webhook y están condicionados al estado:
+  una `Procesada` no retrocede y dos procesos a la vez no la cierran dos veces. En el mismo proceso, una segunda orden idéntica no repite el «anular».
+  **Conciliación** (`procesarRecordatorios` → `conciliarAnulaciones`): cada ejecución consulta (nunca anula) hasta 10 devoluciones `pasarela` `Solicitada`/`Fallida` de los últimos 30 días y cierra las que Wompi ya tiene en `VOIDED`;
+  una `Solicitada` sin confirmar pasados 60 min (`PLAZO_ANULACION_MIN`) pasa a `Fallida` para que el administrador la vea. Un fallo aquí no detiene los recordatorios.
+  «Reintentar anulación» consulta primero y, si ya está `VOIDED`, la cierra sin enviar otro «anular». «Marcar como devuelta» en un pago de tarjeta por Wompi consulta primero: si ya está `VOIDED` la cierra y avisa
+  que Wompi ya devolvió el dinero; si Wompi no responde, no la marca (503 `PASARELA_NO_RESPONDE`).
+  La documentación de Wompi solo confirma el endpoint y que aplica a tarjetas en ciertos estados; el cuerpo, el plazo y el parcial no están documentados.
+  (Antes: cualquier respuesta sin `VOIDED` pasaba a `Fallida` y se podía devolver el dinero dos veces.)
 - `metodo = manual` (PSE, simulada, etc.): `Pendiente manual`. El administrador la cierra con `PATCH /devoluciones/:id/devuelta { nota }`.
 - Admin: `GET /devoluciones[?estado]`, `GET /devoluciones/resumen`, `PATCH /devoluciones/:id/devuelta`, `POST /devoluciones/:id/reintentar` (solo `pasarela` en `Fallida`/`Solicitada`).
 - Correos transaccionales al cliente (siempre): `devolucion_solicitada` y `devolucion_procesada`.

@@ -3,14 +3,14 @@ import { RefreshCw, Undo2, CheckCheck } from 'lucide-react'
 import { useDevoluciones, useMarcarDevuelta, useReintentarDevolucion, useResumenDevoluciones, type DevolucionAdmin } from '../../lib/devoluciones'
 import { dinero, fechaCorta, hora } from '../../lib/format'
 import type { EstadoDevolucion } from '../../lib/types'
-import { AlertaError, AreaTexto, Boton, ChipEstado, Consulta, Dialogo, Encabezado, Selector, Vacio } from '../../components/ui'
+import { Alerta, AlertaError, AreaTexto, Boton, ChipEstado, Consulta, Dialogo, Encabezado, Selector, Vacio } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 
 const ESTADOS: EstadoDevolucion[] = ['Pendiente manual', 'Solicitada', 'Fallida', 'Procesada']
 const pendiente = (d: DevolucionAdmin) => d.estado !== 'Procesada'
 
 /** Diálogo para registrar una devolución hecha por fuera (panel de la pasarela, transferencia…). */
-function MarcarDevuelta({ d, onCerrar }: { d: DevolucionAdmin; onCerrar: () => void }) {
+function MarcarDevuelta({ d, onCerrar, onAviso }: { d: DevolucionAdmin; onCerrar: () => void; onAviso: (texto: string) => void }) {
   const marcar = useMarcarDevuelta()
   const avisar = useAviso()
   const [nota, setNota] = useState('')
@@ -26,7 +26,10 @@ function MarcarDevuelta({ d, onCerrar }: { d: DevolucionAdmin; onCerrar: () => v
       <div className="pc-dialogo__acciones">
         <Boton variante="secondary" onClick={onCerrar}>Volver</Boton>
         <Boton icono={CheckCheck} cargando={marcar.isPending} disabled={nota.trim().length < 3}
-          onClick={() => marcar.mutate({ id: d.id_devolucion, nota: nota.trim() }, { onSuccess: () => { onCerrar(); avisar('Devolución marcada como devuelta') } })}>
+          onClick={() => marcar.mutate({ id: d.id_devolucion, nota: nota.trim() }, {
+            // Si Wompi ya había devuelto el dinero, la devolución se cerró sola: la advertencia queda fija en la página.
+            onSuccess: (r) => { onCerrar(); if (r.aviso) onAviso(r.aviso); else avisar('Devolución marcada como devuelta') },
+          })}>
           Marcar como devuelta
         </Boton>
       </div>
@@ -34,7 +37,7 @@ function MarcarDevuelta({ d, onCerrar }: { d: DevolucionAdmin; onCerrar: () => v
   )
 }
 
-function Fila({ d }: { d: DevolucionAdmin }) {
+function Fila({ d, onAviso }: { d: DevolucionAdmin; onAviso: (texto: string) => void }) {
   const [abierto, setAbierto] = useState(false)
   const reintentar = useReintentarDevolucion()
   return (
@@ -56,14 +59,15 @@ function Fila({ d }: { d: DevolucionAdmin }) {
       {pendiente(d) && (
         <>
           <AlertaError error={reintentar.error} titulo="No se pudo reintentar" />
+
           <div className="pc-plan-suscrito__acciones">
             {d.metodo === 'pasarela' && (d.estado === 'Fallida' || d.estado === 'Solicitada') && (
-              <Boton variante="secondary" icono={RefreshCw} cargando={reintentar.isPending} onClick={() => reintentar.mutate(d.id_devolucion)}>Reintentar anulación</Boton>
+              <Boton variante="secondary" icono={RefreshCw} cargando={reintentar.isPending} onClick={() => reintentar.mutate(d.id_devolucion, { onSuccess: (r) => { if (r.aviso) onAviso(r.aviso) } })}>Reintentar anulación</Boton>
             )}
             <Boton icono={CheckCheck} onClick={() => setAbierto(true)}>Marcar como devuelta</Boton>
           </div>
           <Dialogo abierto={abierto} onCerrar={() => setAbierto(false)} titulo="Marcar como devuelta">
-            <MarcarDevuelta d={d} onCerrar={() => setAbierto(false)} />
+            <MarcarDevuelta d={d} onCerrar={() => setAbierto(false)} onAviso={onAviso} />
           </Dialogo>
         </>
       )}
@@ -74,6 +78,7 @@ function Fila({ d }: { d: DevolucionAdmin }) {
 /** Cola de devoluciones: citas pagadas que se cancelaron o no se realizaron por nuestra causa. Lo automático se resuelve solo; lo demás lo cierra el administrador. */
 export default function Devoluciones() {
   const [estado, setEstado] = useState<EstadoDevolucion | ''>('')
+  const [aviso, setAviso] = useState<string | null>(null)
   const q = useDevoluciones(estado || undefined)
   const resumen = useResumenDevoluciones()
   const r = resumen.data
@@ -81,6 +86,12 @@ export default function Devoluciones() {
     <div className="pc-pantalla">
       <Encabezado titulo="Devoluciones"
         sub={r ? (r.pendientes === 0 ? 'No hay devoluciones pendientes.' : `${r.pendientes} por resolver, por un total de ${dinero(r.monto_pendiente)}.`) : 'Dinero por devolver de citas pagadas que se cancelaron o no se realizaron por nuestra causa.'} />
+      {aviso && (
+        <Alerta tipo="aviso">
+          <p>{aviso}</p>
+          <Boton variante="secondary" onClick={() => setAviso(null)}>Entendido</Boton>
+        </Alerta>
+      )}
       <div className="pc-filtro-simple">
         <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoDevolucion | '')}>
           <option value="">Todas</option>{ESTADOS.map((e) => <option key={e}>{e}</option>)}
@@ -90,7 +101,7 @@ export default function Devoluciones() {
         {(ds) => ds.length === 0 ? (
           <Vacio icono={Undo2} titulo="No hay devoluciones" texto="Cuando se cancele una cita pagada, el profesional no asista o autorices una excepción, aparecerá aquí." />
         ) : (
-          <ul className="pc-lista-tarjetas" aria-label="Devoluciones">{ds.map((d) => <Fila key={d.id_devolucion} d={d} />)}</ul>
+          <ul className="pc-lista-tarjetas" aria-label="Devoluciones">{ds.map((d) => <Fila key={d.id_devolucion} d={d} onAviso={setAviso} />)}</ul>
         )}
       </Consulta>
     </div>

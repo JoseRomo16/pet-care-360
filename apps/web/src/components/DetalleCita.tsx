@@ -50,7 +50,7 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
         </div>
         {/* Quien entra a la casa ve primero lo que puede poner en riesgo a la mascota. */}
         {cita.cliente && <AlertaSalud mascota={cita.mascota} />}
-        <ProgresoCita estado={cita.estado} enCamino={!!cita.en_camino_desde} />
+        <ProgresoCita estado={cita.estado} enCamino={!!cita.en_camino_desde} sinProgramar={cita.cancelada_por_pago} />
         {/* El aviso «en camino» es para quien espera en casa; el profesional lo gestiona en su panel. */}
         {!cita.cliente && cita.estado === 'Confirmada' && cita.en_camino_desde && cita.llegada_estimada && (
           <EstadoEnCamino profesional={cita.personal.nombre} desde={cita.en_camino_desde} llegada={cita.llegada_estimada}

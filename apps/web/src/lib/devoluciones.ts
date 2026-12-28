@@ -24,6 +24,8 @@ export interface DevolucionAdmin {
   mascota: string | null
   fecha_cita: string | null
   hora_cita: string | null
+  /** Advertencia de la API tras «Marcar como devuelta» o «Reintentar» (p. ej. «Wompi ya había devuelto este dinero…»). */
+  aviso?: string
 }
 
 export const clavesDevoluciones = {

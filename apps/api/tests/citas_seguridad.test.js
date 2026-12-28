@@ -68,9 +68,9 @@ describe('Cancelar una visita que ya empezó', () => {
     const ev = (cs) => ({ referencia: r.body.pago.referencia, estado: 'Aprobado', estado_pasarela: 'APPROVED', id_transaccion: `tx-${cs}`,
       monto_centavos: 6000000, moneda: 'COP', checksum: cs });
     expect(await aplicarResultado(ev('tardio-pasado'), 'simulada')).toBe('aplicado');
-    const cita = (await query('SELECT estado, observaciones FROM cita WHERE id_cita = $1', [r.body.cita.id_cita])).rows[0];
+    const cita = (await query('SELECT estado, motivo_cancelacion FROM cita WHERE id_cita = $1', [r.body.cita.id_cita])).rows[0];
     expect(cita.estado).toBe('Cancelada');
-    expect(cita.observaciones).toMatch(/devolución pendiente/);
+    expect(cita.motivo_cancelacion).toMatch(/devolución pendiente/);
     expect((await query('SELECT estado FROM pago WHERE referencia = $1', [r.body.pago.referencia])).rows[0].estado).toBe('Aprobado');
     const d = (await query('SELECT estado, metodo, monto FROM devolucion WHERE id_cita = $1', [r.body.cita.id_cita])).rows;
     expect(d).toHaveLength(1);

@@ -8,6 +8,7 @@ Cubren los flujos críticos con un navegador real y **correo real** (Mailpit):
 | `profesional.spec.ts` | Profesional creado por la administración: invitación por correo, elige su contraseña (requisitos en vivo, ojo «Mostrar contraseña») y entra |
 | `sesion.spec.ts` | Entrar/salir por rol (admin, cliente, 2 personal), contraseña incorrecta, re-aceptación de documentos legales |
 | `cliente.spec.ts` | Autorización de salud en la primera mascota, agendar cita de punta a punta, pago de un plan con la pasarela simulada hasta «Plan activado» |
+| `pago-pendiente.spec.ts` | Pago sin terminar: «Ir a pagar» lleva a «Tu pago está pendiente» con «Continuar al pago» (misma referencia, cita y plan; la pasarela se simula con rutas del navegador, sin salir a Wompi) y, vencido, lo explica y ofrece otro horario o volver al plan; la cita cancelada por pago conserva las indicaciones del cliente y no marca «Programada» |
 | `personal.spec.ts` | El personal avisa «voy en camino»: lo ve el cliente y llega el correo |
 | `tema.spec.ts` | Modo oscuro: botón, persistencia tras recargar y preferencia del sistema |
 | `contrasena.spec.ts` | Registro: una contraseña de 16 caracteres se rechaza con el mensaje «Usa máximo 15 caracteres» y una de 15 se acepta |

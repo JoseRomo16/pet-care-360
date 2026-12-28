@@ -7,7 +7,7 @@ import { ahoraNegocio, aMinutos } from '../../utils/tiempo.js';
 import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
 import { exigirCobertura } from '../citas/cobertura.js';
 import { validarReserva, insertarReserva, bloquearAgendaDelDia, exigirAnticipacion } from '../citas/citas.service.js';
-import { liberarReservasVencidas, OBS_PAGO_RECHAZADO } from '../citas/retencion.js';
+import { liberarReservasVencidas, MOTIVO_PAGO_RECHAZADO, MOTIVO_PAGO_TARDIO, MOTIVOS_PAGO } from '../citas/retencion.js';
 import { SQL_TIENE_USOS } from '../suscripciones/uso.js';
 import * as devoluciones from '../devoluciones/devoluciones.service.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
@@ -15,7 +15,6 @@ import { congelarValorDePlan } from '../finanzas/produccion.js';
 
 // Reservas por pagar que un mismo cliente puede mantener a la vez (evita acaparar horarios sin pagar).
 const MAX_RESERVAS_PENDIENTES = 3;
-const OBS_PAGO_TARDIO = 'Pago aprobado cuando el horario ya no estaba disponible: devolución pendiente';
 
 const COLS_PAGO = `p.id_pago, p.referencia, p.proveedor, p.valor, p.medio_pago, p.estado, p.estado_pasarela,
   p.id_transaccion, p.fecha_pago, p.fecha_actualizacion, p.expira_en, p.id_suscripcion, p.id_cita`;
@@ -204,8 +203,8 @@ async function aplicarACita(client, idCita, estadoPago, despues) {
     if (c.estado === 'Pendiente de pago') {
       if (devoluciones.yaInicio(c)) {
         // El pago llegó cuando el horario ya pasó: no se agenda; el dinero queda en la cola de devoluciones.
-        await client.query(`UPDATE cita SET estado = 'Cancelada', observaciones = $2 WHERE id_cita = $1`, [idCita, OBS_PAGO_TARDIO]);
-        despues.devolucionSolicitada = await devoluciones.devolverPagoSinCita(client, idCita, OBS_PAGO_TARDIO);
+        await client.query(`UPDATE cita SET estado = 'Cancelada', motivo_cancelacion = $2 WHERE id_cita = $1`, [idCita, MOTIVO_PAGO_TARDIO]);
+        despues.devolucionSolicitada = await devoluciones.devolverPagoSinCita(client, idCita, MOTIVO_PAGO_TARDIO);
       } else {
         await client.query(`UPDATE cita SET estado = 'Programada' WHERE id_cita = $1`, [idCita]);
         despues.citaProgramada = idCita;
@@ -217,17 +216,21 @@ async function aplicarACita(client, idCita, estadoPago, despues) {
       const ocupadas = await citasOcupadas(client, { fecha: String(c.fecha).slice(0, 10), idPersonal: c.id_personal, excluirCita: idCita });
       const ocupado = hayChoque(aMinutos(c.hora_inicio), aMinutos(c.hora_fin), ocupadas);
       if (!ocupado && !devoluciones.yaInicio(c)) {
-        await client.query(`UPDATE cita SET estado = 'Programada', observaciones = NULL WHERE id_cita = $1`, [idCita]);
+        // Se quita solo el motivo que puso el sistema al liberar el horario; las indicaciones del cliente no se tocan.
+        await client.query(
+          `UPDATE cita SET estado = 'Programada',
+                  motivo_cancelacion = CASE WHEN motivo_cancelacion = ANY($2) THEN NULL ELSE motivo_cancelacion END
+            WHERE id_cita = $1`, [idCita, MOTIVOS_PAGO]);
         despues.citaProgramada = idCita;
       } else {
         await client.query(
-          `UPDATE cita SET observaciones = $2 WHERE id_cita = $1`, [idCita, OBS_PAGO_TARDIO]);
-        despues.devolucionSolicitada = await devoluciones.devolverPagoSinCita(client, idCita, OBS_PAGO_TARDIO);
+          `UPDATE cita SET motivo_cancelacion = $2 WHERE id_cita = $1`, [idCita, MOTIVO_PAGO_TARDIO]);
+        despues.devolucionSolicitada = await devoluciones.devolverPagoSinCita(client, idCita, MOTIVO_PAGO_TARDIO);
         console.warn(`[pagos] pago aprobado tardío sin horario disponible (cita ${idCita}): devolución pendiente`);
       }
     }
   } else if (estadoPago === 'Rechazado' && c.estado === 'Pendiente de pago') {
-    await client.query(`UPDATE cita SET estado = 'Cancelada', observaciones = $2 WHERE id_cita = $1`, [idCita, OBS_PAGO_RECHAZADO]);
+    await client.query(`UPDATE cita SET estado = 'Cancelada', motivo_cancelacion = $2 WHERE id_cita = $1`, [idCita, MOTIVO_PAGO_RECHAZADO]);
   }
 }
 
@@ -271,10 +274,19 @@ const SELECT_VISTA = `SELECT ${COLS_PAGO},
     LEFT JOIN devolucion dv ON dv.id_pago = p.id_pago
     JOIN mascota m ON m.id_mascota = COALESCE(s.id_mascota, c.id_mascota)`;
 
+/**
+ * `reanudable`: el cliente todavía puede abrir la pasarela con este pago (Pendiente, vigente, sin transacción asociada y de la
+ * pasarela activa). La web decide con esto si ofrece «Continuar al pago»; el endpoint lo vuelve a comprobar.
+ */
+const conReanudable = (p) => ({
+  ...p,
+  reanudable: p.estado === 'Pendiente' && !p.id_transaccion && new Date(p.expira_en) > new Date() && p.proveedor === env.pagos.proveedor,
+});
+
 export async function listar(idUsuario) {
   await vencerCaducados(idUsuario);
   const r = await query(`${SELECT_VISTA} WHERE m.id_usuario = $1 ORDER BY p.id_pago DESC LIMIT 100`, [idUsuario]);
-  return r.rows;
+  return r.rows.map(conReanudable);
 }
 
 /**
@@ -293,7 +305,34 @@ export async function obtener(idUsuario, referencia, idTransaccion) {
       if (tx && tx.referencia === referencia) { await aplicarResultado(tx, 'wompi'); r = await cargar(); }
     } catch (err) { console.warn('[pagos] consulta a la pasarela falló:', err.message); }
   }
-  return r.rows[0];
+  return conReanudable(r.rows[0]);
+}
+
+const MENSAJE_NO_PENDIENTE = {
+  Aprobado: 'Este pago ya fue aprobado',
+  Reembolsado: 'Este pago ya fue devuelto',
+  Rechazado: 'Este pago ya no está disponible: fue rechazado',
+};
+
+/**
+ * Retoma el pago de una compra que el cliente dejó sin terminar (salió de la pasarela sin pagar): vuelve a dar los datos de
+ * checkout del MISMO pago, sin crear otro pago, otra cita ni otra suscripción. Sirve para citas y para planes. Solo su dueño
+ * (si no, 404) y solo con el pago Pendiente, vigente y sin transacción asociada; con una transacción en curso (p. ej. PSE) no se
+ * ofrece pagar de nuevo.
+ */
+export async function reanudarCheckout(idUsuario, referencia) {
+  const pago = await obtener(idUsuario, referencia); // vence lo caducado y comprueba que el pago es suyo
+  if (pago.estado === 'Pendiente' && pago.id_transaccion) {
+    throw new AppError('PAGO_EN_PROCESO', 409, 'Tu pago ya está en proceso: espera a que la pasarela lo confirme');
+  }
+  if (!pago.reanudable) {
+    const vencido = pago.estado === 'Rechazado' && pago.estado_pasarela === 'EXPIRED';
+    throw AppError.negocio('PAGO_NO_PENDIENTE', vencido
+      ? 'El tiempo para pagar venció. Elige otro horario o vuelve a elegir el plan'
+      : (MENSAJE_NO_PENDIENTE[pago.estado] ?? 'Este pago no se puede continuar'));
+  }
+  const correo = (await query('SELECT correo FROM usuario WHERE id_usuario = $1', [idUsuario])).rows[0]?.correo;
+  return { pago, checkout: await checkoutDe(pago, correo) };
 }
 
 /** Solo desarrollo: resuelve un pago de la pasarela simulada (equivale a un webhook). */

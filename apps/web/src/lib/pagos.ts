@@ -13,6 +13,10 @@ export interface Pago {
   medio_pago: MedioPago
   estado: EstadoPago
   estado_pasarela: string | null
+  /** Transacción de la pasarela asociada (ya hay un pago en curso, p. ej. PSE esperando al banco); null si aún no se pagó. */
+  id_transaccion: string | null
+  /** La API dice que aún se puede abrir la pasarela con este pago (pendiente, vigente y sin transacción). */
+  reanudable: boolean
   fecha_pago: string
   fecha_actualizacion: string
   expira_en: string
@@ -91,6 +95,16 @@ export function useIniciarPago() {
   return useMutation({
     mutationFn: (body: { id_mascota: number; id_plan: number; medio_pago: MedioPago }) =>
       apiFetch<{ pago: Pago; checkout: Checkout }>('POST', '/pagos/checkout', { body }),
+  })
+}
+
+/** Retoma una compra que quedó sin pagar: pide los datos para volver a abrir la pasarela con el MISMO pago (no crea otro). */
+export function useContinuarPago(referencia: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<{ pago: Pago; checkout: Checkout }>('POST', `/pagos/${referencia}/checkout`),
+    // Si ya no se podía (venció, se aprobó mientras tanto…), la pantalla vuelve a leer el estado real del pago.
+    onError: () => { void qc.invalidateQueries({ queryKey: clavesPagos.uno(referencia) }) },
   })
 }
 

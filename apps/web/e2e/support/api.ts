@@ -76,6 +76,18 @@ export async function pagarCita(token: string, d: { id_mascota: number; id_servi
   return { idCita: c.cita.id_cita, referencia: c.pago.referencia }
 }
 
+/** Reserva una cita por pagar (pasarela simulada) y NO aprueba el pago: queda «Pendiente de pago». */
+export async function reservarSinPagar(token: string, d: { id_mascota: number; id_servicio: number; id_personal: number; fecha: string; hora_inicio: string; observaciones?: string }) {
+  const c = await llamar<{ cita: { id_cita: number }; pago: { referencia: string } }>('POST', '/pagos/checkout-cita', { token, body: { ...d, medio_pago: 'Tarjeta' } })
+  return { idCita: c.cita.id_cita, referencia: c.pago.referencia }
+}
+
+/** Inicia la compra de un plan (pasarela simulada) y NO aprueba el pago: queda «Pendiente». Devuelve la referencia. */
+export async function iniciarCompraPlan(token: string, idMascota: number, idPlan = 1): Promise<string> {
+  const c = await llamar<{ pago: { referencia: string } }>('POST', '/pagos/checkout', { token, body: { id_mascota: idMascota, id_plan: idPlan, medio_pago: 'Tarjeta' } })
+  return c.pago.referencia
+}
+
 /** El administrador crea un profesional con cuenta: queda pendiente y su invitación llega por correo (sin contraseña). */
 export async function profesionalInvitado(p: Propietario): Promise<void> {
   const admin = await llamar<{ token: string }>('POST', '/auth/login', { body: { correo: 'admin@petcare360.co', contrasena: 'Admin123*' } })

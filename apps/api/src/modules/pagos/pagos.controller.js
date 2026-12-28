@@ -23,6 +23,9 @@ export const obtener = async (req, res, next) => {
     res.json(await service.obtener(req.user.id, ref(req), idTx));
   } catch (e) { next(e); }
 };
+export const reanudar = async (req, res, next) => {
+  try { res.json(await service.reanudarCheckout(req.user.id, ref(req))); } catch (e) { next(e); }
+};
 export const simular = async (req, res, next) => {
   try { res.json(await service.simular(req.user.id, ref(req), req.body.resultado)); } catch (e) { next(e); }
 };

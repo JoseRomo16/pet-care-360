@@ -508,6 +508,9 @@ sequenceDiagram
 En desarrollo, `PAGOS_PROVEEDOR=simulada` reemplaza a Wompi con un botón de aprobar o rechazar; en
 producción la API se niega a arrancar con la pasarela simulada.
 
+Si el cliente sale de Wompi sin pagar, retoma **el mismo pago** desde «Mis citas → Ir a pagar» o desde el historial de pagos
+(`POST /pagos/:referencia/checkout`) hasta su hora límite; no se crea otra cita ni otro pago.
+
 ### Cancelación y devolución
 
 ```mermaid
@@ -782,7 +785,7 @@ Base: `/api/v1`. Salud: `GET /health` (siempre 200; incluye `migraciones_pendien
 | Mascotas | `POST`/`GET /mascotas`, `GET`/`PATCH`/`DELETE /mascotas/:id`, `GET /mascotas/:id/historial`, `GET /mascotas/vacunas-pendientes`, `GET /mascotas/buscar` | Cliente (dueño); historial también Personal y Administrador; `buscar`, Administrador |
 | Catálogo | `GET /catalogo/publico`; `GET /planes`, `/planes/:id`, `/servicios`; `POST`/`PATCH /planes`, `/servicios` | Público / sesión / Administrador (escritura) |
 | Suscripciones | `GET /suscripciones` | Cliente |
-| Pagos | `POST /pagos/checkout`, `/pagos/checkout-cita`; `GET /pagos`, `/pagos/:referencia`; `POST /pagos/webhook/wompi`; `POST /pagos/:referencia/simular` (solo desarrollo) | Cliente; el webhook es público con firma |
+| Pagos | `POST /pagos/checkout`, `/pagos/checkout-cita`, `/pagos/:referencia/checkout` (retomar un pago sin terminar); `GET /pagos`, `/pagos/:referencia`; `POST /pagos/webhook/wompi`; `POST /pagos/:referencia/simular` (solo desarrollo) | Cliente; el webhook es público con firma |
 | Citas | `GET /citas/disponibilidad`, `/citas/historial`, `/citas/politicas`; `POST`/`GET /citas`, `GET /citas/:id`; `PATCH /citas/:id/estado`, `/reprogramar`, `/no-atendida`, `/extender-plan`, `/profesional`; `GET /citas/:id/profesionales`; `POST /citas/:id/en-camino`, `/no-puedo`, `/retirar-aviso`, `/tratamiento`, `/calificacion` | Según rol |
 | Personal | `GET`/`POST /personal`, `GET /personal/calificaciones`, `PATCH /personal/:id` (también `porcentaje_pago`), `POST /personal/:id/reenviar-activacion`, `/restablecer-contrasena` | Administrador |
 | Devoluciones | `GET /devoluciones`, `/devoluciones/resumen`; `PATCH /devoluciones/:id/devuelta`; `POST /devoluciones/:id/reintentar` | Administrador |

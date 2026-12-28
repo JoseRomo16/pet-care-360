@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { ahoraNegocio, aMinutos, aHHMM, fechaLarga } from '../../utils/tiempo.js';
 import { usadosDeServicio, sqlConsume, consumeUso } from '../suscripciones/uso.js';
-import { liberarReservasVencidas } from './retencion.js';
+import { liberarReservasVencidas, MOTIVOS_PAGO } from './retencion.js';
 import * as devoluciones from '../devoluciones/devoluciones.service.js';
 import { exigirDiaAtendible, motivoSinAtencion } from '../../utils/festivos.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
@@ -520,6 +520,8 @@ export async function obtener(user, idCita) {
       devolucion_metodo: devoluciones.metodoDe(pagoCita),
     } : null,
     devolucion,
+    // La reserva se canceló porque el pago se rechazó o venció: nunca llegó a «Programada» (la web no marca ese paso).
+    cancelada_por_pago: cita.estado === 'Cancelada' && MOTIVOS_PAGO.includes(cita.motivo_cancelacion),
     tratamiento: trat.rows[0] ?? null,
     calificacion: cal.rows[0] ?? null,
     cancelable_hasta: v.cancelable_hasta,

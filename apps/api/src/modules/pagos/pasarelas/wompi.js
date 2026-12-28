@@ -97,10 +97,12 @@ export const wompi = {
   },
 
   /**
-   * Anula (void) una transacción aprobada: POST /v1/transactions/{id}/void con la llave privada.
-   * La documentación oficial indica que solo aplica a tarjetas y a ciertos estados; NO especifica cuerpo,
-   * plazo ni respuesta, así que cualquier resultado distinto de VOIDED se trata como «no confirmado» y la
-   * devolución pasa a revisión manual. Devuelve { ok, estado, id } o lanza si la pasarela rechaza la llamada.
+   * Pide anular (void) una transacción aprobada: POST /v1/transactions/{id}/void con la llave privada.
+   * OJO: la respuesta NO es la última palabra. En pruebas, Wompi respondió esta llamada con la transacción todavía en
+   * APPROVED y un segundo después la dejó en VOIDED. Por eso `ok: false` no significa «falló»: quien llama debe volver a
+   * preguntar con `consultarTransaccion` antes de decidir. Devuelve { ok, estado, id }.
+   * Lanza si la llamada no llegó a buen término. `err.definitivo` es true solo cuando Wompi respondió y rechazó la
+   * petición (4xx, salvo 408/425/429); sin él (red caída, tiempo agotado, 5xx) no se sabe si la anulación se hizo.
    */
   async anularTransaccion(idTransaccion) {
     const w = env.pagos.wompi;
@@ -111,7 +113,12 @@ export const wompi = {
       signal: AbortSignal.timeout(10000),
     });
     const cuerpo = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`Wompi respondió ${res.status}: ${JSON.stringify(cuerpo?.error ?? cuerpo).slice(0, 200)}`);
+    if (!res.ok) {
+      const err = new Error(`Wompi respondió ${res.status}: ${JSON.stringify(cuerpo?.error ?? cuerpo).slice(0, 200)}`);
+      err.status = res.status;
+      err.definitivo = res.status >= 400 && res.status < 500 && ![408, 425, 429].includes(res.status);
+      throw err;
+    }
     const tx = cuerpo?.data?.transaction ?? cuerpo?.data ?? {};
     return { ok: tx.status === 'VOIDED', estado: tx.status ?? null, id: tx.id ?? null };
   },
