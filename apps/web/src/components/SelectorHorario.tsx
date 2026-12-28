@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useDisponibilidad } from '../lib/queries'
-import { diaDelMes, diaSemanaCorto, fechaLarga, hoyISO, hora, mesCorto, sumarDias } from '../lib/format'
+import { diaDelMes, diaSemanaCorto, fechaDeCalendario, fechaLarga, hoyISO, hora, mesCorto, sumarDias } from '../lib/format'
 import type { Horario } from '../lib/types'
 import { Alerta, Cargando, ErrorCarga } from './ui'
 
@@ -27,7 +27,11 @@ export function SelectorHorario({ idServicio, fecha, horario, onFecha, onHorario
   onHorario: (h: Horario) => void
   excluirCita?: number
 }) {
-  const dias = useMemo(() => Array.from({ length: DIAS_VISIBLES }, (_, i) => sumarDias(hoyISO(), i)), [])
+  // 14 días desde hoy; si el día elegido queda más allá (al reprogramar se abre en el día de la cita), la tira llega hasta él.
+  const dias = useMemo(() => {
+    const largo = Math.max(DIAS_VISIBLES, Math.round((fechaDeCalendario(fecha).getTime() - fechaDeCalendario(hoyISO()).getTime()) / 86_400_000) + 1)
+    return Array.from({ length: largo }, (_, i) => sumarDias(hoyISO(), i))
+  }, [fecha])
   const disp = useDisponibilidad(idServicio, fecha, excluirCita)
   const libres = disp.data?.horarios.filter((h) => h.disponible).length ?? 0
 

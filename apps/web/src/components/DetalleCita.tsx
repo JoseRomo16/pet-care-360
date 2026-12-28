@@ -6,13 +6,9 @@ import { edad, fechaCorta, fechaLarga, hora } from '../lib/format'
 import { ChipEstado, ProgresoCita, Seccion } from './ui'
 import { IconoEspecie } from './Filas'
 import { EstadoEnCamino } from './Visita'
-import { estadoVisible } from '../lib/citas'
+import { estadoVisible, lugarDeVisita, urlMapa } from '../lib/citas'
 
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
-
-/** Búsqueda en Google Maps (la cita no trae ciudad: se acota a Colombia). */
-const urlMapa = (direccion: string) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${direccion}, Colombia`)}`
 
 /**
  * Información de seguridad de la mascota para quien entra a la casa (profesional y administrador): alergias y condiciones
@@ -65,7 +61,7 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
           <dt><Clock size={16} role="img" aria-label="Cuándo" /></dt>
           <dd>{mayus(fechaLarga(cita.fecha))}, {hora(cita.hora_inicio)} a {hora(cita.hora_fin)}</dd>
           <dt><MapPin size={16} role="img" aria-label="Dirección" /></dt>
-          <dd>{cita.direccion_atencion}</dd>
+          <dd data-testid="lugar-visita">{lugarDeVisita(cita)}</dd>
           {cita.cliente && (
             <>
               <dt><UserRound size={16} role="img" aria-label="Propietario" /></dt>
@@ -77,7 +73,7 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
         {cita.cliente && (
           <div className="pc-acciones-contacto">
             {cita.direccion_atencion && (
-              <a className="pc-btn pc-btn--secondary" href={urlMapa(cita.direccion_atencion)} target="_blank" rel="noopener noreferrer">
+              <a className="pc-btn pc-btn--secondary" href={urlMapa(cita)} target="_blank" rel="noopener noreferrer">
                 <Navigation size={18} aria-hidden="true" />Cómo llegar<span className="pc-sr"> (abre Google Maps en otra pestaña)</span>
               </a>
             )}

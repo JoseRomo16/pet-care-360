@@ -129,6 +129,8 @@ export interface NuevaCita {
   hora_inicio: string
   id_suscripcion?: number
   direccion_atencion?: string
+  /** Ciudad de la visita (debe estar en la lista de cobertura que entrega la API). */
+  ciudad_atencion?: string
   observaciones?: string
 }
 
@@ -291,6 +293,8 @@ export const usePersonal = () =>
   useQuery({ queryKey: claves.personal, queryFn: ({ signal }) => apiFetch<Personal[]>('GET', '/personal', { signal }) })
 
 export type PersonalEntrada = Partial<Omit<Personal, 'id_personal' | 'tiene_cuenta' | 'activacion_pendiente'>> & {
+  /** Al crear: cédula de ciudadanía por defecto; también extranjería o pasaporte. */
+  tipo_documento?: 'CC' | 'CE' | 'PAS'
   /** Sin contraseña: el profesional la elige al activar la cuenta con el enlace de su correo. */
   cuenta?: { direccion: string; ciudad: string; autoriza_datos: boolean }
 }

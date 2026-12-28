@@ -1,5 +1,7 @@
 import { Link } from 'react-router'
 import { CONTACTO } from '../../landing/contacto'
+import { listaLegible } from '../../lib/ciudades'
+import { textoMinutos, useConfiguracion } from '../../lib/configuracion'
 import { LegalPagina, type SeccionLegal } from './LegalPagina'
 
 /**
@@ -19,7 +21,24 @@ function Contacto() {
     : <p><strong>Estamos habilitando nuestro canal de contacto.</strong> Los correos de la app son automáticos y no se leen: no respondas a ellos.</p>
 }
 
+/** Dónde atendemos y con cuánta anticipación se reserva: los valores salen de la API (no se repiten aquí como números fijos). */
+function Reservar() {
+  const { data } = useConfiguracion()
+  if (!data) return <p>Cargando…</p>
+  return (
+    <ul>
+      <li>Por ahora solo atendemos en <strong>{listaLegible(data.ciudades)}</strong>. Si tu cuenta es de otra ciudad puedes usar la app, pero no podemos programar visitas fuera de esa zona.</li>
+      <li>Las visitas se reservan con al menos <strong>{textoMinutos(data.cita_antelacion_min)}</strong> de anticipación: los horarios más cercanos no aparecen.</li>
+      <li>Entre una visita y la siguiente del mismo profesional dejamos {textoMinutos(data.cita_traslado_min)} para el traslado, por eso algunos horarios aparecen ocupados aunque no tengan cita.</li>
+    </ul>
+  )
+}
+
 const SECCIONES: SeccionLegal[] = [
+  {
+    id: 'reservar', titulo: 'Dónde atendemos y cuándo reservar',
+    contenido: <Reservar />,
+  },
   {
     id: 'cancelar', titulo: 'Cancelar o reprogramar una cita',
     contenido: (
@@ -64,7 +83,7 @@ export default function Ayuda() {
   return (
     <LegalPagina
       titulo="Ayuda"
-      resumen="Cómo cancelar o reprogramar, qué pasa si nadie abre la puerta, cómo se devuelve el dinero y cómo contactarnos."
+      resumen="Dónde atendemos, con cuánta anticipación reservar, cómo cancelar o reprogramar, qué pasa si nadie abre la puerta, cómo se devuelve el dinero y cómo contactarnos."
       secciones={SECCIONES}
       otro={{ to: '/terminos', texto: 'Leer los Términos y Condiciones' }}
     />

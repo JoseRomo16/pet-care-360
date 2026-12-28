@@ -90,6 +90,8 @@ export interface Cita {
   hora_inicio: string
   hora_fin: string
   direccion_atencion: string
+  /** Ciudad de la visita (la elige quien agenda; hoy solo hay cobertura en las ciudades de GET /configuracion). */
+  ciudad_atencion: string
   estado: EstadoCita
   observaciones: string | null
   mascota: string

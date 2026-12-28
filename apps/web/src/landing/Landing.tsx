@@ -5,6 +5,8 @@ import { CONTACTO, hayContacto } from './contacto'
 import perroEspera from './img/perro-espera.webp'
 import perroEspera480 from './img/perro-espera-480.webp'
 import { useCatalogo } from './catalogo'
+import { textoMinutos, useConfiguracion } from '../lib/configuracion'
+import { listaLegible } from '../lib/ciudades'
 import { useQuieto } from './ui/useQuieto'
 import { Hero } from './editorial/Hero'
 import { NavFlotante } from './editorial/NavFlotante'
@@ -128,6 +130,16 @@ export default function Landing() {
   }, [lista])
 
   const c = CONTACTO
+  // Ciudades y anticipación mínima salen de la API (GET /configuracion); sin respuesta, la portada queda con el texto base.
+  const config = useConfiguracion().data
+  const preguntas: typeof PREGUNTAS = config?.ciudades.length
+    ? [
+        { p: '¿En qué ciudad atienden?', r: `Por ahora solo atendemos en ${listaLegible(config.ciudades)}. Si vives en otra ciudad puedes crear tu cuenta, pero todavía no podemos programar visitas allá.` },
+        ...PREGUNTAS.map((q) => q.p === '¿En qué horario atienden?'
+          ? { ...q, r: `${q.r} Se reservan con al menos ${textoMinutos(config.cita_antelacion_min)} de anticipación.` }
+          : q),
+      ]
+    : PREGUNTAS
   const redes = Object.entries(c.redes).filter(([, url]) => url)
 
   return (
@@ -168,10 +180,10 @@ export default function Landing() {
           <div className="lp-ancho lp-faq__fila">
             <h2 id="lp-h-faq" className="lp-revela">Preguntas frecuentes</h2>
             <div className="lp-revela">
-              {PREGUNTAS.map((q) => (
+              {preguntas.map((q) => (
                 <details key={q.p}>
                   <summary>{q.p}</summary>
-                  <p>{q.r}{q.enlace && <Pegar> <Link to="/privacidad">Ver política de privacidad</Link>.</Pegar>}</p>
+                  <p>{q.r}{'enlace' in q && q.enlace && <Pegar> <Link to="/privacidad">Ver política de privacidad</Link>.</Pegar>}</p>
                 </details>
               ))}
             </div>

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../../lib/auth-context'
 import { useCita, useCitas, useMascotas } from '../../lib/queries'
 import { edad, fechaFila, hora, nombreCorto } from '../../lib/format'
-import { estadoVisible, proximas } from '../../lib/citas'
+import { estadoVisible, lugarDeVisita, proximas } from '../../lib/citas'
 import type { Cita, Mascota } from '../../lib/types'
 import { Accesos, Avatar, BotonEnlace, Cargando, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { Visita } from '../../components/Visita'
@@ -22,7 +22,7 @@ function ProximaVisita({ cita }: { cita: Cita }) {
   return (
     <Visita to={`/cliente/citas/${cita.id_cita}`} fecha={cita.fecha} horaInicio={cita.hora_inicio}
       titulo={`${cita.servicio} para ${cita.mascota}`} detalle={`Te atiende ${cita.personal}`}
-      direccion={cita.direccion_atencion} estado={estadoVisible(c)} accion="Ver detalles" enCamino={enCamino}
+      direccion={lugarDeVisita(cita)} estado={estadoVisible(c)} accion="Ver detalles" enCamino={enCamino}
       profesional={{ nombre: cita.personal, oficio: detalle.data?.personal.cargo }} />
   )
 }

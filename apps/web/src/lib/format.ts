@@ -13,13 +13,21 @@ export function hoyISO(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date())
 }
 
+/** Minutos desde la medianoche, ahora mismo en la zona del negocio. */
+function minutosAhora(): number {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(new Date()).split(':').map(Number)
+  return h * 60 + m
+}
+
 /**
- * Primer día en que vale la pena buscar horarios: hoy, o mañana si la jornada
- * (08:00–18:00, zona del negocio) ya casi terminó y no quedarían cupos.
+ * Primer día en que vale la pena buscar horarios: hoy, o mañana si ya no quedaría un cupo con la anticipación mínima
+ * (la fija la API: `cita_antelacion_min` de GET /configuracion). La jornada es de 08:00 a 18:00 en franjas de 30 minutos y
+ * la visita debe terminar antes del cierre, así que el último inicio posible depende de la duración del servicio.
  */
-export function primerDiaAgendable(): string {
-  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
-  return h >= 17 ? sumarDias(hoyISO(), 1) : hoyISO()
+export function primerDiaAgendable(antelacionMin = 0, duracionMin = 20): string {
+  const ultimoInicio = Math.floor((18 * 60 - duracionMin) / 30) * 30
+  return minutosAhora() + antelacionMin <= ultimoInicio ? hoyISO() : sumarDias(hoyISO(), 1)
 }
 
 /** Suma días a una fecha de calendario. */

@@ -9,6 +9,7 @@ import { AlertaError, Boton, Campo, Consulta, Encabezado, Seccion } from '../com
 import { datosDeFormulario } from '../lib/forms'
 import { useAviso } from '../components/aviso-context'
 import { FotoPerfil } from '../components/FotoPerfil'
+import { SelectorCiudad } from '../components/SelectorCiudad'
 import { ConsentimientosPerfil } from '../components/Consentimientos'
 import { BotonTema } from '../components/BotonTema'
 import { InstalarApp } from '../components/InstalarApp'
@@ -37,9 +38,10 @@ function DatosContacto({ u }: { u: Usuario }) {
           <Campo label="Nombres" name="nombres" autoComplete="given-name" defaultValue={u.nombres} maxLength={60} error={campos.nombres} />
           <Campo label="Apellidos" name="apellidos" autoComplete="family-name" defaultValue={u.apellidos} maxLength={60} error={campos.apellidos} />
         </div>
-        <Campo label="Celular" name="telefono" type="tel" autoComplete="tel" defaultValue={u.telefono} minLength={7} maxLength={15} error={campos.telefono} />
+        <Campo label="Celular" name="telefono" type="tel" autoComplete="tel-national" inputMode="tel" defaultValue={u.telefono} maxLength={30} error={campos.telefono}
+          ayuda="10 dígitos que empiezan por 3, con o sin +57." />
         <Campo label="Dirección" name="direccion" autoComplete="street-address" defaultValue={u.direccion} maxLength={150} error={campos.direccion} />
-        <Campo label="Ciudad" name="ciudad" autoComplete="address-level2" defaultValue={u.ciudad} maxLength={60} error={campos.ciudad} />
+        <SelectorCiudad valor={u.ciudad} error={campos.ciudad} />
         <p className="pc-campo__ayuda">El correo y el documento no se pueden cambiar desde la app.</p>
         <Boton type="submit" bloque cargando={actualizar.isPending}>Guardar cambios</Boton>
       </form>

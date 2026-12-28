@@ -10,7 +10,7 @@ import {
 } from '../../lib/format'
 import { useAhora } from '../../lib/useAhora'
 import { ApiError, erroresPorCampo } from '../../lib/api'
-import { estadoVisible } from '../../lib/citas'
+import { estadoVisible, lugarDeVisita, urlMapa } from '../../lib/citas'
 import type { Cita, CitaDetalle } from '../../lib/types'
 import type { NuevoTratamiento } from '../../lib/queries'
 import { esEstetica, textosAtencion } from '../../lib/atencion'
@@ -21,10 +21,6 @@ import { IconoEspecie } from '../../components/Filas'
 import { AlertaSalud, FichaCita } from '../../components/DetalleCita'
 import { SaludCompacta } from '../cliente/Salud'
 import '../../styles/salud.css'
-
-/** Búsqueda en Google Maps (la cita no trae ciudad: se acota a Colombia), igual que en la ficha. */
-const urlMapa = (direccion: string) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${direccion}, Colombia`)}`
 
 /** Días que muestra la tira: los mismos 14 que el cliente puede elegir al agendar (más ayer, para cerrar lo pendiente). */
 const DIAS_AGENDA = 14
@@ -118,7 +114,7 @@ function AccionesSiguiente({ cita }: { cita: Cita }) {
       <EnCaminoAccion cita={cita} mascota={cita.mascota} />
       <div className="pc-ruta__botones">
         {cita.direccion_atencion && (
-          <a className="pc-btn pc-btn--secondary" href={urlMapa(cita.direccion_atencion)} target="_blank" rel="noopener noreferrer">
+          <a className="pc-btn pc-btn--secondary" href={urlMapa(cita)} target="_blank" rel="noopener noreferrer">
             <Navigation size={18} aria-hidden="true" />Cómo llegar<span className="pc-sr"> a la visita de {cita.mascota} (abre Google Maps en otra pestaña)</span>
           </a>
         )}
@@ -150,7 +146,7 @@ function Parada({ cita, siguiente }: { cita: Cita; siguiente: boolean }) {
           <span className="pc-fila__meta pc-ruta__meta">
             <span><IconoEspecie especie={cita.especie} size={15} />{cita.especie}</span>
             <span><Clock size={15} aria-hidden="true" />Hasta {hora(cita.hora_fin)}</span>
-            <span><MapPin size={15} aria-hidden="true" />{cita.direccion_atencion}</span>
+            <span><MapPin size={15} aria-hidden="true" />{lugarDeVisita(cita)}</span>
           </span>
           <span className="pc-fila__estado"><ChipEstado estado={estadoVisible(cita)} /></span>
         </span>

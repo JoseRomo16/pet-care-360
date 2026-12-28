@@ -65,6 +65,8 @@ export interface NuevoPagoCita {
   fecha: string
   hora_inicio: string
   direccion_atencion?: string
+  /** Ciudad de la visita: debe estar en la cobertura (si falta, la API usa la de tu perfil). */
+  ciudad_atencion?: string
   observaciones?: string
   medio_pago: MedioPago
 }
