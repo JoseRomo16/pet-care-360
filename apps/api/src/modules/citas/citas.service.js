@@ -632,7 +632,12 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
   // La fila se bloquea y el estado se relee: dos cancelaciones simultáneas no pueden crear dos
   // devoluciones (la segunda ve la cita ya cancelada y recibe ESTADO_INVALIDO).
   const { fila, devolucion } = await withTransaction(async (client) => {
-    const vigente = (await client.query('SELECT estado FROM cita WHERE id_cita = $1 FOR UPDATE', [idCita])).rows[0];
+    const vigente = (await client.query('SELECT estado, id_personal FROM cita WHERE id_cita = $1 FOR UPDATE', [idCita])).rows[0];
+    // El profesional se autorizó con la vista de arriba: si la administración le pasó la visita a otro mientras tanto,
+    // para él ya no existe (no puede confirmarla, cerrarla ni cancelarla).
+    if (user.rol === 'Personal' && vigente.id_personal !== cita.id_personal) {
+      throw AppError.noEncontrado('Cita no encontrada');
+    }
     if (vigente.estado !== cita.estado) {
       throw AppError.negocio('ESTADO_INVALIDO', `La cita ya está ${vigente.estado.toLowerCase()}`);
     }
@@ -797,11 +802,13 @@ export async function enCamino(user, idCita, minutos) {
   if (String(cita.fecha) !== ahoraNegocio().fecha) {
     throw AppError.negocio('FECHA_NO_ES_HOY', 'Solo puedes avisar que vas en camino el día de la cita');
   }
-  await query(
+  // Atado al profesional y al estado con los que se autorizó: si la visita cambió de manos mientras tanto, no se toca.
+  const fijado = await query(
     `UPDATE cita SET en_camino_desde = now(), llegada_estimada = now() + make_interval(mins => $2)
-      WHERE id_cita = $1`,
-    [idCita, minutos],
+      WHERE id_cita = $1 AND id_personal = $3 AND estado = 'Confirmada' RETURNING id_cita`,
+    [idCita, minutos, cita.id_personal],
   );
+  if (fijado.rowCount === 0) throw AppError.noEncontrado('Cita no encontrada');
   await avisos.citaEnCamino(idCita); // una sola vez por cita; repetir solo actualiza la estimación
   return obtener(user, idCita);
 }
@@ -816,12 +823,18 @@ export async function noPuedoAtender(user, idCita, { motivo }) {
   if (!['Programada', 'Confirmada'].includes(cita.estado)) {
     throw AppError.negocio('ESTADO_INVALIDO', `Una visita ${cita.estado.toLowerCase()} ya no se puede declinar`);
   }
-  // Condicional y atómico: dos solicitudes simultáneas no pueden registrar dos avisos.
+  // Condicional y atómico: dos solicitudes simultáneas no pueden registrar dos avisos, y el aviso solo se guarda mientras la
+  // visita siga siendo de este profesional (si la administración se la pasó a otro mientras tanto, para él ya no existe).
   const r = await query(
     `UPDATE cita SET no_puede_motivo = $2, no_puede_en = now()
-      WHERE id_cita = $1 AND estado IN ('Programada','Confirmada') AND no_puede_en IS NULL RETURNING id_cita`,
-    [idCita, motivo]);
+      WHERE id_cita = $1 AND id_personal = $3 AND estado IN ('Programada','Confirmada') AND no_puede_en IS NULL RETURNING id_cita`,
+    [idCita, motivo, cita.id_personal]);
   if (r.rowCount === 0) {
+    const vigente = (await query('SELECT id_personal, estado, no_puede_en FROM cita WHERE id_cita = $1', [idCita])).rows[0];
+    if (!vigente || vigente.id_personal !== cita.id_personal) throw AppError.noEncontrado('Cita no encontrada');
+    if (!['Programada', 'Confirmada'].includes(vigente.estado)) {
+      throw AppError.negocio('ESTADO_INVALIDO', `Una visita ${vigente.estado.toLowerCase()} ya no se puede declinar`);
+    }
     throw new AppError('YA_AVISADO', 409, 'Ya avisaste a la administración que no puedes atender esta visita');
   }
   await avisos.profesionalNoPuede(idCita, motivo); // nunca lanza

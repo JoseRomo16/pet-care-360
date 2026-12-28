@@ -68,7 +68,7 @@ Un controlador no importa otro controlador; la lógica compartida va a `utils/`.
   rechaza con 422.
 - Autorización por rol: `Cliente`, `Personal`, `Administrador`. Un Cliente solo
   accede a sus propios recursos (sus mascotas, sus citas, sus suscripciones).
-- Datos sensibles mínimos; no se registran logs con credenciales ni tokens.
+- Datos sensibles mínimos; no se registran logs con credenciales ni tokens. Los logs guardan la ruta **sin query string** (`rutaParaLog`): lo que alguien busca o filtra (nombres, correos) no se registra.
 - Los secretos de un solo uso (p. ej. tokens de recuperación de contraseña) se
   guardan solo como hash, caducan y se consumen en una transacción.
 - Los endpoints de autenticación tienen límite estricto de peticiones por IP.

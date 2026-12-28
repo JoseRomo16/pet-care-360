@@ -1,7 +1,8 @@
 import { describe, it, expect, afterAll, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { app, registrarCliente, loginAdmin, loginPersonal, agendar, llegaElDiaDe, diaAtendible } from './helpers.js';
-import { closePool, query } from '../src/config/db.js';
+import { closePool, pool, query } from '../src/config/db.js';
+import { ahoraNegocio } from '../src/utils/tiempo.js';
 import { env } from '../src/config/env.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 
@@ -456,5 +457,60 @@ describe('P2-7 · solo reciben visitas los profesionales que ya pueden trabajar'
     const pend = await crearProfesional({ activar: false });
     const r = await query(`SELECT p.id_personal FROM personal p WHERE p.id_personal = $1 AND ${personalAsignableSql('p')}`, [pend.id]);
     expect(r.rowCount).toBe(0);
+  });
+});
+
+describe('Reasignación en medio de una acción del profesional (el profesional ya no es el dueño de la visita)', () => {
+  /**
+   * Simula a la administración cambiando de profesional justo mientras el profesional actual actúa: una conexión aparte
+   * bloquea la fila de la cita, espera a que la solicitud del profesional ya esté detenida en ese bloqueo (ya autorizada con
+   * la vista vieja), cambia al profesional con SQL y confirma. Así la carrera es determinista. Devuelve la respuesta de la solicitud.
+   */
+  async function conReasignacionEnMedio(idCita, idNuevo, solicitud) {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SELECT 1 FROM cita WHERE id_cita = $1 FOR UPDATE', [idCita]);
+      const respuesta = Promise.resolve(solicitud()); // supertest es perezoso: esto la lanza
+      for (let i = 0; i < 100; i += 1) {
+        const w = await c.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()");
+        if (w.rows[0].n > 0) break;
+        await new Promise((r) => { setTimeout(r, 50); });
+      }
+      await c.query("UPDATE cita SET id_personal = $2, estado = 'Programada', en_camino_desde = NULL, llegada_estimada = NULL WHERE id_cita = $1", [idCita, idNuevo]);
+      await c.query('COMMIT');
+      return await respuesta;
+    } catch (err) {
+      await c.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      c.release();
+    }
+  }
+
+  it('confirmar: si la visita pasó a otro profesional mientras tanto, la solicitud del anterior responde 404 y no la toca', async () => {
+    const e = await escenario();
+    const nuevo = await crearProfesional({ activar: true });
+    const r = await conReasignacionEnMedio(e.idCita, nuevo.id, () => patchEstado(carlos, e.idCita, 'Confirmada'));
+    expect(r.status, JSON.stringify(r.body)).toBe(404);
+    expect(await estado(e.idCita)).toMatchObject({ estado: 'Programada', id_personal: nuevo.id });
+  });
+
+  it('«no puedo atenderla»: si la visita ya es de otro profesional, no le deja el aviso a él', async () => {
+    const e = await escenario();
+    const nuevo = await crearProfesional({ activar: true });
+    const r = await conReasignacionEnMedio(e.idCita, nuevo.id, () => api('post', `/citas/${e.idCita}/no-puedo`, carlos).send({ motivo: 'Ya no me corresponde' }));
+    expect(r.status, JSON.stringify(r.body)).toBe(404);
+    expect(await estado(e.idCita)).toMatchObject({ id_personal: nuevo.id, no_puede_motivo: null, no_puede_en: null });
+  });
+
+  it('«voy en camino»: si la visita ya es de otro profesional, no le pone la hora de llegada', async () => {
+    const e = await escenario();
+    const nuevo = await crearProfesional({ activar: true });
+    await query("UPDATE cita SET estado = 'Confirmada', fecha = $2 WHERE id_cita = $1", [e.idCita, ahoraNegocio().fecha]);
+    const r = await conReasignacionEnMedio(e.idCita, nuevo.id, () => api('post', `/citas/${e.idCita}/en-camino`, carlos).send({ minutos: 20 }));
+    expect(r.status, JSON.stringify(r.body)).toBe(404);
+    const f = (await query('SELECT id_personal, en_camino_desde, llegada_estimada FROM cita WHERE id_cita = $1', [e.idCita])).rows[0];
+    expect(f).toMatchObject({ id_personal: nuevo.id, en_camino_desde: null, llegada_estimada: null });
   });
 });
