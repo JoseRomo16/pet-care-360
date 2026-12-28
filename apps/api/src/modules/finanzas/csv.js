@@ -1,18 +1,19 @@
 // CSV para Excel en español: UTF-8 con BOM, separador «;». Defensa contra inyección de fórmulas (OWASP «CSV injection») que no
 // depende de cómo el lector parta la celda: Excel usa «;» según la región, pero Google Sheets, LibreOffice u otro programa pueden
-// partir por «,», por tabulación o por salto de línea, y cada trozo que empiece por = + - @ sería una fórmula.
-//  1) Todo TEXTO va entre comillas (así una coma o un salto dentro del nombre no parte la celda en los lectores que respetan comillas).
-//  2) Si el texto empieza por = + - @ (incluso tras espacios, tabulación o saltos de línea) lleva una comilla simple delante.
-//  3) Además, tras cualquier separador posible (; , tabulación, retorno o salto) se neutraliza igual, por si un lector ignora las comillas.
+// partir por «,», y uno que ignore las comillas parte por cualquier separador; cada trozo que empiece por = + - @ sería una fórmula.
+//  1) Los caracteres de control (tabulación, retorno, salto de línea…) se vuelven espacios: no pueden separar celdas ni filas.
+//  2) Todo TEXTO va entre comillas (las comas y los «;» del nombre no parten la celda en los lectores que respetan comillas).
+//  3) Si el texto empieza por = + - @ —aunque haya antes espacios, comillas o apóstrofos— lleva una comilla simple delante; y se hace
+//     lo mismo tras cada «,» o «;» del texto, por si un lector ignora las comillas.
 const BOM = '\uFEFF';
-const AL_INICIO = /^[\s]*[=+\-@]|^[\t\r\n]/;
-const TRAS_SEPARADOR = /([,;\t\r\n])([ ]*)([=+\-@])/g;
+const CONTROL = /[\u0000-\u001F\u007F-\u009F]/g;
+const INICIO_DE_CELDA = /(^|[,;])([\s"']*)([=+\-@])/g;
 
-/** Texto de una celda: neutraliza fórmulas y lo entrecomilla siempre. */
+/** Texto de una celda: sin caracteres de control, con las fórmulas neutralizadas y siempre entre comillas. */
 export function celdaTexto(valor) {
-  let t = valor === null || valor === undefined ? '' : String(valor);
-  t = t.replace(TRAS_SEPARADOR, "$1$2'$3");
-  if (AL_INICIO.test(t)) t = `'${t}`;
+  const t = (valor === null || valor === undefined ? '' : String(valor))
+    .replace(CONTROL, ' ')
+    .replace(INICIO_DE_CELDA, "$1'$2$3");
   return `"${t.replace(/"/g, '""')}"`;
 }
 

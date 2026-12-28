@@ -403,30 +403,59 @@ describe('Finanzas · planes vendidos', () => {
 });
 
 describe('CSV · neutralización de fórmulas', () => {
-  it('todo texto va entre comillas y ninguna fórmula queda al inicio de la celda NI tras un separador (; , tabulación o salto de línea)', () => {
-    // Al inicio de la celda (incluso tras espacios, tabulación o saltos de línea).
-    const hayFormula = (celda) => /(^|[,;\t\r\n])\s*[=+\-@]/.test(celda.slice(1, -1).replace(/""/g, '"')); // texto real de la celda, sin las comillas de envoltura
-    for (const peligroso of ['=1+1', '+SUMA(A1)', '-2', '@usuario', '\tfila', '\rfila', '\n=1+1', ' =1+1', '  @x', '\t=cmd', '\r\n=x', ',=1', ';@x']) {
-      const celda = celdaTexto(peligroso);
-      expect(celda.startsWith('"') && celda.endsWith('"'), JSON.stringify(peligroso)).toBe(true);
-      expect(hayFormula(celda), JSON.stringify(peligroso) + ' → ' + JSON.stringify(celda)).toBe(false);
+  // Textos hostiles: fórmulas al inicio, tras separadores, con espacios, comillas, apóstrofos, tabulación y saltos de línea en medio.
+  const HOSTILES = [
+    '=1+1', '+SUMA(A1)', '-2', '@usuario', ' =1+1', '  @x', '\tfila', '\rfila', '\n=1+1', '\t=cmd', '\r\n=x',
+    'x,=1+1', 'a;+SUMA(A1)', 'a\t=1', 'a\n@b', 'a, -3', ',=1', ';@x',
+    'a,"=1+1,b', '"=1+1', 'a,"\'=1', 'a;"@x', 'a, "=x', "a,'=1", 'a,\t"=1', '"",=1', '=HYPERLINK("x";"y")',
+  ];
+  /** Analizador RFC 4180 mínimo (comillas dobles y «""»), con el separador que se le indique. */
+  const analizar = (texto, sep) => {
+    const filas = []; let fila = []; let celda = ''; let comillas = false;
+    for (let i = 0; i < texto.length; i += 1) {
+      const c = texto[i];
+      if (comillas) { if (c === '"' && texto[i + 1] === '"') { celda += '"'; i += 1; } else if (c === '"') comillas = false; else celda += c; }
+      else if (c === '"' && celda === '') comillas = true;
+      else if (c === sep) { fila.push(celda); celda = ''; }
+      else if (c === '\r' && texto[i + 1] === '\n') { fila.push(celda); filas.push(fila); fila = []; celda = ''; i += 1; }
+      else celda += c;
     }
+    if (celda !== '' || fila.length) { fila.push(celda); filas.push(fila); }
+    return filas;
+  };
+  /** Una celda es peligrosa si, sin espacios ni comillas dobles al inicio, empieza por = + - @ (un apóstrofo delante la vuelve texto). */
+  const peligrosa = (celda) => /^[\s"]*[=+\-@]/.test(celda);
+
+  it('con cualquier lector (RFC con «;» o «,», o partiendo a ciegas por «;» «,» tabulación o salto) ninguna celda queda como fórmula', () => {
+    for (const hostil of HOSTILES) {
+      const celda = celdaTexto(hostil);
+      expect(celda.startsWith('"') && celda.endsWith('"'), JSON.stringify(hostil)).toBe(true);
+      const fila = `${celdaTexto('Consulta')};${celda};${celdaNumero(-60000)}`;
+      // Lector que respeta las comillas (Excel en español con «;», o configurado con «,»): la celda llega entera y no es fórmula.
+      for (const sep of [';', ',']) {
+        const [[...celdas]] = analizar(fila, sep);
+        for (const c of celdas.flatMap((x) => x.split(/[,;\t\r\n]/)).filter((x) => x !== celdaNumero(-60000))) expect(peligrosa(c), `${JSON.stringify(hostil)} (sep ${sep}) → ${JSON.stringify(c)}`).toBe(false);
+      }
+      // Lector que ignora las comillas y parte a ciegas por cualquier separador.
+      for (const pieza of fila.split(/[,;\t\r\n]/)) {
+        if (pieza === celdaNumero(-60000)) continue; // el monto es un número a propósito
+        expect(peligrosa(pieza), `${JSON.stringify(hostil)} → pieza ${JSON.stringify(pieza)}`).toBe(false);
+      }
+    }
+  });
+
+  it('el texto normal solo se entrecomilla; los caracteres de control se vuelven espacios; las comillas se duplican', () => {
     expect(celdaTexto('=1+1')).toBe('"\'=1+1"');
     expect(celdaTexto(' =1+1')).toBe('"\' =1+1"');
-    // Dentro del texto, justo después de un separador que otro lector podría usar para partir la celda: «,» «;» tabulación, retorno o salto.
     expect(celdaTexto('x,=1+1')).toBe('"x,\'=1+1"');
-    expect(celdaTexto('a;+SUMA(A1)')).toBe('"a;\'+SUMA(A1)"');
-    expect(celdaTexto('a\t=1')).toBe('"a\t\'=1"');
-    expect(celdaTexto('a\n@b')).toBe('"a\n\'@b"');
-    expect(celdaTexto('a, -3')).toBe('"a, \'-3"');
-    // El texto normal solo se entrecomilla; guiones y signos dentro de una palabra no se tocan.
+    expect(celdaTexto('a,"=1+1,b')).toBe('"a,\'""=1+1,b"');
+    expect(celdaTexto('a\n@b')).toBe('"a @b"');
     expect(celdaTexto('Rocky')).toBe('"Rocky"');
     expect(celdaTexto('Ana-María Pérez')).toBe('"Ana-María Pérez"');
     expect(celdaTexto('2 + 2')).toBe('"2 + 2"');
     expect(celdaTexto(null)).toBe('""');
     expect(celdaTexto('a;b')).toBe('"a;b"');
     expect(celdaTexto('dice "hola"')).toBe('"dice ""hola"""');
-    expect(celdaTexto('=HYPERLINK("x";"y")')).toBe('"\'=HYPERLINK(""x"";""y"")"');
     // Encabezados propios sin comillas; las filas, con sus celdas ya preparadas.
     expect(aCsv(['A', 'B'], [[celdaTexto('1'), celdaNumero(2)]])).toBe('\uFEFFA;B\r\n"1";2\r\n');
   });
