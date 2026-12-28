@@ -10,7 +10,7 @@ import {
 } from '../../lib/format'
 import { useAhora } from '../../lib/useAhora'
 import { ApiError, erroresPorCampo } from '../../lib/api'
-import { estadoVisible, lugarDeVisita, urlMapa } from '../../lib/citas'
+import { estadoVisible, lugarDeVisita, urlMapa, visitaYaEmpezo } from '../../lib/citas'
 import type { Cita, CitaDetalle } from '../../lib/types'
 import type { NuevoTratamiento } from '../../lib/queries'
 import { esEstetica, textosAtencion } from '../../lib/atencion'
@@ -443,7 +443,8 @@ export function AtencionCita() {
                 )}
                 <FichaCita cita={c} />
                 <SaludEnVisita cita={c} />
-                {!c.no_puede_en && (c.estado === 'Programada' || c.estado === 'Confirmada') && (
+                {/* Avisar sirve para que la administración reasigne con tiempo: con la visita en marcha la API ya no lo admite. */}
+                {!c.no_puede_en && (c.estado === 'Programada' || c.estado === 'Confirmada') && !visitaYaEmpezo(c.fecha, c.hora_inicio, ahora) && (
                   <Seccion titulo="¿No puedes atender esta visita?">
                     <div className="pc-tarjeta">
                       <p className="pc-texto">Avisa a la administración con tiempo para que la pase a otro profesional. El cliente no se entera hasta que se decida.</p>

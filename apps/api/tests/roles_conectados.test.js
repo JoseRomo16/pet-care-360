@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, loginPersonal, agendar, llegaElDiaDe, diaAtendible } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, agendar, llegaElDiaDe, diaAtendible, congelarAhora } from './helpers.js';
 import { closePool, pool, query } from '../src/config/db.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
 import { env } from '../src/config/env.js';
@@ -13,7 +13,7 @@ const api = (m, ruta, token) => { const r = request(app)[m](`/api/v1${ruta}`); r
 const asuntos = (para) => enviadosEnPruebas.filter((m) => m.to === para).map((m) => m.subject);
 
 const DIAS = [];
-for (let d = 700; DIAS.length < 40; d += 1) { const f = diaAtendible(d); if (!DIAS.includes(f)) DIAS.push(f); }
+for (let d = 700; DIAS.length < 80; d += 1) { const f = diaAtendible(d); if (!DIAS.includes(f)) DIAS.push(f); }
 let siguiente = 0;
 const dia = () => DIAS[siguiente++];
 
@@ -512,5 +512,133 @@ describe('Reasignación en medio de una acción del profesional (el profesional 
     expect(r.status, JSON.stringify(r.body)).toBe(404);
     const f = (await query('SELECT id_personal, en_camino_desde, llegada_estimada FROM cita WHERE id_cita = $1', [e.idCita])).rows[0];
     expect(f).toMatchObject({ id_personal: nuevo.id, en_camino_desde: null, llegada_estimada: null });
+  });
+});
+
+describe('«No puedo atenderla»: cada aviso nuevo le llega a la administración (y el doble clic sigue sin duplicar)', () => {
+  const CORREO_ADMIN = 'avisos-admin@demo.co';
+  const noPuedo = (idCita, token, motivo) => api('post', `/citas/${idCita}/no-puedo`, token).send({ motivo });
+  /** Correos de «no puede atender» que recibió la administración. */
+  const avisosAdmin = () => enviadosEnPruebas.filter((m) => m.to === CORREO_ADMIN && /no puede atender/.test(m.subject));
+
+  it('A avisa, la administración la pasa a B y B avisa: la administración recibe los dos correos; el doble clic de B no suma un tercero', async () => {
+    env.adminAvisosCorreo = CORREO_ADMIN;
+    const b = await crearProfesional({ activar: true });
+    const e = await escenario();
+    enviadosEnPruebas.length = 0;
+    expect((await noPuedo(e.idCita, carlos, 'No puedo ese día, tengo otra visita')).status).toBe(200);
+    expect(avisosAdmin()).toHaveLength(1);
+    expect(avisosAdmin()[0].subject).toMatch(/^Carlos /);
+
+    expect((await api('patch', `/citas/${e.idCita}/profesional`, admin).send({ id_personal: b.id })).status).toBe(200);
+    expect(await estado(e.idCita)).toMatchObject({ id_personal: b.id, no_puede_motivo: null, no_puede_en: null });
+    // B también avisa, esta vez con dos solicitudes a la vez: una pasa y la otra recibe 409.
+    const [x, y] = await Promise.all([noPuedo(e.idCita, b.token, 'Me surgió una urgencia'), noPuedo(e.idCita, b.token, 'Otro motivo válido')]);
+    expect([x.status, y.status].sort(), JSON.stringify([x.body, y.body])).toEqual([200, 409]);
+    expect((x.status === 409 ? x : y).body.error.code).toBe('YA_AVISADO');
+    expect(avisosAdmin()).toHaveLength(2);
+    expect(avisosAdmin()[1].subject).toContain(b.nombre);
+    // Un tercer toque (ya con el aviso registrado) tampoco suma correo.
+    expect((await noPuedo(e.idCita, b.token, 'Sigo sin poder ir')).status).toBe(409);
+    expect(avisosAdmin()).toHaveLength(2);
+  });
+
+  it('A avisa, la administración reprograma y A vuelve a avisar para el nuevo horario: llegan los dos correos', async () => {
+    env.adminAvisosCorreo = CORREO_ADMIN;
+    const e = await escenario();
+    enviadosEnPruebas.length = 0;
+    expect((await noPuedo(e.idCita, carlos, 'Ese día no puedo')).status).toBe(200);
+    expect(avisosAdmin()).toHaveLength(1);
+
+    const rp = await api('patch', `/citas/${e.idCita}/reprogramar`, admin).send({ fecha: dia(), hora: '10:00' });
+    expect(rp.status, JSON.stringify(rp.body)).toBe(200);
+    expect(await estado(e.idCita)).toMatchObject({ id_personal: 1, no_puede_motivo: null, no_puede_en: null }); // Carlos la conserva
+    const [x, y] = await Promise.all([noPuedo(e.idCita, carlos, 'Tampoco puedo ese día'), noPuedo(e.idCita, carlos, 'Tampoco puedo ese día (2)')]);
+    expect([x.status, y.status].sort(), JSON.stringify([x.body, y.body])).toEqual([200, 409]);
+    expect(avisosAdmin()).toHaveLength(2);
+  });
+
+  it('si el aviso se retira al confirmar la visita y luego el profesional vuelve a avisar, también llega el segundo correo', async () => {
+    env.adminAvisosCorreo = CORREO_ADMIN;
+    const e = await escenario();
+    enviadosEnPruebas.length = 0;
+    expect((await noPuedo(e.idCita, carlos, 'Creo que no podré')).status).toBe(200);
+    expect((await patchEstado(admin, e.idCita, 'Confirmada')).status).toBe(200); // el aviso queda resuelto
+    expect((await estado(e.idCita)).no_puede_en).toBeNull();
+    expect((await noPuedo(e.idCita, carlos, 'Ahora sí es seguro: no puedo')).status).toBe(200);
+    expect(avisosAdmin()).toHaveLength(2);
+  });
+});
+
+describe('Una visita que ya empezó no se declina ni se reasigna (reloj congelado)', () => {
+  /** Mueve la cita a HOY con esa hora (la API no deja crearla en el pasado). */
+  const hoyA = (idCita, ini = '10:00', fin = '10:40') =>
+    query('UPDATE cita SET fecha = $1, hora_inicio = $3, hora_fin = $4 WHERE id_cita = $2', [ahoraNegocio().fecha, idCita, ini, fin]);
+  /** Ejecuta `fn` con el reloj de la API congelado en `hhmm` (hora de Bogotá de hoy). */
+  const conReloj = async (hhmm, fn) => {
+    const restaurar = await congelarAhora(hhmm);
+    try { return await fn(); } finally { restaurar(); }
+  };
+  const avisosAdmin = () => enviadosEnPruebas.filter((m) => m.to === 'avisos-admin@demo.co');
+
+  it('«no puedo atenderla»: un minuto antes de la hora se acepta; desde la hora de inicio responde 422 CITA_YA_INICIADA sin guardar ni avisar', async () => {
+    env.adminAvisosCorreo = 'avisos-admin@demo.co';
+    const antes = await escenario();
+    const despues = await escenario();
+    await hoyA(antes.idCita);
+    await hoyA(despues.idCita);
+    enviadosEnPruebas.length = 0;
+
+    const ok = await conReloj('09:59', () => api('post', `/citas/${antes.idCita}/no-puedo`, carlos).send({ motivo: 'Un minuto antes de la hora' }));
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(avisosAdmin()).toHaveLength(1);
+
+    for (const hhmm of ['10:00', '10:30', '23:30']) {
+      const r = await conReloj(hhmm, () => api('post', `/citas/${despues.idCita}/no-puedo`, carlos).send({ motivo: 'Ya empezó la visita' }));
+      expect(r.status, hhmm).toBe(422);
+      expect(r.body.error.code, hhmm).toBe('CITA_YA_INICIADA');
+      expect(r.body.error.message).toMatch(/ya empezó/);
+    }
+    expect(await estado(despues.idCita)).toMatchObject({ estado: 'Programada', id_personal: 1, no_puede_motivo: null, no_puede_en: null });
+    expect(avisosAdmin()).toHaveLength(1); // ninguno de los rechazos mandó correo
+  });
+
+  it('«cambiar profesional»: antes de la hora se cambia; desde la hora de inicio responde 422 CITA_YA_INICIADA (también al pedir las opciones) y nada cambia', async () => {
+    const nuevo = await crearProfesional({ activar: true });
+    const antes = await escenario();
+    const despues = await escenario();
+    await hoyA(antes.idCita);
+    await hoyA(despues.idCita);
+
+    const opciones = await conReloj('09:59', () => api('get', `/citas/${antes.idCita}/profesionales`, admin));
+    expect(opciones.status, JSON.stringify(opciones.body)).toBe(200);
+    expect(opciones.body.map((p) => p.id_personal)).toContain(nuevo.id);
+    const ok = await conReloj('09:59', () => api('patch', `/citas/${antes.idCita}/profesional`, admin).send({ id_personal: nuevo.id }));
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await estado(antes.idCita)).id_personal).toBe(nuevo.id);
+
+    enviadosEnPruebas.length = 0;
+    for (const hhmm of ['10:00', '10:30', '23:30']) {
+      const ver = await conReloj(hhmm, () => api('get', `/citas/${despues.idCita}/profesionales`, admin));
+      expect(ver.status, hhmm).toBe(422);
+      expect(ver.body.error.code, hhmm).toBe('CITA_YA_INICIADA');
+      const r = await conReloj(hhmm, () => api('patch', `/citas/${despues.idCita}/profesional`, admin).send({ id_personal: nuevo.id }));
+      expect(r.status, hhmm).toBe(422);
+      expect(r.body.error.code, hhmm).toBe('CITA_YA_INICIADA');
+      expect(r.body.error.message).toMatch(/ya empezó/);
+    }
+    expect(await estado(despues.idCita)).toMatchObject({ estado: 'Programada', id_personal: 1 });
+    expect(enviadosEnPruebas).toHaveLength(0); // ni al cliente, ni a los profesionales
+  });
+
+  it('una visita de un día anterior que sigue abierta tampoco se declina ni se reasigna (con el reloj real)', async () => {
+    const nuevo = await crearProfesional({ activar: true });
+    const e = await escenario();
+    await query(`UPDATE cita SET fecha = ($1::date - 1) WHERE id_cita = $2`, [ahoraNegocio().fecha, e.idCita]);
+    const declinar = await api('post', `/citas/${e.idCita}/no-puedo`, carlos).send({ motivo: 'Ayer no pude ir' });
+    expect(declinar.body.error.code).toBe('CITA_YA_INICIADA');
+    const cambiar = await api('patch', `/citas/${e.idCita}/profesional`, admin).send({ id_personal: nuevo.id });
+    expect(cambiar.body.error.code).toBe('CITA_YA_INICIADA');
+    expect((await estado(e.idCita)).id_personal).toBe(1);
   });
 });

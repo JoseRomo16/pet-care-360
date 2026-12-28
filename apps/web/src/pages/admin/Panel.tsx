@@ -6,6 +6,7 @@ import {
   useProfesionalesParaCambio,
 } from '../../lib/queries'
 import { useAhora } from '../../lib/useAhora'
+import { visitaYaEmpezo } from '../../lib/citas'
 import { erroresPorCampo } from '../../lib/api'
 import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
 import { useResumenFinanzas } from '../../lib/finanzas'
@@ -421,6 +422,8 @@ export function DetalleCitaAdmin() {
           const iniciada = !!politicas?.politica_no_atendida_activa && !!c.no_atendida_desde && ahora >= Date.parse(c.no_atendida_desde)
           const iniciadaAntes = !!politicas?.politica_no_atendida_activa && abierta && ahora >= Date.parse(`${c.fecha}T${c.hora_inicio.slice(0, 5)}:00-05:00`)
           const puedeInasistencia = c.estado === 'Confirmada' ? iniciada : iniciadaAntes
+          // Con la visita en marcha la API ya no deja cambiar de profesional (CITA_YA_INICIADA).
+          const yaEmpezo = abierta && visitaYaEmpezo(c.fecha, c.hora_inicio, ahora)
           return (
             <div className="pc-detalle">
               <div className="pc-detalle__principal">
@@ -429,7 +432,11 @@ export function DetalleCitaAdmin() {
                   <Alerta tipo="aviso">
                     <p><strong>{c.personal.nombre} avisó que no puede atender esta visita.</strong> El cliente todavía no lo sabe.</p>
                     {c.no_puede_motivo && <p className="pc-texto">Motivo: «{c.no_puede_motivo}»</p>}
-                    <p className="pc-texto">Pásala a otro profesional con «Cambiar profesional» o cancélala. Si el profesional puede, confirma la cita y el aviso se retira.</p>
+                    <p className="pc-texto">
+                      {yaEmpezo
+                        ? 'La visita ya empezó, así que ya no se puede cambiar de profesional: ciérrala desde «Gestión».'
+                        : 'Pásala a otro profesional con «Cambiar profesional» o cancélala. Si el profesional puede, confirma la cita y el aviso se retira.'}
+                    </p>
                   </Alerta>
                 )}
                 <FichaCita cita={c} />
@@ -449,7 +456,7 @@ export function DetalleCitaAdmin() {
                   {abierta ? (
                     <>
                       <ReprogramarCita cita={c} />
-                      <Boton variante="secondary" bloque icono={UserCog} onClick={() => setCambiando(true)}>Cambiar profesional</Boton>
+                      {!yaEmpezo && <Boton variante="secondary" bloque icono={UserCog} onClick={() => setCambiando(true)}>Cambiar profesional</Boton>}
                       <Boton variante="secondary" bloque icono={XCircle} onClick={() => setCancelando(true)}>Cancelar cita</Boton>
                       {puedeInasistencia && (
                         <>
