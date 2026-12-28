@@ -99,7 +99,9 @@ Solo pruebas: no cambia `src` ni el comportamiento de la aplicación, sin migrac
 **Cómo se validó:** `e2e/fechas-relativas.spec.ts` (nueva) simula los 1440 minutos del día con los tres desplazamientos y un año de calendario como «hoy». La prueba de reprogramar se corrió con el reloj congelado a las 00:10, 01:15, 05:30, 12:00, 19:30 y 23:00: la versión anterior falla a las tres primeras y la nueva pasa en las seis.
 
 ## Roles conectados (`feat/roles-conectados`, QA PR C)
-> **Aplicar la migración `018_profesional_no_puede.sql` en Supabase ANTES de integrar.** Es aditiva e idempotente (dos columnas nulas en `cita`); la API nueva las lee al listar citas, así que sin ella `GET /citas` falla. Sin variables nuevas (usa `ADMIN_AVISOS_CORREO`, que ya existía: si no está, el aviso «no puedo» no sale por correo pero sí se ve en el panel).
+> **Aplicar la migración `018_profesional_no_puede.sql` en Supabase ANTES de integrar.** Es aditiva e idempotente (dos columnas nulas en `cita`); la API nueva las lee al listar citas, así que sin ella `GET /citas` falla. **`ADMIN_AVISOS_CORREO` debe configurarse en Render** (ya existía): sin ella el aviso «no puedo» no sale por correo y solo se ve en el panel.
+
+**Correcciones tras la revisión del PR:** (a) cada aviso «no puedo» nuevo de una misma cita (tras reasignarla, reprogramarla o confirmarla) vuelve a llegar a la administración, y el doble clic sigue sin duplicarlo; (b) «No puedo atenderla» y «Cambiar profesional» se rechazan con `CITA_YA_INICIADA` si la visita ya empezó, y la web oculta esos botones.
 
 Qué cambia, por punto del informe de QA (§4):
 - **P2‑1** El comprobante del pago dice «tu cita está programada» (la cita queda `Programada` hasta que el profesional la confirma), con su nombre y qué esperar.
@@ -108,7 +110,7 @@ Qué cambia, por punto del informe de QA (§4):
 - **P2‑4** El administrador puede **agendar una cita** («Nueva cita»: busca la mascota, servicio y horario libre; sin cobro) y **cambiar al profesional** de una visita (solo aparecen quienes pueden tomarla; la visita vuelve a «Programada» y se avisa al cliente, al nuevo y al anterior).
 - **P2‑5** La lista de citas del administrador muestra al cliente; el detalle suma profesional, cobertura o pago, devolución y calificación.
 - **P2‑7** Un profesional invitado que aún no activó su cuenta **no recibe visitas** (ni aparece en el catálogo, la disponibilidad ni las opciones de cambio). El panel de Personal lo dice y el contador «Profesionales disponibles» ya no lo cuenta.
-- Pruebas: `apps/api/tests/roles_conectados.test.js` (24; incluye doble clic y dos cambios simultáneos) y `apps/web/e2e/roles-conectados.spec.ts` (3: el flujo de punta a punta pedido, «No puedo atenderla» → cambio de profesional, y «Nueva cita»). Con la mutación del criterio de «asignable» y quitando los avisos, las pruebas fallan (comprobado).
+- Pruebas: `apps/api/tests/roles_conectados.test.js` (34; incluye doble clic, dos cambios simultáneos, el segundo aviso tras reasignar o reprogramar y la visita ya empezada con el reloj congelado) y `apps/web/e2e/roles-conectados.spec.ts` (4: el flujo de punta a punta pedido, «No puedo atenderla» → cambio de profesional, visita ya empezada sin esos botones, y «Nueva cita»). Con la mutación del criterio de «asignable» y quitando los avisos, las pruebas fallan (comprobado).
 
 Qué probar a mano (local): crear un profesional con cuenta y mirar que no aparece para agendar hasta activarla; pagar una cita, entrar como el profesional (ve la alergia), confirmar y mirar el correo en Mailpit; pulsar «No puedo atenderla» y, como administrador, «Cambiar profesional»; crear una cita desde «Nueva cita».
 

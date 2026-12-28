@@ -16,7 +16,7 @@ Los correos de cuenta (activación, recuperación) y de seguridad no son opciona
 | `cita_en_camino` | Cliente | recordatorio_cita | `PATCH /citas/:id/en-camino`; una vez por cita (repetir solo actualiza la llegada) |
 | `cita_confirmada` | Cliente | recordatorio_cita | el profesional (o el administrador) pasa la cita a `Confirmada`; una vez por confirmación |
 | `cita_realizada` | Cliente | recordatorio_cita | la cita pasa a `Realizada`: resumen e invitación a calificar; una vez por cita |
-| `profesional_no_puede` | `ADMIN_AVISOS_CORREO` (si existe) | — (aviso operativo) | `POST /citas/:id/no-puedo`; una vez por cita; el motivo se escapa en el correo |
+| `profesional_no_puede` | `ADMIN_AVISOS_CORREO` (si existe) | — (aviso operativo) | `POST /citas/:id/no-puedo`; un correo por aviso (`ocurrencia` = instante del aviso: uno nuevo tras reasignar, reprogramar o confirmar sí llega; el doble clic no lo duplica); el motivo se escapa en el correo |
 | `cita_profesional_cambiado` | Cliente | siempre (cambia quién llega a su casa) | `PATCH /citas/:id/profesional`; además el **nuevo** profesional recibe `agendaNueva`; `ocurrencia` = instante del cambio |
 | `cita_profesional_liberada` | Profesional anterior | agenda | su horario queda libre tras el cambio |
 | `cita_recordatorio_24h` | Cliente | recordatorio_cita | cita Programada/Confirmada que empieza en (3 h, 24 h] |
