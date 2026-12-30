@@ -206,4 +206,5 @@ Fallos comprobados con Wompi en modo de pruebas (28 de diciembre de 2026). **Sin
    Las citas canceladas por pago **antes** de este cambio conservan el texto viejo en `observaciones` (y sin las indicaciones, que ya se habían borrado): no se corrigen solas.
 
 **Ajuste tras la revisión del #32.** La conciliación revisa primero las `Solicitada`, sin límite de antigüedad, y las `Fallida` de los últimos 30 días solo en el cupo que sobre; en orden aleatorio dentro de cada grupo para que unas pocas sin respuesta no se lleven todas las pasadas; y solo pagos del modo activo (`pago.es_prueba`). Un 404 de Wompi ya no se confunde con «no respondió»: pasado el plazo queda «Fallida» con esa nota.
-**Límite conocido:** una devolución cuya transacción Wompi no encuentra no se puede marcar como devuelta desde el panel (se mantiene la protección contra devolver dos veces); decide el propietario cómo cerrarla.
+**Cierre verificado:** una `Fallida` cuya transacción Wompi no encuentra (o no coincide) se cierra desde el panel con confirmación expresa y nota; queda quién, cuándo y un evento de seguridad. **Modo:** Devoluciones (lista, resumen, aviso del Panel y acciones) solo ve el modo activo.
+**Pruebas sin fecha fija:** las E2E eligen un día con horarios libres y un hueco real; las de la API usan `futura()` / `diaAtendible()`; el CI corre además `main` cada semana.
