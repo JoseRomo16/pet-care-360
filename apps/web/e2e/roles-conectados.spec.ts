@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { elegirDia } from './support/calendario'
 import { clienteActivo, diaFuturo, pagarCita, registrarMascota, veterinarioActivo } from './support/api'
 import { retirarProfesional, sql, ventanaRelativa } from './support/bd'
 import { esperarCorreo } from './support/correo'
@@ -328,13 +329,7 @@ test('el administrador agenda una cita desde «Nueva cita» (busca la mascota, e
 
     // 2 · Servicio y 3 · día/hora: un día lejano y la última hora, lejos de lo que usan otras pruebas.
     await admin.getByRole('group', { name: 'Servicio' }).getByRole('button', { name: /^Desparasitación/ }).click()
-    const horas = admin.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
-    const dias = admin.getByRole('group', { name: 'Día de la cita' }).getByRole('button')
-    for (const d of [9, 10, 11, 12]) {
-      await dias.nth(d).click()
-      await expect(admin.getByRole('group', { name: 'Hora de inicio' }).or(admin.locator('.pc-alerta--aviso'))).toBeVisible()
-      if (await horas.count() > 0) break
-    }
+    const horas = await elegirDia(admin, { desde: 9 })
     await horas.last().click()
 
     // 4 · Confirma: queda registrada sin cobro y el detalle lo dice.

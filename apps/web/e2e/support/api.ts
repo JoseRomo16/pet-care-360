@@ -55,6 +55,30 @@ export function diaFuturo(dias: number, hoy: string = hoyBogota()): string {
   return dia
 }
 
+type Hueco = { fecha: string; hora_inicio: string }
+const HORAS_ALTERNAS = ['09:00', '11:00', '14:00', '16:00', '08:00']
+
+/**
+ * Crea una visita en un hueco REAL: pide el día y la hora indicados y, si la API dice que ya está ocupado (un reintento o una
+ * segunda corrida sobre la misma base), prueba otras horas de ese día y luego los días atendibles siguientes. Con `horaFija`
+ * solo cambia de día. La propia API decide qué está libre: no hay carrera entre consultar y reservar.
+ */
+async function enHuecoLibre<T>(pedido: Hueco, horaFija: boolean, crear: (h: Hueco) => Promise<T>): Promise<T & Hueco> {
+  const horas = horaFija ? [pedido.hora_inicio] : [pedido.hora_inicio, ...HORAS_ALTERNAS.filter((h) => h !== pedido.hora_inicio)]
+  let fecha = pedido.fecha
+  for (let dia = 0; dia < 20; dia += 1) {
+    for (const hora_inicio of horas) {
+      try {
+        return { ...(await crear({ fecha, hora_inicio })), fecha, hora_inicio }
+      } catch (e) {
+        if (!(e instanceof Error) || !e.message.includes('CITA_SOLAPADA')) throw e
+      }
+    }
+    fecha = diaFuturo(1, fecha)
+  }
+  throw new Error(`Sin huecos libres desde ${pedido.fecha}`)
+}
+
 /** Compra un plan por la API con la pasarela simulada y lo aprueba; devuelve el id de la suscripción. */
 export async function comprarPlan(token: string, idMascota: number, idPlan = 1): Promise<number> {
   const c = await llamar<{ pago: { referencia: string } }>('POST', '/pagos/checkout', { token, body: { id_mascota: idMascota, id_plan: idPlan, medio_pago: 'Tarjeta' } })
@@ -64,22 +88,22 @@ export async function comprarPlan(token: string, idMascota: number, idPlan = 1):
 }
 
 /** Cita cubierta por el plan (consume un uso). */
-export async function agendarConPlan(token: string, d: { id_mascota: number; id_suscripcion: number; id_servicio: number; id_personal: number; fecha: string; hora_inicio: string }): Promise<number> {
-  const c = await llamar<{ id_cita: number }>('POST', '/citas', { token, body: d })
+export async function agendarConPlan(token: string, d: { id_mascota: number; id_suscripcion: number; id_servicio: number; id_personal: number; fecha: string; hora_inicio: string }, horaFija = false): Promise<number> {
+  const c = await enHuecoLibre(d, horaFija, (h) => llamar<{ id_cita: number }>('POST', '/citas', { token, body: { ...d, ...h } }))
   return c.id_cita
 }
 
 /** Cita pagada individualmente: checkout + aprobación simulada. Devuelve ids de cita y referencia del pago. */
-export async function pagarCita(token: string, d: { id_mascota: number; id_servicio: number; id_personal: number; fecha: string; hora_inicio: string }) {
-  const c = await llamar<{ cita: { id_cita: number }; pago: { referencia: string } }>('POST', '/pagos/checkout-cita', { token, body: { ...d, medio_pago: 'Tarjeta' } })
+export async function pagarCita(token: string, d: { id_mascota: number; id_servicio: number; id_personal: number; fecha: string; hora_inicio: string }, horaFija = false) {
+  const c = await enHuecoLibre(d, horaFija, (h) => llamar<{ cita: { id_cita: number }; pago: { referencia: string } }>('POST', '/pagos/checkout-cita', { token, body: { ...d, ...h, medio_pago: 'Tarjeta' } }))
   await llamar('POST', `/pagos/${c.pago.referencia}/simular`, { token, body: { resultado: 'aprobado' } })
-  return { idCita: c.cita.id_cita, referencia: c.pago.referencia }
+  return { idCita: c.cita.id_cita, referencia: c.pago.referencia, fecha: c.fecha }
 }
 
 /** Reserva una cita por pagar (pasarela simulada) y NO aprueba el pago: queda «Pendiente de pago». */
-export async function reservarSinPagar(token: string, d: { id_mascota: number; id_servicio: number; id_personal: number; fecha: string; hora_inicio: string; observaciones?: string }) {
-  const c = await llamar<{ cita: { id_cita: number }; pago: { referencia: string } }>('POST', '/pagos/checkout-cita', { token, body: { ...d, medio_pago: 'Tarjeta' } })
-  return { idCita: c.cita.id_cita, referencia: c.pago.referencia }
+export async function reservarSinPagar(token: string, d: { id_mascota: number; id_servicio: number; id_personal: number; fecha: string; hora_inicio: string; observaciones?: string }, horaFija = false) {
+  const c = await enHuecoLibre(d, horaFija, (h) => llamar<{ cita: { id_cita: number }; pago: { referencia: string } }>('POST', '/pagos/checkout-cita', { token, body: { ...d, ...h, medio_pago: 'Tarjeta' } }))
+  return { idCita: c.cita.id_cita, referencia: c.pago.referencia, fecha: c.fecha }
 }
 
 /** Inicia la compra de un plan (pasarela simulada) y NO aprueba el pago: queda «Pendiente». Devuelve la referencia. */

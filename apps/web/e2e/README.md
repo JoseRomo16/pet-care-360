@@ -45,6 +45,12 @@ Playwright levanta su propia pila y la apaga al terminar (si ya está corriendo 
 
 Variables opcionales: `E2E_DB_BASE_URL` (por defecto `postgres://petcare:petcare@127.0.0.1:5432`), `E2E_DATABASE_URL`, `MAILPIT_URL`, `MAILPIT_SMTP_PORT`.
 
+## Repetir y probar el calendario
+
+- **Dos corridas sobre la misma base:** la segunda con `E2E_SIN_REINICIAR=1` (no migra ni siembra). Las pruebas eligen un día con horarios libres (`support/calendario.ts`) y, al crear citas por la API, pasan al siguiente hueco real si el pedido está ocupado.
+- **Todo un año como «hoy»:** `E2E_ANUAL=1 npm run e2e -- --project=chromium e2e/calendario.spec.ts`. El CI la corre cada lunes sobre `main`, junto con el resto de la suite.
+- En un equipo de 4 hilos no subas de 2 workers: Chromium satura la CPU y las pruebas fallan por tiempo.
+
 ## Depurar fallos
 
 Al fallar se guardan captura y *trace* en `test-results/` (`npx playwright show-trace <trace.zip>`). En CI el informe HTML se sube como artefacto `playwright-report`.

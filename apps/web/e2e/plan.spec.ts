@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { elegirDia } from './support/calendario'
 import { agendarConPlan, clienteActivo, comprarPlan, diaFuturo, pagarCita, registrarMascota } from './support/api'
 import { sql } from './support/bd'
 import { DEMO } from './support/entorno'
@@ -20,9 +21,7 @@ async function elegirConsulta(page: Page, mascota: string, dia: number, servicio
   await page.goto('/cliente/agendar')
   await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
   await page.getByRole('button', { name: new RegExp(`^${servicio}`) }).click()
-  await page.getByRole('group', { name: 'Día de la cita' }).getByRole('button').nth(dia).click()
-  const horas = page.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
-  await expect(horas.first()).toBeVisible()
+  const horas = await elegirDia(page, { desde: dia })
   await horas.last().click()
   await expect(page.getByRole('heading', { name: 'Confirma los detalles' })).toBeVisible()
 }

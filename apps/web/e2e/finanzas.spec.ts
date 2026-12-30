@@ -9,7 +9,9 @@ import { iniciarSesion } from './support/sesion'
 // Finanzas PR 1 (RF-13): el administrador ve cuánto entró, qué pagos lo componen y quién compró cada plan.
 // Los pagos de la prueba se mueven a un día propio (2031) para que las cifras del periodo sean solo suyas aunque otras pruebas también paguen.
 
-test('el administrador ve lo cobrado, filtra los movimientos, descarga el CSV y encuentra el plan vendido', async ({ page }, info) => {
+const sumarDias = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+
+test('el administrador ve lo cobrado, filtra los movimientos, descarga el CSV y encuentra el plan vendido', async ({ page }) => {
   const p = propietarioNuevo('fin')
   const mascota = nombreMascota()
   const { token } = await clienteActivo(p)
@@ -18,11 +20,14 @@ test('el administrador ve lo cobrado, filtra los movimientos, descarga el CSV y 
   // Un plan Básico ($90.000) y una consulta pagada aparte ($60.000), ambos pagados «el mismo día» de 2031.
   const idSuscripcion = await comprarPlan(token, idMascota, 1)
   const { referencia } = await pagarCita(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: diaFuturo(75), hora_inicio: '10:00' })
-  const dia = `2031-03-${String(10 + info.retry * 3).padStart(2, '0')}`
+  // Un día sin pagos de corridas anteriores sobre la misma base, a una semana del último usado: así tampoco hay «periodo anterior».
+  const [{ dia }] = await sql<{ dia: string }>(
+    `SELECT (COALESCE(max((fecha_pago AT TIME ZONE 'America/Bogota')::date), DATE '2031-03-03') + 7)::text AS dia
+       FROM pago WHERE fecha_pago >= '2031-01-01' AND fecha_pago < '2032-01-01'`)
   await sql(`UPDATE pago SET fecha_pago = $2::timestamptz, fecha_actualizacion = $2::timestamptz WHERE id_suscripcion = $1`, [idSuscripcion, `${dia} 12:00-05`])
   await sql(`UPDATE pago SET fecha_pago = $2::timestamptz, fecha_actualizacion = $2::timestamptz WHERE referencia = $1`, [referencia, `${dia} 15:30-05`])
-  const antes = `2031-03-${String(9 + info.retry * 3).padStart(2, '0')}`
-  const despues = `2031-03-${String(11 + info.retry * 3).padStart(2, '0')}`
+  const antes = sumarDias(dia, -1)
+  const despues = sumarDias(dia, 1)
 
   await iniciarSesion(page, DEMO.admin.correo, DEMO.admin.contrasena)
   await expect(page).toHaveURL(/\/admin$/)

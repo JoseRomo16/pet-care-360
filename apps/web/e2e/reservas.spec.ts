@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { elegirDia } from './support/calendario'
 import { clienteActivo, diaFuturo, pagarCita, registrarMascota } from './support/api'
 import { sql } from './support/bd'
 import { nombreMascota, propietarioNuevo } from './support/datos'
@@ -95,12 +96,7 @@ test('Agendar: quien tiene la ciudad fuera de Pasto lo sabe al programar (no al 
     const aviso = page.getByText('Por ahora solo atendemos en Pasto.')
     await expect(aviso).toBeVisible()
     await expect(page.getByText(/Tu perfil dice «Bogotá»/)).toBeVisible()
-    const horas = page.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
-    const dias = page.getByRole('group', { name: 'Día de la cita' }).getByRole('button')
-    for (let d = 3; d < 10; d += 1) {
-      await dias.nth(d).click()
-      if (await horas.first().waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) break
-    }
+    const horas = await elegirDia(page, { desde: 3 })
     await horas.first().click()
     await expect(page.getByRole('heading', { name: 'Confirma los detalles' })).toBeVisible()
     const continuar = page.getByRole('button', { name: /^Continuar al pago/ })
@@ -164,16 +160,8 @@ test('Reprogramar abre en el día en que ya está la cita (aunque sea de las pr�
   const { token } = await clienteActivo(p)
   const idMascota = await registrarMascota(token, mascota)
 
-  // Un día lejano (más de 14 días) y atendible: se prueba con varios por si cae festivo o el horario ya lo tomó otra prueba.
-  let fecha = ''
-  let idCita = 0
-  for (let dias = 24; !idCita && dias < 40; dias += 1) {
-    try {
-      idCita = (await pagarCita(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: diaFuturo(dias), hora_inicio: '10:00' })).idCita
-      fecha = diaFuturo(dias)
-    } catch { /* festivo o ocupado: siguiente día */ }
-  }
-  expect(idCita).toBeGreaterThan(0)
+  // Un día lejano (más de 14 días): el primero con hueco real a partir del 24.º atendible.
+  const { idCita, fecha } = await pagarCita(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: diaFuturo(24), hora_inicio: '10:00' })
 
   await iniciarSesion(page, p.correo, p.contrasena)
   await expect(page).toHaveURL(/\/cliente$/)

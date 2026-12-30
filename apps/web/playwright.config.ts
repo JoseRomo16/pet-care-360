@@ -57,6 +57,8 @@ export default defineConfig({
         SMTP_PORT: String(MAILPIT_SMTP_PORT),
         PAGOS_PROVEEDOR: 'simulada',
         E2E_SIN_LIMITES: '1',
+        // La prueba del calendario anual adelanta el reloj del navegador: la sesión no debe vencer por eso.
+        ...(process.env.E2E_ANUAL ? { JWT_EXPIRES: '500d' } : {}),
         DB_IDLE_TIMEOUT_MS: '600000',
       },
     },
