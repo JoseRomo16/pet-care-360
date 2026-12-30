@@ -28,7 +28,7 @@ function CierreVerificado({ d, motivo, onCerrar, onAviso }: { d: DevolucionAdmin
       </p>
       <label className="pc-check">
         <input type="checkbox" checked={confirmo} onChange={(e) => setConfirmo(e.target.checked)} />
-        <span>Revisé el panel de Wompi y confirmo que el cliente recibió su dinero una sola vez.</span>
+        <span className="pc-check__texto">Revisé el panel de Wompi y confirmo que el cliente recibió su dinero una sola vez.</span>
       </label>
       <AreaTexto label="Qué revisaste" value={nota} maxLength={400} onChange={(e) => setNota(e.target.value)}
         ayuda="Obligatorio (mínimo 10 caracteres). Ej.: en Wompi no hay reembolso; le transferimos el 12/01, comprobante 123." />
