@@ -151,7 +151,8 @@ const NOTA_NO_ENCONTRADA = 'Wompi responde que esta transacción no existe: no s
 /** Minutos mínimos entre la primera revisión y el paso a «Fallida». */
 export const MIN_ENTRE_REVISIONES = 25;
 /** Pausa entre consultas a Wompi justo después de pedir la anulación (las pruebas la ponen en 0). */
-export const ajustes = { esperaConsultaMs: 1500 };
+/** `azar` decide por dónde empieza cada pasada de la conciliación; las pruebas lo fijan. */
+export const ajustes = { esperaConsultaMs: 1500, azar: Math.random };
 
 // Devoluciones con una llamada a la pasarela en vuelo en este proceso: una segunda orden idéntica no la repite.
 const enVuelo = new Set();
@@ -328,11 +329,21 @@ export async function conciliarAnulaciones({ limite = 10, presupuestoMs = 25_000
   const r = await query(
     `${SQL_DEVOLUCION_Y_PAGO}
       WHERE d.metodo = 'pasarela' AND d.estado IN ('Solicitada','Fallida') AND p.proveedor = 'wompi' AND p.id_transaccion IS NOT NULL
-        AND p.es_prueba = $2 AND (d.estado = 'Solicitada' OR d.fecha_solicitud > now() - interval '30 days')
-      ORDER BY (d.estado = 'Solicitada') DESC, random() LIMIT $1`,
-    [Math.min(Math.max(Number(limite) || 10, 1), 50), env.pagos.modoPrueba]);
+        AND p.es_prueba = $1 AND (d.estado = 'Solicitada' OR d.fecha_solicitud > now() - interval '30 days')
+      ORDER BY d.id_devolucion`,
+    [env.pagos.modoPrueba]);
+  // «Solicitada» primero. Dentro de cada grupo la pasada empieza en un punto distinto: así ninguna queda siempre al final aunque
+  // las primeras no respondan (sin guardar un cursor, que se perdería al reiniciarse la API).
+  const rotar = (filas) => {
+    const i = Math.floor(ajustes.azar() * filas.length);
+    return [...filas.slice(i), ...filas.slice(0, i)];
+  };
+  const elegidas = [
+    ...rotar(r.rows.filter((d) => d.estado === 'Solicitada')),
+    ...rotar(r.rows.filter((d) => d.estado !== 'Solicitada')),
+  ].slice(0, Math.min(Math.max(Number(limite) || 10, 1), 50));
   const resumen = { revisadas: 0, cerradas: 0, vencidas: 0, sin_respuesta: 0 };
-  for (const d of r.rows) {
+  for (const d of elegidas) {
     if (Date.now() - inicio > presupuestoMs) break;
     if (enVuelo.has(d.id_devolucion)) continue;
     enVuelo.add(d.id_devolucion);

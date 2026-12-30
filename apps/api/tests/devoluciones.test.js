@@ -564,12 +564,18 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
 
     it('varias «Solicitada» sin respuesta no impiden que otra se revise en pasadas siguientes', async () => {
       const { base } = await copias(3, { estado: 'Solicitada', hace: '2 days' });
-      // La original queda en medio (ni la más antigua ni la más reciente): con cualquier orden fijo por antigüedad nunca le tocaría.
+      // La original queda en medio (ni la más antigua ni la más reciente): con un orden fijo por antigüedad nunca le tocaría.
       await envejecer(base.id_devolucion, '5 days');
       await query(`UPDATE devolucion SET fecha_solicitud = now() - interval '9 days' WHERE id_devolucion = (SELECT max(id_devolucion) FROM devolucion)`);
-      const f = espiar().mockImplementation(async () => { await dormir(15); throw new TypeError('fetch failed'); });
-      // Presupuesto para una sola consulta por pasada.
-      for (let i = 0; i < 100 && !consultadas(f).includes('tx-demo'); i += 1) await conciliarAnulaciones({ presupuestoMs: 5 });
+      const f = espiar().mockRejectedValue(new TypeError('fetch failed'));
+      // Sin azar ni tiempos: una sola por pasada, y el punto de partida recorre por turnos las 4 posiciones.
+      const azar = ajustes.azar;
+      let turno = 0;
+      ajustes.azar = () => (turno++ % 8) / 8; // dos sorteos por pasada («Solicitada» y «Fallida»): 0/4, 1/4, 2/4, 3/4
+      try {
+        for (let i = 0; i < 4; i += 1) await conciliarAnulaciones({ limite: 1 });
+      } finally { ajustes.azar = azar; }
+      expect(new Set(consultadas(f)).size).toBe(4); // las cuatro, incluida la original
       expect(consultadas(f)).toContain('tx-demo');
     });
 
