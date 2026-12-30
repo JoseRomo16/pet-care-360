@@ -293,10 +293,12 @@ const PASOS_CITA: EstadoCita[] = ['Programada', 'Confirmada', 'Realizada']
  * Pasos Programada → Confirmada → Realizada. Cancelada y No atendida son finales alternos:
  * se muestran tras «Programada» (no se afirma una confirmación que quizá no ocurrió).
  */
-export function ProgresoCita({ estado, enCamino = false }: {
+export function ProgresoCita({ estado, enCamino = false, sinProgramar = false }: {
   estado: EstadoCita
   /** El profesional avisó que va en camino: se intercala el paso «En camino» antes de «Realizada». */
   enCamino?: boolean
+  /** La reserva se canceló por el pago: nunca estuvo «Programada», así que ese paso no se marca como cumplido. */
+  sinProgramar?: boolean
 }) {
   const terminal = estado === 'Cancelada' || estado === 'No atendida'
   const conCamino = enCamino && estado === 'Confirmada'
@@ -304,7 +306,9 @@ export function ProgresoCita({ estado, enCamino = false }: {
   const lista: string[] = porPagar ? ['Pendiente de pago', ...PASOS_CITA] : conCamino ? ['Programada', 'Confirmada', 'En camino', 'Realizada'] : PASOS_CITA
   const actual = conCamino ? 2 : lista.indexOf(estado)
   const pasos: { texto: string; estado: 'hecho' | 'actual' | 'pendiente' | 'cancelado' | 'alerta' }[] = terminal
-    ? [{ texto: 'Programada', estado: 'hecho' }, { texto: estado, estado: estado === 'Cancelada' ? 'cancelado' : 'alerta' }]
+    ? (sinProgramar && estado === 'Cancelada'
+      ? [{ texto: estado, estado: 'cancelado' }]
+      : [{ texto: 'Programada', estado: 'hecho' }, { texto: estado, estado: estado === 'Cancelada' ? 'cancelado' : 'alerta' }])
     : lista.map((p, i) => (
       { texto: p, estado: i < actual || estado === 'Realizada' ? 'hecho' : i === actual ? 'actual' : 'pendiente' }
     ))

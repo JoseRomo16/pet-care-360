@@ -110,7 +110,10 @@ describe('Perfil: preferencias, ficha y copia de datos', () => {
   it('cada rol solo cambia las suyas', async () => {
     const personal = await loginPersonal();
     const admin = await loginAdmin();
+    // Carlos es el profesional que reciben otras pruebas (avisos de cita nueva, reprogramada…): se deja como estaba. Si se quedara en
+    // «false», esas pruebas fallarían según el orden en que corran los archivos.
     expect((await guardar(personal, { correo_agenda: false })).status).toBe(200);
+    expect((await guardar(personal, { correo_agenda: true })).status).toBe(200);
     expect((await guardar(personal, { medio_pago_preferido: 'PSE' })).status).toBe(403);
     expect((await guardar(admin, { correo_agenda: false })).status).toBe(403);
     expect((await guardar(admin, { rol: 'Cliente' })).status).toBe(400);

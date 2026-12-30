@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginPersonal, llegaElDiaDe, agendar } from './helpers.js';
+import { app, registrarCliente, loginPersonal, llegaElDiaDe, agendar, futura } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 
 afterAll(closePool);
@@ -32,8 +32,8 @@ describe('Personal (RF-07, RF-08 · CP-06, CP-08)', () => {
   });
 
   it('ve solo su agenda, aunque filtre por otro profesional', async () => {
-    const deDiana = await citaPara(2, '2027-06-01', '09:00');
-    const deCarlos = await citaPara(1, '2027-06-01', '09:00');
+    const deDiana = await citaPara(2, futura('06-01'), '09:00');
+    const deCarlos = await citaPara(1, futura('06-01'), '09:00');
     const tok = await loginPersonal(DIANA);
 
     const r = await request(app).get('/api/v1/citas').set(auth(tok));
@@ -48,7 +48,7 @@ describe('Personal (RF-07, RF-08 · CP-06, CP-08)', () => {
   });
 
   it('CP-06 el personal asignado realiza la cita y registra el tratamiento', async () => {
-    const id = await citaPara(2, '2027-06-02', '10:00');
+    const id = await citaPara(2, futura('06-02'), '10:00');
     const tok = await loginPersonal(DIANA);
 
     const pronto = await request(app).post(`/api/v1/citas/${id}/tratamiento`).set(auth(tok))
@@ -72,7 +72,7 @@ describe('Personal (RF-07, RF-08 · CP-06, CP-08)', () => {
   });
 
   it('CP-08 no ve ni opera citas de otro profesional (404)', async () => {
-    const deDiana = await citaPara(2, '2027-06-03', '11:00');
+    const deDiana = await citaPara(2, futura('06-03'), '11:00');
     const tok = await loginPersonal(CARLOS);
 
     const ver = await request(app).get(`/api/v1/citas/${deDiana}`).set(auth(tok));
@@ -87,7 +87,7 @@ describe('Personal (RF-07, RF-08 · CP-06, CP-08)', () => {
 
   it('no puede hacer acciones de cliente ni escribir el catálogo (403)', async () => {
     const tok = await loginPersonal(CARLOS);
-    const cita = await request(app).post('/api/v1/citas').set(auth(tok)).send({ id_mascota: 1, id_servicio: 3, id_personal: 1, fecha: '2027-06-04', hora_inicio: '08:00' });
+    const cita = await request(app).post('/api/v1/citas').set(auth(tok)).send({ id_mascota: 1, id_servicio: 3, id_personal: 1, fecha: futura('06-04'), hora_inicio: '08:00' });
     expect(cita.status).toBe(403);
     expect((await request(app).get('/api/v1/mascotas').set(auth(tok))).status).toBe(403);
     expect((await request(app).get('/api/v1/suscripciones').set(auth(tok))).status).toBe(403);

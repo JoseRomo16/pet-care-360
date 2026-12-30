@@ -8,6 +8,7 @@ Cubren los flujos críticos con un navegador real y **correo real** (Mailpit):
 | `profesional.spec.ts` | Profesional creado por la administración: invitación por correo, elige su contraseña (requisitos en vivo, ojo «Mostrar contraseña») y entra |
 | `sesion.spec.ts` | Entrar/salir por rol (admin, cliente, 2 personal), contraseña incorrecta, re-aceptación de documentos legales |
 | `cliente.spec.ts` | Autorización de salud en la primera mascota, agendar cita de punta a punta, pago de un plan con la pasarela simulada hasta «Plan activado» |
+| `pago-pendiente.spec.ts` | Pago sin terminar: «Ir a pagar» lleva a «Tu pago está pendiente» con «Continuar al pago» (misma referencia, cita y plan; la pasarela se simula con rutas del navegador, sin salir a Wompi) y, vencido, lo explica y ofrece otro horario o volver al plan; la cita cancelada por pago conserva las indicaciones del cliente y no marca «Programada» |
 | `personal.spec.ts` | El personal avisa «voy en camino»: lo ve el cliente y llega el correo |
 | `tema.spec.ts` | Modo oscuro: botón, persistencia tras recargar y preferencia del sistema |
 | `contrasena.spec.ts` | Registro: una contraseña de 16 caracteres se rechaza con el mensaje «Usa máximo 15 caracteres» y una de 15 se acepta |
@@ -43,6 +44,12 @@ Playwright levanta su propia pila y la apaga al terminar (si ya está corriendo 
 - Cada prueba usa correos y documentos únicos (`@e2e.test`), así que corren en paralelo sin pisarse. Los correos se leen de Mailpit por su API REST; no se usa el `token_dev`.
 
 Variables opcionales: `E2E_DB_BASE_URL` (por defecto `postgres://petcare:petcare@127.0.0.1:5432`), `E2E_DATABASE_URL`, `MAILPIT_URL`, `MAILPIT_SMTP_PORT`.
+
+## Repetir y probar el calendario
+
+- **Dos corridas sobre la misma base:** la segunda con `E2E_SIN_REINICIAR=1` (no migra ni siembra). Las pruebas eligen un día con horarios libres (`support/calendario.ts`) y, al crear citas por la API, pasan al siguiente hueco real si el pedido está ocupado.
+- **Todo un año como «hoy»:** `E2E_ANUAL=1 npm run e2e -- --project=chromium e2e/calendario.spec.ts`. El CI la corre cada lunes sobre `main`, junto con el resto de la suite.
+- En un equipo de 4 hilos no subas de 2 workers: Chromium satura la CPU y las pruebas fallan por tiempo.
 
 ## Depurar fallos
 

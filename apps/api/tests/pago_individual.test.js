@@ -22,7 +22,7 @@ async function cliente() {
 const reservar = (c, extra = {}) => request(app).post('/api/v1/pagos/checkout-cita').set(auth(c.token)).send({
   id_mascota: c.idMascota, id_servicio: 1, id_personal: 1, medio_pago: 'Tarjeta', ...hueco(), ...extra });
 const simular = (c, ref, resultado) => request(app).post(`/api/v1/pagos/${ref}/simular`).set(auth(c.token)).send({ resultado });
-const estadoCita = async (id) => (await query('SELECT estado, observaciones FROM cita WHERE id_cita = $1', [id])).rows[0];
+const estadoCita = async (id) => (await query('SELECT estado, observaciones, motivo_cancelacion FROM cita WHERE id_cita = $1', [id])).rows[0];
 
 describe('Compra individual de una atención (checkout-cita)', () => {
   it('retiene el horario: cita «Pendiente de pago» + pago por el precio del servicio, sin correos', async () => {
@@ -96,7 +96,8 @@ describe('Compra individual de una atención (checkout-cita)', () => {
     await simular(c, r.body.pago.referencia, 'rechazado');
     const e = await estadoCita(r.body.cita.id_cita);
     expect(e.estado).toBe('Cancelada');
-    expect(e.observaciones).toMatch(/Pago rechazado/);
+    expect(e.motivo_cancelacion).toMatch(/Pago rechazado/);
+    expect(e.observaciones).toBeNull(); // el motivo del sistema no se mezcla con las indicaciones del cliente
     expect(enviadosEnPruebas).toHaveLength(0);
     expect((await reservar(c, h)).status).toBe(201); // el mismo horario vuelve a estar libre
   });
@@ -115,7 +116,7 @@ describe('Compra individual de una atención (checkout-cita)', () => {
     expect(proc.reservasLiberadas).toBeGreaterThanOrEqual(1);
     const e = await estadoCita(r2.body.cita.id_cita);
     expect(e.estado).toBe('Cancelada');
-    expect(e.observaciones).toMatch(/horario liberado/);
+    expect(e.motivo_cancelacion).toMatch(/horario liberado/);
     const p = (await query('SELECT estado, estado_pasarela FROM pago WHERE referencia = $1', [r2.body.pago.referencia])).rows[0];
     expect(p).toEqual({ estado: 'Rechazado', estado_pasarela: 'EXPIRED' });
   });
@@ -178,7 +179,7 @@ describe('Compra individual de una atención (checkout-cita)', () => {
     expect(await tardio(r2.body.pago.referencia, 'tardio-2')).toBe('aplicado');
     const e = await estadoCita(r2.body.cita.id_cita);
     expect(e.estado).toBe('Cancelada');
-    expect(e.observaciones).toMatch(/devolución pendiente/);
+    expect(e.motivo_cancelacion).toMatch(/devolución pendiente/);
     const d = (await query('SELECT estado, metodo, monto FROM devolucion WHERE id_cita = $1', [r2.body.cita.id_cita])).rows;
     expect(d).toHaveLength(1);
     expect(d[0]).toMatchObject({ estado: 'Pendiente manual', metodo: 'manual' });

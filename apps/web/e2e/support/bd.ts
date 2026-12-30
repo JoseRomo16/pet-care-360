@@ -16,6 +16,9 @@ export async function sql<T extends pg.QueryResultRow = pg.QueryResultRow>(texto
  * la primera a cualquier hora en que se corra la suite, aunque otras pruebas hayan creado visitas relativas a «ahora».
  */
 export async function citaConfirmadaDeHoy(idMascota: number, direccion: string): Promise<number> {
+  // Las que dejaron corridas anteriores sobre la misma base siguen abiertas a la misma hora y podrían salir primero.
+  await sql(`UPDATE cita SET estado = 'Cancelada' WHERE id_personal = 1 AND hora_inicio = '00:00' AND estado IN ('Programada', 'Confirmada')
+                AND fecha = (now() AT TIME ZONE 'America/Bogota')::date`)
   const [c] = await sql<{ id_cita: number }>(
     `INSERT INTO cita (id_mascota, id_servicio, id_personal, fecha, hora_inicio, hora_fin, direccion_atencion, estado)
      VALUES ($1, 1, 1, (now() AT TIME ZONE 'America/Bogota')::date, '00:00', '00:30', $2, 'Confirmada')

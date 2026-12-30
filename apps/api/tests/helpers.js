@@ -138,6 +138,21 @@ export function diaAtendible(desdeDias) {
   return d;
 }
 
+/**
+ * Fecha futura estable para pruebas que antes escribían un día fijo: `futura('06-01')`. Cuenta días ATENDIBLES desde dentro de 120
+ * días según la posición de 'MM-DD' en un año no bisiesto, así que conserva el orden, dos valores distintos nunca dan el mismo
+ * día, nunca cae en festivo y no caduca.
+ */
+export function futura(mesDia) {
+  const posicion = (Date.parse(`2001-${mesDia}T00:00:00Z`) - Date.parse('2001-01-01T00:00:00Z')) / 86400000;
+  let dia = sumarDias(ahoraNegocio().fecha, 120);
+  for (let n = 0; ; dia = sumarDias(dia, 1)) {
+    if (nombreFestivo(dia)) continue;
+    if (n === posicion) return dia;
+    n += 1;
+  }
+}
+
 /** JWT de `dias` días (60 por defecto) mientras dura el bloque de pruebas: así un reloj congelado en días futuros no vence las sesiones. */
 export async function conSesionesLargas(dias = 60) {
   const { env } = await import('../src/config/env.js');

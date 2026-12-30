@@ -10,7 +10,8 @@ export const E2E_DB_URL = process.env.E2E_DATABASE_URL ?? `${BASE}/${DB_NOMBRE}`
 export const DB_ADMIN_URL = `${BASE}/postgres`
 
 export const MAILPIT_SMTP_PORT = Number(process.env.MAILPIT_SMTP_PORT ?? 1025)
-export const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025'
+// Con 127.0.0.1 y no `localhost`: Docker en Windows no responde en ::1 y cada petición esperaba antes de caer a IPv4.
+export const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://127.0.0.1:8025'
 
 /** Cuentas de demostración del seed (apps/api/db/seed.sql). */
 export const DEMO = {

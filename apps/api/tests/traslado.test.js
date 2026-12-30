@@ -218,9 +218,9 @@ describe('Pago aprobado tarde (aplicarACita): cuenta el traslado, no la anticipa
     const r = await reservaVencida(fecha, '10:00'); // 10:00–10:40
     expect((await reservar(fecha, '11:00')).status).toBe(201); // el hueco quedó libre: ahora hay otra a 20 min
     expect(await tarde(r.pago.referencia, 'traslado-1')).toBe('aplicado');
-    const c = (await query('SELECT estado, observaciones FROM cita WHERE id_cita = $1', [r.cita.id_cita])).rows[0];
+    const c = (await query('SELECT estado, motivo_cancelacion FROM cita WHERE id_cita = $1', [r.cita.id_cita])).rows[0];
     expect(c.estado).toBe('Cancelada');
-    expect(c.observaciones).toMatch(/devolución pendiente/);
+    expect(c.motivo_cancelacion).toMatch(/devolución pendiente/);
     expect((await query('SELECT count(*)::int AS n FROM devolucion WHERE id_cita = $1', [r.cita.id_cita])).rows[0].n).toBe(1);
   });
 

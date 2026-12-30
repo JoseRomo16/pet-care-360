@@ -220,7 +220,9 @@ El proveedor se elige con `PAGOS_PROVEEDOR`. **En producción debe ser `wompi`**
 - Nequi `3991111111` aprobado, `3992222222` rechazado. PSE: «Banco que aprueba» / «Banco que rechaza».
 - Verifica: (a) aprobado → plan «Activa» y recibo en *Planes → Historial*; (b) rechazado → plan no se activa;
   (c) cerrar la pestaña tras pagar y volver: el estado se actualiza por webhook; (d) PSE pendiente muestra
-  «Estamos confirmando tu pago»; (e) repetir el webhook desde el panel de Wompi no duplica nada.
+  «Estamos confirmando tu pago»; (e) repetir el webhook desde el panel de Wompi no duplica nada; (f) salir de Wompi sin pagar y volver
+  por *Mis citas → Ir a pagar* (o *Planes → Historial de pagos*): «Tu pago está pendiente» con «Continuar al pago» (hasta la hora límite); (g) cancelar una cita pagada con tarjeta:
+  la devolución queda «Procesada» sin esperar al webhook.
 
 ### 5.2 ter Planes anuales y nuevo precio del Integral (migración 015)
 - Aplica `npm run db:migrate` **como paso explícito del lanzamiento**: es aditiva e idempotente y no toca suscripciones ni pagos
@@ -234,8 +236,10 @@ El proveedor se elige con `PAGOS_PROVEEDOR`. **En producción debe ser `wompi`**
   (`POST /internal/recordatorios`), así que conviene mantener ese cron activo.
 - ~~`REEMBOLSO_ANTELACION_MIN_HORAS`~~ (retirada en el QA PR A): el cliente cancela hasta `CITA_CANCELAR_ANTELACION_MIN` antes y siempre se le devuelve; el equipo que cancela antes de la visita siempre devuelve.
 - Devoluciones: con tarjeta en Wompi se intenta `POST /v1/transactions/{id}/void` (solo está confirmado en la documentación oficial que existe y que aplica a tarjetas;
-  el resto —cuerpo, plazos, sandbox— no está documentado: **pruébalo en sandbox antes de producción**). Si falla, o si el pago fue PSE/Nequi, queda en
-  *Admin → Devoluciones* para devolverlo desde el panel de Wompi/banco y marcarla «devuelta».
+  el resto —cuerpo, plazos, sandbox— no está documentado: **pruébalo en sandbox antes de producción**). Wompi responde al «anular» con la transacción todavía `APPROVED` y la deja `VOIDED`
+  un instante después, y el webhook `VOIDED` puede tardar o no llegar: la API **consulta la transacción** para decidir y, cada 30 minutos, el cron (`POST /internal/recordatorios`) concilia las que quedaron
+  en proceso, así que **el cron debe estar activo**. Si Wompi rechaza la anulación, o si el pago fue PSE/Nequi, queda en *Admin → Devoluciones* para devolverlo desde el panel de Wompi/banco y marcarla
+  «devuelta» (si Wompi ya la había anulado, el sistema lo detecta y no la devuelvas otra vez).
 
 ### 5.3 Probar el webhook en local
 Wompi no puede llamar a `localhost`. Las pruebas automáticas (`apps/api/tests/pagos.test.js`) usan eventos

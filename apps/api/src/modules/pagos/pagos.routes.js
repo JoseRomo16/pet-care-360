@@ -14,6 +14,7 @@ router.post('/checkout', validate(checkoutSchema), controller.checkout);
 router.post('/checkout-cita', validate(checkoutCitaSchema), controller.checkoutCita);
 router.get('/', controller.listar);
 router.get('/:referencia', controller.obtener);
+router.post('/:referencia/checkout', controller.reanudar);
 router.post('/:referencia/simular', validate(simularSchema), controller.simular);
 
 export default router;
