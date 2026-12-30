@@ -134,7 +134,7 @@ export function ResultadoPago() {
                     : vencido
                       ? (p.tipo === 'cita'
                         ? `El plazo para pagar terminó a las ${horaDeInstante(p.expira_en)} y el horario se liberó. No se te cobró nada. Elige otro horario para volver a intentarlo.`
-                        : `El plazo para pagar terminó a las ${horaDeInstante(p.expira_en)}. No se activó el plan ni se te cobró nada. Vuelve al plan para intentarlo de nuevo.`)
+                        : `El plazo para pagar terminó a las ${horaDeInstante(p.expira_en)} No se activó el plan ni se te cobró nada. Vuelve al plan para intentarlo de nuevo.`)
                       : p.tipo === 'cita' ? 'No se te cobró y el horario se liberó. Puedes elegir otro horario y volver a intentarlo.'
                         : 'No se activó el plan ni se te cobró. Puedes intentarlo de nuevo.'}
                 </p>

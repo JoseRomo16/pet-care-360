@@ -136,6 +136,7 @@ const NOTA_SEGUNDA_REVISION = 'Wompi aún no confirma la anulación; se vuelve a
 // La nota de «segunda revisión» lleva la hora de la primera revisión (UTC): el tiempo entre revisiones se mide en la base con esa hora, no
 // con la cadencia del cron (que un reintento de curl o una ejecución manual pueden romper).
 const MARCA_PRIMERA_REVISION = 'primera revisión ';
+const NOTA_NO_ENCONTRADA = 'Wompi responde que esta transacción no existe: no se pudo confirmar la anulación. Revísala en el panel de Wompi';
 /** Minutos mínimos entre la primera revisión y el paso a «Fallida». */
 export const MIN_ENTRE_REVISIONES = 25;
 /** Pausa entre consultas a Wompi justo después de pedir la anulación (las pruebas la ponen en 0). */
@@ -155,7 +156,7 @@ const esDeWompi = (d) => d.proveedor === 'wompi' && !!d.id_transaccion;
 /**
  * Pregunta a Wompi cómo está la transacción del pago y comprueba que sea la suya. Nunca lanza. Devuelve
  * { estado, id } (estado de Wompi: APPROVED, VOIDED…), { incoherente: true } si referencia, monto o moneda no coinciden con
- * el pago, o { desconocido: true } si Wompi no respondió.
+ * el pago, { noEncontrada: true } si Wompi responde 404, o { desconocido: true } si no respondió (tiempo agotado, red, 429, 5xx).
  */
 async function consultarEnPasarela(d) {
   let tx;
@@ -165,6 +166,7 @@ async function consultarEnPasarela(d) {
     return { desconocido: true, motivo: err.message };
   }
   if (!tx) return { desconocido: true };
+  if (tx.no_encontrada) return { noEncontrada: true };
   if (tx.referencia !== d.referencia || tx.monto_centavos !== centavos(d.valor) || (tx.moneda && tx.moneda !== 'COP')
       || (tx.id_transaccion && tx.id_transaccion !== d.id_transaccion)) {
     console.warn(`[devoluciones] la transacción consultada no coincide con el pago ${d.referencia}`);
@@ -295,14 +297,20 @@ export async function intentarAutomatica(idDevolucion, { consultarPrimero = fals
  * Tarea periódica: revisa en Wompi las devoluciones automáticas «Solicitada» o «Fallida» y cierra las que ya están VOIDED (el
  * webhook puede no haber llegado). Si una sigue «Solicitada» pasado el plazo (y una segunda revisión después), queda «Fallida» para que el administrador la vea.
  * Lote acotado, idempotente y tolerante: un error en una no detiene las demás. Nunca pide anulaciones: solo consulta.
+ *
+ * Orden del lote: primero las «Solicitada» (sin límite de antigüedad: bloquean el cierre a mano) y las «Fallida» de los últimos
+ * 30 días solo en el cupo que sobre. Dentro de cada grupo el orden es aleatorio: con un orden fijo, unas pocas sin respuesta se
+ * llevarían el presupuesto de tiempo en todas las pasadas. Solo pagos del modo activo: una transacción de sandbox no existe en
+ * producción.
  */
 export async function conciliarAnulaciones({ limite = 10, presupuestoMs = 25_000 } = {}) {
   const inicio = Date.now();
   const r = await query(
     `${SQL_DEVOLUCION_Y_PAGO}
       WHERE d.metodo = 'pasarela' AND d.estado IN ('Solicitada','Fallida') AND p.proveedor = 'wompi' AND p.id_transaccion IS NOT NULL
-        AND d.fecha_solicitud > now() - interval '30 days'
-      ORDER BY d.fecha_solicitud DESC LIMIT $1`, [Math.min(Math.max(Number(limite) || 10, 1), 50)]);
+        AND p.es_prueba = $2 AND (d.estado = 'Solicitada' OR d.fecha_solicitud > now() - interval '30 days')
+      ORDER BY (d.estado = 'Solicitada') DESC, random() LIMIT $1`,
+    [Math.min(Math.max(Number(limite) || 10, 1), 50), env.pagos.modoPrueba]);
   const resumen = { revisadas: 0, cerradas: 0, vencidas: 0, sin_respuesta: 0 };
   for (const d of r.rows) {
     if (Date.now() - inicio > presupuestoMs) break;
@@ -325,7 +333,8 @@ export async function conciliarAnulaciones({ limite = 10, presupuestoMs = 25_000
             `UPDATE devolucion SET estado = 'Fallida', nota = $2
               WHERE id_devolucion = $1 AND estado = 'Solicitada' AND nota = $3
                 AND (regexp_match(nota, $4))[1]::timestamptz <= now() - ($5 || ' minutes')::interval`,
-            [d.id_devolucion, 'Wompi no confirmó la anulación. Revísala en el panel de Wompi y, si ya devolvió el dinero, vuelve a consultarla aquí',
+            [d.id_devolucion, c.noEncontrada ? NOTA_NO_ENCONTRADA
+              : 'Wompi no confirmó la anulación. Revísala en el panel de Wompi y, si ya devolvió el dinero, vuelve a consultarla aquí',
               d.nota, `${MARCA_PRIMERA_REVISION}([0-9T:Z-]+)\\)`, String(MIN_ENTRE_REVISIONES)]);
           resumen.vencidas += r2.rowCount;
         } else {
@@ -409,6 +418,9 @@ export async function marcarDevuelta(idAdmin, idDevolucion, nota) {
     }
     if (c.incoherente) {
       throw AppError.negocio('TRANSACCION_NO_COINCIDE', 'La transacción que informa Wompi no coincide con este pago. Revísala en el panel de Wompi antes de devolver el dinero');
+    }
+    if (c.noEncontrada) {
+      throw AppError.negocio('TRANSACCION_NO_ENCONTRADA', 'Wompi responde que esta transacción no existe, así que no se puede confirmar si el dinero ya fue devuelto. Revísala en el panel de Wompi');
     }
     if (c.desconocido) {
       throw new AppError('PASARELA_NO_RESPONDE', 503,

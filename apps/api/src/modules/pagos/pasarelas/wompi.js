@@ -91,6 +91,9 @@ export const wompi = {
       headers: { Authorization: `Bearer ${w.privateKey}` },
       signal: AbortSignal.timeout(8000),
     });
+    // 404 no es lo mismo que «no respondió»: Wompi contesta que esa transacción no existe (p. ej. una de sandbox consultada en
+    // producción). Cualquier otro fallo (429, 5xx…) devuelve null: no se sabe nada.
+    if (res.status === 404) return { no_encontrada: true };
     if (!res.ok) return null;
     const tx = (await res.json())?.data;
     return tx ? normalizar(tx, null) : null;

@@ -523,6 +523,88 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
     expect(f).not.toHaveBeenCalled();
   });
 
+  describe('Qué revisa la conciliación y en qué orden', () => {
+    /** Añade a una devolución pendiente `n` más, cada una con su pago y su transacción, sin repetir la reserva por la API. */
+    async function copias(n, { estado, hace }) {
+      const { t } = await anulacionPendiente();
+      const base = (await devs(t.idCita))[0];
+      for (let i = 0; i < n; i += 1) {
+        const marca = `copia-${base.id_devolucion}-${i}`;
+        // El pago copiado queda «Rechazado» para no contar como segundo cobro de la cita: la conciliación no mira ese estado.
+        const pago = await query(
+          `INSERT INTO pago (id_cita, valor, medio_pago, estado, referencia, proveedor, expira_en, es_prueba, id_transaccion)
+           SELECT id_cita, valor, medio_pago, 'Rechazado', $2, proveedor, expira_en, es_prueba, $2 FROM pago WHERE id_pago = $1 RETURNING id_pago`,
+          [t.idPago, marca]);
+        await query(
+          `INSERT INTO devolucion (id_pago, monto, estado, metodo, motivo, fecha_solicitud)
+           VALUES ($1, $2, $3, 'pasarela', 'prueba', now() - $4::interval)`, [pago.rows[0].id_pago, base.monto, estado, hace]);
+      }
+      return { t, base };
+    }
+    /** Espía de `fetch` sin las llamadas que ya hizo la preparación del caso. */
+    const espiar = () => { const f = vi.spyOn(globalThis, 'fetch'); f.mockClear(); return f; };
+    const envejecer = (id, hace) => query('UPDATE devolucion SET fecha_solicitud = now() - $2::interval WHERE id_devolucion = $1', [id, hace]);
+    const consultadas = (f) => f.mock.calls.map((c) => decodeURIComponent(String(c[0]).split('/transactions/')[1]));
+
+    it('10 «Fallida» recientes no dejan fuera a una «Solicitada» antigua: va primero', async () => {
+      const { base } = await copias(10, { estado: 'Fallida', hace: '1 minute' });
+      await envejecer(base.id_devolucion, '10 days');
+      const f = espiar().mockResolvedValue(respuesta(503, {}));
+      expect(await conciliarAnulaciones()).toMatchObject({ revisadas: 10, sin_respuesta: 10 });
+      expect(consultadas(f)[0]).toBe('tx-demo');
+    });
+
+    it('una «Solicitada» de más de 30 días se revisa; una «Fallida» de más de 30 días no', async () => {
+      const { base } = await copias(1, { estado: 'Fallida', hace: '45 days' });
+      await envejecer(base.id_devolucion, '45 days');
+      const f = espiar().mockResolvedValue(respuesta(503, {}));
+      expect(await conciliarAnulaciones()).toMatchObject({ revisadas: 1 });
+      expect(consultadas(f)).toEqual(['tx-demo']);
+    });
+
+    it('varias «Solicitada» sin respuesta no impiden que otra se revise en pasadas siguientes', async () => {
+      const { base } = await copias(3, { estado: 'Solicitada', hace: '2 days' });
+      // La original queda en medio (ni la más antigua ni la más reciente): con cualquier orden fijo por antigüedad nunca le tocaría.
+      await envejecer(base.id_devolucion, '5 days');
+      await query(`UPDATE devolucion SET fecha_solicitud = now() - interval '9 days' WHERE id_devolucion = (SELECT max(id_devolucion) FROM devolucion)`);
+      const f = espiar().mockImplementation(async () => { await dormir(15); throw new TypeError('fetch failed'); });
+      // Presupuesto para una sola consulta por pasada.
+      for (let i = 0; i < 100 && !consultadas(f).includes('tx-demo'); i += 1) await conciliarAnulaciones({ presupuestoMs: 5 });
+      expect(consultadas(f)).toContain('tx-demo');
+    });
+
+    it('un pago del otro modo (real frente a pruebas) no se consulta', async () => {
+      const { t } = await anulacionPendiente();
+      await query('UPDATE pago SET es_prueba = $2 WHERE id_pago = $1', [t.idPago, !env.pagos.modoPrueba]);
+      const f = espiar().mockResolvedValue(respuesta(404, {}));
+      expect(await conciliarAnulaciones()).toMatchObject({ revisadas: 0 });
+      expect(f).not.toHaveBeenCalled();
+    });
+
+    it('404 frente a tiempo agotado: solo el 404 acaba en «Fallida» (tras las dos revisiones) y tampoco deja marcarla a mano', async () => {
+      const { t, dev } = await anulacionPendiente();
+      await envejecer(dev.id_devolucion, `${PLAZO_ANULACION_MIN + 5} minutes`);
+      const atrasarRevision = () => query(`UPDATE devolucion SET nota = regexp_replace(nota, 'primera revisión [0-9T:Z-]+', 'primera revisión 2020-01-01T00:00:00Z') WHERE id_devolucion = $1`, [dev.id_devolucion]);
+      for (const fallo of [() => Promise.reject(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), async () => respuesta(429, {}), async () => respuesta(500, {})]) {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(fallo);
+        expect(await conciliarAnulaciones()).toMatchObject({ sin_respuesta: 1, vencidas: 0 });
+      }
+      expect((await devs(t.idCita))[0].estado).toBe('Solicitada');
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(respuesta(404, { error: { type: 'NOT_FOUND_ERROR' } }));
+      expect(await conciliarAnulaciones()).toMatchObject({ sin_respuesta: 0, vencidas: 0 });
+      expect((await devs(t.idCita))[0].estado).toBe('Solicitada');
+      await atrasarRevision();
+      expect(await conciliarAnulaciones()).toMatchObject({ vencidas: 1 });
+      const fila = (await devs(t.idCita))[0];
+      expect(fila.estado).toBe('Fallida');
+      expect(fila.nota).toMatch(/transacción no existe/);
+      const r = await request(app).patch(`/api/v1/devoluciones/${dev.id_devolucion}/devuelta`).set(auth(await loginAdmin())).send({ nota: 'Transferencia manual' });
+      expect(r.status).toBe(422);
+      expect(r.body.error.code).toBe('TRANSACCION_NO_ENCONTRADA');
+      expect(await estadoPago(t)).toBe('Aprobado');
+    });
+  });
+
   describe('«Marcar como devuelta» de un pago de tarjeta en Wompi', () => {
     const marcar = (id, token, nota = 'Devuelto desde el panel de Wompi') => request(app).patch(`/api/v1/devoluciones/${id}/devuelta`).set(auth(token)).send({ nota });
     /** Devolución «Fallida» de un pago de Wompi que sigue aprobado. */

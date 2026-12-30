@@ -112,4 +112,8 @@ test('plan sin pagar: «Tu pago está pendiente» con «Continuar al pago»; ven
   await page.goto(`/cliente/pagos/${referencia}`)
   await expect(page.getByRole('heading', { level: 1, name: 'El pago venció' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Volver al plan' })).toBeVisible()
+  // La hora termina en «a. m.» o «p. m.»: no se le añade otro punto.
+  const vencido = page.locator('.pc-comprobante .pc-texto')
+  await expect(vencido).toContainText(/El plazo para pagar terminó a las \d{1,2}:\d{2} [ap]\. m\. No se activó el plan/)
+  expect(await vencido.innerText()).not.toContain('..')
 })
