@@ -99,7 +99,7 @@ export function enCamino({ nombres, profesional, cargo, llegada, direccion, masc
   const primer = String(profesional).split(' ')[0];
   return componer({
     asunto: `${primer} va en camino a tu casa`,
-    previo: `Llegada estimada: ${llegada}.`,
+    previo: `Llegada estimada: ${llegada}`,
     titulo: 'Tu profesional va en camino',
     saludo: `Hola, ${nombres}:`,
     parrafos: [
@@ -310,7 +310,7 @@ export function visitaTerminada({ nombres, url, gestion, profesional, ...cita })
 export function profesionalNoPuede({ url, profesional, motivo, ...cita }) {
   return componer({
     asunto: `${profesional} no puede atender una visita: ${cita.mascota}`,
-    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)}. Hay que decidir.`,
+    previo: `${fechaLarga(cita.fecha)} a las ${horaCorta(cita.hora)} Hay que decidir.`,
     titulo: 'Un profesional no podrá atender',
     saludo: 'Hola:',
     parrafos: [
