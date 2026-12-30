@@ -57,12 +57,23 @@ export function correspondeDevolver(rol, { fecha, hora_inicio: hora }) {
 
 /** Cómo se devolvería un pago: automático por la pasarela o manual. */
 export const metodoDe = (pago) =>
-  (pago.proveedor === 'wompi' && pago.medio_pago === 'Tarjeta' && pago.id_transaccion ? 'pasarela' : 'manual');
+  (pago.proveedor === 'wompi' && pago.medio_pago === 'Tarjeta' && pago.id_transaccion && !deOtroModo(pago) ? 'pasarela' : 'manual');
+
+/**
+ * ¿El pago es del OTRO modo (de prueba estando en real, o al revés)? Las llaves activas no conocen su transacción: nunca se
+ * consulta a Wompi ni se modifica desde aquí.
+ */
+export const deOtroModo = (pago) => pago.es_prueba !== env.pagos.modoPrueba;
+const exigirModoActivo = (d) => {
+  if (deOtroModo(d)) {
+    throw AppError.negocio('DEVOLUCION_OTRO_MODO', 'Esta devolución es de un pago del otro modo (de prueba o real) y no se puede modificar en el modo actual');
+  }
+};
 
 /** Pago aprobado de una cita (o null si la cita no se pagó individualmente). */
 export async function pagoAprobadoDeCita(exec, idCita, forUpdate = false) {
   const r = await exec.query(
-    `SELECT id_pago, valor, medio_pago, proveedor, id_transaccion, referencia, estado FROM pago
+    `SELECT id_pago, valor, medio_pago, proveedor, id_transaccion, referencia, estado, es_prueba FROM pago
       WHERE id_cita = $1 AND estado IN ('Aprobado','Reembolsado') ${forUpdate ? 'FOR UPDATE' : ''}`, [idCita]);
   return r.rows[0] ?? null;
 }
@@ -147,7 +158,7 @@ const enVuelo = new Set();
 
 const SQL_DEVOLUCION_Y_PAGO = `SELECT d.id_devolucion, d.id_pago, d.estado, d.metodo, d.fecha_solicitud, d.nota,
         floor(extract(epoch FROM (now() - d.fecha_solicitud)) / 60)::int AS minutos_solicitada,
-        p.referencia, p.valor, p.estado AS estado_pago, p.proveedor, p.medio_pago, p.id_transaccion
+        p.referencia, p.valor, p.estado AS estado_pago, p.proveedor, p.medio_pago, p.id_transaccion, p.es_prueba
    FROM devolucion d JOIN pago p ON p.id_pago = d.id_pago`;
 
 /** ¿Este pago es de una tarjeta cobrada por Wompi (el único caso que la pasarela puede anular)? */
@@ -248,17 +259,19 @@ async function resolverConsulta(d, c) {
 
 /**
  * Anula el cobro en la pasarela. Devuelve 'procesada' | 'fallida' | 'en_proceso' | 'en_curso' (otra orden idéntica ya está en
- * marcha) | 'sin_efecto' (no corresponde). `consultarPrimero`: pregunta antes de pedir la anulación (reintentos), para no enviar
- * un segundo «anular» sobre una transacción que Wompi ya anuló.
+ * marcha) | 'no_encontrada' | 'sin_efecto' (no corresponde, o pago del otro modo). `consultarPrimero`: pregunta antes de pedir la
+ * anulación (reintentos), para no enviar un segundo «anular» sobre una transacción que Wompi ya anuló, ni ninguno si Wompi
+ * responde que no existe o que no es la de este pago.
  */
 export async function intentarAutomatica(idDevolucion, { consultarPrimero = false } = {}) {
   const d = (await query(`${SQL_DEVOLUCION_Y_PAGO} WHERE d.id_devolucion = $1`, [idDevolucion])).rows[0];
-  if (!d || d.metodo !== 'pasarela' || !['Solicitada', 'Fallida'].includes(d.estado) || !d.id_transaccion) return 'sin_efecto';
+  if (!d || d.metodo !== 'pasarela' || !['Solicitada', 'Fallida'].includes(d.estado) || !d.id_transaccion || deOtroModo(d)) return 'sin_efecto';
   if (enVuelo.has(idDevolucion)) return 'en_curso';
   enVuelo.add(idDevolucion);
   try {
     if (consultarPrimero) {
-      const previa = await resolverConsulta(d, await consultarEnPasarela(d));
+      const c = await consultarEnPasarela(d);
+      const previa = await resolverConsulta(d, c);
       if (previa) return previa;
     }
     // Reclamo atómico: solo se pide la anulación si, en este instante, nadie la cerró (p. ej. el administrador a mano).
@@ -376,9 +389,9 @@ async function filas({ estado, id } = {}) {
        LEFT JOIN servicio s ON s.id_servicio = c.id_servicio
        LEFT JOIN mascota m ON m.id_mascota = c.id_mascota
        LEFT JOIN usuario u ON u.id_usuario = m.id_usuario
-      WHERE ($1::text IS NULL OR d.estado = $1) AND ($3::int IS NULL OR d.id_devolucion = $3)
+      WHERE ($1::text IS NULL OR d.estado = $1) AND ($3::int IS NULL OR d.id_devolucion = $3) AND p.es_prueba = $4
       ORDER BY (d.estado = ANY($2)) DESC, d.fecha_solicitud DESC LIMIT 200`,
-    [estado ?? null, ESTADOS_PENDIENTES, id ?? null],
+    [estado ?? null, ESTADOS_PENDIENTES, id ?? null, env.pagos.modoPrueba],
   );
   return r.rows;
 }
@@ -389,7 +402,8 @@ export async function resumen() {
   const r = await query(
     `SELECT count(*) FILTER (WHERE estado = ANY($1))::int AS pendientes,
             COALESCE(sum(monto) FILTER (WHERE estado = ANY($1)), 0)::int AS monto_pendiente,
-            count(*) FILTER (WHERE estado = 'Procesada')::int AS procesadas FROM devolucion`, [ESTADOS_PENDIENTES]);
+            count(*) FILTER (WHERE estado = 'Procesada')::int AS procesadas
+       FROM devolucion WHERE id_pago IN (SELECT id_pago FROM pago WHERE es_prueba = $2)`, [ESTADOS_PENDIENTES, env.pagos.modoPrueba]);
   return r.rows[0];
 }
 
@@ -404,6 +418,7 @@ const enProceso = () => new AppError('DEVOLUCION_EN_PROCESO', 409,
 export async function marcarDevuelta(idAdmin, idDevolucion, nota) {
   const d = (await query(`${SQL_DEVOLUCION_Y_PAGO} WHERE d.id_devolucion = $1`, [idDevolucion])).rows[0];
   if (!d) throw AppError.noEncontrado('Devolución no encontrada');
+  exigirModoActivo(d);
   if (d.estado === 'Procesada') throw AppError.conflicto('Esta devolución ya está marcada como devuelta');
   if (d.estado_pago === 'Reembolsado') throw AppError.conflicto('El pago ya fue anulado en la pasarela: no lo devuelvas de nuevo por fuera');
   if (metodoDe(d) === 'pasarela') {
@@ -452,8 +467,9 @@ export async function marcarDevuelta(idAdmin, idDevolucion, nota) {
  * anulada la cierra sin enviar otro «anular».
  */
 export async function reintentar(idDevolucion) {
-  const r = await query('SELECT estado, metodo FROM devolucion WHERE id_devolucion = $1', [idDevolucion]);
+  const r = await query(`${SQL_DEVOLUCION_Y_PAGO} WHERE d.id_devolucion = $1`, [idDevolucion]);
   if (r.rowCount === 0) throw AppError.noEncontrado('Devolución no encontrada');
+  exigirModoActivo(r.rows[0]);
   const { estado, metodo } = r.rows[0];
   if (metodo !== 'pasarela' || !['Fallida', 'Solicitada'].includes(estado)) {
     throw AppError.negocio('DEVOLUCION_NO_REINTENTABLE', 'Solo se reintentan devoluciones automáticas fallidas; las manuales se marcan como devueltas');
