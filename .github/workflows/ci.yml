@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Cada lunes (06:00 UTC) sobre `main`: festivos, cambios de año y horarios que se llenan rompen pruebas sin que nadie toque el código.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -64,7 +68,7 @@ jobs:
   # Job aparte: no alarga los jobs api/web. Mailpit recibe los correos reales de activación.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 30 || 60 }}
     defaults:
       run:
         working-directory: apps/web
@@ -112,6 +116,16 @@ jobs:
         if: steps.cache-pw.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       - run: npm run e2e
+      - name: Segunda corrida sobre la misma base, sin reintentos
+        run: npm run e2e -- --retries=0
+        env:
+          E2E_SIN_REINICIAR: '1'
+      # Solo en la pasada semanal: el selector de día de las E2E con cada día de un año como «hoy» (tarda varios minutos).
+      - if: github.event_name != 'pull_request' && github.event_name != 'push'
+        timeout-minutes: 25
+        run: npm run e2e -- --project=chromium e2e/calendario.spec.ts --retries=0
+        env:
+          E2E_ANUAL: '1'
       - name: Subir informe de Playwright
         if: failure()
         uses: actions/upload-artifact@v4
