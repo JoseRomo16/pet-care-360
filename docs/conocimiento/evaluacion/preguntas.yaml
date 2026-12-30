@@ -5,8 +5,6 @@
 #
 # `articulo`: id del artículo que sostiene la respuesta (vacío en `no-responder`).
 # `fuente`: ruta del artículo; en `no-responder`, el documento que fija la regla de no responder.
-# Los artículos de pagos y devoluciones describen el comportamiento de la corrección de pagos (PR #32): no se evalúan
-# antes de que ese PR esté integrado.
 
 - id: ev-001
   pregunta: "¿Cómo creo una cuenta en PetCare 360°?"
