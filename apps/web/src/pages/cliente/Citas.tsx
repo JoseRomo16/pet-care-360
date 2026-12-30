@@ -5,7 +5,7 @@ import { usePagos } from '../../lib/pagos'
 import { useCalificar, useCambiarEstadoCita, useCita, useCitas } from '../../lib/queries'
 import { useAhora } from '../../lib/useAhora'
 import { CONTACTO } from '../../landing/contacto'
-import { diaDelMes, diaSemanaCorto, hoyISO, hora, mesCorto, sumarDias } from '../../lib/format'
+import { diaDelMes, diaSemanaCorto, hoyISO, hora, horaDeInstante, mesCorto, sumarDias } from '../../lib/format'
 import type { Cita } from '../../lib/types'
 import { Confirmar } from '../../components/kit'
 import {
@@ -154,8 +154,18 @@ export function DetalleCitaCliente() {
                   {porPagar && (
                     <Alerta tipo="aviso">
                       <strong>Tu horario está apartado, falta el pago</strong>
-                      <p>La cita se confirma cuando se aprueba el pago. Si no se completa a tiempo, el horario se libera.</p>
-                      {pagoPendiente && <BotonEnlace to={`/cliente/pagos/${pagoPendiente.referencia}`} icono={CreditCard}>Ir a pagar</BotonEnlace>}
+                      {/* Con el pago aprobado la cita queda «Programada»; la confirma el profesional, no el pago. */}
+                      <p>
+                        Cuando se apruebe el pago, tu cita quedará programada y el profesional la confirmará.
+                        {pagoPendiente && !pagoPendiente.id_transaccion
+                          ? <> Tienes hasta las {horaDeInstante(pagoPendiente.expira_en)} para pagar; si no se completa a tiempo, el horario se libera.</>
+                          : ' Si el pago no se completa a tiempo, el horario se libera.'}
+                      </p>
+                      {pagoPendiente && (
+                        <BotonEnlace to={`/cliente/pagos/${pagoPendiente.referencia}`} icono={CreditCard}>
+                          {pagoPendiente.id_transaccion ? 'Ver estado del pago' : 'Ir a pagar'}
+                        </BotonEnlace>
+                      )}
                     </Alerta>
                   )}
                   <FichaCita cita={c}>

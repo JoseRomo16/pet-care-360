@@ -23,13 +23,18 @@ export default async function globalSetup() {
 
   const api = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../api')
   const env = { ...process.env, DATABASE_URL: E2E_DB_URL, NODE_ENV: 'development' }
+  // Con E2E_SIN_REINICIAR=1 la corrida usa la base tal como la dejó la anterior (para comprobar que las pruebas no chocan consigo mismas).
+  if (process.env.E2E_SIN_REINICIAR === '1') return comprobarMailpit()
   // db:reset = migrar desde cero + seed (el guard solo admite bases locales).
   execFileSync(process.execPath, ['scripts/migrate.js', '--reset'], { cwd: api, env, stdio: 'pipe' })
   execFileSync(process.execPath, ['scripts/seed.js'], { cwd: api, env, stdio: 'pipe' })
 
   // Las cuentas de demostración del seed no traen consentimientos: se conceden para que entren directo a su inicio.
   await concederConsentimientos()
+  await comprobarMailpit()
+}
 
+async function comprobarMailpit() {
   const r = await fetch(`${MAILPIT_URL}/api/v1/info`).catch(() => null)
   if (!r?.ok) throw new Error(`E2E: Mailpit no responde en ${MAILPIT_URL}. Levántalo (docker compose up -d mailpit) — ver e2e/README.md`)
 }

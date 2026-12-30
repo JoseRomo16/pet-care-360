@@ -24,6 +24,8 @@ export interface DevolucionAdmin {
   mascota: string | null
   fecha_cita: string | null
   hora_cita: string | null
+  /** Advertencia de la API tras «Marcar como devuelta» o «Reintentar» (p. ej. «Wompi ya había devuelto este dinero…»). */
+  aviso?: string
 }
 
 export const clavesDevoluciones = {
@@ -52,6 +54,16 @@ export function useMarcarDevuelta() {
   const refrescar = useRefrescar()
   return useMutation({
     mutationFn: ({ id, nota }: { id: number; nota: string }) => apiFetch<DevolucionAdmin>('PATCH', `/devoluciones/${id}/devuelta`, { body: { nota } }),
+    onSuccess: refrescar,
+  })
+}
+
+/** Cierre de una «Fallida» que Wompi no puede confirmar: la API vuelve a consultarlo y exige la confirmación. */
+export function useCierreVerificado() {
+  const refrescar = useRefrescar()
+  return useMutation({
+    mutationFn: ({ id, nota }: { id: number; nota: string }) =>
+      apiFetch<DevolucionAdmin>('PATCH', `/devoluciones/${id}/cierre-verificado`, { body: { confirmo: true, nota } }),
     onSuccess: refrescar,
   })
 }

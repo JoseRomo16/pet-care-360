@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
 import {
-  app, registrarCliente, loginAdmin, loginClienteDemo, loginPersonal, llegaElDiaDe, agendar } from './helpers.js';
+  app, registrarCliente, loginAdmin, loginClienteDemo, loginPersonal, llegaElDiaDe, agendar, futura } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 import { estadoVacuna } from '../src/modules/mascotas/mascotas.service.js';
 
@@ -55,7 +55,7 @@ function sumarDias(n) {
 describe('En camino con llegada estimada (spec 05)', () => {
   it('el profesional asignado avisa y actualiza la llegada; el cliente la ve', async () => {
     const { token, idMascota } = await clienteConMascota();
-    const id = await citaConfirmadaHoy(token, idMascota, { fecha: '2027-09-01', hora: '09:00' });
+    const id = await citaConfirmadaHoy(token, idMascota, { fecha: futura('09-01'), hora: '09:00' });
     const diana = await loginPersonal(DIANA);
 
     const r = await request(app).post(`/api/v1/citas/${id}/en-camino`).set(auth(diana)).send({ minutos: 15 });
@@ -87,7 +87,7 @@ describe('En camino con llegada estimada (spec 05)', () => {
 
   it('solo el Personal asignado: otro profesional 404, cliente y admin 403', async () => {
     const { token, idMascota } = await clienteConMascota();
-    const id = await citaConfirmadaHoy(token, idMascota, { fecha: '2027-09-02', hora: '09:00' });
+    const id = await citaConfirmadaHoy(token, idMascota, { fecha: futura('09-02'), hora: '09:00' });
     const carlos = await loginPersonal(CARLOS);
     const admin = await loginAdmin();
 
@@ -101,20 +101,20 @@ describe('En camino con llegada estimada (spec 05)', () => {
     const diana = await loginPersonal(DIANA);
     const admin = await loginAdmin();
 
-    const programada = await nuevaCita(token, idMascota, { fecha: '2027-09-03', hora: '09:00' });
+    const programada = await nuevaCita(token, idMascota, { fecha: futura('09-03'), hora: '09:00' });
     await llegaElDiaDe(programada);
     const r1 = await request(app).post(`/api/v1/citas/${programada}/en-camino`).set(auth(diana)).send({ minutos: 10 });
     expect(r1.status).toBe(422);
     expect(r1.body.error.code).toBe('ESTADO_INVALIDO');
 
-    const futura = await nuevaCita(token, idMascota, { fecha: '2027-09-04', hora: '09:00' });
-    await request(app).patch(`/api/v1/citas/${futura}/estado`).set(auth(admin)).send({ estado: 'Confirmada' });
-    const r2 = await request(app).post(`/api/v1/citas/${futura}/en-camino`).set(auth(diana)).send({ minutos: 10 });
+    const otra = await nuevaCita(token, idMascota, { fecha: futura('09-04'), hora: '09:00' });
+    await request(app).patch(`/api/v1/citas/${otra}/estado`).set(auth(admin)).send({ estado: 'Confirmada' });
+    const r2 = await request(app).post(`/api/v1/citas/${otra}/en-camino`).set(auth(diana)).send({ minutos: 10 });
     expect(r2.status).toBe(422);
     expect(r2.body.error.code).toBe('FECHA_NO_ES_HOY');
 
     for (const minutos of [4, 121, 10.5, '10']) {
-      const r = await request(app).post(`/api/v1/citas/${futura}/en-camino`).set(auth(diana)).send({ minutos });
+      const r = await request(app).post(`/api/v1/citas/${otra}/en-camino`).set(auth(diana)).send({ minutos });
       expect(r.status).toBe(400);
       expect(r.body.error.code).toBe('VALIDATION_ERROR');
     }
@@ -124,7 +124,7 @@ describe('En camino con llegada estimada (spec 05)', () => {
 describe('Peso en el tratamiento (spec 05)', () => {
   it('registrar peso_kg actualiza el peso de la mascota', async () => {
     const { token, idMascota } = await clienteConMascota();
-    const id = await citaRealizada(token, idMascota, { fecha: '2027-09-05', hora: '09:00' });
+    const id = await citaRealizada(token, idMascota, { fecha: futura('09-05'), hora: '09:00' });
     const diana = await loginPersonal(DIANA);
 
     const t = await request(app).post(`/api/v1/citas/${id}/tratamiento`).set(auth(diana))
@@ -138,7 +138,7 @@ describe('Peso en el tratamiento (spec 05)', () => {
 
   it('valida peso_kg (positivo, máx. 200, 2 decimales)', async () => {
     const { token, idMascota } = await clienteConMascota();
-    const id = await citaRealizada(token, idMascota, { fecha: '2027-09-06', hora: '09:00' });
+    const id = await citaRealizada(token, idMascota, { fecha: futura('09-06'), hora: '09:00' });
     const diana = await loginPersonal(DIANA);
     for (const peso_kg of [0, -1, 201, 12.345]) {
       const r = await request(app).post(`/api/v1/citas/${id}/tratamiento`).set(auth(diana))
@@ -187,9 +187,9 @@ describe('Historial de salud de la mascota (spec 02)', () => {
   it('conserva solo la última aplicación por vacuna (por tipo o por servicio)', async () => {
     const { token, idMascota } = await clienteConMascota('Vacunas');
     const carlos = await loginPersonal(CARLOS);
-    const antigua = await citaRealizada(token, idMascota, { servicio: 2, personal: 1, fecha: '2027-09-07', hora: '08:00' });
-    const reciente = await citaRealizada(token, idMascota, { servicio: 2, personal: 1, fecha: '2027-09-08', hora: '10:00' });
-    const sinRefuerzo = await citaRealizada(token, idMascota, { servicio: 2, personal: 1, fecha: '2027-09-09', hora: '12:00' });
+    const antigua = await citaRealizada(token, idMascota, { servicio: 2, personal: 1, fecha: futura('09-07'), hora: '08:00' });
+    const reciente = await citaRealizada(token, idMascota, { servicio: 2, personal: 1, fecha: futura('09-08'), hora: '10:00' });
+    const sinRefuerzo = await citaRealizada(token, idMascota, { servicio: 2, personal: 1, fecha: futura('09-09'), hora: '12:00' });
 
     await request(app).post(`/api/v1/citas/${antigua}/tratamiento`).set(auth(carlos))
       .send({ tipo_tratamiento: 'Vacuna antirrábica', descripcion: 'x', proximo_control: sumarDias(-5) });

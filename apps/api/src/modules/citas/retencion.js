@@ -4,8 +4,12 @@
 // programado (POST /internal/recordatorios), así que el horario vuelve aunque nadie lo consulte.
 import { query } from '../../config/db.js';
 
-export const OBS_PAGO_VENCIDO = 'Pago no completado a tiempo: horario liberado';
-export const OBS_PAGO_RECHAZADO = 'Pago rechazado: horario liberado';
+// Por qué una reserva se canceló SIN que el cliente ni el equipo lo pidieran: se guarda en `cita.motivo_cancelacion` (lo que se lee
+// como «motivo de la cancelación»). NUNCA en `cita.observaciones`, que son las indicaciones que escribió el cliente para el profesional.
+export const MOTIVO_PAGO_VENCIDO = 'Pago no completado a tiempo: horario liberado';
+export const MOTIVO_PAGO_RECHAZADO = 'Pago rechazado: horario liberado';
+export const MOTIVO_PAGO_TARDIO = 'Pago aprobado cuando el horario ya no estaba disponible: devolución pendiente';
+export const MOTIVOS_PAGO = [MOTIVO_PAGO_VENCIDO, MOTIVO_PAGO_RECHAZADO, MOTIVO_PAGO_TARDIO];
 
 /**
  * Vence los pagos de cita sin transacción en la pasarela cuyo enlace caducó y cancela su cita.
@@ -18,10 +22,10 @@ export async function liberarReservasVencidas(exec = { query }) {
        UPDATE pago SET estado = 'Rechazado', estado_pasarela = 'EXPIRED', fecha_actualizacion = now()
         WHERE id_cita IS NOT NULL AND estado = 'Pendiente' AND expira_en < now() AND id_transaccion IS NULL
         RETURNING id_cita)
-     UPDATE cita SET estado = 'Cancelada', observaciones = $1
+     UPDATE cita SET estado = 'Cancelada', motivo_cancelacion = $1
       WHERE estado = 'Pendiente de pago' AND id_cita IN (SELECT id_cita FROM vencidos)
       RETURNING id_cita`,
-    [OBS_PAGO_VENCIDO],
+    [MOTIVO_PAGO_VENCIDO],
   );
   return r.rowCount;
 }

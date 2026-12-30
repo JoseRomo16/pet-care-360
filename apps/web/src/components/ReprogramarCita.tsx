@@ -36,14 +36,14 @@ function Contenido({ cita, onCerrar }: { cita: CitaDetalle; onCerrar: () => void
   return (
     <>
       <p className="pc-texto">
-        Ahora: <strong>{mayus(fechaLarga(cita.fecha))}, {hora(cita.hora_inicio)}</strong>. Elige el nuevo día y hora.
+        Ahora: <strong>{mayus(fechaLarga(cita.fecha))}, {hora(cita.hora_inicio)}</strong> Elige el nuevo día y hora.
         {cita.estado === 'Confirmada' && ' La cita volverá a quedar por confirmar.'}
       </p>
       <SelectorHorario idServicio={cita.id_servicio} fecha={fecha} horario={horario} excluirCita={cita.id_cita}
         onFecha={(d) => { setElegido(d); setHorario(undefined) }} onHorario={setHorario} />
       <AlertaError error={reprogramar.error} titulo="No se pudo reprogramar" />
       <div aria-live="polite" className="pc-texto">
-        {horario && <>Nuevo horario: <strong>{mayus(fechaLarga(fecha))}, {hora(horario.hora_inicio)} a {hora(horario.hora_fin)}</strong>.</>}
+        {horario && <>Nuevo horario: <strong>{mayus(fechaLarga(fecha))}, {hora(horario.hora_inicio)} a {hora(horario.hora_fin)}</strong></>}
       </div>
       <div className="pc-dialogo__acciones">
         <Boton variante="secondary" onClick={onCerrar}>Conservar horario</Boton>

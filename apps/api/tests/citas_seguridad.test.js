@@ -14,7 +14,14 @@ beforeEach(() => { enviadosEnPruebas.length = 0; env.politicaNoAtendidaActiva = 
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
-const DIA = (n) => sumarDias(ahoraNegocio().fecha, 60 + n); // rango propio de este archivo
+const DIA = (n) => { // el n-ésimo día atendible desde dentro de 60 (rango propio de este archivo); un festivo no sirve para reservar
+  let dia = sumarDias(ahoraNegocio().fecha, 60);
+  for (let i = 0; ; dia = sumarDias(dia, 1)) {
+    if (nombreFestivo(dia)) continue;
+    if (i === n) return dia;
+    i += 1;
+  }
+};
 
 async function cliente() {
   const { token } = await registrarCliente();
@@ -68,9 +75,9 @@ describe('Cancelar una visita que ya empezó', () => {
     const ev = (cs) => ({ referencia: r.body.pago.referencia, estado: 'Aprobado', estado_pasarela: 'APPROVED', id_transaccion: `tx-${cs}`,
       monto_centavos: 6000000, moneda: 'COP', checksum: cs });
     expect(await aplicarResultado(ev('tardio-pasado'), 'simulada')).toBe('aplicado');
-    const cita = (await query('SELECT estado, observaciones FROM cita WHERE id_cita = $1', [r.body.cita.id_cita])).rows[0];
+    const cita = (await query('SELECT estado, motivo_cancelacion FROM cita WHERE id_cita = $1', [r.body.cita.id_cita])).rows[0];
     expect(cita.estado).toBe('Cancelada');
-    expect(cita.observaciones).toMatch(/devolución pendiente/);
+    expect(cita.motivo_cancelacion).toMatch(/devolución pendiente/);
     expect((await query('SELECT estado FROM pago WHERE referencia = $1', [r.body.pago.referencia])).rows[0].estado).toBe('Aprobado');
     const d = (await query('SELECT estado, metodo, monto FROM devolucion WHERE id_cita = $1', [r.body.cita.id_cita])).rows;
     expect(d).toHaveLength(1);
@@ -168,7 +175,7 @@ const devs = async (idCita) => (await query('SELECT * FROM devolucion WHERE id_c
 const filaCita = async (idCita) => (await query('SELECT * FROM cita WHERE id_cita = $1', [idCita])).rows[0];
 let dn = 20;
 /** Siguiente día de este archivo que no sea festivo (la API no agenda en festivos). */
-const diaNuevo = () => { do { dn += 1; } while (nombreFestivo(DIA(dn))); return DIA(dn); };
+const diaNuevo = () => DIA(dn += 1);
 
 /** Cliente con una consulta pagada individualmente y aprobada. */
 async function conPago() {

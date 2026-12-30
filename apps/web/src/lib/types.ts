@@ -207,8 +207,10 @@ export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'persona
   excepcion_devolucion?: boolean
   excepcion_motivo?: string | null
   excepcion_en?: string | null
-  /** Motivo escrito por el administrador al cancelar. */
+  /** Por qué se canceló: lo escribe el administrador al cancelar, o lo pone el sistema cuando el pago se rechazó o venció. */
   motivo_cancelacion?: string | null
+  /** La reserva se canceló por el pago (rechazado, vencido o aprobado tarde): nunca llegó a «Programada». */
+  cancelada_por_pago?: boolean
 }
 
 export interface Horario {

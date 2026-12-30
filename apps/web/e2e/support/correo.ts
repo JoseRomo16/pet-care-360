@@ -4,17 +4,25 @@ import { MAILPIT_URL } from './entorno'
 interface Resumen { ID: string; Subject: string; To: { Address: string }[] }
 interface Mensaje { ID: string; Subject: string; Text: string; HTML: string }
 
-/** Espera (sondeando Mailpit, sin pausas fijas) un correo para `para` cuyo asunto cumpla `asunto`. */
+/**
+ * Espera (sondeando Mailpit, sin pausas fijas) un correo para `para` cuyo asunto cumpla `asunto`. Un sondeo que no recibe
+ * respuesta (con Docker en Windows, el reenvío de puertos corta a veces la conexión) cuenta como «todavía no llegó»: se vuelve
+ * a preguntar dentro del mismo plazo.
+ */
 export async function esperarCorreo(para: string, asunto: RegExp): Promise<Mensaje> {
-  let id = ''
+  let mensaje: Mensaje | undefined
   await expect.poll(async () => {
-    const r = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${para}"`)}`)
-    const { messages = [] } = (await r.json()) as { messages?: Resumen[] }
-    id = messages.find((m) => asunto.test(m.Subject))?.ID ?? ''
-    return id
-  }, { message: `no llegó a Mailpit un correo para ${para} con asunto ${asunto}`, timeout: 20_000 }).not.toBe('')
-  const r = await fetch(`${MAILPIT_URL}/api/v1/message/${id}`)
-  return (await r.json()) as Mensaje
+    try {
+      const r = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${para}"`)}`)
+      const { messages = [] } = (await r.json()) as { messages?: Resumen[] }
+      const id = messages.find((m) => asunto.test(m.Subject))?.ID
+      if (id) mensaje = (await (await fetch(`${MAILPIT_URL}/api/v1/message/${id}`)).json()) as Mensaje
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e // TypeError es el fallo de red de fetch
+    }
+    return !!mensaje
+  }, { message: `no llegó a Mailpit un correo para ${para} con asunto ${asunto}`, timeout: 20_000 }).toBe(true)
+  return mensaje!
 }
 
 /** Primer enlace del correo cuya ruta empiece por `ruta` (p. ej. «/activar»). Devuelve ruta + query, relativa a la web. */

@@ -74,9 +74,7 @@ test('una visita a +10 días se alcanza en dos toques desde la Agenda (Por confi
   const mascota = nombreMascota()
   const idMascota = await registrarMascota(token, mascota)
   // Servicio sin veterinario asignado distinto: Carlos (id 1) atiende las consultas; se usa una hora poco frecuente.
-  const dia = diaFuturo(10)
-  const { idCita } = await pagarCita(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: dia, hora_inicio: '16:00' })
-    .catch(async () => pagarCita(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: diaFuturo(11), hora_inicio: '16:00' }))
+  const { idCita } = await pagarCita(token, { id_mascota: idMascota, id_servicio: 1, id_personal: 1, fecha: diaFuturo(10), hora_inicio: '16:00' })
   await iniciarSesion(page, DEMO.veterinario.correo, DEMO.veterinario.contrasena)
   await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
   // Toque 1: la fila en «Próximas»; toque 2 no hace falta para llegar al detalle: ya es el segundo paso (abrir la agenda + tocar la fila).

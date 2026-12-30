@@ -288,4 +288,13 @@ describe('Textos de los correos (QA ronda A)', () => {
     expect(prog.texto).not.toContain('m..');
     expect(prog.html).not.toContain('m..');
   });
+
+  it('una hora terminada en «a. m.» no queda seguida de otro punto', async () => {
+    const { enCamino, profesionalNoPuede } = await import('../src/mail/plantillas-notificaciones.js');
+    const base = { nombres: 'Ana', url: 'http://x/y', mascota: 'Rocky', servicio: 'Consulta', fecha: '2027-01-05', hora: '10:00', profesional: 'Carlos', cargo: 'Médico veterinario' };
+    for (const c of [enCamino({ ...base, llegada: '10:00 a. m.', direccion: 'Calle 1' }), profesionalNoPuede({ ...base, motivo: 'Enfermedad' })]) {
+      expect(c.texto).not.toContain('m..');
+      expect(c.html).not.toContain('m..');
+    }
+  });
 });

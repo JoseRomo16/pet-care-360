@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { elegirDia } from './support/calendario'
 import { clienteActivo, comprarPlan, registrarMascota } from './support/api'
 import { citaConfirmadaEn } from './support/bd'
 import { nombreMascota, propietarioNuevo } from './support/datos'
@@ -36,16 +37,9 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
     await page.goto('/cliente/agendar')
     await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
     await page.getByRole('button', { name: new RegExp(`^${servicio}`) }).click()
-    const horas = page.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
     // La cita se agenda con días de margen (no «hoy»): la API solo deja reprogramar con 2 h de anticipación, y el paso
-    // siguiente reprograma. Se salta un día sin horarios (festivo) probando el siguiente.
-    const dias = page.getByRole('group', { name: 'Día de la cita' }).getByRole('button')
-    for (const d of [2, 3, 4, 5, 6]) {
-      await dias.nth(d).click()
-      await expect(page.getByRole('group', { name: 'Hora de inicio' }).or(page.locator('.pc-alerta--aviso'))).toBeVisible()
-      if (await horas.count() > 0) break
-    }
-    await expect(horas.first()).toBeVisible()
+    // siguiente reprograma.
+    const horas = await elegirDia(page, { desde: 2 })
     await (movil ? horas.last() : horas.first()).click()
     await expect(page.getByRole('heading', { name: 'Confirma los detalles' })).toBeVisible()
     // Sin plan solo hay una forma de cubrirla: pagarla. Se invita al plan que la incluye.
@@ -54,7 +48,7 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
     await expect(page.getByText(/cada .* te saldría en ≈/)).toBeVisible()
     await page.getByRole('button', { name: /^Continuar al pago/ }).click()
     await expect(page).toHaveURL(/\/cliente\/pagos\/[\w-]+/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Estamos confirmando tu pago' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Tu pago está pendiente' })).toBeVisible()
     // Con el pago confirmado la cita queda «Programada» y la confirma el profesional: no se promete otra cosa.
     await expect(page.getByText(/tu cita quedará programada y te avisaremos cuando .* la confirme/)).toBeVisible()
     await expect(page.getByText(/confirmaremos la cita/)).toHaveCount(0)
@@ -80,11 +74,11 @@ test('primera mascota con autorización de salud, cita agendada de punta a punta
     await page.getByRole('button', { name: 'Reprogramar' }).click()
     const dialogo = page.getByRole('dialog', { name: 'Reprogramar cita' })
     await expect(dialogo).toBeVisible()
-    await dialogo.getByRole('group', { name: 'Día de la cita' }).getByRole('button').nth(3).click()
-    const horas = dialogo.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
-    await expect(horas.first()).toBeVisible()
+    // Otro día que el de la cita, con horas libres de verdad.
+    const horas = await elegirDia(dialogo, { desde: 3, excluirActual: true })
     await horas.first().click()
     await expect(dialogo.getByText(/Nuevo horario:/)).toBeVisible()
+    await expect(dialogo).not.toContainText('m..') // «a. m.» ya trae su punto
     await dialogo.getByRole('button', { name: 'Confirmar nuevo horario' }).click()
     await expect(dialogo).toBeHidden()
     // El aviso aparece en el toast y en la región viva de lectores de pantalla: basta con el primero.
@@ -109,7 +103,7 @@ test('plan de bienestar: pago con la pasarela simulada hasta quedar activo', asy
   await page.getByRole('button', { name: /^Pagar/ }).click()
 
   await expect(page).toHaveURL(/\/cliente\/pagos\/[\w-]+/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Estamos confirmando tu pago' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu pago está pendiente' })).toBeVisible()
   // El plan NO se activa solo por llegar a esta pantalla: hace falta la confirmación (aquí, el simulador del webhook).
   await page.getByRole('button', { name: 'Simular pago aprobado' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Plan activado' })).toBeVisible()
@@ -137,14 +131,7 @@ test('plan: se compra, se usa al agendar (consume un uso) y se muestra lo que qu
     await page.goto('/cliente/agendar')
     await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
     await page.getByRole('button', { name: new RegExp(`^${servicio}`) }).click()
-    // Un día cercano puede ser festivo (sin horarios): se avanza hasta el primero con horas libres.
-    const horas = page.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
-    const dias = page.getByRole('group', { name: 'Día de la cita' }).getByRole('button')
-    for (let i = movil ? 7 : 6; i < 20; i += 1) {
-      await dias.nth(i).click()
-      if (await horas.first().waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) break
-    }
-    await expect(horas.first()).toBeVisible()
+    const horas = await elegirDia(page, { desde: movil ? 7 : 6, minimo: movil ? 3 : 2 })
     await horas.nth(movil ? 2 : 1).click()
     const usar = page.getByRole('radio', { name: /Usar mi plan Plan Básico/ })
     await expect(usar).toBeChecked()
@@ -188,13 +175,7 @@ test('Agendar: un texto demasiado largo en Indicaciones conserva lo escrito y ex
   await page.goto('/cliente/agendar')
   await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
   await page.getByRole('button', { name: /^Consulta general/ }).click()
-  const horas = page.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])')
-  const dias = page.getByRole('group', { name: 'Día de la cita' }).getByRole('button')
-  for (let i = 9; i < 20; i += 1) {
-    await dias.nth(i).click()
-    await expect(page.getByRole('group', { name: 'Hora de inicio' }).or(page.locator('.pc-alerta--aviso'))).toBeVisible()
-    if (await horas.count() > 0) break
-  }
+  const horas = await elegirDia(page, { desde: 9 })
   await horas.first().click()
   await expect(page.getByRole('heading', { name: 'Confirma los detalles' })).toBeVisible()
   const largo = 'Timbre dañado, golpear la reja. '.repeat(12) // 384 caracteres

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, loginPersonal, llegaElDiaDe, crearHuecos } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, llegaElDiaDe, crearHuecos, diaAtendible } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
@@ -102,7 +102,7 @@ describe('Consumo del plan al agendar', () => {
 
   it('una cita fuera de la vigencia del plan → 422 PLAN_FUERA_DE_VIGENCIA', async () => {
     const t = await conPlan();
-    const r = await citaConPlan(t, { fecha: sumarDias(ahoraNegocio().fecha, 60), hora_inicio: '09:00' });
+    const r = await citaConPlan(t, { fecha: diaAtendible(60), hora_inicio: '09:00' });
     expect(r.status).toBe(422);
     expect(r.body.error.code).toBe('PLAN_FUERA_DE_VIGENCIA');
   });
@@ -139,7 +139,7 @@ describe('Consumo del plan al agendar', () => {
     const t = await conPlan();
     const c = await citaConPlan(t);
     const lejos = await request(app).patch(`/api/v1/citas/${c.body.id_cita}/reprogramar`).set(auth(t.token))
-      .send({ fecha: sumarDias(ahoraNegocio().fecha, 45), hora: '09:00' });
+      .send({ fecha: diaAtendible(45), hora: '09:00' });
     expect(lejos.status).toBe(422);
     expect(lejos.body.error.code).toBe('PLAN_FUERA_DE_VIGENCIA');
     const h = hueco();
