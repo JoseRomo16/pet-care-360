@@ -58,6 +58,16 @@ export function useMarcarDevuelta() {
   })
 }
 
+/** Cierre de una «Fallida» que Wompi no puede confirmar: la API vuelve a consultarlo y exige la confirmación. */
+export function useCierreVerificado() {
+  const refrescar = useRefrescar()
+  return useMutation({
+    mutationFn: ({ id, nota }: { id: number; nota: string }) =>
+      apiFetch<DevolucionAdmin>('PATCH', `/devoluciones/${id}/cierre-verificado`, { body: { confirmo: true, nota } }),
+    onSuccess: refrescar,
+  })
+}
+
 export function useReintentarDevolucion() {
   const refrescar = useRefrescar()
   return useMutation({

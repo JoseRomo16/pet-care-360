@@ -668,3 +668,142 @@ describe('Anulación automática (tarjeta en Wompi)', () => {
     });
   });
 });
+
+describe('Cierre verificado, y modo de prueba frente a modo real', () => {
+  const respuesta = (status, body) => ({ ok: status < 400, status, json: async () => body });
+  const comoWompi = (t, tx = `tx-${t.idPago}`) => query(`UPDATE pago SET proveedor = 'wompi', medio_pago = 'Tarjeta', id_transaccion = $2 WHERE id_pago = $1`, [t.idPago, tx]);
+  const otroModo = (t) => query('UPDATE pago SET es_prueba = $2 WHERE id_pago = $1', [t.idPago, !env.pagos.modoPrueba]);
+  const estadoPago = async (t) => (await query('SELECT estado FROM pago WHERE id_pago = $1', [t.idPago])).rows[0].estado;
+  const cerrar = (id, token, body = { confirmo: true, nota: 'Revisé el panel: el dinero llegó una sola vez' }) =>
+    request(app).patch(`/api/v1/devoluciones/${id}/cierre-verificado`).set(auth(token)).send(body);
+  /** Espía de `fetch` que responde siempre lo mismo y olvida las llamadas anteriores. */
+  const wompiResponde = (impl) => { const f = vi.spyOn(globalThis, 'fetch'); f.mockClear(); return f.mockImplementation(impl); };
+  const no404 = async () => respuesta(404, { error: { type: 'NOT_FOUND_ERROR' } });
+  const transaccion = (t, cambios = {}) => async () => respuesta(200, { data: {
+    id: `tx-${t.idPago}`, reference: t.ref, amount_in_cents: 6000000, currency: 'COP', status: 'APPROVED', payment_method_type: 'CARD', ...cambios } });
+
+  /** Devolución automática de un pago de Wompi que Wompi rechazó anular: «Fallida». */
+  async function fallida() {
+    ajustes.esperaConsultaMs = 0;
+    const t = await citaPagada();
+    await comoWompi(t);
+    wompiResponde(async (url, init = {}) => (init.method === 'POST' ? respuesta(422, {}) : transaccion(t)()));
+    await cancelar(t, t.idCita);
+    const dev = (await devs(t.idCita))[0];
+    expect(dev.estado).toBe('Fallida');
+    return { t, dev };
+  }
+
+  it('con 404 (o transacción que no coincide) se cierra, con quién, cuándo, la nota, un correo y el evento de seguridad', async () => {
+    const admin = await loginAdmin();
+    for (const [impl, motivo] of [[null, /no encontrada/], ['otra', /no coincide/]]) {
+      const { t, dev } = await fallida();
+      const f = wompiResponde(impl ? transaccion(t, { reference: 'OTRA-REFERENCIA' }) : no404);
+      enviadosEnPruebas.length = 0;
+      const r = await cerrar(dev.id_devolucion, admin);
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ estado: 'Procesada', metodo: 'manual' });
+      expect(r.body.nota).toMatch(motivo);
+      expect(r.body.nota).toContain('el dinero llegó una sola vez');
+      const fila = (await devs(t.idCita))[0];
+      expect(fila.id_procesa).not.toBeNull();
+      expect(fila.fecha_proceso).not.toBeNull();
+      expect(await estadoPago(t)).toBe('Reembolsado');
+      expect(asuntos(t.correo).filter((a) => a.startsWith('Devolución procesada'))).toHaveLength(1);
+      expect(f.mock.calls.every((c) => !String(c[0]).endsWith('/void'))).toBe(true);
+      expect((await cerrar(dev.id_devolucion, admin)).status).toBe(409);
+    }
+  });
+
+  it('la API exige la confirmación expresa y la nota, y solo el administrador', async () => {
+    const { t, dev } = await fallida();
+    wompiResponde(no404);
+    const admin = await loginAdmin();
+    for (const body of [{ nota: 'Revisé el panel de Wompi' }, { confirmo: false, nota: 'Revisé el panel de Wompi' }, { confirmo: 'true', nota: 'Revisé el panel de Wompi' }, { confirmo: true }, { confirmo: true, nota: '   ' }]) {
+      expect((await cerrar(dev.id_devolucion, admin, body)).status).toBe(400);
+    }
+    expect((await cerrar(dev.id_devolucion, t.token)).status).toBe(403);
+    expect((await devs(t.idCita))[0].estado).toBe('Fallida');
+  });
+
+  it('nunca con timeout, red, 401, 403, 429, 5xx ni una respuesta a medias; tampoco si Wompi sí la encuentra', async () => {
+    const { t, dev } = await fallida();
+    const admin = await loginAdmin();
+    const fallos = [
+      async () => { throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }); },
+      async () => { throw new TypeError('fetch failed'); },
+      ...[401, 403, 429, 500, 503].map((s) => async () => respuesta(s, {})),
+      async () => respuesta(200, { data: { id: 'x' } }),
+    ];
+    for (const fallo of fallos) {
+      wompiResponde(fallo);
+      const r = await cerrar(dev.id_devolucion, admin);
+      expect([r.status, r.body.error.code]).toEqual([503, 'PASARELA_NO_RESPONDE']);
+    }
+    wompiResponde(transaccion(t));
+    const r = await cerrar(dev.id_devolucion, admin);
+    expect([r.status, r.body.error.code]).toEqual([422, 'CIERRE_VERIFICADO_NO_PERMITIDO']);
+    expect((await devs(t.idCita))[0].estado).toBe('Fallida');
+    expect(await estadoPago(t)).toBe('Aprobado');
+  });
+
+  it('nunca con «Solicitada»; y si Wompi dice VOIDED se cierra por el camino automático', async () => {
+    const { t, dev } = await fallida();
+    const admin = await loginAdmin();
+    await query(`UPDATE devolucion SET estado = 'Solicitada' WHERE id_devolucion = $1`, [dev.id_devolucion]);
+    const f = wompiResponde(no404);
+    const r = await cerrar(dev.id_devolucion, admin);
+    expect([r.status, r.body.error.code]).toEqual([409, 'DEVOLUCION_EN_PROCESO']);
+    expect(f).not.toHaveBeenCalled();
+    await query(`UPDATE devolucion SET estado = 'Fallida' WHERE id_devolucion = $1`, [dev.id_devolucion]);
+    wompiResponde(transaccion(t, { status: 'VOIDED' }));
+    const ok = await cerrar(dev.id_devolucion, admin);
+    expect(ok.body).toMatchObject({ estado: 'Procesada', metodo: 'pasarela' });
+    expect(ok.body.aviso).toMatch(/no lo devuelvas otra vez/);
+  });
+
+  it('«Reintentar anulación» no envía el «anular» si la consulta da 404 o no coincide', async () => {
+    const admin = await loginAdmin();
+    for (const impl of [no404, null]) {
+      const { t, dev } = await fallida();
+      const f = wompiResponde(impl ?? transaccion(t, { amount_in_cents: 1 }));
+      const r = await request(app).post(`/api/v1/devoluciones/${dev.id_devolucion}/reintentar`).set(auth(admin));
+      expect(r.status).toBe(200);
+      expect(r.body.estado).toBe('Fallida');
+      expect(f.mock.calls.filter((c) => String(c[0]).endsWith('/void'))).toHaveLength(0);
+    }
+  });
+
+  it('la lista y el resumen muestran solo el modo activo, y ninguna acción toca una devolución del otro', async () => {
+    const { t, dev } = await fallida();
+    const admin = await loginAdmin();
+    const resumen = async () => (await request(app).get('/api/v1/devoluciones/resumen').set(auth(admin))).body.pendientes;
+    const enLista = async () => (await request(app).get('/api/v1/devoluciones').set(auth(admin))).body.some((d) => d.id_devolucion === dev.id_devolucion);
+    const antes = await resumen();
+    expect(await enLista()).toBe(true);
+    await otroModo(t);
+    expect(await resumen()).toBe(antes - 1);
+    expect(await enLista()).toBe(false);
+    const f = wompiResponde(no404);
+    const base = `/api/v1/devoluciones/${dev.id_devolucion}`;
+    for (const r of [
+      await request(app).patch(`${base}/devuelta`).set(auth(admin)).send({ nota: 'Transferencia' }),
+      await request(app).post(`${base}/reintentar`).set(auth(admin)),
+      await cerrar(dev.id_devolucion, admin),
+    ]) expect([r.status, r.body.error.code]).toEqual([422, 'DEVOLUCION_OTRO_MODO']);
+    expect(await intentarAutomatica(dev.id_devolucion)).toBe('sin_efecto');
+    expect(f).not.toHaveBeenCalled();
+    expect(await estadoPago(t)).toBe('Aprobado');
+    expect((await devs(t.idCita))[0].estado).toBe('Fallida');
+  });
+
+  it('cancelar una cita pagada en el otro modo funciona sin llamar a Wompi', async () => {
+    const t = await citaPagada();
+    await comoWompi(t);
+    await otroModo(t);
+    const f = wompiResponde(no404);
+    expect((await cancelar(t, t.idCita)).status).toBe(200);
+    expect(f).not.toHaveBeenCalled();
+    expect((await devs(t.idCita))[0]).toMatchObject({ estado: 'Pendiente manual', metodo: 'manual' });
+  });
+});

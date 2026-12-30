@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { RefreshCw, Undo2, CheckCheck } from 'lucide-react'
-import { useDevoluciones, useMarcarDevuelta, useReintentarDevolucion, useResumenDevoluciones, type DevolucionAdmin } from '../../lib/devoluciones'
+import { ApiError } from '../../lib/api'
+import { useCierreVerificado, useDevoluciones, useMarcarDevuelta, useReintentarDevolucion, useResumenDevoluciones, type DevolucionAdmin } from '../../lib/devoluciones'
 import { dinero, fechaCorta, hora } from '../../lib/format'
 import type { EstadoDevolucion } from '../../lib/types'
 import { Alerta, AlertaError, AreaTexto, Boton, ChipEstado, Consulta, Dialogo, Encabezado, Selector, Vacio } from '../../components/ui'
@@ -9,11 +10,51 @@ import { useAviso } from '../../components/aviso-context'
 const ESTADOS: EstadoDevolucion[] = ['Pendiente manual', 'Solicitada', 'Fallida', 'Procesada']
 const pendiente = (d: DevolucionAdmin) => d.estado !== 'Procesada'
 
+/** Errores de «Marcar como devuelta» que abren el cierre verificado (solo en una anulación «Fallida»). */
+const SIN_CONFIRMACION_POSIBLE = ['TRANSACCION_NO_ENCONTRADA', 'TRANSACCION_NO_COINCIDE']
+
+/** Wompi no puede confirmar este cobro: el administrador revisa su panel, lo declara y deja constancia. */
+function CierreVerificado({ d, motivo, onCerrar, onAviso }: { d: DevolucionAdmin; motivo: string; onCerrar: () => void; onAviso: (texto: string) => void }) {
+  const cerrar = useCierreVerificado()
+  const avisar = useAviso()
+  const [confirmo, setConfirmo] = useState(false)
+  const [nota, setNota] = useState('')
+  return (
+    <>
+      <Alerta tipo="aviso"><p>{motivo}</p></Alerta>
+      <p className="pc-texto">
+        Si en el panel de Wompi compruebas que <strong className="pc-numerico">{dinero(d.monto)}</strong> ya le llegó a {d.cliente ?? 'el cliente'} (pago <span className="pc-numerico">{d.referencia}</span>),
+        puedes cerrar la devolución. Quedan guardados tu nombre, la fecha y la nota.
+      </p>
+      <label className="pc-check">
+        <input type="checkbox" checked={confirmo} onChange={(e) => setConfirmo(e.target.checked)} />
+        <span>Revisé el panel de Wompi y confirmo que el cliente recibió su dinero una sola vez.</span>
+      </label>
+      <AreaTexto label="Qué revisaste" value={nota} maxLength={400} onChange={(e) => setNota(e.target.value)}
+        ayuda="Obligatorio (mínimo 10 caracteres). Ej.: en Wompi no hay reembolso; le transferimos el 12/01, comprobante 123." />
+      <AlertaError error={cerrar.error} titulo="No se pudo cerrar" />
+      <div className="pc-dialogo__acciones">
+        <Boton variante="secondary" onClick={onCerrar}>Volver</Boton>
+        <Boton icono={CheckCheck} cargando={cerrar.isPending} disabled={!confirmo || nota.trim().length < 10}
+          onClick={() => cerrar.mutate({ id: d.id_devolucion, nota: nota.trim() }, {
+            onSuccess: (r) => { onCerrar(); if (r.aviso) onAviso(r.aviso); else avisar('Devolución cerrada con verificación') },
+          })}>
+          Cerrar con verificación
+        </Boton>
+      </div>
+    </>
+  )
+}
+
 /** Diálogo para registrar una devolución hecha por fuera (panel de la pasarela, transferencia…). */
 function MarcarDevuelta({ d, onCerrar, onAviso }: { d: DevolucionAdmin; onCerrar: () => void; onAviso: (texto: string) => void }) {
   const marcar = useMarcarDevuelta()
   const avisar = useAviso()
   const [nota, setNota] = useState('')
+  const sinConfirmacion = marcar.error instanceof ApiError && SIN_CONFIRMACION_POSIBLE.includes(marcar.error.code)
+  if (sinConfirmacion && d.estado === 'Fallida' && d.metodo === 'pasarela') {
+    return <CierreVerificado d={d} motivo={marcar.error!.message} onCerrar={onCerrar} onAviso={onAviso} />
+  }
   return (
     <>
       <p className="pc-texto">

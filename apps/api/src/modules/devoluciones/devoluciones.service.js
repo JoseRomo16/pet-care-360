@@ -178,6 +178,8 @@ async function consultarEnPasarela(d) {
   }
   if (!tx) return { desconocido: true };
   if (tx.no_encontrada) return { noEncontrada: true };
+  // Una respuesta a medias no dice nada de la transacción: cuenta como «sin respuesta», no como «no coincide».
+  if (!tx.referencia || !Number.isFinite(tx.monto_centavos)) return { desconocido: true };
   if (tx.referencia !== d.referencia || tx.monto_centavos !== centavos(d.valor) || (tx.moneda && tx.moneda !== 'COP')
       || (tx.id_transaccion && tx.id_transaccion !== d.id_transaccion)) {
     console.warn(`[devoluciones] la transacción consultada no coincide con el pago ${d.referencia}`);
@@ -273,6 +275,11 @@ export async function intentarAutomatica(idDevolucion, { consultarPrimero = fals
       const c = await consultarEnPasarela(d);
       const previa = await resolverConsulta(d, c);
       if (previa) return previa;
+      if (c.noEncontrada) {
+        // Sin «anular». Una «Solicitada» conserva su estado (sigue el plazo de las dos revisiones de la conciliación).
+        if (d.estado === 'Fallida') await marcarFallida(idDevolucion, NOTA_NO_ENCONTRADA);
+        return 'no_encontrada';
+      }
     }
     // Reclamo atómico: solo se pide la anulación si, en este instante, nadie la cerró (p. ej. el administrador a mano).
     const reclamada = await query(
@@ -463,6 +470,58 @@ export async function marcarDevuelta(idAdmin, idDevolucion, nota) {
 }
 
 /**
+ * Cierre verificado: la salida para una devolución «Fallida» que Wompi no puede confirmar (responde 404, o la transacción no es la
+ * de este pago). Se le pregunta EN ESE MOMENTO; el administrador confirma que revisó el panel de Wompi y que el cliente recibió su
+ * dinero una sola vez, y deja una nota. Nunca con «Solicitada», con una anulación en curso ni si Wompi no respondió (tiempo
+ * agotado, red, 401, 403, 429, 5xx). Si Wompi dice VOIDED se cierra por el camino automático. Queda quién, cuándo y la nota.
+ */
+export async function cerrarVerificado(idAdmin, idDevolucion, nota) {
+  const d = (await query(`${SQL_DEVOLUCION_Y_PAGO} WHERE d.id_devolucion = $1`, [idDevolucion])).rows[0];
+  if (!d) throw AppError.noEncontrado('Devolución no encontrada');
+  exigirModoActivo(d);
+  if (d.estado === 'Procesada') throw AppError.conflicto('Esta devolución ya está marcada como devuelta');
+  if (d.estado_pago === 'Reembolsado') throw AppError.conflicto('El pago ya fue anulado en la pasarela: no lo devuelvas de nuevo por fuera');
+  if (d.metodo === 'pasarela' && (d.estado === 'Solicitada' || enVuelo.has(idDevolucion))) throw enProceso();
+  const noPermitido = (mensaje) => AppError.negocio('CIERRE_VERIFICADO_NO_PERMITIDO', mensaje);
+  if (d.metodo !== 'pasarela' || d.estado !== 'Fallida' || !esDeWompi(d)) {
+    throw noPermitido('El cierre verificado es solo para una anulación automática «Fallida» que Wompi no puede confirmar: usa «Marcar como devuelta»');
+  }
+  enVuelo.add(idDevolucion);
+  let motivo;
+  try {
+    const c = await consultarEnPasarela(d); // fuera de toda transacción
+    if (c.estado === 'VOIDED') {
+      await cerrarAnulada(idDevolucion, { idExterno: c.id ?? null, nota: 'Anulada en la pasarela (confirmada al consultar a Wompi)' });
+      return {
+        ...(await filas({ id: idDevolucion }))[0],
+        aviso: 'Wompi ya había devuelto este dinero a la tarjeta del cliente. La devolución quedó cerrada: no lo devuelvas otra vez por fuera.',
+      };
+    }
+    if (c.desconocido) {
+      throw new AppError('PASARELA_NO_RESPONDE', 503, 'No pudimos consultar a Wompi, así que no se puede cerrar todavía. Inténtalo de nuevo en unos minutos');
+    }
+    if (c.noEncontrada) motivo = 'transacción no encontrada';
+    else if (c.incoherente) motivo = 'la transacción no coincide con el pago';
+    else throw noPermitido('Wompi sí encuentra esta transacción y coincide con el pago: usa «Marcar como devuelta» o «Reintentar anulación»');
+    await withTransaction(async (client) => {
+      const x = await bloquear(client, idDevolucion);
+      if (x?.estado !== 'Fallida' || x.estado_pago === 'Reembolsado') {
+        throw AppError.conflicto('La devolución cambió mientras se consultaba a Wompi. Vuelve a mirarla');
+      }
+      await client.query(
+        `UPDATE devolucion SET estado = 'Procesada', metodo = 'manual', nota = $2, fecha_proceso = now(), id_procesa = $3
+          WHERE id_devolucion = $1`, [idDevolucion, `Cierre verificado (${motivo}): ${nota}`.slice(0, 500), idAdmin]);
+      await cerrarPago(client, x.id_pago);
+    });
+  } finally {
+    enVuelo.delete(idDevolucion);
+  }
+  logSecurityEvent('devolucion_cierre_verificado', { idDevolucion, idAdmin, motivo });
+  await avisos.devolucionProcesada(idDevolucion);
+  return (await filas({ id: idDevolucion }))[0];
+}
+
+/**
  * Reintenta la anulación automática de una devolución «Fallida» (o «Solicitada» atascada). Primero consulta a Wompi: si ya está
  * anulada la cierra sin enviar otro «anular».
  */
@@ -477,6 +536,9 @@ export async function reintentar(idDevolucion) {
   const resultado = await intentarAutomatica(idDevolucion, { consultarPrimero: true });
   const fila = (await filas({ id: idDevolucion }))[0];
   if (resultado === 'en_curso') return { ...fila, aviso: 'Esta anulación ya se está procesando en este momento. Vuelve a mirar en unos segundos.' };
+  if (resultado === 'no_encontrada') {
+    return { ...fila, aviso: 'Wompi responde que esta transacción no existe, así que no se envió la anulación. Revísala en el panel de Wompi.' };
+  }
   if (resultado === 'en_proceso') return { ...fila, aviso: 'Wompi todavía no confirma la anulación. Se revisa sola cada cierto tiempo.' };
   return fila;
 }

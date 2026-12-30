@@ -213,3 +213,23 @@ describe('El motivo de una cancelación por pago no borra las indicaciones del c
     expect((await detalle(c, r.body.cita.id_cita)).cancelada_por_pago).toBe(false);
   });
 });
+
+describe('Un pago pendiente del otro modo (prueba frente a real) no abre Wompi', () => {
+  const otroModo = (ref) => query('UPDATE pago SET es_prueba = $2 WHERE referencia = $1', [ref, !env.pagos.modoPrueba]);
+
+  it('no se ofrece ni se retoma, y repetir la compra del plan crea un pago nuevo del modo activo', async () => {
+    conWompi();
+    const c = await cliente();
+    const ref = (await comprarPlan(c)).body.pago.referencia;
+    await otroModo(ref);
+    const f = vi.spyOn(globalThis, 'fetch');
+    const det = await request(app).get(`/api/v1/pagos/${ref}?id=tx-1`).set(auth(c.token));
+    expect(det.body.reanudable).toBe(false);
+    const r = await continuar(c.token, ref);
+    expect([r.status, r.body.error.code]).toEqual([422, 'PAGO_NO_PENDIENTE']);
+    expect(f).not.toHaveBeenCalled();
+    const otra = await comprarPlan(c);
+    expect(otra.status).toBe(201);
+    expect(otra.body.pago.referencia).not.toBe(ref);
+  });
+});
