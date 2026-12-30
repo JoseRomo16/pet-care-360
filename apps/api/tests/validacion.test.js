@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente } from './helpers.js';
+import { app, registrarCliente, futura } from './helpers.js';
 import { closePool } from '../src/config/db.js';
 
 afterAll(closePool);
@@ -16,7 +16,7 @@ describe('Mensajes de validación en español, con el campo por su nombre legibl
 
   it('«Indicaciones» de más de 255 caracteres: «Máximo 255 caracteres», nombrando el campo', async () => {
     const c = await cliente();
-    const base = { id_mascota: c.idMascota, id_servicio: 1, id_personal: 1, fecha: '2030-01-14', hora_inicio: '09:00', observaciones: 'x'.repeat(300) };
+    const base = { id_mascota: c.idMascota, id_servicio: 1, id_personal: 1, fecha: futura('01-14'), hora_inicio: '09:00', observaciones: 'x'.repeat(300) };
     for (const [ruta, extra] of [['/api/v1/pagos/checkout-cita', { medio_pago: 'Tarjeta' }], ['/api/v1/citas', {}]]) {
       const r = await request(app).post(ruta).set(auth(c.token)).send({ ...base, ...extra });
       expect(r.status).toBe(400);

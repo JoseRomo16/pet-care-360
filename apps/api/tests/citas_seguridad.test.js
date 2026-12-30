@@ -14,7 +14,14 @@ beforeEach(() => { enviadosEnPruebas.length = 0; env.politicaNoAtendidaActiva = 
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 const sumarDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
-const DIA = (n) => sumarDias(ahoraNegocio().fecha, 60 + n); // rango propio de este archivo
+const DIA = (n) => { // el n-ésimo día atendible desde dentro de 60 (rango propio de este archivo); un festivo no sirve para reservar
+  let dia = sumarDias(ahoraNegocio().fecha, 60);
+  for (let i = 0; ; dia = sumarDias(dia, 1)) {
+    if (nombreFestivo(dia)) continue;
+    if (i === n) return dia;
+    i += 1;
+  }
+};
 
 async function cliente() {
   const { token } = await registrarCliente();
@@ -168,7 +175,7 @@ const devs = async (idCita) => (await query('SELECT * FROM devolucion WHERE id_c
 const filaCita = async (idCita) => (await query('SELECT * FROM cita WHERE id_cita = $1', [idCita])).rows[0];
 let dn = 20;
 /** Siguiente día de este archivo que no sea festivo (la API no agenda en festivos). */
-const diaNuevo = () => { do { dn += 1; } while (nombreFestivo(DIA(dn))); return DIA(dn); };
+const diaNuevo = () => DIA(dn += 1);
 
 /** Cliente con una consulta pagada individualmente y aprobada. */
 async function conPago() {
