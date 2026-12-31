@@ -91,7 +91,7 @@ describe('Plan pagado en modo de prueba, API en modo real', () => {
     });
   });
 
-  it('el detalle avisa al equipo (plan.otro_modo) para no ofrecer «Reprogramar»; al cliente no, ni en su modo', async () => {
+  it('el detalle avisa a todos (plan.otro_modo) para no ofrecer «Reprogramar»; en su modo no se envía', async () => {
     const c = await cliente();
     const sus = await enPrueba(() => comprar(c));
     const cita = await enPrueba(() => citaAgendada(c, sus));
@@ -100,7 +100,7 @@ describe('Plan pagado en modo de prueba, API en modo real', () => {
     await enReal(async () => {
       expect((await detalle(admin)).plan.otro_modo).toBe(true);
       expect((await detalle(personal)).plan.otro_modo).toBe(true);
-      expect((await detalle(c.token)).plan).not.toHaveProperty('otro_modo');
+      expect((await detalle(c.token)).plan.otro_modo).toBe(true);
     });
     await enPrueba(async () => {
       for (const token of [admin, personal, c.token]) expect((await detalle(token)).plan).not.toHaveProperty('otro_modo');

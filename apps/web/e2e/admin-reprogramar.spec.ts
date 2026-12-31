@@ -59,3 +59,26 @@ test('admin: un plan pagado en el otro modo de pago explica por qué no se puede
     await sql(`UPDATE cita SET estado = 'Cancelada' WHERE id_cita = $1`, [id])
   }
 })
+
+test('cliente: con un plan pagado en el otro modo de pago no se ofrece «Reprogramar», se explica y puede cancelar', async ({ page }) => {
+  const p = propietarioNuevo('otromodocli')
+  const { token } = await clienteActivo(p)
+  const idMascota = await registrarMascota(token, nombreMascota())
+  const suscripcion = await comprarPlan(token, idMascota, 1)
+  const id = await agendarConPlan(token, { id_mascota: idMascota, id_suscripcion: suscripcion, id_servicio: 1, id_personal: 1, fecha: diaFuturo(13), hora_inicio: '10:00' })
+  const cambiarModo = (prueba: boolean) => sql('UPDATE pago SET es_prueba = $2 WHERE id_suscripcion = $1', [suscripcion, prueba])
+  await cambiarModo(false)
+  try {
+    await iniciarSesion(page, p.correo, p.contrasena)
+    await expect(page).toHaveURL(/\/cliente$/)
+    await page.goto(`/cliente/citas/${id}`)
+    const lateral = page.getByRole('complementary', { name: 'Profesional y gestión de la cita' })
+    await expect(lateral).toContainText('Esta visita no se puede reprogramar: su plan se pagó en otro modo de pago (de prueba o real).')
+    await expect(lateral).toContainText('Puedes cancelarla hasta')
+    await expect(lateral.getByRole('button', { name: 'Reprogramar' })).toHaveCount(0)
+    await expect(lateral.getByRole('button', { name: 'Cancelar cita' })).toBeVisible()
+  } finally {
+    await cambiarModo(true)
+    await sql(`UPDATE cita SET estado = 'Cancelada' WHERE id_cita = $1`, [id])
+  }
+})

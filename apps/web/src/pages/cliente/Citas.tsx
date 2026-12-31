@@ -141,7 +141,9 @@ export function DetalleCitaCliente() {
           // La API fija hasta cuándo se puede cancelar y reprogramar; aquí solo se lee.
           const abierta = c.estado === 'Programada' || c.estado === 'Confirmada'
           const cancelable = abierta && ventanaAbierta(c.cancelable_hasta, ahora)
-          const reprogramable = abierta && ventanaAbierta(c.reprogramable_hasta, ahora)
+          // Con el plan pagado en el otro modo de pago la API no deja reprogramar.
+          const otroModo = !!c.plan?.otro_modo
+          const reprogramable = abierta && !otroModo && ventanaAbierta(c.reprogramable_hasta, ahora)
           const porPagar = c.estado === 'Pendiente de pago'
           const pagoPendiente = porPagar ? pagos.data?.find((p) => p.id_cita === c.id_cita && p.estado === 'Pendiente') : undefined
           const efecto = efectoDeCancelar(c)
@@ -198,8 +200,9 @@ export function DetalleCitaCliente() {
                   </Seccion>
                   {(cancelable || reprogramable) && (
                     <div className="pc-tarjeta">
+                      {otroModo && <p className="pc-texto">Esta visita no se puede reprogramar: su plan se pagó en otro modo de pago (de prueba o real).</p>}
                       <p className="pc-texto pc-muted">
-                        ¿Cambiaron tus planes? Puedes cancelar o reprogramar hasta <strong>{textoInstante((cancelable ? c.cancelable_hasta : c.reprogramable_hasta)!, ahora)}</strong>
+                        ¿Cambiaron tus planes? {otroModo ? 'Puedes cancelarla' : 'Puedes cancelar o reprogramar'} hasta <strong>{textoInstante((cancelable ? c.cancelable_hasta : c.reprogramable_hasta)!, ahora)}</strong>
                       </p>
                       {reprogramable && <ReprogramarCita cita={c} />}
                       {cancelable && <Boton variante="peligro" icono={XCircle} bloque onClick={() => setConfirmando(true)}>Cancelar cita</Boton>}
@@ -207,7 +210,7 @@ export function DetalleCitaCliente() {
                   )}
                   {abierta && !cancelable && !reprogramable && (
                     <div className="pc-tarjeta" role="note">
-                      <p className="pc-texto"><strong>Puedes cancelar o reprogramar hasta {c.cancelable_hasta ? textoInstante(c.cancelable_hasta, ahora) : 'unas horas antes de la visita'}</strong></p>
+                      <p className="pc-texto"><strong>{otroModo ? 'Puedes cancelar' : 'Puedes cancelar o reprogramar'} hasta {c.cancelable_hasta ? textoInstante(c.cancelable_hasta, ahora) : 'unas horas antes de la visita'}</strong></p>
                       <p className="pc-texto pc-muted">Ese momento ya pasó, así que no puedes hacerlo desde la app. Si tienes una emergencia, <AyudaCita id={c.id_cita} />: revisaremos tu caso.</p>
                     </div>
                   )}

@@ -536,6 +536,8 @@ export async function obtener(user, idCita) {
     cancelable_hasta: v.cancelable_hasta,
     reprogramable_hasta: v.reprogramable_hasta,
   };
+  // Plan pagado en el otro modo de pago: la cita no se puede reprogramar y la web no debe ofrecerlo (a ningún rol).
+  if (plan && !await pagadoEnModo({ query }, cita.id_suscripcion)) detalle.plan.otro_modo = true;
   if (user.rol !== 'Cliente') {
     // Solo quien atiende o administra recibe los datos de contacto del propietario...
     detalle.cliente = { nombres: u_nombres, apellidos: u_apellidos, telefono: u_telefono };
@@ -547,8 +549,6 @@ export async function obtener(user, idCita) {
     });
     detalle.realizable_desde = v.realizable_desde;
     detalle.no_atendida_desde = v.no_atendida_desde;
-    // Plan pagado en el otro modo de pago: la cita no se puede reprogramar y la web no debe ofrecerlo.
-    if (plan && !await pagadoEnModo({ query }, cita.id_suscripcion)) detalle.plan.otro_modo = true;
     if (plan && detalle.plan.uso === 'devuelto' && cita.estado === 'No atendida'
         && (plan.estado === 'Vencida' || plan.fecha_fin < ahoraNegocio().fecha)
         && await pagadoEnModo({ query }, cita.id_suscripcion)) {

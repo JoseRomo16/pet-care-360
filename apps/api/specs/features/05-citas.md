@@ -58,6 +58,8 @@ mascotas; ajena → 404) y Administrador; Personal → 403.
   actual → 422 `REPROGRAMACION_TARDIA`.
 - Pasado `reprogramable_hasta`, la web de la administración no ofrece «Reprogramar»: dice que puede cambiar de profesional o cancelar (con la
   visita empezada, solo cancelar). La regla de la API no cambia.
+- Con un plan pagado en el otro modo de pago, ni la web del cliente ni la de la administración ofrecen «Reprogramar»: lo explican y dejan
+  cancelar (`plan.otro_modo`).
 - El nuevo inicio debe ser posterior a ahora (422 `FECHA_INVALIDA`), distinto del actual
   (422 `HORARIO_SIN_CAMBIOS`) y caer en la jornada 08:00–18:00 en pasos de 30 min, terminando
   antes del cierre (422 `HORARIO_FUERA_DE_JORNADA`). Servicio inactivo → 422 `SERVICIO_INACTIVO`.
