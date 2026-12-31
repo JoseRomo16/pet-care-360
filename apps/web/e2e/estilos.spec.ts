@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test'
 import { elegirDia } from './support/calendario'
 import { clienteActivo, comprarPlan, registrarMascota } from './support/api'
-import { citaConfirmadaEn, sql } from './support/bd'
+import { citaConfirmadaEn, conCondiciones, sql } from './support/bd'
 import { DEMO } from './support/entorno'
 import { nombreMascota, propietarioNuevo } from './support/datos'
 import { iniciarSesion } from './support/sesion'
@@ -107,4 +107,28 @@ test('B3 · en el móvil el aviso sale arriba y no tapa la barra de acciones; en
   const caja = (await aviso.boundingBox())!
   expect(800 - (caja.y + caja.height)).toBeLessThanOrEqual(32)
   await sql(`UPDATE cita SET estado = 'Cancelada' WHERE id_cita = $1`, [segunda])
+})
+
+test('B19 · «Condiciones médicas» lleva borde completo, no una franja lateral', async ({ page }) => {
+  const { token } = await clienteActivo(propietarioNuevo('alerta'))
+  const idMascota = await registrarMascota(token, nombreMascota())
+  await conCondiciones(idMascota, 'Alergia a la penicilina')
+  const id = await citaConfirmadaEn(idMascota, 'Calle 1', { minutos: 4 * 24 * 60 })
+  await iniciarSesion(page, DEMO.veterinario.correo, DEMO.veterinario.contrasena)
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+  await page.goto(`/personal/citas/${id}`)
+  const alerta = page.locator('.pc-alerta-salud--hay').filter({ visible: true }).first()
+  await expect(alerta).toContainText('Alergia a la penicilina')
+  await expect(alerta).toHaveCSS('box-shadow', 'none')
+  const { bordes, punto } = await alerta.evaluate((el) => {
+    const e = getComputedStyle(el)
+    const muestra = document.createElement('i')
+    muestra.style.color = 'var(--pc-color-warning-dot)'
+    el.append(muestra)
+    const color = getComputedStyle(muestra).color
+    muestra.remove()
+    return { bordes: ['top', 'right', 'bottom', 'left'].map((l) => `${e.getPropertyValue(`border-${l}-width`)} ${e.getPropertyValue(`border-${l}-style`)} ${e.getPropertyValue(`border-${l}-color`)}`), punto: color }
+  })
+  expect(bordes).toEqual(Array(4).fill(`1px solid ${punto}`))
+  await sql(`UPDATE cita SET estado = 'Cancelada' WHERE id_cita = $1`, [id])
 })
