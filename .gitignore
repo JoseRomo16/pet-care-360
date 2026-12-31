@@ -7,3 +7,9 @@ __pycache__/
 # Correos generados en local
 apps/api/.mail-outbox/
 apps/api/.mail-preview/
+
+# Copias de la base y claves de cifrado: nunca en este repositorio (es público)
+*.dump
+*.dump.age
+*.dump.age.sha256
+petcare-clave*
