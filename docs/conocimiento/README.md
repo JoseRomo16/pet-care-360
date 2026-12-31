@@ -2,7 +2,7 @@
 
 Aquí vivirán los artículos que explican PETCARE 360° a quien lo usa (clientes y profesionales), a quien lo administra y a quien da soporte. Se escriben para que los lea una persona **y**, más adelante, un asistente con IA que responda con ellos. Por eso tienen reglas más estrictas que el resto de la documentación del repositorio.
 
-> **Estado:** la estructura la creó la etapa D1 de [`docs/PLAN_DOCUMENTACION.md`](../PLAN_DOCUMENTACION.md). La etapa D2 escribió los **11 artículos para clientes** y las **50 preguntas de evaluación**; los de profesionales, administración, soporte y técnico los escriben las etapas D3 y D4, y la D5 agrega un validador que revisa estas reglas en el CI.
+> **Estado:** la estructura la creó la etapa D1 de [`docs/PLAN_DOCUMENTACION.md`](../PLAN_DOCUMENTACION.md). La etapa D2 escribió los **11 artículos para clientes** y las **50 preguntas de evaluación**; la etapa D3 escribió los de profesionales, administración y soporte; los técnicos los escribe la D4, y la D5 agrega un validador que revisa estas reglas en el CI.
 
 ## Carpetas
 

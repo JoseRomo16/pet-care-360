@@ -1,0 +1,37 @@
+---
+id: administrador-panel-y-citas
+titulo: ¿Cómo manejo el Panel y las citas?
+audiencia: [administrador]
+visibilidad: interna
+temas: [panel, citas, reprogramar, cambiar profesional, cancelar, no atendida, plan]
+errores: [CITA_NO_REASIGNABLE, CITA_YA_INICIADA, CITA_MODIFICADA, YA_DEVUELTA, PRODUCCION_LIQUIDADA, MOTIVO_REQUERIDO]
+fuentes:
+  - apps/api/specs/features/05-citas.md
+  - apps/web/src/pages/admin/Panel.tsx
+  - apps/web/src/pages/admin/NuevaCita.tsx
+revisado: 2026-12-30
+---
+
+## ¿Qué muestra el Panel y qué hago con cada cifra?
+El **Panel** muestra visitas por atender y de hoy, profesionales disponibles, devoluciones por resolver, ingresos de hoy y solicitudes de ayuda. Cada cifra abre su sección. Atiende primero las solicitudes de datos personales vencidas o por vencer y las visitas de hoy con la marca «Avisó que no puede».
+
+## ¿Cómo agendo una visita para un cliente?
+En **Citas**, pulsa **Nueva cita**: busca la mascota, elige el servicio, el día y la hora. No genera cobro: úsala para cortesías o atenciones ya cobradas por fuera. Puedes saltarte la anticipación mínima, pero no la cobertura, los festivos ni el traslado entre visitas.
+
+## ¿Cómo reprogramo o cambio de profesional?
+Abre la cita. **Reprogramar** cambia día y hora sin devolver dinero. **Cambiar profesional** solo ofrece a quienes pueden tomarla; la cita vuelve a «Programada» y se avisa al cliente y a los dos profesionales. Con la visita empezada ya no se puede cambiar de profesional.
+
+## ¿Qué hago cuando un profesional avisa que no puede?
+Abre la cita, lee el motivo y elige **Cambiar profesional** o **Cancelar cita**. El cliente todavía no sabe nada. Si el profesional sí puede, pulsa **Retirar aviso**.
+
+## ¿Cómo cancelo una cita?
+Pulsa **Cancelar cita** y escribe el motivo: el cliente lo ve. Lee en el diálogo el efecto sobre el pago o el plan antes de confirmar. Si la visita ya empezó no hay devolución automática: queda una «Pendiente manual» para que decidas.
+
+## ¿Cómo registro que no se atendió?
+Desde la cita, **El cliente no estuvo** (no se devuelve el pago y el uso del plan se descuenta) o **El profesional no asistió** (se devuelve el pago o el uso y se avisa al cliente). La nota es obligatoria.
+
+## ¿Cómo corrijo una «No atendida» o autorizo una excepción?
+En la cita usa **El profesional sí faltó** o **Autorizar excepción (devolver)** y escribe la razón. Se devuelve una sola vez y queda registrado a tu nombre. Si esa visita ya se pagó al profesional, la app no la cambia.
+
+## ¿Cómo amplío un plan que venció con un uso devuelto?
+Si la cita muestra que el plan venció, pulsa **Ampliar vigencia**, elige la fecha y escribe el motivo.
