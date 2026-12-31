@@ -92,8 +92,8 @@ Leyenda: **Hecho** = implementado en el código, con spec y pruebas · **Parcial
 | Aviso «en camino» | Hecho | Llegada estimada declarada por el profesional (sin GPS) |
 | Reprogramación | Hecho | Hasta 2 h antes (configurable) |
 | Calificaciones | Hecho | Una por cita realizada; vista de calificaciones para el administrador |
-| Pagos con Wompi y pasarela simulada | Parcial | Probado con pasarela simulada y eventos firmados; **falta validar en el sandbox/producción de Wompi** |
-| Devoluciones | Parcial | Cola para el administrador; la anulación automática solo está documentada para tarjetas y **debe probarse en sandbox** |
+| Pagos con Wompi y pasarela simulada | Parcial | Probado con la pasarela simulada y en el sandbox de Wompi (28 y 30 de diciembre de 2026); **falta una compra real** |
+| Devoluciones | Parcial | Cola para el administrador; la anulación automática (solo tarjetas) se probó en el sandbox; **falta comprobarla con una compra real** |
 | Correos y recordatorios | Hecho | Citas (24 h y 2 h), controles y vacunas; idempotentes; cron en GitHub Actions |
 | PWA instalable | Hecho | El caché guarda solo la aplicación, nunca datos de la API |
 | Modo oscuro | Hecho | Claro, oscuro o el del sistema |
@@ -116,7 +116,7 @@ Todo lo siguiente está documentado en el repositorio como pendiente; no es una 
 
 - **Datos legales y de contacto de la empresa**: `apps/web/src/legal/responsable.ts` conserva marcadores «POR COMPLETAR», y el pie legal de los correos usa variables `EMPRESA_*` sin valores por defecto.
 - **Revisión legal** de los términos y la política de privacidad (hoy son borradores).
-- **Pruebas de pago real**: validar la compra, el webhook y las devoluciones en el sandbox de Wompi y hacer una compra de bajo valor en producción. Las tarifas de Wompi las fija Wompi; consúltelas antes de cobrar.
+- **Compra real**: la compra, el webhook y las devoluciones ya se probaron en el sandbox de Wompi (28 y 30 de diciembre de 2026); falta una compra de bajo valor en producción y su devolución. Las tarifas las fija Wompi; consúltelas antes de cobrar.
 - **Migraciones en la base remota**: las 001 a 021 están aplicadas en Supabase (el propietario las aplica a mano y vuelve a ejecutar `db/security/02_supabase_app_role.sql` después de cada una). La API avisa sola, en el registro y en `/health`, si queda alguna sin aplicar (solo lee; no aplica nada).
 - **Catálogo y personal de producción**: el propietario ya cargó el catálogo oficial desde el panel (servicios, planes y anuales) y desactivó los registros de prueba del catálogo. Falta reemplazar a los dos profesionales de prueba por los reales antes de abrir al público.
 - **«Necesito ayuda»**: la retención (borrado de solicitudes antiguas) está apagada; no se configuran `AYUDA_RETENCION_MESES` ni `AYUDA_RETENCION_DATOS_MESES` hasta que el abogado responda (preguntas en [`docs/legal/PROPUESTA_POLITICA_AYUDA.md`](./docs/legal/PROPUESTA_POLITICA_AYUDA.md)).
@@ -697,6 +697,7 @@ El workflow [`ci.yml`](./.github/workflows/ci.yml) corre en cada pull request y 
 
 | Job | Qué hace |
 |---|---|
+| `docs` | `node .github/scripts/validar-docs.mjs`: encabezados de los artículos, enlaces, códigos de error sin documentar y datos internos en páginas públicas (y sus pruebas) |
 | `api` | `npm ci`, `npm audit --omit=dev --audit-level=high` y `npm test` contra PostgreSQL 16 |
 | `web` | `npm ci`, `oxlint` y `npm run build` (`tsc -b` + `vite build`) |
 | `e2e` | PostgreSQL 16 y Mailpit como servicios, Chromium de Playwright en caché y `npm run e2e`; sube el informe si falla |
