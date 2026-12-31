@@ -2,18 +2,18 @@
 
 Aquí vivirán los artículos que explican PETCARE 360° a quien lo usa (clientes y profesionales), a quien lo administra y a quien da soporte. Se escriben para que los lea una persona **y**, más adelante, un asistente con IA que responda con ellos. Por eso tienen reglas más estrictas que el resto de la documentación del repositorio.
 
-> **Estado:** esta carpeta solo tiene la estructura (etapa D1 de [`docs/PLAN_DOCUMENTACION.md`](../PLAN_DOCUMENTACION.md)). **Todavía no hay artículos**: los escriben las etapas D2 a D4, y la D5 agrega un validador que revisa estas reglas en el CI.
+> **Estado:** la estructura la creó la etapa D1 de [`docs/PLAN_DOCUMENTACION.md`](../PLAN_DOCUMENTACION.md). La etapa D2 escribió los **11 artículos para clientes** y las **50 preguntas de evaluación**; los de profesionales, administración, soporte y técnico los escriben las etapas D3 y D4, y la D5 agrega un validador que revisa estas reglas en el CI.
 
 ## Carpetas
 
 | Carpeta | Para quién | Qué tendrá | Etapa |
 |---|---|---|---|
-| [`cliente/`](./cliente/README.md) | Clientes (dueños de mascotas) | Cómo agendar, pagar, cancelar, ver el historial, pedir ayuda | D2 |
+| [`cliente/`](./cliente/README.md) | Clientes (dueños de mascotas) | Cómo agendar, pagar, cancelar, ver el historial, pedir ayuda (**11 artículos**) | D2 |
 | [`profesional/`](./profesional/README.md) | Profesionales (rol Personal) | Su agenda, «voy en camino», «no puedo atenderla», tratamiento | D3 |
 | [`administrador/`](./administrador/README.md) | Administración | Panel, catálogo, personal, devoluciones, Finanzas, bandeja de ayuda | D3 |
 | [`soporte/`](./soporte/README.md) | Quien atiende consultas | Catálogo de errores, casos frecuentes, escalamiento | D3 |
 | [`tecnico/`](./tecnico/README.md) | Quien opera el sistema | Arquitectura, integraciones y procedimientos ante fallas | D4 |
-| [`evaluacion/`](./evaluacion/README.md) | Quien prueba el asistente | 50 preguntas de control, 10 de ellas «no responder» | D2 |
+| [`evaluacion/`](./evaluacion/README.md) | Quien prueba el asistente | 50 preguntas de control, 10 de ellas «no responder» (**`preguntas.yaml`**) | D2 |
 
 Además: [`glosario.md`](./glosario.md) define cada término una sola vez. Los artículos lo enlazan en vez de redefinir.
 
