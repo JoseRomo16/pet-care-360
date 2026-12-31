@@ -15,7 +15,7 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 
 **Contraseña nueva** (registro, restablecer, activar cuenta de profesional y cambiar): de 8 a 15 caracteres, con una letra y un número; si no, 400 `VALIDATION_ERROR` con el criterio que falla. El inicio de sesión y la «contraseña actual» aceptan hasta 72 para no dejar fuera cuentas anteriores (`src/utils/politicaContrasena.js`).
 
-Todas las rutas cuelgan de `/api/v1` (verificadas contra el código: 89 rutas más `/health`). Un recorrido por módulo; los detalles de cada regla están en `features/`. Para la lista de errores, ver «Códigos de error» al final. Límites por IP: global 300 peticiones / 15 min; `auth` y `/perfil/contrasena` 10 / 15 min; `reenviar-activacion` 5 / 15 min; «Necesito ayuda» 10 / 15 min (`AYUDA_LIMITE_IP_MAX`).
+Todas las rutas cuelgan de `/api/v1` (verificadas contra el código: 100 rutas más `/health`). Un recorrido por módulo; los detalles de cada regla están en `features/`. Para la lista de errores, ver «Códigos de error» al final. Límites por IP: global 300 peticiones / 15 min; `auth` y `/perfil/contrasena` 10 / 15 min; `reenviar-activacion` 5 / 15 min; «Necesito ayuda» 10 / 15 min (`AYUDA_LIMITE_IP_MAX`).
 
 ### Auth — `/auth`
 | Método | Ruta | Auth | RF | Descripción |
@@ -56,7 +56,14 @@ Todas las rutas cuelgan de `/api/v1` (verificadas contra el código: 89 rutas m�
 | DELETE | `/mascotas/:id` | Cliente(dueño) | RF-03 | Baja lógica (estado=Inactiva). |
 | GET | `/mascotas/buscar?q=` | Administrador | QA P2‑4 | Busca mascotas **activas** de clientes con cuenta activa por nombre de la mascota, del propietario o correo (`q` 2‑60; los comodines `%` y `_` se tratan como texto). Máx. 20; devuelve solo `id_mascota, nombre, especie, raza, propietario, ciudad`. Es para «Nueva cita» del administrador. |
 | GET | `/mascotas/vacunas-pendientes` | Cliente | QA P2‑8 | Vacunas **vencidas** de las mascotas `Activa` del cliente: `[{ id_mascota, mascota, vacuna, aplicada, proxima }]` (la última aplicación de cada vacuna, con el mismo cálculo del historial; solo `Vencida`, no «Por vencer»). Solo lo propio; Personal/Admin → 403. |
-| GET | `/mascotas/:id/historial` | Cliente(dueño)/Personal(con cita con la mascota)/Admin | RF-08 | Historial de salud: `tratamientos`, `pesos`, `vacunas` (ver abajo). Sin acceso o inexistente → 404. |
+| GET | `/mascotas/:id/historial` | Cliente(dueño)/Personal(con cita confirmada, hasta 30 días después)/Admin | RF-08 | Historial de salud: `alcance`, `tratamientos`, `pesos`, `vacunas`, `vacunas_sin_fecha` (ver abajo). Sin acceso o inexistente → 404. Con `alcance: "cuidados"` (personal que no es veterinario) las listas viajan vacías. |
+| GET | `/mascotas/:id/salud` | Igual que el historial | H1 | `{ alcance, condiciones, medicamentos, vacunas }` vigentes, cada una con `origen`, `registrada_por`, `puede_editar` y `version`; las vacunas, además, `verificada_por`, `verificada_en` y `puede_verificar`. |
+| POST | `/mascotas/:id/vacunas` · `/medicamentos` · `/condiciones` | Cliente(dueño)/Veterinario(con cita) | H1 | Agrega un dato anterior a PetCare → 201. Repetido → 409 `YA_REGISTRADO`; tope → 422 `LIMITE_REGISTROS`; mascota de baja → 422 `MASCOTA_INACTIVA`. |
+| PATCH | `/mascotas/:id/{vacunas\|medicamentos\|condiciones}/:idRegistro` | Quien lo registró | H1 | Corrige; exige `version`. Cambió antes → 409 `REGISTRO_CAMBIO`; ya verificado → 409 `REGISTRO_VERIFICADO`. |
+| DELETE | `/mascotas/:id/{vacunas\|medicamentos\|condiciones}/:idRegistro` | Quien lo registró | H1 | Retiro lógico → 204. Ya verificado → 409 `REGISTRO_VERIFICADO`. |
+| POST | `/mascotas/:id/vacunas/:idRegistro/verificar` | Veterinario(con cita) | H1 | `{ version }`. Solo las informadas por el cliente; si no → 422 `NO_REQUIERE_VERIFICACION`. |
+
+Reglas completas: `features/12-historial-medico.md`.
 
 **`GET /mascotas/:id/historial`** →
 ```json

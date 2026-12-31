@@ -21,8 +21,8 @@ MASCOTA (FK id_usuario → USUARIO).
 - `estado` inicia en `Activa`; `fecha_registro` la pone el servidor.
 
 ## Historial de salud — GET /mascotas/:id/historial
-- Lectura: el Cliente dueño, el Administrador y el Personal que tenga al menos una cita
-  con la mascota. Cualquier otro caso (o mascota inexistente) → 404. Las demás rutas de
+- Lectura: el Cliente dueño, el Administrador y el Personal con una cita suya confirmada, hasta 30 días
+  después de la visita (`features/12-historial-medico.md`). Cualquier otro caso (o mascota inexistente) → 404. Las demás rutas de
   `/mascotas` siguen siendo solo de Cliente.
 - `tratamientos`: todos los de las citas de la mascota, del más reciente al más antiguo,
   con `fecha` (de la cita), `servicio`, `categoria`, `profesional` y datos clínicos.
@@ -32,6 +32,7 @@ MASCOTA (FK id_usuario → USUARIO).
   "vacuna"). `estado` (hoy en America/Bogota): sin `proximo_control` → `Sin refuerzo`;
   `< hoy` → `Vencida`; `≤ hoy + 30 días` → `Por vencer`; si no `Al día`.
   Forma exacta: `api-contract.md`.
+- Desde la migración 022, `vacunas` une lo aplicado en PetCare con lo que informó el propietario; las que no tienen fecha van en `vacunas_sin_fecha`.
 - `GET /mascotas/vacunas-pendientes` (solo Cliente, QA P2‑8): las vacunas **vencidas** de sus mascotas `Activa`, con el mismo cálculo del historial
   (la última aplicación de cada vacuna; si se volvió a aplicar con el mismo nombre, la anterior deja de figurar). Una sola consulta para todas las mascotas.
   El Inicio del cliente muestra una tarjeta «Vacuna vencida» por mascota con el botón «Agendar vacunación», que abre Agendar con la mascota y el servicio de vacunación (el primero activo cuyo nombre contiene «vacun») ya elegidos.
