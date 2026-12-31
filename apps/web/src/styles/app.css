@@ -85,7 +85,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--pc-space-2);
-  min-height: 36px;
+  min-height: 44px;
   color: var(--pc-color-on-chrome);
   font: 800 1.0625rem/1.25rem var(--pc-font-heading);
   text-decoration: none;
@@ -188,7 +188,7 @@
     align-items: center;
     gap: var(--pc-space-2);
     align-self: flex-start;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 var(--pc-space-2);
     color: var(--pc-color-on-chrome);
     font: 800 1.125rem/1.25rem var(--pc-font-heading);
