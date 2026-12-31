@@ -121,7 +121,7 @@ export function useCatalogo(): EstadoCatalogo {
         const c = leerCache()
         if (c && c.servicios.length > 0) {
           setCatalogo(aVista(c))
-          setGuardadoEl(new Date(c.actualizado_en).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }))
+          setGuardadoEl(new Date(c.actualizado_en).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }))
         }
       })
       .finally(() => { window.clearTimeout(aviso); if (!ctl.signal.aborted) setArrancando(false) })

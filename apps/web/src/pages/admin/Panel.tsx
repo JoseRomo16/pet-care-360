@@ -363,7 +363,7 @@ function ResumenInasistencia({ c }: { c: CitaDetalle }) {
           { etiqueta: 'Motivo', valor: c.motivo_no_atendida ?? 'Sin motivo registrado (visita anterior a la política)' },
           ...(c.nota_no_atendida ? [{ etiqueta: 'Nota', valor: c.nota_no_atendida }] : []),
           ...(c.excepcion_devolucion
-            ? [{ etiqueta: 'Excepción', valor: `${c.excepcion_motivo ?? 'Autorizada'}${c.excepcion_en ? ` · ${fechaCorta(c.excepcion_en.slice(0, 10))}` : ''}` }]
+            ? [{ etiqueta: 'Excepción', valor: `${c.excepcion_motivo ?? 'Autorizada'}${c.excepcion_en ? ` · ${fechaCorta(c.excepcion_en)}` : ''}` }]
             : []),
         ]} />
         <p className="pc-texto pc-muted">

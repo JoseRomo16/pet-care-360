@@ -54,10 +54,13 @@ export function fechaLarga(iso: string): string {
   return fmtLarga.format(fechaDeCalendario(iso))
 }
 
-/** «15 oct 2026». */
+const fmtDiaISO = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA })
+
+/** «15 oct 2026». Recibe una fecha de calendario o un instante, que se muestra con el día de Colombia (no el de UTC). */
 export function fechaCorta(iso: string): string {
+  const dia = iso.length > 10 ? fmtDiaISO.format(new Date(iso)) : iso
   // Se arma con las partes para evitar el «10 de may. de 2021» de es-CO.
-  const p = Object.fromEntries(fmtCorta.formatToParts(fechaDeCalendario(iso)).map((x) => [x.type, x.value]))
+  const p = Object.fromEntries(fmtCorta.formatToParts(fechaDeCalendario(dia)).map((x) => [x.type, x.value]))
   return `${p.day} ${String(p.month).replace('.', '')} ${p.year}`
 }
 
