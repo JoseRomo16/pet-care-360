@@ -5,7 +5,7 @@
  * ÍNDICE
  *  Inicio ....... .pc-inicio(__visita __lateral __despues) .pc-mascota-proxima(--sin) .pc-fila-agregar(__icono __texto)
  *  Citas ........ .pc-cita-fecha(__sem __dia __mes)  [FilaCitaCliente]
- *  Mascota ...... .pc-perfil-mascota(__texto) .pc-mascota-cuerpo(__proximas __ficha __historial)
+ *  Mascota ...... .pc-perfil-mascota(__texto) .pc-mascota-cuerpo(__proximas __ficha)
  *                 .pc-ficha-condiciones(__etiqueta) .pc-historial__enlace
  *  Agendar ...... .pc-agendar__grupo __subtitulo __dias __libres __barra __nota __resumen-paso __lateral
  *  Planes ....... .pc-planes .pc-plan(--recomendado __cabeza __nombre __precio __valor __vigencia __equivale
@@ -143,19 +143,16 @@
 .pc-perfil-mascota__texto { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .pc-perfil-mascota__texto .pc-encabezado__titulo { overflow-wrap: anywhere; }
 
-/* Móvil: próximas, ficha, historial. Escritorio: la ficha en la columna derecha a lo alto. */
+/* Resumen. Móvil: una columna. Escritorio: peso y ficha en la columna derecha. */
 .pc-mascota-cuerpo { display: grid; gap: var(--pc-space-5); align-content: start; }
 .pc-mascota-cuerpo > * { min-width: 0; }
 @media (min-width: 1024px) {
   .pc-mascota-cuerpo {
     grid-template-columns: minmax(0, 1fr) var(--pc-ancho-lateral);
-    grid-template-rows: auto 1fr;
     gap: var(--pc-space-6);
     align-items: start;
   }
-  .pc-mascota-cuerpo__proximas { grid-column: 1; grid-row: 1; }
-  .pc-mascota-cuerpo__historial { grid-column: 1; grid-row: 2; }
-  .pc-mascota-cuerpo__ficha { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: var(--pc-space-6); }
+  .pc-mascota-cuerpo__ficha { position: sticky; top: var(--pc-space-6); }
 }
 
 .pc-ficha-condiciones {

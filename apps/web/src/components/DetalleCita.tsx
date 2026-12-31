@@ -16,7 +16,13 @@ const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
  * «no lo vi». La API la envía aunque el cliente haya retirado la autorización de datos de la mascota.
  */
 export function AlertaSalud({ mascota, variante = 'ficha' }: { mascota: CitaDetalle['mascota']; variante?: 'ficha' | 'lateral' }) {
-  const condiciones = mascota.condiciones_medicas?.trim()
+  const libre = mascota.condiciones_medicas?.trim()
+  // `null`: la API no las entrega para esta visita (cancelada o antigua). No se afirma «sin condiciones».
+  if (mascota.condiciones === null && !libre) return null
+  const lista = (tipo: 'alergia' | 'enfermedad') => (mascota.condiciones ?? []).filter((c) => c.tipo === tipo).map((c) => c.descripcion).join(', ')
+  const alergias = lista('alergia')
+  const enfermedades = lista('enfermedad')
+  const condiciones = !!(libre || alergias || enfermedades)
   const perfil = [
     mascota.sexo === 'H' ? 'Hembra' : mascota.sexo === 'M' ? 'Macho' : null,
     edad(mascota.fecha_nacimiento ?? null),
@@ -28,7 +34,9 @@ export function AlertaSalud({ mascota, variante = 'ficha' }: { mascota: CitaDeta
       {condiciones ? <TriangleAlert size={20} aria-hidden="true" /> : <ShieldCheck size={20} aria-hidden="true" />}
       <div className="pc-alerta-salud__texto">
         <strong>{condiciones ? 'Condiciones médicas' : 'Sin condiciones registradas'}</strong>
-        {condiciones && <span className="pc-alerta-salud__detalle">{condiciones}</span>}
+        {alergias && <span className="pc-alerta-salud__detalle">Alergias: {alergias}</span>}
+        {enfermedades && <span className="pc-alerta-salud__detalle">Enfermedades: {enfermedades}</span>}
+        {libre && <span className="pc-alerta-salud__detalle">{libre}</span>}
         {perfil && <span className="pc-alerta-salud__perfil">{perfil}</span>}
       </div>
     </div>

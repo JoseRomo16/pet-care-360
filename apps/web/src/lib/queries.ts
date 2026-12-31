@@ -12,6 +12,7 @@ export const claves = {
   mascotas: ['mascotas'] as const,
   mascota: (id: number) => ['mascotas', id] as const,
   historial: (id: number) => ['historial', id] as const,
+  salud: (id: number) => ['salud', id] as const,
   citas: (f: Record<string, string | number | undefined> = {}) => ['citas', f] as const,
   cita: (id: number) => ['cita', id] as const,
   planes: (todos = false) => ['planes', todos] as const,

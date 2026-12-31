@@ -5,10 +5,14 @@
  *  En camino ..... .pc-encamino(__fila __icono __texto __titulo __llegada(--tarde) __faltan __barra)  [EstadoEnCamino]
  *                  .pc-visita--en-camino
  *  ETA ........... .pc-eta(--enviado __grupo __pregunta __opciones __opcion __botones __estado __iniciar)  [EnCaminoAccion]
- *  Salud ......... .pc-salud-secciones .pc-salud-par .pc-salud(--compacta __resumen(--peligro|--aviso|--ok))
+ *  Salud ......... .pc-salud(--compacta __resumen(--peligro|--aviso|--ok))
  *  Vacunas ....... .pc-vacunas > .pc-vacuna(__icono __cuerpo __nombre __meta __estado)
  *  Peso .......... .pc-peso(__actual __cifra __unidad __contexto __dif __grafico __svg __linea __punto(--ultimo) __extremos)
  *  Tratamientos .. .pc-tratamiento__datos
+ *  Ficha ......... .pc-perfil-mascota__datos .pc-invitacion(__titulo __botones) .pc-plegable(__cuerpo) .pc-origen
+ *                  .pc-registros > .pc-registro(__titulo __detalle __acciones)
+ *  Historial ..... .pc-filtro-historial(__opcion) .pc-historial(__anio __titulo)
+ *  Atención ...... .pc-informados(__datos __lista __verificar __titulo __vacuna)
  *  Compacta ...... .pc-salud-compacta(__ultimo)
  * ========================================================================== */
 
@@ -162,13 +166,6 @@
 }
 
 /* ── Historial de salud ─────────────────────────────────────────────────── */
-.pc-salud-secciones { display: grid; gap: var(--pc-space-5); min-width: 0; }
-.pc-salud-par { display: grid; gap: var(--pc-space-5); min-width: 0; }
-.pc-salud-par > * { min-width: 0; }
-@media (min-width: 720px) {
-  .pc-salud-par { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--pc-space-4); align-items: start; }
-}
-
 .pc-salud { gap: var(--pc-space-3); }
 .pc-salud__resumen {
   margin: 0;
@@ -178,6 +175,7 @@
 }
 .pc-salud__resumen--peligro { color: var(--pc-color-danger); }
 .pc-salud__resumen--aviso { color: var(--pc-color-warning); }
+.pc-salud__resumen--neutro { color: var(--pc-color-text-secondary); }
 .pc-salud__resumen--ok { color: var(--pc-color-success); }
 
 /* Vacunas: filas con filete, nombre arriba, fechas abajo y estado a la derecha. */
@@ -210,6 +208,8 @@
   color: var(--pc-color-text-muted);
 }
 .pc-vacuna__estado { justify-self: end; }
+/* «Corregir» y «Retirar» van debajo de todo, alineados con el nombre. */
+.pc-vacuna__acciones { grid-column: 2 / -1; margin-top: calc(var(--pc-space-2) * -1); }
 /* En tarjetas angostas (móvil o la mitad de una columna) el estado baja bajo las fechas. */
 .pc-salud { container-type: inline-size; }
 .pc-vacuna__meta > span { white-space: nowrap; }
@@ -288,3 +288,70 @@
 .pc-salud--compacta .pc-peso__cifra { font-size: 2rem; }
 .pc-salud-compacta__ultimo { display: flex; gap: var(--pc-space-2); align-items: flex-start; }
 .pc-salud-compacta__ultimo > svg { flex: none; margin-top: 2px; color: var(--pc-color-icon); }
+
+/* ── Ficha de la mascota: encabezado, invitación y registros ───────────── */
+.pc-perfil-mascota__datos { margin: var(--pc-space-3) 0 0; display: flex; flex-wrap: wrap; gap: var(--pc-space-2) var(--pc-space-5); }
+.pc-perfil-mascota__datos > div { display: grid; min-width: 0; }
+.pc-perfil-mascota__datos dt { font: var(--pc-text-label); color: var(--pc-color-text-muted); }
+.pc-perfil-mascota__datos dd { margin: 0; font: var(--pc-text-body); font-weight: 600; color: var(--pc-color-text); overflow-wrap: anywhere; }
+
+.pc-mascota-cuerpo__proximas, .pc-mascota-cuerpo__ficha { display: grid; gap: var(--pc-space-5); align-content: start; }
+
+.pc-invitacion__titulo { margin: 0; font: var(--pc-text-title); color: var(--pc-color-text); overflow-wrap: anywhere; }
+.pc-invitacion__botones { display: grid; gap: var(--pc-space-2); }
+@media (min-width: 720px) { .pc-invitacion__botones { display: flex; flex-wrap: wrap; } }
+
+/* Quién lo dijo: siempre escrito, en el mismo sitio y con el mismo aspecto. */
+.pc-origen { display: block; font: var(--pc-text-label); color: var(--pc-color-text-muted); overflow-wrap: anywhere; }
+
+.pc-registros { list-style: none; margin: 0; padding: 0; display: grid; }
+.pc-registro { display: grid; gap: 2px; min-width: 0; padding: var(--pc-space-3) 0; }
+.pc-registro + .pc-registro { border-top: 1px solid var(--pc-color-border); }
+.pc-registro:first-child { padding-top: 0; }
+.pc-registro:last-child { padding-bottom: 0; }
+.pc-registro__titulo { font: var(--pc-text-body); font-weight: 600; color: var(--pc-color-text); overflow-wrap: anywhere; }
+.pc-registro__detalle { font: var(--pc-text-body-sm); color: var(--pc-color-text-secondary); overflow-wrap: anywhere; }
+/* Los botones de texto se alinean con el contenido, sin perder su área de toque. */
+.pc-registro__acciones { display: flex; flex-wrap: wrap; margin-left: calc(var(--pc-space-3) * -1); }
+.pc-registro__acciones .pc-btn { min-height: var(--pc-touch-min); }
+
+.pc-plegable { border-radius: var(--pc-radius-lg); background: var(--pc-color-bg-elevated); box-shadow: var(--pc-shadow-card); }
+.pc-plegable > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--pc-space-2);
+  min-height: var(--pc-touch-min); padding: var(--pc-space-2) var(--pc-space-4);
+  border-radius: var(--pc-radius-lg); font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-text); cursor: pointer; list-style: none;
+}
+.pc-plegable > summary::-webkit-details-marker { display: none; }
+.pc-plegable > summary:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; }
+.pc-plegable > summary svg { flex: none; color: var(--pc-color-icon); transition: transform var(--pc-dur-fast) var(--pc-ease); }
+.pc-plegable[open] > summary svg { transform: rotate(180deg); }
+.pc-plegable__cuerpo { padding: var(--pc-space-1) var(--pc-space-4) var(--pc-space-4); }
+
+/* ── Historial por año ─────────────────────────────────────────────────── */
+.pc-filtro-historial { display: flex; flex-wrap: wrap; gap: var(--pc-space-2); }
+.pc-filtro-historial__opcion {
+  min-height: var(--pc-touch-min); padding: 0 var(--pc-space-4);
+  border: 1px solid var(--pc-color-border-control); border-radius: var(--pc-radius-pill);
+  background: var(--pc-color-bg-elevated); color: var(--pc-color-text); font: var(--pc-text-body-sm); font-weight: 600; cursor: pointer;
+}
+.pc-filtro-historial__opcion:hover { background: var(--pc-color-bg-subtle); }
+.pc-filtro-historial__opcion[aria-pressed='true'] { background: var(--pc-color-primary); border-color: var(--pc-color-primary); color: var(--pc-color-on-primary); }
+.pc-historial { gap: var(--pc-space-5); }
+.pc-historial__anio { display: grid; gap: var(--pc-space-3); min-width: 0; }
+.pc-historial__anio + .pc-historial__anio { padding-top: var(--pc-space-4); border-top: 1px solid var(--pc-color-border); }
+.pc-historial__titulo { margin: 0; font: var(--pc-text-title); color: var(--pc-color-text); font-variant-numeric: tabular-nums; }
+
+/* ── Antes de atender (Personal) ───────────────────────────────────────── */
+.pc-informados__datos { margin: 0; display: grid; gap: var(--pc-space-3); }
+.pc-informados__datos dt { font: var(--pc-text-label); color: var(--pc-color-text-muted); }
+.pc-informados__datos dd { margin: 0; font: var(--pc-text-body-sm); color: var(--pc-color-text); overflow-wrap: anywhere; }
+.pc-informados__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pc-space-2); font: var(--pc-text-body-sm); }
+.pc-informados__verificar { display: grid; gap: var(--pc-space-2); padding-top: var(--pc-space-3); border-top: 1px solid var(--pc-color-border); }
+.pc-informados__titulo { margin: 0; font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-text); }
+.pc-informados__vacuna { display: flex; align-items: center; justify-content: space-between; gap: var(--pc-space-3); }
+.pc-informados__vacuna > span { min-width: 0; overflow-wrap: anywhere; }
+.pc-informados__vacuna > .pc-btn { flex: none; min-height: var(--pc-touch-min); }
+
+/* Cuatro pestañas a la vista en un celular de 360 px, sin cortar ninguna. */
+.pc-ficha-pestanas { display: grid; gap: var(--pc-space-4); min-width: 0; }
+@media (max-width: 400px) { .pc-ficha-pestanas .pc-tabs__tab { padding: 0 var(--pc-space-1); font: var(--pc-text-label); font-weight: 600; } }
