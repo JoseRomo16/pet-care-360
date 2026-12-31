@@ -18,7 +18,7 @@ Con una visita **confirmada** de **hoy**, pulsa **Voy en camino**, elige en cuá
 Con la visita **confirmada**, desde la hora de inicio, pulsa **Marcar realizada**. El cliente recibe un resumen y puede calificar.
 
 ## ¿Cómo registro el tratamiento?
-Al marcarla realizada se abre el formulario (también desde la visita). Escribe lo que hiciste, productos o medicamentos, recomendaciones y, si corresponde, el peso y la fecha del próximo control o vacuna. En una vacunación eliges la vacuna de la lista.
+Al marcarla realizada se abre el formulario (también desde la visita). Escribe lo que hiciste, productos o medicamentos, recomendaciones y, si corresponde, el peso y la fecha del próximo control o vacuna. En una vacunación eliges la vacuna de la lista. El próximo control debe ser posterior al día de la visita. El peso máximo es 200 kg; si escribes uno poco común para la especie, la app te pide revisarlo y se guarda al pulsar **Guardar** otra vez.
 
 ## ¿Qué hago si nadie abre la puerta?
 1. Llama al cliente al teléfono que muestra la visita.

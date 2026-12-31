@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
 import {
   app, registrarCliente, loginAdmin, loginClienteDemo, loginPersonal, llegaElDiaDe, agendar, futura } from './helpers.js';
-import { closePool } from '../src/config/db.js';
+import { closePool, query } from '../src/config/db.js';
 import { estadoVacuna } from '../src/modules/mascotas/mascotas.service.js';
 
 afterAll(closePool);
@@ -190,6 +190,9 @@ describe('Historial de salud de la mascota (spec 02)', () => {
     const antigua = await citaRealizada(token, idMascota, { servicio: 2, personal: 1, fecha: futura('09-07'), hora: '08:00' });
     const reciente = await citaRealizada(token, idMascota, { servicio: 2, personal: 1, fecha: futura('09-08'), hora: '10:00' });
     const sinRefuerzo = await citaRealizada(token, idMascota, { servicio: 2, personal: 1, fecha: futura('09-09'), hora: '12:00' });
+
+    // El próximo control debe ser posterior a su visita: la antigua se fecha hace un mes para que el suyo pueda estar ya vencido.
+    await query('UPDATE cita SET fecha = $2 WHERE id_cita = $1', [antigua, sumarDias(-30)]);
 
     await request(app).post(`/api/v1/citas/${antigua}/tratamiento`).set(auth(carlos))
       .send({ tipo_tratamiento: 'Vacuna antirrábica', descripcion: 'x', proximo_control: sumarDias(-5) });

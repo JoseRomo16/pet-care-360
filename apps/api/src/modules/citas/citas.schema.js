@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pesoKg } from '../../utils/limitesSalud.js';
 
 export const idParamSchema = z.object({ id: z.coerce.number().int().positive().max(2147483647) });
 
@@ -54,7 +55,7 @@ export const tratamientoSchema = z.object({
   recomendaciones: z.string().max(2000).optional(),
   proximo_control: z.string().date().optional(),
   // Peso medido en la atención; también actualiza mascota.peso_kg.
-  peso_kg: z.number().positive().max(200)
+  peso_kg: pesoKg
     .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9, 'Máximo 2 decimales')
     .optional(),
 }).strict();

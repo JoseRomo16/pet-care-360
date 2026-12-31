@@ -69,6 +69,7 @@ const ETIQUETAS = {
   dosis: 'Dosis',
   recomendaciones: 'Recomendaciones',
   peso_kg: 'Peso',
+  fecha_nacimiento: 'Fecha de nacimiento',
   proximo_control: 'Próximo control',
   puntaje: 'Calificación',
   minutos: 'Minutos',

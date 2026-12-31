@@ -112,6 +112,7 @@ Lo que hace cada rol se ve en los otros dos.
 - `peso_kg` opcional (número > 0, ≤ 200, máx. 2 decimales): queda en el tratamiento y,
   en la misma transacción, actualiza `MASCOTA.peso_kg` (peso actual). Alimenta la curva
   de peso de `GET /mascotas/:id/historial` (ver `02-mascotas.md`).
+- `proximo_control` opcional: debe ser posterior a la fecha de la cita → si no, 400 `VALIDATION_ERROR` (no se guarda nada).
 
 ## Calificación (RF-12) — POST /citas/:id/calificacion
 - Solo el Cliente dueño de la mascota de la cita.

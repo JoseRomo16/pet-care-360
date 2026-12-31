@@ -10,6 +10,7 @@ import {
   diaDelMes, diaSemanaCorto, fechaFila, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias,
 } from '../../lib/format'
 import { useAhora } from '../../lib/useAhora'
+import { leerPeso, PESO_MAXIMO_KG, useConfirmarPeso } from '../../lib/peso'
 import { ApiError, erroresPorCampo } from '../../lib/api'
 import { estadoVisible, lugarDeVisita, textoInstante, urlMapa, visitaYaEmpezo } from '../../lib/citas'
 import type { Cita, CitaDetalle } from '../../lib/types'
@@ -279,16 +280,6 @@ export default function Agenda() {
   )
 }
 
-/** Valida el peso como la API: > 0, ≤ 200 y hasta 2 decimales. Devuelve el número o un mensaje. */
-function leerPeso(texto?: string): { valor?: number; error?: string } {
-  if (!texto) return {}
-  const limpio = texto.replace(',', '.')
-  if (!/^\d+(\.\d{1,2})?$/.test(limpio)) return { error: 'Escribe el peso en kilos, con hasta dos decimales (ej.: 12,5).' }
-  const valor = Number(limpio)
-  if (valor <= 0 || valor > 200) return { error: 'El peso debe ser mayor que 0 y de máximo 200 kg.' }
-  return { valor }
-}
-
 function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => void }) {
   const registrar = useRegistrarTratamiento(cita.id_cita)
   const estetica = esEstetica(cita.categoria)
@@ -296,6 +287,7 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
   const avisar = useAviso()
   const campos = erroresPorCampo(registrar.error)
   const [errorPeso, setErrorPeso] = useState<string>()
+  const confirmarPeso = useConfirmarPeso()
   // En una vacunación la vacuna se elige de una lista (QA P2-9); en lo demás, el tipo sigue siendo un texto.
   const esVacuna = /vacun/i.test(cita.servicio)
   const [vacuna, setVacuna] = useState<string>()
@@ -311,8 +303,10 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
     }
     setErrorVacuna(undefined)
     const peso = leerPeso(pesoTexto)
-    setErrorPeso(peso.error)
-    if (peso.error) {
+    // Un peso imposible bloquea; uno poco común se guarda al enviarlo por segunda vez.
+    const avisoPeso = peso.error ?? (peso.valor !== undefined ? confirmarPeso(peso.valor, cita.mascota.especie) : undefined)
+    setErrorPeso(avisoPeso)
+    if (avisoPeso) {
       e.currentTarget.querySelector<HTMLInputElement>('[name="peso_kg"]')?.focus()
       return
     }
@@ -341,9 +335,9 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
       )}
       <AreaTexto label={t.recomendaciones} name="recomendaciones" opcional maxLength={2000} />
       <div className="pc-form__fila">
-        <Campo label="Peso (kg)" name="peso_kg" type="number" step="0.01" min="0.01" max="200" inputMode="decimal" opcional
+        <Campo label="Peso (kg)" name="peso_kg" type="number" step="0.01" min="0.01" max={PESO_MAXIMO_KG} inputMode="decimal" opcional
           ayuda="Ej.: 12,5" error={errorPeso ?? campos.peso_kg} onInput={() => errorPeso && setErrorPeso(undefined)} />
-        <Campo label={t.proximo} name="proximo_control" type="date" opcional min={hoyISO()} error={campos.proximo_control} />
+        <Campo label={t.proximo} name="proximo_control" type="date" opcional min={sumarDias(cita.fecha, 1)} error={campos.proximo_control} />
       </div>
       <Boton type="submit" bloque cargando={registrar.isPending}>{t.guardar}</Boton>
     </form>

@@ -994,6 +994,11 @@ export async function registrarTratamiento(user, idCita, data) {
   if (cita.estado !== 'Realizada') {
     throw AppError.negocio('ESTADO_INVALIDO', 'Solo se registra tratamiento en citas Realizadas');
   }
+  if (data.proximo_control && data.proximo_control <= String(cita.fecha).slice(0, 10)) {
+    throw AppError.validation('Revisa los datos ingresados', [{
+      campo: 'proximo_control', etiqueta: 'Próximo control', mensaje: 'Debe ser posterior a la fecha de la visita',
+    }]);
+  }
   // El peso medido en la atención también pasa a ser el peso actual de la mascota.
   return withTransaction(async (client) => {
     const r = await client.query(
