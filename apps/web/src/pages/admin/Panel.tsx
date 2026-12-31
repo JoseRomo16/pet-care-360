@@ -49,8 +49,9 @@ function Cifra({ valor, label, contexto, to }: {
 }
 
 /** Reparto en barras: etiqueta y cifra en una línea, la barra debajo (el largo es un rect SVG, sin estilos en línea). */
-function Barras({ datos, etiqueta, tonos }: { datos: [string, number][]; etiqueta: string; tonos?: Record<string, string> }) {
-  const total = datos.reduce((s, [, n]) => s + n, 0)
+function Barras({ datos, etiqueta, tonos, total = datos.reduce((s, [, n]) => s + n, 0) }: {
+  datos: [string, number][]; etiqueta: string; tonos?: Record<string, string>; total?: number
+}) {
   return (
     <ul className="pc-reparto" aria-label={etiqueta}>
       {datos.map(([k, n]) => (
@@ -146,7 +147,7 @@ export default function Panel() {
                       <div className="pc-tarjeta"><Barras datos={porEstado} etiqueta="Citas por estado" tonos={TONO_BARRA} /></div>
                     </Seccion>
                     <Seccion titulo="Servicios más pedidos">
-                      <div className="pc-tarjeta"><Barras datos={porServicio} etiqueta="Servicios más pedidos" /></div>
+                      <div className="pc-tarjeta"><Barras datos={porServicio} etiqueta="Servicios más pedidos" total={cs.length} /></div>
                     </Seccion>
                   </div>
                 )}
@@ -323,6 +324,7 @@ function FormCambiarProfesional({ c, onVolver, onListo }: { c: CitaDetalle; onVo
   const opciones = useProfesionalesParaCambio(c.id_cita)
   const cambiar = useCambiarProfesional(c.id_cita)
   const [elegido, setElegido] = useState('')
+  const ahora = useAhora(15_000)
   const enviar = () => { if (elegido && !cambiar.isPending) cambiar.mutate(Number(elegido), { onSuccess: onListo }) }
   return (
     <form className="pc-form" onSubmit={(e) => { e.preventDefault(); enviar() }}>
@@ -333,7 +335,7 @@ function FormCambiarProfesional({ c, onVolver, onListo }: { c: CitaDetalle; onVo
       {opciones.isPending ? <Cargando filas={2} etiqueta="Buscando profesionales" /> : opciones.error ? (
         <ErrorCarga error={opciones.error} reintentar={() => void opciones.refetch()} />
       ) : opciones.data.length === 0 ? (
-        <Alerta tipo="aviso">No hay otro profesional libre a esa hora. Puedes {c.plan?.otro_modo ? 'cancelar la visita' : 'reprogramar la visita o cancelarla'}.</Alerta>
+        <Alerta tipo="aviso">No hay otro profesional libre a esa hora. Puedes {!c.plan?.otro_modo && ventanaAbierta(c.reprogramable_hasta, ahora) ? 'reprogramar la visita o cancelarla' : 'cancelar la visita'}.</Alerta>
       ) : (
         <Selector label="Nuevo profesional" value={elegido} onChange={(e) => setElegido(e.target.value)}>
           <option value="">Elige uno</option>

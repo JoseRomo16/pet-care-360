@@ -48,7 +48,7 @@ test('A2 · el peso imposible se rechaza y el poco común pide confirmar, según
   }
 })
 
-test('A2 · próximo control desde el día siguiente a la visita y el peso raro se guarda al segundo intento', async ({ page }) => {
+test('A2 · próximo control después de la visita y nunca en el pasado; el peso raro se guarda al segundo intento', async ({ page }) => {
   const m = await mascotaNueva()
   const fecha = masDias(hoyBogota(), -3)
   const id = await citaConfirmadaEn(m.id, 'Calle 1', { fecha, hora: '09:00' })
@@ -57,7 +57,7 @@ test('A2 · próximo control desde el día siguiente a la visita y el peso raro 
   await page.goto(`/personal/citas/${id}`)
   await page.getByRole('button', { name: 'Registrar tratamiento' }).click()
   const dialogo = page.getByRole('dialog', { name: `Tratamiento de ${m.nombre}` })
-  await expect(dialogo.getByLabel('Próximo control')).toHaveAttribute('min', masDias(fecha, 1))
+  await expect(dialogo.getByLabel('Próximo control')).toHaveAttribute('min', hoyBogota()) // visita de hace 3 días: no se propone una fecha que ya pasó
   await dialogo.getByLabel('Descripción').fill('Control sin novedad.')
   const peso = dialogo.getByLabel('Peso (kg)')
   const guardar = dialogo.getByRole('button', { name: 'Guardar tratamiento' })

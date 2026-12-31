@@ -295,6 +295,8 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
   const [vacuna, setVacuna] = useState<string>()
   const [otraVacuna, setOtraVacuna] = useState('')
   const [errorVacuna, setErrorVacuna] = useState<string>()
+  // El control va después de la visita y, si esta se registra tarde, nunca en una fecha que ya pasó.
+  const [diaSiguiente, hoy] = [sumarDias(cita.fecha, 1), hoyISO()]
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const { peso_kg: pesoTexto, ...resto } = datosDeFormulario(e.currentTarget)
@@ -339,7 +341,7 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
       <div className="pc-form__fila">
         <Campo label="Peso (kg)" name="peso_kg" type="number" step="0.01" min="0.01" max={PESO_MAXIMO_KG} inputMode="decimal" opcional
           ayuda="Ej.: 12,5" error={errorPeso ?? campos.peso_kg} onInput={() => errorPeso && setErrorPeso(undefined)} />
-        <Campo label={t.proximo} name="proximo_control" type="date" opcional min={sumarDias(cita.fecha, 1)} error={campos.proximo_control} />
+        <Campo label={t.proximo} name="proximo_control" type="date" opcional min={diaSiguiente > hoy ? diaSiguiente : hoy} error={campos.proximo_control} />
       </div>
       <Boton type="submit" bloque cargando={registrar.isPending}>{t.guardar}</Boton>
     </form>

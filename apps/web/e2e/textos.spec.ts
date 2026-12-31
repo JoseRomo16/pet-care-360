@@ -81,7 +81,8 @@ test('cliente: «Otra» y «Perro» en Inicio, Mis mascotas y Programar cita, y 
   const { token } = await clienteActivo(p)
   const [perro, otra] = [nombreMascota(), nombreMascota()]
   await registrarMascota(token, perro)
-  await sql(`UPDATE mascota SET especie = 'Otro' WHERE id_mascota = $1`, [await registrarMascota(token, otra)])
+  const idOtra = await registrarMascota(token, otra)
+  await sql(`UPDATE mascota SET especie = 'Otro' WHERE id_mascota = $1`, [idOtra])
   await iniciarSesion(page, p.correo, p.contrasena)
   await expect(page).toHaveURL(/\/cliente$/)
   await expect(page.getByRole('main').getByRole('link', { name: 'Programar cita' }).first()).toBeVisible()
@@ -92,6 +93,9 @@ test('cliente: «Otra» y «Perro» en Inicio, Mis mascotas y Programar cita, y 
     await expect(fila(perro), ruta).toContainText('Perro')
     await expect(fila(otra), ruta).toContainText(/Otra(?! especie)/)
   }
+  await page.goto(`/cliente/mascotas/${idOtra}`)
+  await expect(page.getByRole('heading', { level: 1, name: otra })).toBeVisible()
+  await expect(page.locator('.pc-encabezado__sub')).toHaveText(/^Otra(?! especie)/)
 })
 
 test('cliente: un uso, un día, un horario y un servicio van en singular', async ({ page }) => {

@@ -26,6 +26,10 @@ test('admin: pasado el plazo no se ofrece «Reprogramar» y se dice qué sí se 
   await expect(gestion.getByText('El plazo para reprogramar ya pasó. Puedes cambiar de profesional o cancelar la cita.')).toBeVisible()
   await expect(reprogramar).toHaveCount(0)
   await expect(gestion.getByRole('button', { name: 'Cambiar profesional' })).toBeVisible()
+  // Sin nadie libre tampoco se sugiere reprogramar, porque el plazo ya cerró.
+  await page.route(/\/citas\/\d+\/profesionales$/, (ruta) => ruta.fulfill({ json: [] }))
+  await gestion.getByRole('button', { name: 'Cambiar profesional' }).click()
+  await expect(page.getByRole('dialog')).toContainText('No hay otro profesional libre a esa hora. Puedes cancelar la visita.')
 
   await page.goto(`/admin/citas/${iniciada}`)
   await expect(gestion.getByText('El plazo para reprogramar ya pasó. Puedes cancelar la cita.')).toBeVisible()

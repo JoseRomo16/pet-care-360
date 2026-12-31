@@ -92,7 +92,7 @@ test('A2 · registro antiguo fuera de rango: se ve tal como está', async ({ pag
   await page.goto(`/cliente/mascotas/${id}`)
   const ficha = page.getByRole('region', { name: 'Ficha' })
   await expect(ficha).toContainText('1 ene 2030')
-  await expect(ficha).toContainText('450 kg')
+  await expect(page.locator('.pc-perfil-mascota__datos')).toContainText('450 kg') // el peso va en el encabezado, no en «Ficha»
   await page.goto(`/cliente/mascotas/${id}/editar`)
   await expect(page.getByLabel('Peso (kg)')).toHaveValue('450')
   await expect(page.getByLabel('Fecha de nacimiento')).toHaveValue('2030-01-01')
