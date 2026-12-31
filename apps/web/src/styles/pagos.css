@@ -23,6 +23,8 @@
 .pc-forma__titulo { font-weight: 600; }
 .pc-forma__meta { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
 .pc-forma__ahorro { font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-success); }
+/* Sobre el tinte de la opción elegida el verde queda en 4,35:1: ahí va el color del texto. */
+.pc-forma:has(input:checked) .pc-forma__ahorro { color: var(--pc-color-text); }
 .pc-nota-plan { display: grid; gap: var(--pc-space-1); padding: var(--pc-space-3) var(--pc-space-4); border-radius: var(--pc-radius-md); background: var(--pc-color-bg-sunken, var(--pc-color-bg-elevated)); border: 1px dashed var(--pc-color-border-strong); font: var(--pc-text-body-sm); }
 .pc-nota-plan strong { color: var(--pc-color-text); }
 
