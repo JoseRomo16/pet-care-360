@@ -120,7 +120,7 @@ Todo lo siguiente está documentado en el repositorio como pendiente; no es una 
 - **Migraciones en la base remota**: las 001 a 021 están aplicadas en Supabase (el propietario las aplica a mano y vuelve a ejecutar `db/security/02_supabase_app_role.sql` después de cada una). La API avisa sola, en el registro y en `/health`, si queda alguna sin aplicar (solo lee; no aplica nada).
 - **Catálogo y personal de producción**: el propietario ya cargó el catálogo oficial desde el panel (servicios, planes y anuales) y desactivó los registros de prueba del catálogo. Falta reemplazar a los dos profesionales de prueba por los reales antes de abrir al público.
 - **«Necesito ayuda»**: la retención (borrado de solicitudes antiguas) está apagada; no se configuran `AYUDA_RETENCION_MESES` ni `AYUDA_RETENCION_DATOS_MESES` hasta que el abogado responda (preguntas en [`docs/legal/PROPUESTA_POLITICA_AYUDA.md`](./docs/legal/PROPUESTA_POLITICA_AYUDA.md)).
-- **Copias de seguridad**: el plan gratuito de Supabase no las hace; hace falta un `pg_dump` periódico.
+- **Copias de seguridad**: ya se hacen a diario, cifradas, en un repositorio privado aparte (el plan gratuito de Supabase no las hace). Falta el aviso externo por si dejan de correr, y hay que ensayar la restauración cada tres meses ([procedimiento](./docs/conocimiento/tecnico/copias-y-recuperacion.md)).
 - **Fotos propias del servicio**: las de la portada son imágenes de referencia CC0.
 - **Verificación manual**: lector de pantalla, navegación con teclado y rendimiento en un teléfono real.
 
@@ -220,7 +220,7 @@ flowchart TB
 | Render Free: 750 h/mes compartidas entre servicios Free | Un cron nocturno las gastaría | El cron de recordatorios solo corre de 07:00 a 20:59 (Bogotá); los sitios estáticos no consumen horas |
 | Render Free bloquea el puerto SMTP 587 | El envío de correos se queda sin respuesta | Brevo por el puerto **2525** |
 | Supabase Free: se pausa tras 1 semana sin actividad | La base deja de responder | Workflow *keep-alive* (`SELECT 1` cada 3 días) |
-| Supabase Free: sin copias de seguridad automáticas; 500 MB | Pérdida de datos si falla | `pg_dump` periódico por el pooler de sesión (manual) |
+| Supabase Free: sin copias de seguridad automáticas; 500 MB | Pérdida de datos si falla | Copia diaria propia y cifrada (`pg_dump` por el pooler de sesión); entre una y otra se puede perder hasta un día |
 | GitHub Actions desactiva workflows programados tras 60 días sin actividad | Dejan de salir recordatorios y el keep-alive | Reactivarlos en la pestaña Actions o hacer un commit |
 | El cron de GitHub no es exacto | Puede retrasarse o saltarse un disparo | Ventanas de recordatorio tolerantes y proceso idempotente (`notificacion_enviada`) |
 | Brevo gratis tiene tope diario de envíos | Correos pospuestos | Sin mitigación automática |
