@@ -38,7 +38,7 @@ test('cita sin pagar: «Ir a pagar» lleva a «Tu pago está pendiente» y «Con
     await page.goto(`/cliente/citas/${idCita}`)
     const aviso = page.locator('.pc-alerta--aviso', { hasText: 'Tu horario está apartado, falta el pago' })
     await expect(aviso).toContainText('Cuando se apruebe el pago, tu cita quedará programada y el profesional la confirmará.')
-    await expect(aviso).toContainText(/Tienes hasta las \d{1,2}:\d{2} [ap]\. m\. para pagar/)
+    await expect(aviso).toContainText(/Tienes hasta las \d{1,2}:\d{2}\s[ap]\.\sm\. para pagar/)
     await expect(aviso).not.toContainText('se confirma cuando se aprueba el pago')
     await expect(aviso).not.toContainText('..')
     await aviso.getByRole('link', { name: 'Ir a pagar' }).click()
@@ -49,7 +49,7 @@ test('cita sin pagar: «Ir a pagar» lleva a «Tu pago está pendiente» y «Con
     await expect(page.getByRole('heading', { level: 1, name: 'Tu pago está pendiente' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Estamos confirmando tu pago' })).toHaveCount(0)
     const texto = page.locator('.pc-comprobante .pc-texto')
-    await expect(texto).toContainText(/Tienes hasta las \d{1,2}:\d{2} [ap]\. m\. para completar el pago/)
+    await expect(texto).toContainText(/Tienes hasta las \d{1,2}:\d{2}\s[ap]\.\sm\. para completar el pago/)
     await expect(texto).toContainText(/tu cita quedará programada y te avisaremos cuando .* la confirme/)
     expect(await texto.innerText()).not.toContain('..')
   })
@@ -80,7 +80,7 @@ test('pago de cita vencido: lo explica, ofrece otro horario, y la cita cancelada
 
   await page.goto(`/cliente/pagos/${referencia}`)
   await expect(page.getByRole('heading', { level: 1, name: 'El pago venció' })).toBeVisible()
-  await expect(page.getByText(/El plazo para pagar terminó a las \d{1,2}:\d{2} [ap]\. m\. y el horario se liberó/)).toBeVisible()
+  await expect(page.getByText(/El plazo para pagar terminó a las \d{1,2}:\d{2}\s[ap]\.\sm\. y el horario se liberó/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Elegir otro horario' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Continuar al pago' })).toHaveCount(0)
 
@@ -104,7 +104,7 @@ test('plan sin pagar: «Tu pago está pendiente» con «Continuar al pago»; ven
 
   await page.goto(`/cliente/pagos/${referencia}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Tu pago está pendiente' })).toBeVisible()
-  await expect(page.getByText(/Todavía no has pagado el plan\. Tienes hasta las \d{1,2}:\d{2} [ap]\. m\. para completar el pago/)).toBeVisible()
+  await expect(page.getByText(/Todavía no has pagado el plan\. Tienes hasta las \d{1,2}:\d{2}\s[ap]\.\sm\. para completar el pago/)).toBeVisible()
   await page.getByRole('button', { name: 'Continuar al pago' }).click()
   await expect(page).toHaveURL(new RegExp(`^https://checkout\\.wompi\\.co/p/\\?.*reference=${referencia}`))
 
@@ -114,6 +114,6 @@ test('plan sin pagar: «Tu pago está pendiente» con «Continuar al pago»; ven
   await expect(page.getByRole('link', { name: 'Volver al plan' })).toBeVisible()
   // La hora termina en «a. m.» o «p. m.»: no se le añade otro punto.
   const vencido = page.locator('.pc-comprobante .pc-texto')
-  await expect(vencido).toContainText(/El plazo para pagar terminó a las \d{1,2}:\d{2} [ap]\. m\. No se activó el plan/)
+  await expect(vencido).toContainText(/El plazo para pagar terminó a las \d{1,2}:\d{2}\s[ap]\.\sm\. No se activó el plan/)
   expect(await vencido.innerText()).not.toContain('..')
 })

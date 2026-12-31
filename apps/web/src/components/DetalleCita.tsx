@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Clock, MapPin, Navigation, Phone, Pill, Scissors, ShieldCheck, Stethoscope, TriangleAlert, UserRound } from 'lucide-react'
 import { esEstetica, textosAtencion } from '../lib/atencion'
 import type { CitaDetalle } from '../lib/types'
-import { edad, fechaCorta, fechaLarga, hora } from '../lib/format'
+import { edad, fechaCorta, fechaLarga, hora, NOMBRE_ESPECIE } from '../lib/format'
 import { ChipEstado, ProgresoCita, Seccion } from './ui'
 import { IconoEspecie } from './Filas'
 import { EstadoEnCamino } from './Visita'
@@ -44,7 +44,7 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
           <span className="pc-avatar"><IconoEspecie especie={cita.mascota.especie} /></span>
           <div className="pc-tarjeta__cabeza-texto">
             <div className="pc-tarjeta__titulo">{cita.mascota.nombre}</div>
-            <div className="pc-tarjeta__meta">{cita.mascota.raza ?? cita.mascota.especie}</div>
+            <div className="pc-tarjeta__meta">{cita.mascota.raza ?? NOMBRE_ESPECIE[cita.mascota.especie]}</div>
           </div>
           <ChipEstado estado={estadoVisible(cita)} />
         </div>

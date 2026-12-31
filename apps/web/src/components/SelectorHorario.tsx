@@ -54,7 +54,7 @@ export function SelectorHorario({ idServicio, fecha, horario, onFecha, onHorario
       ) : (
         <>
           <p className="pc-texto pc-agendar__libres">
-            <span className="pc-numerico">{libres}</span> horarios libres para {fechaLarga(fecha)}.
+            <span className="pc-numerico">{libres}</span> {libres === 1 ? 'horario libre' : 'horarios libres'} para {fechaLarga(fecha)}.
             {libres < (disp.data?.horarios.length ?? 0) ? ' Los tachados ya están ocupados.' : ''}
           </p>
           <div className="pc-horas" role="group" aria-label="Hora de inicio">

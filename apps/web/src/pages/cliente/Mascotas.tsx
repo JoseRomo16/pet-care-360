@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, CalendarDays, CalendarPlus, ChevronRight, Pencil, PawPrint, Plus } from 'lucide-react'
 import { useCitas, useDarDeBajaMascota, useHistorialMascota, useGuardarMascota, useMascota, useMascotas, type MascotaEntrada } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
-import { edad, fechaCorta } from '../../lib/format'
+import { edad, fechaCorta, NOMBRE_ESPECIE } from '../../lib/format'
 import { errorNacimiento } from '../../lib/nacimiento'
 import { leerPeso, useConfirmarPeso } from '../../lib/peso'
 import type { Mascota } from '../../lib/types'
@@ -19,8 +19,6 @@ import { FilaCitaCliente } from './Citas'
 import { CasillaMascota, SIN_AUTORIZACION_MASCOTA } from '../../components/Consentimientos'
 import { useConsentimientos, useOtorgarConsentimientos } from '../../lib/consentimientos'
 import { LineaTratamientos, TarjetaPeso, TarjetaVacunas } from './Salud'
-
-const ESPECIE: Record<Mascota['especie'], string> = { Canino: 'Perro', Felino: 'Gato', Otro: 'Otra especie' }
 
 export function ListaMascotas() {
   const q = useMascotas()
@@ -41,7 +39,7 @@ export function ListaMascotas() {
                   <span className="pc-fila__cuerpo">
                     <span className="pc-fila__titulo">{m.nombre}</span>
                     <span className="pc-fila__meta">
-                      <span>{m.raza ?? ESPECIE[m.especie]}</span>
+                      <span>{m.raza ?? NOMBRE_ESPECIE[m.especie]}</span>
                       {edad(m.fecha_nacimiento) && <span>{edad(m.fecha_nacimiento)}</span>}
                     </span>
                   </span>
@@ -62,7 +60,7 @@ export function ListaMascotas() {
 /** Cabecera del perfil: avatar de la especie junto al nombre, como una ficha de salud. */
 function CabeceraMascota({ m }: { m: Mascota }) {
   useEffect(() => { document.title = `${m.nombre} · PetCare 360°` }, [m.nombre])
-  const sobre = [ESPECIE[m.especie], m.raza, edad(m.fecha_nacimiento)].filter(Boolean).join(', ')
+  const sobre = [NOMBRE_ESPECIE[m.especie], m.raza, edad(m.fecha_nacimiento)].filter(Boolean).join(', ')
   return (
     <header className="pc-encabezado">
       <Link className="pc-volver" to="/cliente/mascotas"><ArrowLeft size={18} aria-hidden="true" />Mis mascotas</Link>

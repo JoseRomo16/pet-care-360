@@ -334,7 +334,7 @@ test('el administrador agenda una cita desde «Nueva cita» (busca la mascota, e
 
     // 4 · Confirma: queda registrada sin cobro y el detalle lo dice.
     await expect(admin.getByRole('heading', { name: 'Confirma' })).toBeVisible()
-    await admin.getByRole('button', { name: 'Agendar cita' }).click()
+    await admin.getByRole('button', { name: 'Programar cita' }).click()
     await expect(admin).toHaveURL(/\/admin\/citas\/\d+$/)
     await expect(admin.getByRole('heading', { level: 1, name: 'Desparasitación' })).toBeVisible()
     await expect(admin.getByRole('region', { name: 'Profesional, cobro y calificación' })).toContainText('Sin cobro registrado')

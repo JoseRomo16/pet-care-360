@@ -11,7 +11,7 @@ import { erroresPorCampo } from '../../lib/api'
 import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
 import { useResumenAyuda, type ResumenAdmin } from '../../lib/ayuda'
 import { useResumenFinanzas } from '../../lib/finanzas'
-import { dinero, diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO, sumarDias } from '../../lib/format'
+import { dinero, diaSemanaCorto, elDia, fechaCorta, fechaLarga, hora, hoyISO, sumarDias } from '../../lib/format'
 import type { Cita, CitaDetalle, EstadoCita, MotivoNoAtendida } from '../../lib/types'
 import { CeldaFila, Tabla } from '../../components/kit'
 import {
@@ -327,7 +327,7 @@ function FormCambiarProfesional({ c, onVolver, onListo }: { c: CitaDetalle; onVo
   return (
     <form className="pc-form" onSubmit={(e) => { e.preventDefault(); enviar() }}>
       <p className="pc-texto">
-        La visita sigue el <strong>{fechaLarga(c.fecha)}</strong> a las <strong>{hora(c.hora_inicio)}</strong> Solo aparecen los profesionales habilitados,
+        La visita sigue <strong>{elDia(c.fecha)}</strong> a las <strong>{hora(c.hora_inicio)}</strong> Solo aparecen los profesionales habilitados,
         con el cargo que exige el servicio y libres a esa hora (con el traslado).
       </p>
       {opciones.isPending ? <Cargando filas={2} etiqueta="Buscando profesionales" /> : opciones.error ? (
@@ -385,7 +385,7 @@ function AmpliarPlan({ c }: { c: CitaDetalle }) {
   return (
     <Alerta tipo="aviso">
       <strong>El plan venció y el uso devuelto no sirve todavía</strong>
-      <p>El plan «{c.plan.nombre}» venció{c.plan.fecha_fin ? ` el ${fechaLarga(c.plan.fecha_fin)}` : ''}. Amplía su vigencia para que el cliente pueda usar el uso devuelto.</p>
+      <p>El plan «{c.plan.nombre}» venció{c.plan.fecha_fin ? ` ${elDia(c.plan.fecha_fin)}` : ''}. Amplía su vigencia para que el cliente pueda usar el uso devuelto.</p>
       <Boton variante="secondary" onClick={() => setAbierto(true)}>Ampliar vigencia</Boton>
       <Dialogo abierto={abierto} onCerrar={() => setAbierto(false)} titulo="Ampliar la vigencia del plan">
         <FormAmpliar fecha={fecha} onFecha={setFecha} cargando={extender.isPending} error={extender.error} onVolver={() => setAbierto(false)}

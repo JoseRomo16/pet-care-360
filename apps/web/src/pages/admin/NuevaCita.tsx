@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Search, SearchX } from 'lucide-react'
 import { useBuscarMascotas, useProgramarCita, useServicios } from '../../lib/queries'
-import { dinero, fechaLarga, hora, primerDiaAgendable } from '../../lib/format'
+import { dinero, fechaLarga, hora, primerDiaAgendable, NOMBRE_ESPECIE } from '../../lib/format'
 import { erroresPorCampo } from '../../lib/api'
 import type { Horario, MascotaEncontrada } from '../../lib/types'
 import { Alerta, AlertaError, AreaTexto, Avatar, Boton, Campo, Consulta, Datos, Encabezado, ErrorCarga, Vacio } from '../../components/ui'
@@ -88,7 +88,7 @@ export default function NuevaCita() {
                       <Avatar><IconoEspecie especie={m.especie} /></Avatar>
                       <span className="pc-opcion__texto">
                         <span className="pc-opcion__titulo">{m.nombre}</span>
-                        <span className="pc-opcion__meta">{m.raza ?? m.especie} · de {m.propietario}{m.ciudad ? `, ${m.ciudad}` : ''}</span>
+                        <span className="pc-opcion__meta">{m.raza ?? NOMBRE_ESPECIE[m.especie]} · de {m.propietario}{m.ciudad ? `, ${m.ciudad}` : ''}</span>
                       </span>
                       {mascota?.id_mascota === m.id_mascota && <Check className="pc-opcion__marca" size={22} aria-hidden="true" />}
                     </button>
@@ -147,7 +147,7 @@ export default function NuevaCita() {
               La visita usa la dirección y la ciudad del perfil del cliente. Después puedes cambiar el profesional o el horario desde la cita.
             </Alerta>
             <AlertaError error={programar.error} titulo="No se pudo agendar" />
-            <Boton onClick={confirmar} cargando={programar.isPending}>Agendar cita</Boton>
+            <Boton onClick={confirmar} cargando={programar.isPending}>Programar cita</Boton>
           </Paso>
         )}
       </div>

@@ -648,7 +648,7 @@ Reglas observadas en el código:
 ## Role surfaces
 
 ### Cliente (bugambilia)
-Teléfono, en casa. Densidad aireada. Inicio: saludo en H1, tarjeta héroe de próxima visita (con el bloque «va en camino» cuando aplica), tres accesos de colores (Agendar visita, Mis mascotas, Planes), mascotas con su próxima cita en una pastilla de tinte bugambilia y la lista «Después» con columna de fecha. Ficha de mascota: Vacunas y Peso lado a lado, Tratamientos en línea de tiempo y la Ficha en la columna lateral. Agendar en tres pasos numerados; en escritorio el resumen vive en la columna lateral fija. Planes en rejilla con el precio en Display y el recomendado con borde bugambilia completo.
+Teléfono, en casa. Densidad aireada. Inicio: saludo en H1, tarjeta héroe de próxima visita (con el bloque «va en camino» cuando aplica), tres accesos de colores (Programar cita, Mis mascotas, Planes), mascotas con su próxima cita en una pastilla de tinte bugambilia y la lista «Después» con columna de fecha. Ficha de mascota: Vacunas y Peso lado a lado, Tratamientos en línea de tiempo y la Ficha en la columna lateral. Agendar en tres pasos numerados; en escritorio el resumen vive en la columna lateral fija. Planes en rejilla con el precio en Display y el recomendado con borde bugambilia completo.
 
 ### Personal (turquesa)
 Teléfono en la calle, una mano. Densidad media. Agenda del día con selector de días y la ruta (hora grande, parada siguiente teñida de turquesa), con «Voy en camino» y la elección de llegada en la parada siguiente. En el detalle de atención, la salud compacta de la mascota y la tarjeta de acciones, que en móvil se vuelve barra fija sobre las pestañas con dos botones al alcance del pulgar; el registro de atención incluye el peso en kg.
@@ -666,7 +666,7 @@ Escritorio. Densidad alta. Estructura más profunda (#072C25) con ítem activo m
 - **Do** pintar cada estado con su par tinte/texto y un punto o ícono, siguiendo el mapeo de estados de cita y de vacuna.
 - **Do** escribir títulos, botones y la marca en Bricolage Grotesque y todo lo demás en Inter, con `tabular-nums` en horas, fechas, pesos y minutos («9:00 a. m.», «12,5 kg», «8 min»).
 - **Do** dar a cada pantalla sus estados vacío, cargando y error con la forma del contenido real.
-- **Do** escribir botones con verbo + objeto en sentence case («Agendar visita», «Voy en camino», «Enviar aviso»).
+- **Do** escribir botones con verbo + objeto en sentence case («Programar cita», «Voy en camino», «Enviar aviso»).
 - **Do** mostrar el atajo de teclado con `.pc-kbd` y registrarlo en el diálogo «Atajos de teclado».
 
 ### Don't:

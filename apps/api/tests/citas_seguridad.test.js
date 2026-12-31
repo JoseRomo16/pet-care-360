@@ -220,7 +220,7 @@ describe('P1-5 «No atendida» solo cuando corresponde', () => {
       const pronto = await estado(personal, c.idCita, 'No atendida', { nota: 'Llamé y no contestan' });
       expect(pronto.status).toBe(422);
       expect(pronto.body.error.code).toBe('NO_ATENDIDA_PRONTO');
-      expect(pronto.body.error.message).toMatch(/desde las 10:15 a\. m\./);
+      expect(pronto.body.error.message).toContain('desde las 10:15\u00a0a.\u00a0m.,'); // la hora no se parte
       expect((await filaCita(c.idCita)).estado).toBe('Confirmada');
     } finally { restaurar(); }
     const r2 = await congelarAhora('10:15');

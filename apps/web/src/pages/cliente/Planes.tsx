@@ -4,7 +4,7 @@ import { Building2, CalendarPlus, Check, CreditCard, Receipt, RefreshCw, ShieldC
 import { useMascotas, usePlan, usePlanes, useSuscripciones } from '../../lib/queries'
 import { irACheckout, useIniciarPago, usePagos } from '../../lib/pagos'
 import { usePerfil } from '../../lib/perfil'
-import { dinero, fechaCorta, fechaLarga } from '../../lib/format'
+import { dinero, elDia, fechaCorta } from '../../lib/format'
 import type { MedioPago, Plan, Suscripcion, UsoServicio } from '../../lib/types'
 import { Alerta, AlertaError, Avatar, Boton, BotonEnlace, Chip, ChipEstado, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
 import { IconoEspecie } from '../../components/Filas'
@@ -67,10 +67,10 @@ const TEXTO_USO = (u: UsoServicio) => `${u.nombre}: ${u.usados} de ${u.incluidos
 
 /** Por qué un plan ya no se puede usar, en llano. */
 function motivoDePlan(s: Suscripcion): string | null {
-  if (s.estado_efectivo === 'Vencido') return `Tu plan venció el ${fechaLarga(s.fecha_fin)}.`
+  if (s.estado_efectivo === 'Vencido') return `Tu plan venció ${elDia(s.fecha_fin)}.`
   if (s.estado_efectivo === 'Agotado') {
     const total = s.usos_por_servicio.reduce((n, u) => n + u.incluidos, 0)
-    return `Ya usaste los ${total} servicios incluidos.`
+    return total === 1 ? 'Ya usaste el servicio incluido.' : `Ya usaste los ${total} servicios incluidos.`
   }
   return null
 }
@@ -87,14 +87,14 @@ function PlanContratado({ s }: { s: Suscripcion }) {
       </div>
       <p className="pc-texto pc-muted">
         {vigente
-          ? <>Vence el {fechaLarga(s.fecha_fin)} · quedan <span className="pc-numerico">{s.vigencia_restante_dias}</span> {s.vigencia_restante_dias === 1 ? 'día' : 'días'}</>
+          ? <>Vence {elDia(s.fecha_fin)} · {s.vigencia_restante_dias === 1 ? 'queda' : 'quedan'} <span className="pc-numerico">{s.vigencia_restante_dias}</span> {s.vigencia_restante_dias === 1 ? 'día' : 'días'}</>
           : motivo}
       </p>
       <ul className="pc-usos" aria-label={`Usos de ${s.plan} para ${s.mascota}`}>
         {s.usos_por_servicio.map((u) => (
           <li key={u.id_servicio} className={`pc-usos__item${u.restantes === 0 ? ' pc-usos__item--agotado' : ''}`}>
             <span>{TEXTO_USO(u)}</span>
-            <span className="pc-numerico">{u.restantes === 0 ? 'Sin usos' : `Quedan ${u.restantes}`}</span>
+            <span className="pc-numerico">{u.restantes === 0 ? 'Sin usos' : `${u.restantes === 1 ? 'Queda' : 'Quedan'} ${u.restantes}`}</span>
           </li>
         ))}
       </ul>

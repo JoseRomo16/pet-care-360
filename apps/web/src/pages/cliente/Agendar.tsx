@@ -9,7 +9,7 @@ import { irACheckout, useIniciarPagoCita } from '../../lib/pagos'
 import { usePerfil } from '../../lib/perfil'
 import { borrarPreferencia, leerPreferencia } from '../../lib/preferenciaReserva'
 import { planMasConveniente, planParaServicio } from '../../lib/planes'
-import { dinero, fechaLarga, hora, primerDiaAgendable } from '../../lib/format'
+import { dinero, fechaLarga, hora, NOMBRE_ESPECIE, primerDiaAgendable } from '../../lib/format'
 import { useConfiguracion } from '../../lib/configuracion'
 import { avisoSinCobertura, buscarCiudad, listaLegible } from '../../lib/ciudades'
 import type { Horario, MedioPago, Servicio, Suscripcion } from '../../lib/types'
@@ -257,7 +257,7 @@ export default function Agendar() {
                         <Avatar><IconoEspecie especie={m.especie} /></Avatar>
                         <span className="pc-opcion__texto">
                           <span className="pc-opcion__titulo">{m.nombre}</span>
-                          <span className="pc-opcion__meta">{m.raza ?? m.especie}</span>
+                          <span className="pc-opcion__meta">{m.raza ?? NOMBRE_ESPECIE[m.especie]}</span>
                         </span>
                         {idMascota === m.id_mascota && <Check className="pc-opcion__marca" size={22} aria-hidden="true" />}
                       </button>

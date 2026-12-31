@@ -20,7 +20,7 @@ function minutosEnColombia(): number {
 
 /** «4:00 p. m.» → 960. */
 function aMinutos(etiqueta: string): number {
-  const m = /^(\d{1,2}):(\d{2}) ([ap])\. m\./.exec(etiqueta)
+  const m = /^(\d{1,2}):(\d{2})\s([ap])\.\sm\./.exec(etiqueta)
   if (!m) throw new Error(`Hora ilegible: ${etiqueta}`)
   return (Number(m[1]) % 12 + (m[3] === 'p' ? 12 : 0)) * 60 + Number(m[2])
 }

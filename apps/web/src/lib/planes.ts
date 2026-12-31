@@ -1,4 +1,4 @@
-import { dinero, fechaLarga } from './format'
+import { dinero, elDia } from './format'
 import type { Plan, Servicio, Suscripcion, UsoServicio } from './types'
 
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
@@ -24,17 +24,17 @@ export function planParaServicio(subs: Suscripcion[], idMascota: number, servici
 
   const nombre = servicio.nombre.toLowerCase()
   const sinUsos = (s: Suscripcion, uso: UsoServicio) =>
-    `Ya usaste las ${uso.incluidos} ${nombre} incluidas en tu ${s.plan}.`
+    `Ya usaste ${uso.incluidos === 1 ? 'la atención' : `las ${uso.incluidos} atenciones`} de ${nombre} ${uso.incluidos === 1 ? 'incluida' : 'incluidas'} en tu ${s.plan}.`
   // Primero el plan que aún corre (explica por qué no sirve hoy); si no, el último que terminó.
   for (const s of vigentes) {
     const uso = usoDe(s)
     if (!uso) return { motivo: `Tu ${s.plan} no incluye ${nombre}.` }
     if (uso.restantes <= 0) return { motivo: sinUsos(s, uso) }
-    return { motivo: `Tu ${s.plan} vence el ${fechaLarga(s.fecha_fin)}: elige un día hasta esa fecha para usarlo.` }
+    return { motivo: `Tu ${s.plan} vence ${elDia(s.fecha_fin)}: elige un día hasta esa fecha para usarlo.` }
   }
   const ultimo = [...delaMascota].sort((a, b) => b.fecha_fin.localeCompare(a.fecha_fin))[0]
   if (!ultimo) return {}
-  if (ultimo.estado_efectivo === 'Vencido') return { motivo: `Tu ${ultimo.plan} venció el ${fechaLarga(ultimo.fecha_fin)}.` }
+  if (ultimo.estado_efectivo === 'Vencido') return { motivo: `Tu ${ultimo.plan} venció ${elDia(ultimo.fecha_fin)}.` }
   const uso = usoDe(ultimo)
   return { motivo: uso ? sinUsos(ultimo, uso) : `Tu ${ultimo.plan} no incluye ${nombre}.` }
 }

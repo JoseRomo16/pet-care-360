@@ -87,9 +87,10 @@ export function diaDelMes(iso: string): number {
 /** 'HH:MM:SS' → '9:30 a. m.' (formato 12 h usual en Colombia). */
 export function hora(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number)
-  const sufijo = h < 12 ? 'a. m.' : 'p. m.'
+  // Espacios de no separación: «10:40 a. m.» no se parte en dos líneas.
+  const sufijo = h < 12 ? 'a.\u00a0m.' : 'p.\u00a0m.'
   const h12 = h % 12 === 0 ? 12 : h % 12
-  return `${h12}:${String(m).padStart(2, '0')} ${sufijo}`
+  return `${h12}:${String(m).padStart(2, '0')}\u00a0${sufijo}`
 }
 
 /** 'HH:MM:SS' → 'HH:MM'. */
@@ -123,8 +124,8 @@ export function iniciales(texto: string): string {
 
 /** 'HH:MM:SS' → { valor: '9:30', sufijo: 'a. m.' } para tipografía con jerarquía. */
 export function horaPartes(hhmm: string): { valor: string; sufijo: string } {
-  const [valor, ...resto] = hora(hhmm).split(' ')
-  return { valor, sufijo: resto.join(' ') }
+  const [valor, ...resto] = hora(hhmm).split(/\s/)
+  return { valor, sufijo: resto.join('\u00a0') }
 }
 
 const fmtHoraBogota = new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -152,4 +153,16 @@ export function difKg(dif: number): string {
 export function fechaDiaMes(iso: string): string {
   const base = `${diaDelMes(iso)} ${mesCorto(iso)}`
   return iso.slice(0, 4) === hoyISO().slice(0, 4) ? base : `${base} ${iso.slice(0, 4)}`
+}
+
+/** Especie tal como se le muestra a la persona (la base guarda «Canino» y «Felino»). */
+export const NOMBRE_ESPECIE: Record<string, string> = { Canino: 'Perro', Felino: 'Gato', Otro: 'Otra' }
+
+/**
+ * Fecha dentro de una frase: «hoy», «mañana» o «el sábado 2 de enero». «Hoy» y «mañana» no llevan «el»:
+ * escribe `La visita sigue {elDia(fecha)}`, sin artículo delante.
+ */
+export function elDia(iso: string): string {
+  const texto = fechaLarga(iso)
+  return texto === 'hoy' || texto === 'mañana' ? texto : `el ${texto}`
 }

@@ -2,7 +2,7 @@ import { CalendarDays, CalendarPlus, ChevronRight, PawPrint, Plus, Syringe, Tag 
 import { Link } from 'react-router'
 import { useAuth } from '../../lib/auth-context'
 import { useCita, useCitas, useMascotas, useServicios, useVacunasPendientes } from '../../lib/queries'
-import { edad, fechaCorta, fechaFila, hora, nombreCorto } from '../../lib/format'
+import { edad, fechaCorta, fechaFila, hora, NOMBRE_ESPECIE, nombreCorto } from '../../lib/format'
 import { estadoVisible, lugarDeVisita, proximas } from '../../lib/citas'
 import type { Cita, Mascota } from '../../lib/types'
 import { Accesos, Alerta, Avatar, BotonEnlace, Cargando, Consulta, Encabezado, Seccion, Vacio } from '../../components/ui'
@@ -32,7 +32,7 @@ function ProximaVisita({ cita }: { cita: Cita }) {
  * se muestra la siguiente (`yaArriba` indica que la anterior está en la tarjeta).
  */
 function FilaMascota({ m, siguiente, yaArriba }: { m: Mascota; siguiente?: Cita; yaArriba?: boolean }) {
-  const sobre = [m.raza ?? m.especie, edad(m.fecha_nacimiento)].filter(Boolean).join(', ')
+  const sobre = [m.raza ?? NOMBRE_ESPECIE[m.especie], edad(m.fecha_nacimiento)].filter(Boolean).join(', ')
   return (
     <li>
       <Link to={`/cliente/mascotas/${m.id_mascota}`} className="pc-fila">
@@ -78,7 +78,7 @@ function VacunasVencidas() {
             <strong>{m.nombre} tiene {m.vacunas.length === 1 ? 'una vacuna vencida' : `${m.vacunas.length} vacunas vencidas`}</strong>
             <p>{m.vacunas.map((v) => (v.proxima ? `${v.vacuna} (venció el ${fechaCorta(v.proxima)})` : v.vacuna)).join(' · ')}</p>
             <BotonEnlace to={`/cliente/agendar?mascota=${id}${vacunacion ? `&servicio=${vacunacion.id_servicio}` : ''}`} icono={Syringe} variante="secondary">
-              Agendar vacunación<span className="pc-sr"> de {m.nombre}</span>
+              Programar vacunación<span className="pc-sr"> de {m.nombre}</span>
             </BotonEnlace>
           </div>
         </Alerta>
@@ -88,7 +88,7 @@ function VacunasVencidas() {
 }
 
 const ACCESOS = [
-  { to: '/cliente/agendar', texto: 'Agendar visita', icono: CalendarPlus },
+  { to: '/cliente/agendar', texto: 'Programar cita', icono: CalendarPlus },
   { to: '/cliente/mascotas', texto: 'Mis mascotas', icono: PawPrint },
   { to: '/cliente/planes', texto: 'Planes', icono: Tag },
 ]

@@ -7,7 +7,7 @@ import {
   useRetirarAviso,
 } from '../../lib/queries'
 import {
-  diaDelMes, diaSemanaCorto, fechaFila, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias,
+  diaDelMes, diaSemanaCorto, fechaFila, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, NOMBRE_ESPECIE, nombreCorto, sumarDias,
 } from '../../lib/format'
 import { useAhora } from '../../lib/useAhora'
 import { leerPeso, PESO_MAXIMO_KG, useConfirmarPeso } from '../../lib/peso'
@@ -148,7 +148,7 @@ function Parada({ cita, siguiente }: { cita: Cita; siguiente: boolean }) {
           {siguiente && <span className="pc-ruta__siguiente">Siguiente</span>}
           <span className="pc-fila__titulo">{cita.servicio} para {cita.mascota}</span>
           <span className="pc-fila__meta pc-ruta__meta">
-            <span><IconoEspecie especie={cita.especie} size={15} />{cita.especie}</span>
+            <span><IconoEspecie especie={cita.especie} size={15} />{NOMBRE_ESPECIE[cita.especie]}</span>
             <span><Clock size={15} aria-hidden="true" />Hasta {hora(cita.hora_fin)}</span>
             <span><MapPin size={15} aria-hidden="true" />{lugarDeVisita(cita)}</span>
           </span>
@@ -191,7 +191,7 @@ function FilaVisita({ cita }: { cita: Cita }) {
           <span className="pc-fila__titulo">{cita.servicio} para {cita.mascota}</span>
           <span className="pc-fila__meta">
             <span className="pc-numerico">{hora(cita.hora_inicio)}</span>
-            <span><IconoEspecie especie={cita.especie} size={15} />{cita.especie}</span>
+            <span><IconoEspecie especie={cita.especie} size={15} />{NOMBRE_ESPECIE[cita.especie]}</span>
           </span>
           <span className="pc-fila__estado"><ChipEstado estado={estadoVisible(cita)} /></span>
         </span>

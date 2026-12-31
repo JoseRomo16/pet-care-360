@@ -44,7 +44,7 @@ export function EstadoEnCamino({ profesional, desde, llegada, fecha, horaInicio 
         {faltan > 0 && <span className="pc-encamino__faltan pc-numerico">{faltan} min</span>}
       </span>
       <progress className="pc-encamino__barra" max={100} value={avance}
-        aria-label={`Avance del trayecto de ${quien}`} aria-valuetext={faltan > 0 ? `Faltan unos ${faltan} minutos` : 'Por llegar'} />
+        aria-label={`Avance del trayecto de ${quien}`} aria-valuetext={faltan > 1 ? `Faltan unos ${faltan} minutos` : faltan === 1 ? 'Falta 1 minuto' : 'Por llegar'} />
     </span>
   )
 }

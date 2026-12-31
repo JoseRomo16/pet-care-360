@@ -70,7 +70,7 @@ function Listo({ r }: { r: TablaProfesionales }) {
         <Cifra label="Ganado en el periodo" valor={dinero(r.totales.ganado)}
           contexto={r.totales.visitas_sin_monto > 0 ? `No incluye ${r.totales.visitas_sin_monto} ${r.totales.visitas_sin_monto === 1 ? 'visita' : 'visitas'} sin porcentaje` : 'Lo que les corresponde por esas visitas'} />
         <Cifra label="Por pagar (todas las fechas)" valor={dinero(r.totales.saldo)}
-          contexto={sinDefinir > 0 ? `Faltan ${sinDefinir} ${sinDefinir === 1 ? 'visita' : 'visitas'} sin porcentaje` : 'No depende del periodo'} />
+          contexto={sinDefinir > 0 ? `${sinDefinir === 1 ? 'Falta' : 'Faltan'} ${sinDefinir} ${sinDefinir === 1 ? 'visita' : 'visitas'} sin porcentaje` : 'No depende del periodo'} />
       </ul>
       {r.profesionales.length === 0 ? (
         <Vacio icono={Users} titulo="Aún no hay profesionales" texto="Cuando registres personal y se hagan visitas, aquí verás cuánto produjo cada uno." />

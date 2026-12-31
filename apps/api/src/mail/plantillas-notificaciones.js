@@ -129,7 +129,7 @@ export function citaCancelada({ nombres, url, gestion, motivo, ...cita }) {
       'Si pagaste esta visita o usabas un plan, te devolvemos el valor o el uso.',
     ],
     detalles: detallesCita({ ...cita, profesional: null }),
-    boton: { texto: 'Agendar de nuevo', url },
+    boton: { texto: 'Programar de nuevo', url },
     gestion,
   });
 }
@@ -145,7 +145,7 @@ export function recordatorioSalud({ nombres, mascota, esVacuna, nombre, fecha, d
     saludo: `Hola, ${nombres}:`,
     parrafos: [`A ${mascota} le corresponde ${que} ${cuando}. Agenda la visita a domicilio para mantener su salud al día.`],
     detalles: [['Mascota', mascota], [esVacuna ? 'Vacuna' : 'Control', nombre], ['Fecha indicada', fechaLarga(fecha)]],
-    boton: { texto: 'Agendar visita', url },
+    boton: { texto: 'Programar cita', url },
     gestion,
   });
 }

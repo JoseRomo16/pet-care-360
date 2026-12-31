@@ -44,7 +44,7 @@ test('vacuna vencida: tarjeta en el Inicio, Agendar con mascota y servicio elegi
     await expect(cliente).toHaveURL(/\/cliente$/)
     const aviso = cliente.getByRole('status').filter({ hasText: `${mascota} tiene una vacuna vencida` })
     await expect(aviso).toContainText('Vacuna antirrábica (venció el')
-    await aviso.getByRole('link', { name: `Agendar vacunación de ${mascota}` }).click()
+    await aviso.getByRole('link', { name: `Programar vacunación de ${mascota}` }).click()
     await expect(cliente).toHaveURL(new RegExp(`/cliente/agendar\\?mascota=${idMascota}&servicio=2$`))
     await expect(cliente.getByRole('button', { name: new RegExp(`^${mascota}`) })).toHaveAttribute('aria-pressed', 'true')
     await expect(cliente.getByRole('button', { name: /^Vacunación/ })).toHaveAttribute('aria-pressed', 'true')
