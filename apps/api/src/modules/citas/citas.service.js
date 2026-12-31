@@ -10,6 +10,7 @@ import * as avisos from '../notificaciones/notificaciones.service.js';
 import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
 import { exigirCobertura } from './cobertura.js';
 import { personalAsignableSql } from '../personal/asignable.js';
+import { condicionesParaCita } from '../salud/acceso.js';
 import { registrarProduccion } from '../finanzas/produccion.js';
 
 // Jornada de atención a domicilio (spec 07): 08:00–18:00 en pasos de 30 min.
@@ -542,6 +543,7 @@ export async function obtener(user, idCita) {
     // autorización de datos de la mascota: quien entra a la casa debe saberla siempre.
     Object.assign(detalle.mascota, {
       condiciones_medicas: m_condiciones, sexo: m_sexo, fecha_nacimiento: m_nacimiento, esterilizado: m_esterilizado,
+      condiciones: await condicionesParaCita(user, cita),
     });
     detalle.realizable_desde = v.realizable_desde;
     detalle.no_atendida_desde = v.no_atendida_desde;

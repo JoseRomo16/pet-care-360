@@ -26,7 +26,12 @@ En **Agenda** ves la ruta del día, una tira de días (ayer y los próximos 14),
 Abre la visita y pulsa **Confirmar visita** (o **Confirmar** en la siguiente visita de la agenda). Al confirmar, el cliente recibe un aviso. Si la administración o el cliente cambian el horario, la visita vuelve a quedar por confirmar.
 
 ## ¿Qué veo de la mascota antes de llegar?
-En la visita ves las condiciones médicas registradas, las indicaciones, la dirección y el nombre y teléfono del cliente (con el botón **Llamar**). Si la mascota tiene historial, también sus vacunas, peso y atenciones anteriores. Úsalos solo para atender esa visita.
+En la visita ves las condiciones médicas registradas, las indicaciones, la dirección y el nombre y teléfono del cliente (con el botón **Llamar**). Úsalos solo para atender esa visita.
+
+Si eres **veterinario**, al **confirmar** la visita se abre además su historia: medicamentos actuales, vacunas, peso y atenciones anteriores. La ves hasta 30 días después de la visita. Si tu cargo es otro, ves las alergias y enfermedades.
+
+## ¿Cómo verifico una vacuna que informó el propietario?
+En la visita, en **Antes de atender**, busca **Vacunas por verificar**. Compara los datos con el carné, pulsa **Verificar** y confirma con **Sí, verificar**. Quedan tu nombre y la fecha, y el propietario ya no puede cambiarla. Si los datos no coinciden, no la verifiques: pídele que la corrija en su app.
 
 ## ¿Dónde veo las visitas que ya hice?
 En **Historial** ves tus visitas realizadas y no atendidas, con la calificación y el comentario del cliente cuando los deja.

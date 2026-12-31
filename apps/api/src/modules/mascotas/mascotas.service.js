@@ -2,6 +2,9 @@ import { query } from '../../config/db.js';
 import { AppError } from '../../utils/AppError.js';
 import { ahoraNegocio } from '../../utils/tiempo.js';
 import { exigir as exigirConsentimiento } from '../consentimientos/consentimientos.service.js';
+import { accesoSalud } from '../salud/acceso.js';
+import { vacunasInformadas } from '../salud/salud.service.js';
+import { estadoVacuna, unirVacunas } from '../salud/vacunas.js';
 
 const COLS = `id_mascota, id_usuario, nombre, especie, raza, sexo, fecha_nacimiento,
   peso_kg, color, esterilizado, condiciones_medicas, fecha_registro, estado`;
@@ -70,49 +73,16 @@ export async function darDeBaja(idUsuario, idMascota) {
 }
 
 // ── Historial de salud ──────────────────────────────────────────────────────
-const ES_VACUNA = /vacun/i;
-const DIAS_POR_VENCER = 30;
-const ORDEN_ESTADO_VACUNA = { Vencida: 0, 'Por vencer': 1, 'Al día': 2, 'Sin refuerzo': 3 };
-
-/** 'YYYY-MM-DD' + n días (aritmética de calendario, sin zona horaria). */
-function sumarDias(fecha, n) {
-  const [y, m, d] = fecha.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
-/** Estado del refuerzo de una vacuna respecto a hoy (zona del negocio). */
-export function estadoVacuna(proxima, hoy = ahoraNegocio().fecha) {
-  if (!proxima) return 'Sin refuerzo';
-  if (proxima < hoy) return 'Vencida';
-  if (proxima <= sumarDias(hoy, DIAS_POR_VENCER)) return 'Por vencer';
-  return 'Al día';
-}
+export { estadoVacuna };
 
 /**
- * Verifica que el usuario pueda leer la historia de la mascota:
- * Cliente → dueño; Personal → tiene al menos una cita con ella; Administrador → todas.
- * Si no existe o no tiene acceso → 404 (no se revela que existe).
+ * Tratamientos, curva de peso y vacunas (última aplicación de cada una, unidas con las que informó el propietario). Quién la lee
+ * y cuánto lo decide `accesoSalud`: con alcance 'cuidados' (personal que no es veterinario) todo viaja vacío.
  */
-async function exigirAccesoHistorial(user, idMascota) {
-  let r;
-  if (user.rol === 'Cliente') {
-    r = await query('SELECT 1 FROM mascota WHERE id_mascota = $1 AND id_usuario = $2', [idMascota, user.id]);
-  } else if (user.rol === 'Personal') {
-    r = await query(
-      `SELECT 1 FROM cita c JOIN personal p ON p.id_personal = c.id_personal
-        WHERE c.id_mascota = $1 AND p.id_usuario = $2 AND c.estado <> 'Pendiente de pago' LIMIT 1`,
-      [idMascota, user.id],
-    );
-  } else {
-    r = await query('SELECT 1 FROM mascota WHERE id_mascota = $1', [idMascota]);
-  }
-  if (r.rowCount === 0) throw AppError.noEncontrado('Mascota no encontrada');
-}
-
-/** Tratamientos, curva de peso y vacunas (última aplicación de cada una) de la mascota. */
 export async function historial(user, idMascota) {
-  await exigirAccesoHistorial(user, idMascota);
-  const r = await query(
+  const { alcance } = await accesoSalud(user, idMascota);
+  if (alcance !== 'completo') return { alcance, tratamientos: [], pesos: [], vacunas: [], vacunas_sin_fecha: [] };
+  const [r, informadas] = await Promise.all([query(
     `SELECT t.id_tratamiento, t.id_cita, c.fecha, s.nombre AS servicio, s.categoria,
             p.nombres || ' ' || p.apellidos AS profesional,
             t.tipo_tratamiento, t.descripcion, t.medicamentos, t.dosis, t.recomendaciones,
@@ -124,7 +94,7 @@ export async function historial(user, idMascota) {
       WHERE c.id_mascota = $1
       ORDER BY c.fecha DESC, c.hora_inicio DESC, t.id_tratamiento DESC`,
     [idMascota],
-  );
+  ), vacunasInformadas(idMascota)]);
   // NUMERIC llega como texto desde pg; aquí se entrega como número (para graficar).
   const tratamientos = r.rows.map((t) => ({ ...t, peso_kg: t.peso_kg == null ? null : Number(t.peso_kg) }));
 
@@ -133,65 +103,42 @@ export async function historial(user, idMascota) {
     .map((t) => ({ fecha: t.fecha, peso_kg: t.peso_kg }))
     .reverse(); // ascendente por fecha
 
-  return { tratamientos, pesos, vacunas: vacunasDeTratamientos(tratamientos, ahoraNegocio().fecha) };
+  const { vacunas, sinFecha } = unirVacunas(tratamientos, informadas);
+  return { alcance, tratamientos, pesos, vacunas, vacunas_sin_fecha: sinFecha };
 }
 
 /**
- * Vacunas de una mascota a partir de sus tratamientos (del más reciente al más antiguo): el tipo de tratamiento o el servicio
- * mencionan "vacun". La primera aparición de cada nombre es su última aplicación. Lo urgente va primero
- * (Vencida, Por vencer, Al día, Sin refuerzo; luego por próxima fecha).
- */
-function vacunasDeTratamientos(tratamientos, hoy) {
-  const vistas = new Set();
-  const vacunas = [];
-  for (const t of tratamientos) {
-    if (!ES_VACUNA.test(t.tipo_tratamiento) && !ES_VACUNA.test(t.servicio)) continue;
-    const nombre = ES_VACUNA.test(t.tipo_tratamiento) ? t.tipo_tratamiento : (t.medicamentos || t.tipo_tratamiento);
-    const clave = nombre.trim().toLowerCase();
-    if (vistas.has(clave)) continue;
-    vistas.add(clave);
-    vacunas.push({
-      id_tratamiento: t.id_tratamiento,
-      nombre,
-      aplicada: t.fecha,
-      proxima: t.proximo_control,
-      estado: estadoVacuna(t.proximo_control, hoy),
-    });
-  }
-  vacunas.sort((a, b) => (ORDEN_ESTADO_VACUNA[a.estado] - ORDEN_ESTADO_VACUNA[b.estado])
-    || String(a.proxima ?? '').localeCompare(String(b.proxima ?? '')));
-  return vacunas;
-}
-
-/**
- * Vacunas VENCIDAS de las mascotas activas del cliente (una sola consulta para todas): alimenta la tarjeta «Vacuna vencida» del
- * Inicio. Misma regla que el historial de cada mascota. Solo lo suyo: nunca mascotas de otro cliente.
+ * Vacunas VENCIDAS de las mascotas activas del cliente (dos consultas para todas): alimenta la tarjeta «Vacuna vencida» del
+ * Inicio. Misma regla que el historial de cada mascota (las que no tienen fecha de aplicación solo se ven en la ficha). Solo lo
+ * suyo: nunca mascotas de otro cliente.
  */
 export async function vacunasPendientes(idUsuario) {
-  const r = await query(
-    `SELECT m.id_mascota, m.nombre AS mascota, t.id_tratamiento, c.fecha, s.nombre AS servicio,
-            t.tipo_tratamiento, t.medicamentos, t.proximo_control
-       FROM mascota m
-       JOIN cita c ON c.id_mascota = m.id_mascota
-       JOIN tratamiento t ON t.id_cita = c.id_cita
-       JOIN servicio s ON s.id_servicio = c.id_servicio
-      WHERE m.id_usuario = $1 AND m.estado = 'Activa'
-      ORDER BY m.id_mascota, c.fecha DESC, c.hora_inicio DESC, t.id_tratamiento DESC`,
-    [idUsuario],
-  );
-  const porMascota = new Map();
-  for (const t of r.rows) {
-    if (!porMascota.has(t.id_mascota)) porMascota.set(t.id_mascota, { mascota: t.mascota, tratamientos: [] });
-    porMascota.get(t.id_mascota).tratamientos.push(t);
-  }
+  const [mascotas, tratamientos, informadas] = await Promise.all([
+    query(`SELECT id_mascota, nombre FROM mascota WHERE id_usuario = $1 AND estado = 'Activa' ORDER BY id_mascota`, [idUsuario]),
+    query(
+      `SELECT m.id_mascota, t.id_tratamiento, c.fecha, s.nombre AS servicio,
+              t.tipo_tratamiento, t.medicamentos, t.proximo_control
+         FROM mascota m
+         JOIN cita c ON c.id_mascota = m.id_mascota
+         JOIN tratamiento t ON t.id_cita = c.id_cita
+         JOIN servicio s ON s.id_servicio = c.id_servicio
+        WHERE m.id_usuario = $1 AND m.estado = 'Activa'
+        ORDER BY c.fecha DESC, c.hora_inicio DESC, t.id_tratamiento DESC`,
+      [idUsuario],
+    ),
+    query(
+      `SELECT v.* FROM vacuna_registro v JOIN mascota m ON m.id_mascota = v.id_mascota
+        WHERE m.id_usuario = $1 AND m.estado = 'Activa' AND v.retirada_en IS NULL`,
+      [idUsuario],
+    ),
+  ]);
   const hoy = ahoraNegocio().fecha;
-  const pendientes = [];
-  for (const [id, { mascota, tratamientos }] of porMascota) {
-    for (const v of vacunasDeTratamientos(tratamientos, hoy)) {
-      if (v.estado === 'Vencida') pendientes.push({ id_mascota: id, mascota, vacuna: v.nombre, aplicada: v.aplicada, proxima: v.proxima });
-    }
-  }
-  return pendientes;
+  return mascotas.rows.flatMap(({ id_mascota: id, nombre }) => {
+    const suyas = (r) => r.rows.filter((x) => x.id_mascota === id);
+    return unirVacunas(suyas(tratamientos), suyas(informadas), hoy).vacunas
+      .filter((v) => v.estado === 'Vencida')
+      .map((v) => ({ id_mascota: id, mascota: nombre, vacuna: v.nombre, aplicada: v.aplicada, proxima: v.proxima }));
+  });
 }
 
 /**

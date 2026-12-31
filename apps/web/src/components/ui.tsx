@@ -350,16 +350,18 @@ export function LineaTiempo({ etiqueta, children }: { etiqueta?: string; childre
   return <ol className="pc-timeline" aria-label={etiqueta}>{children}</ol>
 }
 
-/** Evento del historial. `fecha` en formato 'YYYY-MM-DD'. */
-export function EventoTiempo({ fecha, titulo, detalle, meta, tono, children }: {
-  fecha: string; titulo: ReactNode; detalle?: ReactNode; meta?: ReactNode; tono?: 'exito' | 'aviso' | 'peligro' | 'neutro'; children?: ReactNode
+/** Evento del historial. `fecha` en formato 'YYYY-MM-DD'; con `soloMes` no se muestra el día (no se sabe) y sin fecha, un guion. */
+export function EventoTiempo({ fecha, soloMes = false, titulo, detalle, meta, tono, children }: {
+  fecha: string | null; soloMes?: boolean; titulo: ReactNode; detalle?: ReactNode; meta?: ReactNode; tono?: 'exito' | 'aviso' | 'peligro' | 'neutro'; children?: ReactNode
 }) {
   return (
     <li className={`pc-timeline__item${tono ? ` pc-timeline__item--${tono}` : ''}`}>
-      <time className="pc-timeline__fecha" dateTime={fecha.slice(0, 10)}>
-        <span className="pc-timeline__dia">{diaDelMes(fecha)}</span>
-        <span className="pc-timeline__mes">{mesCorto(fecha)} {fecha.slice(0, 4)}</span>
-      </time>
+      {fecha ? (
+        <time className="pc-timeline__fecha" dateTime={fecha.slice(0, soloMes ? 7 : 10)}>
+          <span className="pc-timeline__dia">{soloMes ? mesCorto(fecha) : diaDelMes(fecha)}</span>
+          <span className="pc-timeline__mes">{soloMes ? '' : `${mesCorto(fecha)} `}{fecha.slice(0, 4)}</span>
+        </time>
+      ) : <span className="pc-timeline__fecha"><span className="pc-timeline__dia" aria-hidden="true">–</span><span className="pc-sr">Sin fecha</span></span>}
       <span className="pc-timeline__riel" aria-hidden="true"><span className="pc-timeline__punto" /></span>
       <div className="pc-timeline__cuerpo">
         <span className="pc-timeline__titulo">{titulo}</span>

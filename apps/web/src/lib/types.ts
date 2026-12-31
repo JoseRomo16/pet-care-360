@@ -169,6 +169,8 @@ export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'persona
     sexo?: 'M' | 'H'
     fecha_nacimiento?: string | null
     esterilizado?: boolean
+    /** Alergias y enfermedades vigentes; `null` = no corresponde mostrarlas (no es «no tiene»). */
+    condiciones?: Pick<CondicionMascota, 'tipo' | 'descripcion' | 'origen'>[] | null
   }
   duracion_min: number
   /** Categoría del servicio (p. ej. «Estética» para baño y peluquería). */
@@ -312,12 +314,31 @@ export interface TratamientoHistorial {
 
 export type EstadoVacuna = 'Vencida' | 'Por vencer' | 'Al día' | 'Sin refuerzo'
 
+/** Quién lo dijo: PetCare la aplicó en una visita, la informó el propietario o la agregó un veterinario. */
+export type OrigenSalud = 'cliente' | 'veterinario'
+export type PrecisionFecha = 'exacta' | 'mes' | 'desconocida'
+
+/** Última aplicación de una vacuna, de PetCare (`id_tratamiento`) o informada (`id_vacuna`). */
 export interface VacunaHistorial {
-  id_tratamiento: number
+  id_tratamiento: number | null
+  id_vacuna: number | null
   nombre: string
   aplicada: string
+  /** 'mes': solo se sabe el mes y el año (`aplicada` es el día 1). */
+  aplicada_precision: 'exacta' | 'mes'
   proxima: string | null
   estado: EstadoVacuna
+  origen: 'petcare' | OrigenSalud
+  /** Quien la aplicó (PetCare) o la agregó (veterinario). */
+  profesional: string | null
+  veterinaria: string | null
+  verificada_por: string | null
+  verificada_en: string | null
+}
+
+/** Vacuna de la que nadie recuerda la fecha: nunca está «Al día». */
+export type VacunaSinFecha = Omit<VacunaHistorial, 'aplicada' | 'aplicada_precision' | 'estado'> & {
+  aplicada: null; aplicada_precision: 'desconocida'; estado: 'Vencida' | 'Por vencer' | 'Sin fecha'
 }
 
 /** Vacuna vencida de una mascota del cliente (Inicio). */
@@ -354,4 +375,54 @@ export interface HistorialMascota {
   pesos: { fecha: string; peso_kg: number }[]
   /** Vencida, Por vencer, Al día, Sin refuerzo. */
   vacunas: VacunaHistorial[]
+  vacunas_sin_fecha: VacunaSinFecha[]
+}
+
+// ── Datos de salud anteriores a PetCare (GET /mascotas/:id/salud) ────────
+interface RegistroSalud {
+  origen: OrigenSalud
+  /** Nombre del veterinario que lo agregó. */
+  registrada_por: string | null
+  puede_editar: boolean
+  /** Se envía al corregir o verificar: si el registro cambió, la API lo rechaza. */
+  version: number
+}
+
+export interface VacunaRegistro extends RegistroSalud {
+  id_vacuna: number
+  nombre: string
+  fecha: string | null
+  fecha_precision: PrecisionFecha
+  proximo_refuerzo: string | null
+  veterinaria: string | null
+  verificada_por: string | null
+  verificada_en: string | null
+  puede_verificar: boolean
+}
+
+export interface MedicamentoMascota extends RegistroSalud {
+  id_medicamento: number
+  nombre: string
+  para_que: string | null
+  dosis: string | null
+  frecuencia: string | null
+  desde: string | null
+  /** `null` = aún lo toma. */
+  hasta: string | null
+  actual: boolean
+  indicado_por: string | null
+}
+
+export interface CondicionMascota extends RegistroSalud {
+  id_condicion: number
+  tipo: 'alergia' | 'enfermedad'
+  descripcion: string
+}
+
+export interface SaludMascota {
+  /** 'cuidados' (personal que no es veterinario): solo alergias y enfermedades. */
+  alcance: 'completo' | 'cuidados'
+  condiciones: CondicionMascota[]
+  medicamentos: MedicamentoMascota[]
+  vacunas: VacunaRegistro[]
 }

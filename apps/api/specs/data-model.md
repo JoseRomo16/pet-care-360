@@ -1,7 +1,7 @@
 # Modelo de datos — PETCARE 360° API
 
 Fiel al MER y al diccionario de datos de la Entrega 2. El esquema real es la suma de las **21 migraciones**
-de `db/migrations/` (001 a 021; la 001 trae las 13 entidades y las demás las amplían sin romper nada); este
+de `db/migrations/` (001 a 022; la 001 trae las 13 entidades y las demás las amplían sin romper nada); este
 documento es el resumen de referencia y se comprobó contra una base con las 21 aplicadas (27 tablas, ver «Mapa de migraciones»).
 Todos los identificadores son `SERIAL`/`INT` PK autoincrementales (salvo `consentimiento`, que usa `BIGINT`).
 
@@ -44,11 +44,12 @@ agregan por migración nueva, sin alterar las 13 entidades.
 | LIQUIDACION | Pago registrado a un profesional por un rango de fechas | id_liquidacion | id_personal, id_registra | `020_produccion_profesional.sql` |
 | PRODUCCION | Lo que produjo cada visita para el profesional | id_cita | id_cita, id_personal, id_servicio | `020_produccion_profesional.sql` |
 | SOPORTE_SOLICITUD / SOPORTE_MENSAJE | «Necesito ayuda»: solicitudes y su conversación | id_solicitud / id_mensaje | id_usuario (**RESTRICT**) / id_solicitud | `021_ayuda_solicitudes.sql` |
+| VACUNA_REGISTRO / MEDICAMENTO_MASCOTA / CONDICION_MASCOTA | Datos de salud anteriores a PetCare, con su origen; las vacunas, con su verificación | id_vacuna / id_medicamento / id_condicion | id_mascota, id_personal | `022_historial_datos_anteriores.sql` |
 | SCHEMA_MIGRATIONS | Qué migraciones ya se aplicaron (`archivo`, `aplicada_en`); `GET /health` cuenta las que faltan | archivo | — | la crea `scripts/migrate.js`, no una migración |
 
 Todas las tablas tienen **RLS activo** (migración 004 y, en las nuevas, su propia migración): la API entra con el rol `petcare_app`, que salta RLS, y lo verifica `tests/security.test.js`.
 
-## Mapa de migraciones (001 a 021)
+## Mapa de migraciones (001 a 022)
 | # | Archivo | Qué cambia |
 |---|---------|-----------|
 | 001 | `001_init.sql` | Las 13 entidades del diccionario |
@@ -72,6 +73,7 @@ Todas las tablas tienen **RLS activo** (migración 004 y, en las nuevas, su prop
 | 019 | `019_pagos_prueba.sql` | `pago.es_prueba`; índices por día de Bogotá |
 | 020 | `020_produccion_profesional.sql` | `personal.porcentaje_pago`, `suscripcion_valor`, `liquidacion`, `produccion` |
 | 021 | `021_ayuda_solicitudes.sql` | `soporte_solicitud`, `soporte_mensaje` |
+| 022 | `022_historial_datos_anteriores.sql` | `vacuna_registro`, `medicamento_mascota`, `condicion_mascota` |
 
 Tras aplicar cualquier migración que cree tablas hay que volver a ejecutar `db/security/02_supabase_app_role.sql` (permisos de `petcare_app`); ver `DEPLOYMENT.md`.
 ## Reglas e invariantes (del diccionario)
@@ -117,6 +119,13 @@ Tras aplicar cualquier migración que cree tablas hay que volver a ejecutar `db/
 
 Los dominios de valores (`estado`, `rol`, `especie`, …) se implementan con
 restricciones `CHECK` para no depender de validación solo en la aplicación.
+
+## Migración 022 — datos de salud anteriores a PetCare
+Aditiva e idempotente; RLS activo en las tres tablas; no toca `mascota` ni `tratamiento`. Spec: `features/12-historial-medico.md`.
+- **VACUNA_REGISTRO**: `nombre`, `fecha` con `fecha_precision` (`exacta`|`mes`|`desconocida`), `proximo_refuerzo`, `veterinaria`, `origen` (`cliente`|`veterinario`), `id_personal`, `verificada_por`, `verificada_en`, `version`, `retirada_en`. CHECK: la fecha falta si y solo si es `desconocida`; quién y cuándo verificó van juntos, y solo si la informó el cliente.
+- **MEDICAMENTO_MASCOTA**: `nombre`, `para_que`, `dosis` y `frecuencia` (texto), `desde`, `hasta` (`NULL` = aún lo toma), `indicado_por`, `origen`, `id_personal`, `version`, `retirado_en`.
+- **CONDICION_MASCOTA**: `tipo` (`alergia`|`enfermedad`), `descripcion`, `origen`, `id_personal`, `activa`, `version`, `retirada_en`.
+- Nada se borra: retirar marca la fecha.
 
 ## Migración 021 — «Necesito ayuda» (solicitudes y bandeja del administrador)
 Aditiva e idempotente (`CREATE TABLE/INDEX IF NOT EXISTS`); RLS activo en las dos tablas; `GRANT` a `petcare_app` solo si el rol existe. Spec: `features/11-ayuda.md`.

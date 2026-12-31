@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import Inicio from '../pages/cliente/Inicio'
-import { DetalleMascota, EditarMascota, ListaMascotas, NuevaMascota } from '../pages/cliente/Mascotas'
+import { DetalleMascota } from '../pages/cliente/FichaMascota'
+import { EditarMascota, ListaMascotas, NuevaMascota } from '../pages/cliente/Mascotas'
 import { DetalleCitaCliente, ListaCitas } from '../pages/cliente/Citas'
 import Agendar from '../pages/cliente/Agendar'
 import { DetallePlan, ListaPlanes } from '../pages/cliente/Planes'
