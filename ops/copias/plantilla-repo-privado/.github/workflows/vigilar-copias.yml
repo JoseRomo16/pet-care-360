@@ -1,0 +1,40 @@
+# Vigilante: avisa si la última copia tiene más de 36 horas, aunque la copia diaria no haya fallado sino que ni siquiera arrancó.
+# Límite: si GitHub detiene TODOS los programados, este tampoco corre. Para eso están el vigilante externo opcional
+# (COPIAS_PING_URL) y la revisión del propietario.
+name: Vigilar copias
+
+on:
+  schedule:
+    - cron: '41 20 * * *'   # 3:41 p. m. en Bogotá
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Última copia de hace menos de 36 horas
+        run: |
+          ultima="$(gh release list --limit 500 --json tagName,publishedAt --jq '[.[] | select(.tagName | startswith("copia-")) | .publishedAt] | max // empty')"
+          horas=99999
+          if [ -n "$ultima" ]; then horas=$(( ($(date +%s) - $(date -d "$ultima" +%s)) / 3600 )); fi
+          if [ "$horas" -le 36 ]; then echo "Bien: la última copia es de hace $horas horas."; exit 0; fi
+          titulo='No hay copias recientes'
+          texto="La última copia guardada: ${ultima:-ninguna}. Entra en Actions → «Copia diaria»: si dice que está desactivada, pulsa «Enable workflow», y luego «Run workflow»."
+          abierto="$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == \"$titulo\")][0].number // empty")"
+          if [ -n "$abierto" ]; then gh issue comment "$abierto" --body "$texto"
+          else gh issue create --title "$titulo" --body "$texto" --assignee "$GITHUB_REPOSITORY_OWNER"; fi
+          echo "::error::$titulo"
+          exit 1
