@@ -32,7 +32,7 @@ En la visita ves las condiciones médicas registradas, sus datos, vacunas y peso
 En **Historial** ves tus visitas realizadas y no atendidas, con la calificación y el comentario del cliente cuando los deja.
 
 ## ¿Cómo escribo a la administración?
-Usa **Necesito ayuda** (en el celular, desde el menú de tu cuenta). La respuesta llega en la app y por correo.
+Entra a **Ayuda** (en el celular, abre el menú de tu cuenta y elige **Mis solicitudes**) y pulsa **Necesito ayuda** o **Nueva solicitud**. La respuesta llega en la app y por correo.
 
 ## ¿Cómo se calcula mi pago?
 La app registra lo que produce cada visita y la administración anota los pagos que te hace; la app no mueve dinero. POR COMPLETAR: condiciones de pago que defina la administración.

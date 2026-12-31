@@ -25,7 +25,7 @@ En movimientos, filtra las fechas y descarga el archivo CSV. Si hay demasiadas f
 En **Finanzas**, abre **Profesionales**, elige a la persona y el periodo y pulsa **Registrar pago**. La app solo lo anota: el dinero se entrega por fuera. Si alguna visita está sin monto, define antes su porcentaje.
 
 ## ¿Cómo respondo, cierro y reabro una solicitud?
-En **Ayuda** (bandeja), abre la solicitud, escribe **Tu respuesta** y envíala. La persona la ve en la app y le llega por correo. Ciérrala cuando quede resuelta; solo la administración puede reabrirla. Una respondida sin contestación se cierra sola pasado un tiempo, excepto las de datos personales.
+En **Ayuda** (en el celular, **Solicitudes de ayuda** en el menú de tu cuenta), abre la solicitud, escribe **Tu respuesta** y envíala. La persona la ve en la app y le llega por correo. Ciérrala cuando quede resuelta; solo la administración puede reabrirla. Una respondida sin contestación se cierra sola pasado un tiempo, excepto las de datos personales.
 
 ## ¿Cómo atiendo una solicitud de datos personales?
 Van primero en la bandeja porque tienen plazo legal en días hábiles. Responde antes de la fecha límite; no se puede cerrar sin responder y no se cierra sola. El correo no lleva el texto: se lee en la app.
