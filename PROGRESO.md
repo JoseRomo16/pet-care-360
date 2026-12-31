@@ -21,7 +21,7 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 12 | Documentación D2: ayuda al cliente (11 artículos, `/ayuda` ampliada y 50 preguntas de evaluación) | `docs/ayuda-cliente` | Integrado (#33, 30 de diciembre). Solo documentación y textos de `/ayuda` |
 | 13 | Documentación D3: mesa de ayuda (catálogo de errores, 20 casos, escalamiento y manuales del profesional y del administrador) | `docs/mesa-de-ayuda` | Integrado (#34, 30 de diciembre). Solo documentación |
 | 14 | Documentación D4: soporte técnico (arquitectura, integraciones, fallas, conciliación, paso de Wompi a real y copias) y correcciones de los manuales de D3 | `docs/soporte-tecnico` | Integrado (#35, 30 de diciembre). Solo documentación |
-| 15 | Arreglos antes de cobrar de verdad: planes por modo de pago, llaves de Wompi, fallos silenciosos, reprogramar fuera de plazo | `fix/antes-de-cobros-reales` | PR abierto, sin integrar. Sin migración |
+| 15 | Arreglos antes de cobrar de verdad: planes por modo de pago, llaves de Wompi, fallos silenciosos, reprogramar fuera de plazo y texto del plazo de cancelación | `fix/antes-de-cobros-reales` | PR abierto, sin integrar. Sin migración |
 
 ## Pendiente fuera de estos PR
 - Datos legales y de contacto reales (P1-6): los entrega el propietario; no se inventan.
@@ -222,3 +222,5 @@ Los cuatro fallos anotados al escribir D4, reproducidos primero con una prueba q
 3. **Fallos silenciosos.** El workflow de recordatorios falla si la conciliación, la ayuda o la liberación de reservas devuelven `null`, o si fallan todos los correos (dos o más);
    advierte por envíos sueltos o Wompi sin respuesta, y no escribe la respuesta de la API en el registro.
 4. **Reprogramar.** Fuera de plazo la administración no ve el botón, sino qué puede hacer.
+
+**Plazo de cancelación (commit aparte).** En la web se muestra solo la hora si vence hoy; si no, «mañana» o el día. En los correos va siempre la fecha completa.

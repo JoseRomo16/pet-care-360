@@ -43,6 +43,9 @@ const fmtCorta = fmt({ day: 'numeric', month: 'short', year: 'numeric' })
 const fmtDiaSemana = fmt({ weekday: 'short' })
 const fmtMes = fmt({ month: 'short' })
 
+/** «sábado 2 de enero», siempre con el día y el número (sin «hoy» ni «mañana»). */
+export const diaConNombre = (iso: string): string => fmtLarga.format(fechaDeCalendario(iso)).replace(',', '')
+
 /** «martes 15 de octubre», o «hoy» / «mañana». */
 export function fechaLarga(iso: string): string {
   const hoy = hoyISO()

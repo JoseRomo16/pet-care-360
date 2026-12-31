@@ -78,13 +78,14 @@ const SQL_CITA = `
     LEFT JOIN usuario_preferencias pp ON pp.id_usuario = p.id_usuario
    WHERE c.id_cita = $1`;
 
-/** Último instante en que el cliente puede cancelar desde la app: «9:00 a. m.» (o con fecha si cae otro día). */
+/**
+ * Último instante en que el cliente puede cancelar desde la app: «el sábado, 2 de enero de 2027 a las 2:00 p. m.».
+ * En un correo va SIEMPRE con la fecha: quien lo lee puede abrirlo otro día, así que «hoy» o la hora sola engañarían.
+ */
 function limiteCancelacion(fecha, hora) {
-  const ms = Date.parse(`${fecha}T${hora}:00-05:00`) - env.citaCancelarAntelacionMin * 60000;
-  const limite = new Date(ms);
+  const limite = new Date(Date.parse(`${fecha}T${hora}:00-05:00`) - env.citaCancelarAntelacionMin * 60000);
   const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(limite);
-  const h = plantillas.horaBogota(limite);
-  return dia === fecha ? `las ${h}` : `el ${plantillas.fechaLarga(dia).toLowerCase()} a las ${h}`;
+  return `el ${plantillas.fechaLarga(dia).toLowerCase()} a las ${plantillas.horaBogota(limite)}`;
 }
 /** Reservó con menos de una hora de margen sobre el límite para cancelar. */
 const pocoMargenParaCancelar = (c) =>

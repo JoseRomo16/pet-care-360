@@ -1,4 +1,4 @@
-import { fechaLarga, horaDeInstante, hoyISO } from './format'
+import { diaConNombre, horaDeInstante, hoyISO, sumarDias } from './format'
 import type { Cita } from './types'
 
 /** «Calle 18 #25-30, Pasto»: la dirección de la visita con su ciudad (citas anteriores a la 017 traen «Pasto»). */
@@ -25,17 +25,25 @@ export function estadoVisible(c: Pick<Cita, 'estado' | 'en_camino_desde'>): Esta
 }
 
 /**
- * Último momento para cancelar o reprogramar, ya redactado para el cliente («las 9:00 a. m.» o «el martes 5 de enero, 11:00 p. m.»).
+ * Último momento para cancelar o reprogramar, ya redactado para el cliente (ver `textoInstante`).
  * `minutos` es la antelación que fija la API: aquí solo se muestra, no se decide nada.
  */
-export function textoLimite(fecha: string, horaInicio: string, minutos: number): string {
-  return textoInstante(new Date(inicioDeVisita(fecha, horaInicio) - minutos * 60_000).toISOString(), fecha)
+export function textoLimite(fecha: string, horaInicio: string, minutos: number, ahora = Date.now()): string {
+  return textoInstante(new Date(inicioDeVisita(fecha, horaInicio) - minutos * 60_000).toISOString(), ahora)
 }
 
-/** Un instante que entrega la API (`cancelable_hasta`) como «las 9:00 a. m.» (o con fecha si cae otro día que la cita). */
-export function textoInstante(iso: string, fechaCita: string): string {
-  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(iso))
-  return dia === fechaCita ? `las ${horaDeInstante(iso)}` : `el ${fechaLarga(dia)}, ${horaDeInstante(iso)}`
+const diaEnBogota = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(ms))
+
+/**
+ * Un instante que entrega la API (`cancelable_hasta`) como «las 9:00 a. m.» SOLO si es hoy (en Colombia). Otro día se dice
+ * cuál: «mañana, 9:00 a. m.» o «el sábado 2 de enero, 9:00 a. m.». Da igual qué día sea la visita.
+ */
+export function textoInstante(iso: string, ahora = Date.now()): string {
+  const dia = diaEnBogota(Date.parse(iso))
+  const hoy = diaEnBogota(ahora)
+  if (dia === hoy) return `las ${horaDeInstante(iso)}`
+  if (dia === sumarDias(hoy, 1)) return `mañana, ${horaDeInstante(iso)}`
+  return `el ${diaConNombre(dia)}, ${horaDeInstante(iso)}`
 }
 
 /**

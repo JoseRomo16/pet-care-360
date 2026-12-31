@@ -16,7 +16,7 @@ revisado: 2026-12-28
 ---
 
 ## ¿Hasta cuándo puedo cancelar o reprogramar una cita?
-Puedes cancelar o reprogramar desde la app hasta un límite antes de la hora de inicio de la visita. La hora exacta de tu cita la ves en su detalle («Puedes cancelar o reprogramar hasta…») y también al reservar, antes de confirmar. Pasado ese límite, la app ya no permite cancelar ni reprogramar: el profesional ya está organizando su ruta.
+Puedes cancelar o reprogramar desde la app hasta un límite antes de la hora de inicio de la visita. La hora exacta de tu cita la ves en su detalle («Puedes cancelar o reprogramar hasta…») y también al reservar, antes de confirmar. Si el límite es hoy verás solo la hora; si es otro día, también la fecha. Pasado ese límite, la app ya no permite cancelar ni reprogramar: el profesional ya está organizando su ruta.
 
 Solo se pueden cancelar o reprogramar las citas que están «Programada» o «Confirmada».
 
