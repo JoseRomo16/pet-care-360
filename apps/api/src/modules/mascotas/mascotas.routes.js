@@ -2,14 +2,18 @@ import { Router } from 'express';
 import * as controller from './mascotas.controller.js';
 import { validate } from '../../middleware/validate.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
+import saludRoutes from '../salud/salud.routes.js';
 import { crearMascotaSchema, actualizarMascotaSchema, idParamSchema, buscarQuerySchema } from './mascotas.schema.js';
 
 const router = Router();
 
 router.use(requireAuth);
 
-// Historial de salud: lo leen el dueño, el Administrador y el Personal que haya atendido
-// (o tenga agendada) a la mascota. El service aplica ese alcance; ajena → 404.
+// Datos de salud anteriores a PetCare (vacunas, medicamentos y condiciones informados).
+router.use(saludRoutes);
+
+// Historial de salud: lo leen el dueño, el Administrador y el Personal con una visita confirmada de la mascota, hasta 30 días
+// después. El alcance lo decide `accesoSalud` (módulo salud); sin acceso → 404.
 router.get('/:id/historial', requireRole('Cliente', 'Personal', 'Administrador'),
   validate(idParamSchema, 'params'), controller.historial);
 
