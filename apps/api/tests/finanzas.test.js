@@ -396,9 +396,12 @@ describe('Finanzas · planes vendidos', () => {
     const c = await cliente('SinPago');
     const r = await request(app).post('/api/v1/pagos/checkout').set(auth(c.token)).send({ id_mascota: c.idMascota, id_plan: 1, medio_pago: 'Tarjeta' }); // queda Pendiente
     expect(r.status).toBe(201);
+    // Una suscripción «Activa» sin ningún pago tampoco es una venta.
+    const sinPago = (await query(`INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
+      VALUES ($1, 2, CURRENT_DATE, CURRENT_DATE + 30, 'Activa') RETURNING id_suscripcion`, [c.idMascota])).rows[0].id_suscripcion;
     const filas = (await get('/planes?limit=100', admin)).body.data;
     expect(filas.some((f) => f.id_suscripcion === r.body.pago.id_suscripcion)).toBe(false);
-    expect(filas.some((f) => f.plan === 'Plan de pruebas (inactivo)')).toBe(false);
+    expect(filas.some((f) => f.id_suscripcion === sinPago)).toBe(false);
   });
 });
 

@@ -6,7 +6,7 @@ import {
   useProfesionalesParaCambio, useRetirarAviso,
 } from '../../lib/queries'
 import { useAhora } from '../../lib/useAhora'
-import { visitaYaEmpezo } from '../../lib/citas'
+import { visitaYaEmpezo, ventanaAbierta } from '../../lib/citas'
 import { erroresPorCampo } from '../../lib/api'
 import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
 import { useResumenAyuda, type ResumenAdmin } from '../../lib/ayuda'
@@ -484,7 +484,9 @@ export function DetalleCitaAdmin() {
                   )}
                   {abierta ? (
                     <>
-                      <ReprogramarCita cita={c} />
+                      {ventanaAbierta(c.reprogramable_hasta, ahora) ? <ReprogramarCita cita={c} /> : (
+                        <p className="pc-texto pc-muted">El plazo para reprogramar ya pasó. Puedes {yaEmpezo ? 'cancelar la cita' : 'cambiar de profesional o cancelar la cita'}.</p>
+                      )}
                       {!yaEmpezo && <Boton variante="secondary" bloque icono={UserCog} onClick={() => setCambiando(true)}>Cambiar profesional</Boton>}
                       <Boton variante="secondary" bloque icono={XCircle} onClick={() => setCancelando(true)}>Cancelar cita</Boton>
                       {puedeInasistencia && (

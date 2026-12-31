@@ -8,7 +8,7 @@ import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
 import { exigirCobertura } from '../citas/cobertura.js';
 import { validarReserva, insertarReserva, bloquearAgendaDelDia, exigirAnticipacion } from '../citas/citas.service.js';
 import { liberarReservasVencidas, MOTIVO_PAGO_RECHAZADO, MOTIVO_PAGO_TARDIO, MOTIVOS_PAGO } from '../citas/retencion.js';
-import { SQL_TIENE_USOS } from '../suscripciones/uso.js';
+import { SQL_TIENE_USOS, sqlPagadoEnModo } from '../suscripciones/uso.js';
 import * as devoluciones from '../devoluciones/devoluciones.service.js';
 import * as avisos from '../notificaciones/notificaciones.service.js';
 import { congelarValorDePlan } from '../finanzas/produccion.js';
@@ -63,8 +63,8 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
     // dos veces. Uno agotado o vencido sí se puede volver a comprar; cambiar a OTRO plan siempre se permite.
     const activo = await client.query(
       `SELECT 1 FROM suscripcion s WHERE s.id_mascota = $1 AND s.id_plan = $2 AND s.estado = 'Activa'
-          AND s.fecha_fin >= $3::date AND ${SQL_TIENE_USOS} LIMIT 1`,
-      [id_mascota, id_plan, ahoraNegocio().fecha],
+          AND s.fecha_fin >= $3::date AND ${SQL_TIENE_USOS} AND ${sqlPagadoEnModo('$4')} LIMIT 1`,
+      [id_mascota, id_plan, ahoraNegocio().fecha, env.pagos.modoPrueba],
     );
     if (activo.rowCount > 0) throw new AppError('PLAN_YA_ACTIVO', 409, 'Esta mascota ya tiene este plan activo y aún le quedan usos');
     const previo = await client.query(
@@ -79,8 +79,8 @@ export async function crearCheckout(idUsuario, { id_mascota, id_plan, medio_pago
     const enCurso = await client.query(
       `SELECT 1 FROM pago p JOIN suscripcion s ON s.id_suscripcion = p.id_suscripcion
         WHERE s.id_mascota = $1 AND s.id_plan = $2 AND p.estado = 'Pendiente' AND p.expira_en > now()
-          AND p.id_transaccion IS NOT NULL LIMIT 1`,
-      [id_mascota, id_plan],
+          AND p.id_transaccion IS NOT NULL AND p.es_prueba = $3 LIMIT 1`,
+      [id_mascota, id_plan, env.pagos.modoPrueba],
     );
     if (enCurso.rowCount > 0) throw new AppError('PLAN_YA_ACTIVO', 409, 'Ya hay un pago en proceso para este plan y esta mascota');
 
@@ -133,7 +133,7 @@ function aplicarEnTransaccion(ev, proveedor, despues) {
       'UPDATE pago_evento SET resultado = $3 WHERE proveedor = $1 AND checksum = $2', [proveedor, ev.checksum, resultado]);
 
     const r = await client.query(
-      `SELECT p.id_pago, p.valor, p.estado, p.estado_pasarela, p.id_transaccion, p.id_suscripcion, p.id_cita, p.proveedor
+      `SELECT p.id_pago, p.valor, p.estado, p.estado_pasarela, p.id_transaccion, p.id_suscripcion, p.id_cita, p.proveedor, p.es_prueba
          FROM pago p WHERE p.referencia = $1 FOR UPDATE`, [ev.referencia]);
     if (r.rowCount === 0) { await reg('desconocido'); return 'desconocido'; }
     const pago = r.rows[0];
@@ -172,9 +172,10 @@ function aplicarEnTransaccion(ev, proveedor, despues) {
       const m = await client.query('SELECT id_mascota FROM suscripcion WHERE id_suscripcion = $1', [pago.id_suscripcion]);
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-mascota:${m.rows[0].id_mascota}`]);
       await client.query(
-        `UPDATE suscripcion SET estado = CASE WHEN fecha_fin < $3::date THEN 'Vencida' ELSE 'Cancelada' END
-          WHERE id_mascota = $1 AND estado = 'Activa' AND id_suscripcion <> $2`,
-        [m.rows[0].id_mascota, pago.id_suscripcion, ahoraNegocio().fecha]);
+        // Solo cierra planes pagados en el MISMO modo que este pago: los del otro modo se conservan.
+        `UPDATE suscripcion s SET estado = CASE WHEN fecha_fin < $3::date THEN 'Vencida' ELSE 'Cancelada' END
+          WHERE id_mascota = $1 AND estado = 'Activa' AND id_suscripcion <> $2 AND ${sqlPagadoEnModo('$4')}`,
+        [m.rows[0].id_mascota, pago.id_suscripcion, ahoraNegocio().fecha, pago.es_prueba]);
       await client.query(
         `UPDATE suscripcion s SET estado = 'Activa', fecha_inicio = $2::date,
                 fecha_fin = $2::date + (s.fecha_fin - s.fecha_inicio)

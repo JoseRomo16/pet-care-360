@@ -26,15 +26,15 @@ Pregunta a Wompi por las anulaciones automáticas que no se han cerrado y las ci
 No hay alarma propia. Revisa en este orden:
 
 1. **Actions → Recordatorios**: la última ejecución debe ser de la última media hora (dentro del horario; GitHub puede retrasarse).
-2. Abre la ejecución y lee `devoluciones` en la respuesta. Trae `revisadas`, `cerradas`, `vencidas` y `sin_respuesta`. Si es `null`, la conciliación falló **aunque la ejecución salga en verde**.
+2. Abre la ejecución. El registro muestra cuántas devoluciones se revisaron, cerraron y vencieron. Si la conciliación falla, la ejecución **termina en rojo**; si Wompi no respondió o alguna no se pudo revisar, sale en verde con una advertencia.
 3. En los registros de Render, busca `security.devoluciones_conciliacion_fallida`.
 4. En **Devoluciones**, una «Solicitada» con muchas horas de antigüedad dentro del horario es señal de que no está corriendo.
 
 ## ¿Qué hago si no está corriendo?
 1. Si el workflow está desactivado o sin ejecuciones: [`github-actions.md`](./github-actions.md).
 2. Si la ejecución falla: [fallas de recordatorios](./fallas.md).
-3. Si `devoluciones` es `null`: mira el error en los registros de Render y escala al propietario.
+3. Si el error dice que falló la conciliación: mira el error en los registros de Render y escala al propietario.
 4. Para correrla ya: **Run workflow** en Recordatorios.
 5. Mientras tanto, la administración puede usar **Reintentar anulación**, que consulta a Wompi antes de actuar. No devuelvas por fuera una «Solicitada».
 
-Si `sin_respuesta` es alto de forma repetida, revisa la llave privada y el estado de Wompi.
+Si la advertencia de Wompi sin respuesta se repite, revisa la llave privada y el estado de Wompi.

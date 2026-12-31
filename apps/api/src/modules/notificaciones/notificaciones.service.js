@@ -423,7 +423,13 @@ async function recordatoriosSalud({ ahora, limite }) {
  * puede ejecutar cuantas veces se quiera. `ahora` se inyecta en las pruebas.
  */
 export async function procesarRecordatorios({ ahora = new Date(), limite = 100 } = {}) {
-  const reservasLiberadas = await liberarReservasVencidas(); // horarios de pagos que caducaron
+  // Horarios de pagos que caducaron. Si falla, los recordatorios salen igual: queda en null y el workflow termina en rojo.
+  let reservasLiberadas = null;
+  try {
+    reservasLiberadas = await liberarReservasVencidas();
+  } catch (err) {
+    logSecurityEvent('reservas_liberacion_fallida', { error: err.code ?? err.message });
+  }
   const tope = Math.min(Math.max(Number(limite) || 100, 1), 500);
   const ctx = { ahora: ahora.toISOString(), limite: tope };
   const cita24h = await recordatoriosCita({ ...ctx, etiqueta: '24h', desdeHoras: 3, hastaHoras: 24 });

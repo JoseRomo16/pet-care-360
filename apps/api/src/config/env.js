@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import dotenv from 'dotenv';
 import { normalizarCiudad } from '../utils/ciudades.js';
+import { revisarAmbienteWompi } from './wompi.js';
 
 dotenv.config();
 
@@ -68,6 +69,7 @@ if (pagosProveedor === 'wompi') {
   for (const k of ['WOMPI_PUBLIC_KEY', 'WOMPI_PRIVATE_KEY', 'WOMPI_EVENTS_SECRET', 'WOMPI_INTEGRITY_SECRET']) {
     if (!process.env[k]) throw new Error(`Con PAGOS_PROVEEDOR=wompi falta la variable ${k}`);
   }
+  revisarAmbienteWompi(process.env);
   if (isProd && !process.env.APP_URL) throw new Error('APP_URL es obligatoria en producción para el retorno de Wompi');
 }
 

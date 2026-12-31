@@ -48,6 +48,10 @@ Reglas:
   Cuerpo opcional `{ "limite": n }` (1–500 por tipo, defecto 100). Respuesta: conteos `enviados`/`fallidos` por tipo.
 - `npm run recordatorios` (local). `.github/workflows/recordatorios.yml`: cada 30 min + manual
   (secretos `API_URL`, `CRON_SECRET`). El cron de GitHub no es exacto (retrasos de minutos a ~1 h, disparos omitidos).
+- Si fallan la liberación de reservas, la conciliación o el mantenimiento de ayuda, los recordatorios salen igual (el campo queda en `null`).
+- El workflow termina en **rojo** si `devoluciones`, `ayuda` o `reservasLiberadas` son `null`, o si fallan todos los correos de la pasada (dos o
+  más, sin ninguno enviado). Unos pocos correos fallidos o devoluciones sin respuesta de Wompi solo **advierten**. El registro muestra cifras, nunca
+  la respuesta (`.github/scripts/revisar-recordatorios.mjs`).
 
 ## Devoluciones (transaccionales: se envían siempre, sin preferencia)
 | Tipo | Destinatario | Cuándo |

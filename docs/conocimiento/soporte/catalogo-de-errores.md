@@ -96,7 +96,7 @@ Cada error de la API tiene un código y un mensaje en español. La persona ve el
 | `PLAN_SIN_USOS` | Ya usó las atenciones incluidas | Comprar otro o pagar por separado. |
 | `SERVICIO_FUERA_DEL_PLAN` | El plan no incluye ese servicio | Pagarlo por separado. |
 | `PLAN_FUERA_DE_VIGENCIA` | La fecha pasa el vencimiento | Elegir un día dentro de la vigencia o pagar por separado. |
-| `SUSCRIPCION_INVALIDA` | El plan no sirve para esa mascota o no está activo | Revisar de qué mascota es el plan. |
+| `SUSCRIPCION_INVALIDA` | El plan no sirve para esa mascota, no está activo o se pagó en otro modo de pago (de prueba o real) | Revisar de qué mascota es el plan. Si se pagó en otro modo, no sirve ahora: escalar al propietario. |
 | `PAGO_REQUERIDO` | Esta atención se paga | Seguir al pago. |
 | `PLAN_SIN_PRECIO` / `SERVICIO_SIN_PRECIO` | No tiene precio cobrable | La administración corrige el precio en el catálogo. |
 | `PAGO_NO_PENDIENTE` | Ese pago ya no se puede continuar | Hacer la compra de nuevo cuando venza. |

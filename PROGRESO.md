@@ -20,7 +20,8 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 11 | Pagos: devolución anulada en Wompi pero «Fallida» en PetCare, «Ir a pagar» sin poder pagar y motivos de cancelación por pago | `fix/pagos-wompi` | **Integrado (#32, merge `45df0b4`, 30 de diciembre).** Sin migración ni variables nuevas. CI en verde (API 663, web y las E2E dos veces sobre la misma base). Sección «Pagos y devoluciones con Wompi» más abajo |
 | 12 | Documentación D2: ayuda al cliente (11 artículos, `/ayuda` ampliada y 50 preguntas de evaluación) | `docs/ayuda-cliente` | Integrado (#33, 30 de diciembre). Solo documentación y textos de `/ayuda` |
 | 13 | Documentación D3: mesa de ayuda (catálogo de errores, 20 casos, escalamiento y manuales del profesional y del administrador) | `docs/mesa-de-ayuda` | Integrado (#34, 30 de diciembre). Solo documentación |
-| 14 | Documentación D4: soporte técnico (arquitectura, integraciones, fallas, conciliación, paso de Wompi a real y copias) y correcciones de los manuales de D3 | `docs/soporte-tecnico` | PR abierto, sin integrar. Solo documentación |
+| 14 | Documentación D4: soporte técnico (arquitectura, integraciones, fallas, conciliación, paso de Wompi a real y copias) y correcciones de los manuales de D3 | `docs/soporte-tecnico` | Integrado (#35, 30 de diciembre). Solo documentación |
+| 15 | Arreglos antes de cobrar de verdad: planes por modo de pago, llaves de Wompi, fallos silenciosos, reprogramar fuera de plazo | `fix/antes-de-cobros-reales` | PR abierto, sin integrar. Sin migración |
 
 ## Pendiente fuera de estos PR
 - Datos legales y de contacto reales (P1-6): los entrega el propietario; no se inventan.
@@ -211,3 +212,13 @@ Fallos comprobados con Wompi en modo de pruebas (28 de diciembre de 2026). **Sin
 **Ajuste tras la revisión del #32.** La conciliación revisa primero las `Solicitada`, sin límite de antigüedad, y las `Fallida` de los últimos 30 días solo en el cupo que sobre; empezando cada vez en un punto distinto dentro de cada grupo para que unas pocas sin respuesta no se lleven todas las pasadas; y solo pagos del modo activo (`pago.es_prueba`). Un 404 de Wompi ya no se confunde con «no respondió»: pasado el plazo queda «Fallida» con esa nota.
 **Cierre verificado:** una `Fallida` cuya transacción Wompi no encuentra (o no coincide) se cierra desde el panel con confirmación expresa y nota; queda quién, cuándo y un evento de seguridad. **Modo:** Devoluciones (lista, resumen, aviso del Panel y acciones) solo ve el modo activo.
 **Pruebas sin fecha fija:** las E2E eligen un día con horarios libres y un hueco real; las de la API usan `futura()` / `diaAtendible()`; el CI corre además `main` cada semana.
+
+## Antes de cobrar de verdad (`fix/antes-de-cobros-reales`)
+Los cuatro fallos anotados al escribir D4, reproducidos primero con una prueba que fallaba. **Sin migración y sin variables nuevas.**
+
+1. **Planes y modo de pago.** Un plan solo sirve en el modo (prueba o real) de su pago aprobado: agendar, reprogramar, ampliar vigencia y «Mis planes». Un plan o pago en curso del otro modo
+   no bloquea la compra y aprobar un pago no cierra planes del otro modo. No se borra ni cancela nada. Una suscripción sin ningún pago aprobado ya no sirve para agendar.
+2. **Llaves de Wompi.** Si mezclan pruebas y producción la API no arranca; un prefijo desconocido solo advierte. Los mensajes nombran variables, nunca valores.
+3. **Fallos silenciosos.** El workflow de recordatorios falla si la conciliación, la ayuda o la liberación de reservas devuelven `null`, o si fallan todos los correos (dos o más);
+   advierte por envíos sueltos o Wompi sin respuesta, y no escribe la respuesta de la API en el registro.
+4. **Reprogramar.** Fuera de plazo la administración no ve el botón, sino qué puede hacer.

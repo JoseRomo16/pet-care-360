@@ -1,5 +1,6 @@
 import { query } from '../../config/db.js';
 import { ahoraNegocio } from '../../utils/tiempo.js';
+import { env } from '../../config/env.js';
 import { sqlConsume, estadoEfectivo, vigenciaRestanteDias } from './uso.js';
 
 /**
@@ -41,8 +42,10 @@ export async function listarDeUsuario(idUsuario) {
        JOIN mascota m ON m.id_mascota = s.id_mascota
        JOIN plan pl   ON pl.id_plan   = s.id_plan
       WHERE m.id_usuario = $1
+        -- Solo las del modo de pago activo (de prueba o real): las otras no sirven ahora (ver uso.js).
+        AND EXISTS (SELECT 1 FROM pago p WHERE p.id_suscripcion = s.id_suscripcion AND p.es_prueba = $2)
       ORDER BY s.fecha_inicio DESC, s.id_suscripcion DESC`,
-    [idUsuario],
+    [idUsuario, env.pagos.modoPrueba],
   );
   if (r.rowCount === 0) return [];
   const todos = await usosPorSuscripcion(r.rows.map((s) => s.id_suscripcion));
