@@ -15,6 +15,7 @@ Cubren los flujos críticos con un navegador real y **correo real** (Mailpit):
 | `recuperacion.spec.ts` | Recuperar contraseña: enlace por Mailpit, nueva contraseña, la anterior deja de servir y el enlace es de un solo uso |
 | `foto.spec.ts` | Foto de perfil: rechaza un archivo que no es imagen, sube un PNG diminuto, persiste tras recargar y se quita |
 | `publicas.spec.ts` | Portada, `/privacidad`, `/terminos`, `/ayuda` (con el correo de soporte) y redirección a `/acceso` de las rutas protegidas |
+| `clientes-admin.spec.ts` | Administrador: buscar un cliente (sin tildes), ficha, cita y vuelta con la búsqueda intacta; agendar con la mascota elegida, abrir su devolución, sin resultados, 404 y llegada desde el celular |
 | `reservas.spec.ts` | QA PR B: formato de celular y documento en el registro (se guardan normalizados, la ciudad no es texto libre), aviso «solo atendemos en Pasto» al agendar, ciudad antigua conservada en el perfil, primer día con 2 h de anticipación, el diálogo de reprogramar abre en el día de la cita, Términos/Política con datos pendientes y canal de contacto visible |
 
 Proyectos: `chromium` (escritorio, todo) y `movil` (Pixel 7 emulado, solo `registro`, `cliente` y `recuperacion`).
