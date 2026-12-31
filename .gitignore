@@ -7,3 +7,6 @@ __pycache__/
 # Correos generados en local
 apps/api/.mail-outbox/
 apps/api/.mail-preview/
+
+# Fórmulas de ejemplo generadas en local
+apps/api/.formula-preview/
