@@ -2,7 +2,7 @@ import { query, withTransaction } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { ahoraNegocio, aMinutos, aHHMM, fechaLarga } from '../../utils/tiempo.js';
-import { usadosDeServicio, sqlConsume, consumeUso } from '../suscripciones/uso.js';
+import { usadosDeServicio, sqlConsume, consumeUso, pagadoEnModo } from '../suscripciones/uso.js';
 import { liberarReservasVencidas, MOTIVOS_PAGO } from './retencion.js';
 import * as devoluciones from '../devoluciones/devoluciones.service.js';
 import { exigirDiaAtendible, motivoSinAtencion } from '../../utils/festivos.js';
@@ -164,6 +164,10 @@ async function exigirUsoDePlan(client, { idSuscripcion, idMascota, idServicio, f
   const { estado, fecha_fin: fechaFin, plan } = sus.rows[0];
   if (estado === 'Pendiente' || estado === 'Cancelada') {
     throw AppError.negocio('SUSCRIPCION_INVALIDA', `Tu plan ${plan} ya no está activo. Puedes comprar otro plan o pagar esta atención por separado`);
+  }
+  if (!await pagadoEnModo(client, idSuscripcion)) {
+    throw AppError.negocio('SUSCRIPCION_INVALIDA',
+      `Tu plan ${plan} se pagó en otro modo de pago y ahora no se puede usar. Puedes comprar otro plan o pagar esta atención por separado`);
   }
   if (estado === 'Vencida' || fechaFin < ahoraNegocio().fecha) {
     throw AppError.negocio('PLAN_VENCIDO',
@@ -348,8 +352,12 @@ export async function reprogramar(user, idCita, { fecha, hora }) {
     }
     // Una cita cubierta por un plan no puede quedar fuera de la vigencia de ese plan.
     const plan = (await client.query(
-      `SELECT s.fecha_fin, pl.nombre FROM cita c JOIN suscripcion s ON s.id_suscripcion = c.id_suscripcion
+      `SELECT s.id_suscripcion, s.fecha_fin, pl.nombre FROM cita c JOIN suscripcion s ON s.id_suscripcion = c.id_suscripcion
          JOIN plan pl ON pl.id_plan = s.id_plan WHERE c.id_cita = $1`, [idCita])).rows[0];
+    if (plan && !await pagadoEnModo(client, plan.id_suscripcion)) {
+      throw AppError.negocio('SUSCRIPCION_INVALIDA',
+        `Esta cita usa el plan ${plan.nombre}, pagado en otro modo de pago: no se puede reprogramar. Se puede cancelar`);
+    }
     if (plan && fecha > plan.fecha_fin) {
       throw AppError.negocio('PLAN_FUERA_DE_VIGENCIA',
         `Esta cita está cubierta por tu plan ${plan.nombre}, que vence el ${fechaLarga(plan.fecha_fin)}: elige una fecha hasta ese día`);
@@ -538,7 +546,8 @@ export async function obtener(user, idCita) {
     detalle.realizable_desde = v.realizable_desde;
     detalle.no_atendida_desde = v.no_atendida_desde;
     if (plan && detalle.plan.uso === 'devuelto' && cita.estado === 'No atendida'
-        && (plan.estado === 'Vencida' || plan.fecha_fin < ahoraNegocio().fecha)) {
+        && (plan.estado === 'Vencida' || plan.fecha_fin < ahoraNegocio().fecha)
+        && await pagadoEnModo({ query }, cita.id_suscripcion)) {
       // El uso volvió a un plan que ya venció: al cliente no le sirve sin ampliar la vigencia (lo decide el administrador).
       detalle.plan.requiere_extension = true;
       detalle.plan.fecha_fin = plan.fecha_fin;
@@ -721,7 +730,7 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
 async function planVencido(idSuscripcion) {
   const r = await query('SELECT estado, fecha_fin FROM suscripcion WHERE id_suscripcion = $1', [idSuscripcion]);
   const s = r.rows[0];
-  return !!s && (s.estado === 'Vencida' || s.fecha_fin < ahoraNegocio().fecha);
+  return !!s && (s.estado === 'Vencida' || s.fecha_fin < ahoraNegocio().fecha) && await pagadoEnModo({ query }, idSuscripcion);
 }
 
 /**
@@ -790,6 +799,9 @@ export async function extenderPlan(user, idCita, { fecha_fin: fechaFin, razon })
       'SELECT estado, fecha_fin FROM suscripcion WHERE id_suscripcion = $1 FOR UPDATE', [cita.id_suscripcion])).rows[0];
     if (s.estado === 'Cancelada' || s.estado === 'Pendiente') {
       throw AppError.negocio('SUSCRIPCION_INVALIDA', 'Solo se amplía la vigencia de un plan que estuvo activo');
+    }
+    if (!await pagadoEnModo(client, cita.id_suscripcion)) {
+      throw AppError.negocio('SUSCRIPCION_INVALIDA', 'Este plan se pagó en otro modo de pago: su vigencia no se puede ampliar ahora');
     }
     if (fechaFin <= String(s.fecha_fin).slice(0, 10)) {
       throw AppError.negocio('FECHA_INVALIDA', 'La nueva vigencia debe ser posterior a la actual');

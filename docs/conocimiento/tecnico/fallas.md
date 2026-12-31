@@ -49,8 +49,9 @@ Salen cuando GitHub Actions llama a la API, cada 30 minutos entre las 7:00 a. m.
 
 1. En **Actions → Recordatorios**, ¿hay ejecuciones recientes? Si no, puede estar desactivado: ver [`github-actions.md`](./github-actions.md).
 2. Si fallan: `401` significa que `CRON_SECRET` no coincide entre GitHub y Render; `404`, que la API no tiene `CRON_SECRET` o `API_URL` está mal.
-3. Si salen en verde, abre la ejecución y lee la respuesta: `fallidos` mayor que 0 indica un problema de correo. Una ejecución puede salir en verde con envíos fallidos.
-4. Para lanzarlos ya: **Run workflow** en la misma pantalla. Repetirlo no duplica correos ya enviados.
+3. Termina **en rojo** si fallan la conciliación, el mantenimiento de «Necesito ayuda» o la liberación de reservas, o si fallan todos los correos de la pasada (dos o más). Los recordatorios se envían aunque lo demás falle.
+4. En verde con advertencia: algunos correos no salieron (se reintentan) o quedaron devoluciones sin revisar. Un único correo fallido sin nada más que enviar también es solo advertencia: suele ser una dirección mala.
+5. Para lanzarlos ya: **Run workflow** en la misma pantalla. Repetirlo no duplica correos ya enviados.
 
 **Avisar:** al propietario; a la administración si hay visitas cercanas sin recordatorio.
 

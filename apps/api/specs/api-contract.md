@@ -92,7 +92,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 ### Suscripciones — `/suscripciones`
 | Método | Ruta | Auth | RF | Descripción |
 |-------|------|------|----|-------------|
-| GET | `/suscripciones` | Cliente | RF-05 | Suscripciones de las mascotas del usuario (incluye `Pendiente` mientras se confirma el pago) con `estado_efectivo` (`Vigente\|Agotado\|Vencido\|Pendiente\|Cancelada`), `usos_por_servicio` y `vigencia_restante_dias`. |
+| GET | `/suscripciones` | Cliente | RF-05 | Suscripciones de las mascotas del usuario (incluye `Pendiente` mientras se confirma el pago) con `estado_efectivo` (solo las pagadas en el modo de pago activo; `Vigente\|Agotado\|Vencido\|Pendiente\|Cancelada`), `usos_por_servicio` y `vigencia_restante_dias`. |
 
 ### Configuración — `/configuracion` (público, sin sesión)
 | Método | Ruta | Descripción |
@@ -153,7 +153,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | DELETE | `/consentimientos/:tipo` | Retira la autorización. **Solo `datos_mascota`** (400 con cualquier otro tipo). Devuelve el estado. Sin ella no se pueden registrar mascotas: 403 `CONSENTIMIENTO_REQUERIDO`. |
 
 ### Interno — `/internal/recordatorios` (planificador, no es API pública)
-`POST /internal/recordatorios` con el secreto `CRON_SECRET` en `X-Cron-Secret` o `Authorization: Bearer`. Sin `CRON_SECRET` configurado responde **404** (apagado); con secreto inválido, 401 `NO_AUTENTICADO`. Envía los recordatorios de visita (24 h y 2 h), los de vacunas, libera reservas vencidas y corre el mantenimiento de «Necesito ayuda». Cuerpo opcional: `limite`, `simulacro_ayuda` (true = no modifica nada en «ayuda»). Respuesta: `{ ahora, cita24h, cita2h, salud, reservasLiberadas, devoluciones, ayuda }`. `devoluciones` = `{ revisadas, cerradas, vencidas, sin_respuesta }`: la **conciliación de anulaciones** (ver Devoluciones); si Wompi no responde, los recordatorios ya salieron y el campo queda en `null` o con `sin_respuesta`. La llama GitHub Actions (`.github/workflows/recordatorios.yml`) cada 30 minutos entre las 07:00 y las 20:59 de Bogotá; el cron de GitHub no es exacto.
+`POST /internal/recordatorios` con el secreto `CRON_SECRET` en `X-Cron-Secret` o `Authorization: Bearer`. Sin `CRON_SECRET` configurado responde **404** (apagado); con secreto inválido, 401 `NO_AUTENTICADO`. Envía los recordatorios de visita (24 h y 2 h), los de vacunas, libera reservas vencidas y corre el mantenimiento de «Necesito ayuda». Cuerpo opcional: `limite`, `simulacro_ayuda` (true = no modifica nada en «ayuda»). Respuesta: `{ ahora, cita24h, cita2h, salud, reservasLiberadas, devoluciones, ayuda }`. `reservasLiberadas`, `devoluciones` y `ayuda` son `null` si esa parte falló (los recordatorios salen igual y la respuesta sigue siendo 200; el workflow termina en rojo). `devoluciones` = `{ revisadas, cerradas, vencidas, sin_respuesta, errores }`: la **conciliación de anulaciones** (ver Devoluciones); si Wompi no responde, los recordatorios ya salieron y el campo queda en `null` o con `sin_respuesta`. La llama GitHub Actions (`.github/workflows/recordatorios.yml`) cada 30 minutos entre las 07:00 y las 20:59 de Bogotá; el cron de GitHub no es exacto.
 
 ## Transiciones de estado de CITA
 
@@ -224,7 +224,7 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `PERSONAL_NO_DISPONIBLE` | 422 | Se agenda con un profesional Inactivo. |
 | `PLAN_INACTIVO` | 422 | Se contrata un plan inactivo. |
 | `PLAN_YA_ACTIVO` | 409 | La mascota ya tiene ese plan activo (o un pago de él en curso). |
-| `SUSCRIPCION_INVALIDA` | 422 | Suscripción ajena a la mascota o no activa. |
+| `SUSCRIPCION_INVALIDA` | 422 | Suscripción ajena a la mascota, no activa o **pagada en otro modo de pago** (de prueba o real): al agendar, reprogramar y ampliar vigencia. |
 | `YA_CALIFICADA` | 422 | La cita ya tiene calificación. |
 | `REGLA_VIOLADA` | 422 | La BD rechazó la operación por una restricción `CHECK`. |
 | `DEMASIADAS_PETICIONES` | 429 | Límite de peticiones superado. |

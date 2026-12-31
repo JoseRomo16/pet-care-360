@@ -48,6 +48,10 @@ Reglas:
   Cuerpo opcional `{ "limite": n }` (1–500 por tipo, defecto 100). Respuesta: conteos `enviados`/`fallidos` por tipo.
 - `npm run recordatorios` (local). `.github/workflows/recordatorios.yml`: cada 30 min + manual
   (secretos `API_URL`, `CRON_SECRET`). El cron de GitHub no es exacto (retrasos de minutos a ~1 h, disparos omitidos).
+- Si fallan la liberación de reservas, la conciliación o el mantenimiento de ayuda, los recordatorios salen igual (el campo queda en `null`).
+- El workflow termina en **rojo** si `devoluciones`, `ayuda` o `reservasLiberadas` son `null`, o si fallan todos los correos de la pasada (dos o
+  más, sin ninguno enviado). Unos pocos correos fallidos o devoluciones sin respuesta de Wompi solo **advierten**. El registro muestra cifras, nunca
+  la respuesta (`.github/scripts/revisar-recordatorios.mjs`).
 
 ## Devoluciones (transaccionales: se envían siempre, sin preferencia)
 | Tipo | Destinatario | Cuándo |
@@ -57,7 +61,7 @@ Reglas:
 
 ## Inasistencia y cancelación (QA PR A)
 - `cita_no_atendida` (transaccional, se envía siempre): explica el motivo, si se devuelve o descuenta, y cómo pedir revisión (escribir desde «Ayuda»; el correo no se responde: ver «Responder a los correos»).
-- Confirmación y recordatorio de 24 h incluyen hasta cuándo puede cancelar o reprogramar desde la app; la confirmación avisa si se reservó con poco margen y, con la política activa, que alguien debe recibir al profesional (15 min de espera).
+- Confirmación y recordatorio de 24 h incluyen hasta cuándo puede cancelar o reprogramar desde la app; la confirmación avisa si se reservó con poco margen y, con la política activa, que alguien debe recibir al profesional (15 min de espera). El plazo va siempre con la fecha completa (nunca «hoy», «mañana» ni la hora sola): el correo puede leerse otro día.
 - `cita_cancelada` incluye el motivo cuando cancela el equipo. Aviso al administrador por plan vencido solo si existe `ADMIN_AVISOS_CORREO`.
 - `devolucion_solicitada` / `devolucion_procesada` usan texto neutro («por tu cita»): la devolución puede venir de una cancelación a tiempo, de la cancelación del equipo, de «Profesional no asistió» o de una excepción.
 - La confirmación solo incluye el aviso «alguien reciba al profesional (N minutos de espera)» con la política de inasistencia activa.

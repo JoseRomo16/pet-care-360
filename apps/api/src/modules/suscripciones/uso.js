@@ -6,6 +6,7 @@
 // «No atendida» SÍ consume cuando el cliente no estuvo (motivo 'Cliente ausente') y el administrador no autorizó una
 // excepción. Las citas antiguas sin motivo (NULL) y las del profesional que no asistió devuelven la unidad.
 // No confundir con ESTADOS_LIBERAN (citas.service.js), que decide si el HORARIO queda libre: ese no cambia.
+import { env } from '../../config/env.js';
 import { diasEntre } from '../../utils/tiempo.js';
 
 /**
@@ -35,6 +36,21 @@ export async function usadosDeServicio(exec, idSuscripcion, idServicio) {
     [idSuscripcion, idServicio],
   );
   return r.rows[0].n;
+}
+
+// Un plan solo sirve en el MODO DE PAGO (de prueba o real) en que se pagó: un plan comprado con llaves de prueba no da
+// atenciones reales, y al volver al modo anterior vuelve a servir. No se borra ni se cancela nada.
+
+/** Fragmento SQL: «la suscripción `s` tiene un pago aprobado en el modo `param`» (booleano `pago.es_prueba`). */
+export const sqlPagadoEnModo = (param) => `EXISTS (
+  SELECT 1 FROM pago pm WHERE pm.id_suscripcion = s.id_suscripcion AND pm.estado = 'Aprobado' AND pm.es_prueba = ${param})`;
+
+/** La misma regla para una suscripción concreta (se puede llamar dentro de una transacción). */
+export async function pagadoEnModo(exec, idSuscripcion) {
+  const r = await exec.query(
+    `SELECT 1 FROM suscripcion s WHERE s.id_suscripcion = $1 AND ${sqlPagadoEnModo('$2')}`,
+    [idSuscripcion, env.pagos.modoPrueba]);
+  return r.rowCount > 0;
 }
 
 /** Estado efectivo de una suscripción a partir de su estado guardado, vigencia y usos. */

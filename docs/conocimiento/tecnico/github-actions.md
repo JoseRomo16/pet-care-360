@@ -21,6 +21,8 @@ revisado: 2026-12-30
 
 `API_URL` termina en `/api/v1`. `CRON_SECRET` es el mismo de la API.
 
+El registro de Recordatorios muestra solo cifras, nunca la respuesta de la API: el repositorio y sus registros son públicos. Cuándo sale en rojo: [fallas](./fallas.md).
+
 ## ¿Qué límites tiene?
 En un repositorio público, los ejecutores estándar son gratuitos ([facturación](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). Las ejecuciones programadas pueden retrasarse o perderse con carga alta y solo corren en la rama por defecto ([eventos](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)). Consultado el 30-12-2026.
 

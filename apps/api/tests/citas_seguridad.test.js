@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, loginPersonal, agendar, congelarAhora } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, agendar, congelarAhora, pagoDePlan } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { aplicarResultado } from '../src/modules/pagos/pagos.service.js';
 import { enviadosEnPruebas } from '../src/mail/transporte.js';
@@ -102,6 +102,7 @@ describe('Una sola regla de consumo en todos los lugares', () => {
     await query('INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES ($1, 1, 2)', [pl.id_plan]);
     const s = (await query(`INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
       VALUES ($1, $2, (NOW() AT TIME ZONE 'America/Bogota')::date, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [c.idMascota, pl.id_plan])).rows[0];
+    await pagoDePlan(s.id_suscripcion);
     void plan;
     const cita = async (hora, est) => {
       const r = await request(app).post('/api/v1/citas').set(auth(c.token)).send({
@@ -192,6 +193,7 @@ async function conPlan() {
   await query('INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES ($1, 1, 1)', [pl.id_plan]);
   const sus = (await query(`INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
     VALUES ($1, $2, (NOW() AT TIME ZONE 'America/Bogota')::date, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [c.idMascota, pl.id_plan])).rows[0];
+  await pagoDePlan(sus.id_suscripcion);
   const r = await request(app).post('/api/v1/citas').set(auth(c.token)).send({
     id_mascota: c.idMascota, id_servicio: 1, id_personal: 1, id_suscripcion: sus.id_suscripcion, fecha: diaNuevo(), hora_inicio: '08:00' });
   expect(r.status).toBe(201);
@@ -487,6 +489,7 @@ describe('§6.2 Qué pasa con el dinero y con el uso', () => {
     await query('INSERT INTO plan_servicio (id_plan, id_servicio, cantidad_incluida) VALUES ($1, 1, 3)', [pl.id_plan]);
     const sus = (await query(`INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
       VALUES ($1, $2, (NOW() AT TIME ZONE 'America/Bogota')::date, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [c.idMascota, pl.id_plan])).rows[0];
+    await pagoDePlan(sus.id_suscripcion);
     const cita = async (hora, est, motivo = null, excepcion = false) => {
       const r = await request(app).post('/api/v1/citas').set(auth(c.token)).send({
         id_mascota: c.idMascota, id_servicio: 1, id_personal: 1, id_suscripcion: sus.id_suscripcion, fecha: diaNuevo(), hora_inicio: hora });

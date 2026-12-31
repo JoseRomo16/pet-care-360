@@ -162,6 +162,17 @@ export async function conSesionesLargas(dias = 60) {
 }
 
 /**
+ * Un plan solo sirve si tiene un pago aprobado en el modo activo: el de las suscripciones insertadas a mano.
+ * Con fecha del año 2000 para que no entre en ningún periodo de Finanzas.
+ */
+export async function pagoDePlan(idSuscripcion) {
+  const { query } = await import('../src/config/db.js');
+  await query(
+    `INSERT INTO pago (id_suscripcion, valor, medio_pago, estado, es_prueba, fecha_pago)
+     VALUES ($1, 1000, 'Otro', 'Aprobado', TRUE, '2000-01-01T12:00:00Z')`, [idSuscripcion]);
+}
+
+/**
  * Agenda una cita como cliente usando un plan de pruebas. Sin plan, `POST /citas` del cliente exige pago
  * (PAGO_REQUERIDO): las pruebas que no se ocupan del cobro piden una suscripción «Activa» de un plan
  * inactivo con unidades de sobra. Devuelve la respuesta de `POST /api/v1/citas`.
@@ -182,6 +193,7 @@ export async function agendar(token, body) {
     sus = (await query(
       `INSERT INTO suscripcion (id_mascota, id_plan, fecha_inicio, fecha_fin, estado)
        VALUES ($1, $2, (NOW() AT TIME ZONE 'America/Bogota')::date, '2999-12-31', 'Activa') RETURNING id_suscripcion`, [body.id_mascota, plan.id_plan])).rows[0];
+    await pagoDePlan(sus.id_suscripcion);
   }
   return request(app).post('/api/v1/citas').set('Authorization', `Bearer ${token}`)
     .send({ ...body, id_suscripcion: sus.id_suscripcion });

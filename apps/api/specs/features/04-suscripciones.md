@@ -49,6 +49,14 @@ Capa agnóstica `src/modules/pagos/` con adaptadores en `pasarelas/`: `simulada`
 - Pago `PENDING` no se vence por tiempo; luego `DECLINED` lo rechaza y cancela la suscripción.
 - Un cliente no ve pagos ajenos (404).
 
+## Modo de pago (de prueba o real)
+- Un plan solo sirve en el modo en que se pagó: `pago.es_prueba` de su pago `Aprobado` = modo activo. Sin pago aprobado en ese modo no
+  se puede agendar ni reprogramar con él (422 `SUSCRIPCION_INVALIDA`) ni ampliar su vigencia; `GET /suscripciones` no lista las de otro modo.
+- Un plan o un pago en curso del otro modo no produce `PLAN_YA_ACTIVO`, y aprobar un pago solo cierra planes del mismo modo.
+- No se borra ni se cancela nada: al volver al modo anterior el plan sirve de nuevo. Las citas ya agendadas siguen en la agenda y la
+  administración puede cancelarlas.
+- Las cuatro llaves `WOMPI_*` deben ser del mismo ambiente o la API no arranca (un prefijo desconocido solo advierte).
+
 ## Consumo del plan (migración 012+)
 El cliente puede **usar su plan o pagar cada atención por separado**; el plan debe salir más barato (la API calcula el ahorro:
 `GET /planes`, `GET /catalogo/publico` incluyen `valor_por_separado`, `ahorro`, `ahorro_pct` y por servicio `valor_lista` y

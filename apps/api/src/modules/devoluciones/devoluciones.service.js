@@ -342,7 +342,7 @@ export async function conciliarAnulaciones({ limite = 10, presupuestoMs = 25_000
     ...rotar(r.rows.filter((d) => d.estado === 'Solicitada')),
     ...rotar(r.rows.filter((d) => d.estado !== 'Solicitada')),
   ].slice(0, Math.min(Math.max(Number(limite) || 10, 1), 50));
-  const resumen = { revisadas: 0, cerradas: 0, vencidas: 0, sin_respuesta: 0 };
+  const resumen = { revisadas: 0, cerradas: 0, vencidas: 0, sin_respuesta: 0, errores: 0 };
   for (const d of elegidas) {
     if (Date.now() - inicio > presupuestoMs) break;
     if (enVuelo.has(d.id_devolucion)) continue;
@@ -376,6 +376,7 @@ export async function conciliarAnulaciones({ limite = 10, presupuestoMs = 25_000
         }
       }
     } catch (err) {
+      resumen.errores += 1;
       console.warn(`[devoluciones] no se pudo conciliar la devolución ${d.id_devolucion}:`, err.message);
     } finally {
       enVuelo.delete(d.id_devolucion);

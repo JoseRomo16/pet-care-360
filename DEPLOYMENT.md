@@ -213,7 +213,8 @@ El proveedor se elige con `PAGOS_PROVEEDOR`. **En producción debe ser `wompi`**
    `https://<tu-api>/api/v1/pagos/webhook/wompi`.
 5. En Render (servicio `petcare-api`) define: `PAGOS_PROVEEDOR=wompi`, `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`,
    `WOMPI_EVENTS_SECRET`, `WOMPI_INTEGRITY_SECRET`, y `APP_URL` (URL de la web: Wompi redirige a
-   `<APP_URL>/cliente/pagos/<referencia>`). Aplica la migración `008` (`npm run db:migrate`).
+   `<APP_URL>/cliente/pagos/<referencia>`). Aplica la migración `008` (`npm run db:migrate`). Las cuatro llaves deben ser
+   del mismo ambiente: si se mezclan pruebas y producción, la API no arranca.
 
 ### 5.2 Qué probar en sandbox (datos de prueba de Wompi)
 - Tarjeta `4242 4242 4242 4242` → aprobada; `4111 1111 1111 1111` → rechazada (cualquier fecha futura y CVC de 3 dígitos).

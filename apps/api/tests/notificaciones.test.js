@@ -6,6 +6,7 @@ import { enviadosEnPruebas } from '../src/mail/transporte.js';
 import { procesarRecordatorios } from '../src/modules/notificaciones/notificaciones.service.js';
 import { env } from '../src/config/env.js';
 import { nombreFestivo } from '../src/utils/festivos.js';
+import { fechaLarga } from '../src/mail/plantillas-notificaciones.js';
 
 afterAll(closePool);
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
@@ -242,21 +243,24 @@ describe('Coherencia de la política en los correos', () => {
 });
 
 describe('Aviso del límite para cancelar (QA §6.3)', () => {
+  // El correo se lee quién sabe cuándo: el plazo lleva SIEMPRE la fecha (sin «hoy» ni «mañana»), aunque venza el día de la cita.
+  const elDia = (f) => `el ${fechaLarga(f).toLowerCase()}`;
   it('la confirmación y el recordatorio de 24 h dicen hasta cuándo puede cancelar o reprogramar desde la app', async () => {
     const fecha = diaUnico();
     const e = await escenario({ fecha, hora: '11:00' });
     const conf = enviadosEnPruebas.find((m) => m.to === e.correo && m.subject.startsWith('Cita programada'));
-    expect(conf.text).toContain('cancelar o reprogramar desde la app hasta las 9:00 a. m. Después'); expect(conf.text).not.toContain('m..'); // 11:00 − 2 h, leído de la configuración
+    expect(conf.text).toContain(`cancelar o reprogramar desde la app hasta ${elDia(fecha)} a las 9:00 a. m. Después`); expect(conf.text).not.toContain('m..'); // 11:00 − 2 h, leído de la configuración
     expect(conf.text).toContain('Asegúrate de que alguien reciba al profesional');
     await envejecer(e.cita.id_cita);
     enviadosEnPruebas.length = 0;
     await procesarRecordatorios({ ahora: horas(bogota(fecha, '11:00'), -12) });
     const rec = enviadosEnPruebas.find((m) => m.to === e.correo);
-    expect(rec.text).toContain('hasta las 9:00 a. m.');
+    expect(rec.text).toContain(`hasta ${elDia(fecha)} a las 9:00 a. m.`);
     env.citaCancelarAntelacionMin = 180;
     try {
-      const e2 = await escenario({ fecha: diaUnico(), hora: '11:00' });
-      expect(enviadosEnPruebas.find((m) => m.to === e2.correo && m.subject.startsWith('Cita programada')).text).toContain('hasta las 8:00 a. m.');
+      const fecha2 = diaUnico();
+      const e2 = await escenario({ fecha: fecha2, hora: '11:00' });
+      expect(enviadosEnPruebas.find((m) => m.to === e2.correo && m.subject.startsWith('Cita programada')).text).toContain(`hasta ${elDia(fecha2)} a las 8:00 a. m.`);
     } finally { env.citaCancelarAntelacionMin = 120; }
   });
 
