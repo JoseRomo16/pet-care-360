@@ -18,7 +18,7 @@ En **Devoluciones** (en el celular se llega desde el Panel, en «Devoluciones po
 | Estado | Significa | Qué haces |
 |---|---|---|
 | **Pendiente manual** | Hay que devolver el dinero por fuera de la app | Devolverlo y pulsar **Marcar como devuelta** |
-| **Solicitada** | Se pidió la anulación a Wompi y falta confirmación | Esperar. No devolver por fuera |
+| **Solicitada** | Se pidió la anulación a Wompi y falta confirmación | Esperar; **Reintentar anulación** consulta a Wompi antes de actuar. No devolver por fuera |
 | **Fallida** | La anulación no se pudo completar o confirmar | **Reintentar anulación**, o revisar en Wompi y **Marcar como devuelta** |
 | **Procesada** | Terminada | Nada |
 

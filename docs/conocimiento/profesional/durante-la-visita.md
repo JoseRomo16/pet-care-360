@@ -12,18 +12,18 @@ revisado: 2026-12-30
 ---
 
 ## ¿Cómo aviso que voy en camino?
-Con una visita **confirmada** de **hoy**, pulsa **Voy en camino**, elige en cuántos minutos llegas y pulsa **Enviar aviso**. El cliente ve la hora estimada. Si cambia, usa **Actualizar hora**. La app no usa tu ubicación.
+Con una visita **confirmada** de **hoy**, pulsa **Voy en camino**, elige en cuántos minutos llegas y pulsa **Enviar aviso**. El cliente ve la hora estimada. Si cambia, pulsa **Actualizar hora**, elige los minutos y pulsa **Actualizar aviso**. La app no usa tu ubicación.
 
 ## ¿Cuándo marco la visita como realizada?
-Desde la hora de inicio, pulsa **Marcar realizada**. El cliente recibe un resumen y puede calificar.
+Con la visita **confirmada**, desde la hora de inicio, pulsa **Marcar realizada**. El cliente recibe un resumen y puede calificar.
 
 ## ¿Cómo registro el tratamiento?
 Al marcarla realizada se abre el formulario (también desde la visita). Escribe lo que hiciste, productos o medicamentos, recomendaciones y, si corresponde, el peso y la fecha del próximo control o vacuna. En una vacunación eliges la vacuna de la lista.
 
 ## ¿Qué hago si nadie abre la puerta?
 1. Llama al cliente al teléfono que muestra la visita.
-2. Espera: el botón **No atendida** se habilita cuando pasa el tiempo de espera, y la pantalla indica desde qué hora.
-3. Pulsa **No atendida**, escribe qué pasó y confirma.
+2. Espera: con la visita **confirmada**, el botón **No atendida** se habilita cuando pasa el tiempo de espera, y la pantalla indica desde qué hora.
+3. Pulsa **No atendida**, escribe qué pasó y pulsa **Marcar no atendida**.
 
 Úsalo solo si llegaste a la dirección y nadie recibió la visita. Queda como «cliente ausente».
 
@@ -31,7 +31,7 @@ Al marcarla realizada se abre el formulario (también desde la visita). Escribe 
 Antes de la hora de inicio, abre la visita, pulsa **No puedo atenderla**, escribe el motivo y pulsa **Avisar a la administración**. La visita sigue a tu nombre hasta que la administración decida, y el cliente no recibe aviso.
 
 ## ¿Qué hago si después sí puedo atenderla?
-Antes de la hora de inicio, pulsa **Sí puedo atenderla**. Con la visita ya empezada, habla directamente con la administración.
+Antes de la hora de inicio, pulsa **Sí puedo atenderla** (si la visita aún no estaba confirmada, confirmarla también retira el aviso). Con la visita ya empezada, habla directamente con la administración.
 
 ## ¿Qué pasa si la administración le pasa mi visita a otra persona?
 La visita desaparece de tu agenda y recibes un aviso. Ya no puedes verla ni cambiarla.

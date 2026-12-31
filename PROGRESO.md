@@ -20,6 +20,7 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 11 | Pagos: devolución anulada en Wompi pero «Fallida» en PetCare, «Ir a pagar» sin poder pagar y motivos de cancelación por pago | `fix/pagos-wompi` | **Integrado (#32, merge `45df0b4`, 30 de diciembre).** Sin migración ni variables nuevas. CI en verde (API 663, web y las E2E dos veces sobre la misma base). Sección «Pagos y devoluciones con Wompi» más abajo |
 | 12 | Documentación D2: ayuda al cliente (11 artículos, `/ayuda` ampliada y 50 preguntas de evaluación) | `docs/ayuda-cliente` | Integrado (#33, 30 de diciembre). Solo documentación y textos de `/ayuda` |
 | 13 | Documentación D3: mesa de ayuda (catálogo de errores, 20 casos, escalamiento y manuales del profesional y del administrador) | `docs/mesa-de-ayuda` | Integrado (#34, 30 de diciembre). Solo documentación |
+| 14 | Documentación D4: soporte técnico (arquitectura, integraciones, fallas, conciliación, paso de Wompi a real y copias) y correcciones de los manuales de D3 | `docs/soporte-tecnico` | PR abierto, sin integrar. Solo documentación |
 
 ## Pendiente fuera de estos PR
 - Datos legales y de contacto reales (P1-6): los entrega el propietario; no se inventan.
