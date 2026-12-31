@@ -180,13 +180,23 @@
 .pc-agendar__subtitulo { font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-text-secondary); }
 .pc-agendar__libres { font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
 
-/* Días y barra de acción llegan al borde de la tarjeta del paso (16 px; 20 px desde 600 px). */
-.pc-agendar__dias, .pc-agendar__barra { margin-inline: calc(var(--pc-space-4) * -1); }
-.pc-agendar__dias { padding-inline: var(--pc-space-4); scroll-padding-inline: var(--pc-space-4); }
-.pc-agendar__barra { padding-inline: var(--pc-space-4); border-radius: 0 0 var(--pc-radius-lg) var(--pc-radius-lg); }
+/* La tira de días llega al borde de la tarjeta del paso (16 px; 20 px desde 600 px). */
+.pc-agendar__dias { margin-inline: calc(var(--pc-space-4) * -1); padding-inline: var(--pc-space-4); scroll-padding-inline: var(--pc-space-4); }
 @media (min-width: 600px) {
-  .pc-agendar__dias, .pc-agendar__barra { margin-inline: -20px; padding-inline: 20px; }
-  .pc-agendar__dias { scroll-padding-inline: 20px; }
+  .pc-agendar__dias { margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; }
+}
+/* Dos renglones siempre: al cambiar de día la página no cambia de alto. */
+.pc-agendar__libres { min-height: 2lh; }
+/* Pasos terminados: título con «Cambiar» y, debajo, lo elegido. */
+.pc-paso__cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pc-space-2); }
+.pc-paso[data-plegado] { gap: var(--pc-space-1); }
+.pc-paso__resumen { margin: 0; font: var(--pc-text-body-sm); color: var(--pc-color-text-secondary); overflow-wrap: anywhere; }
+/* Barra inferior. En columna flexible para que se quede pegada abajo mientras se recorre el asistente. */
+.pc-detalle > .pc-agendar__principal { display: flex; flex-direction: column; }
+.pc-agendar__barra-resumen { flex: 1 0 100%; display: flex; justify-content: space-between; align-items: baseline; gap: var(--pc-space-3); margin: 0; font: var(--pc-text-body-sm); }
+.pc-agendar__barra-resumen strong { flex: none; }
+@media (max-width: 1023.98px) {
+  html:has(.pc-agendar__barra) { scroll-padding-bottom: calc(var(--pc-tabbar-h) + 9rem); }
 }
 .pc-agendar__nota { text-align: center; font: var(--pc-text-body-sm); }
 
@@ -195,7 +205,8 @@
 @media (min-width: 1024px) {
   .pc-agendar__resumen-paso { display: none; }
   .pc-agendar__nota { text-align: left; }
-  .pc-agendar__barra { margin-inline: 0; padding-inline: 0; }
+  /* En escritorio el resumen está en la columna lateral; la barra solo aparece cuando ya se puede confirmar. */
+  .pc-agendar__barra-resumen, .pc-agendar__barra[data-listo='false'] { display: none; }
 }
 /* Resumen del paso 3: filas con filetes directamente en la tarjeta (sin panel anidado). */
 .pc-agendar__resumen-paso { padding-bottom: var(--pc-space-4); border-bottom: 1px solid var(--pc-color-border); }

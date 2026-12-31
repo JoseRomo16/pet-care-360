@@ -15,15 +15,17 @@ fuentes:
   - apps/web/src/components/FormaDePago.tsx
   - apps/web/src/components/SelectorHorario.tsx
   - apps/web/src/pages/legal/Ayuda.tsx
-revisado: 2026-12-28
+revisado: 2026-12-31
 ---
 
 ## ¿Cómo agendo una visita?
 1. Entra a «Citas» y toca «Programar cita» (también puedes empezar desde el inicio o desde la ficha de tu mascota, con el mismo botón).
 2. En «Mascota y servicio», elige para quién es la cita y qué servicio necesitas.
-3. En «Día y hora», elige el día y la hora de inicio entre los horarios que muestra la app.
+3. En «Día y hora», elige el día y la hora de inicio entre los horarios que muestra la app. Las horas aparecen separadas en «Mañana» y «Tarde», y los días sin atención llevan la palabra «Festivo».
 4. En «Pago y confirmación» revisa los detalles (mascota, servicio, cuándo, quién te atiende, ciudad y valor). Confirma o corrige la dirección de la visita y, si quieres, escribe las indicaciones para el profesional (por ejemplo, «timbre dañado, llamar al llegar»).
-5. Toca el botón de confirmar: «Confirmar cita con mi plan» si la cubre un plan, o «Continuar al pago» seguido del valor si la pagas por separado.
+5. Toca el botón de confirmar, abajo de la pantalla: «Confirmar cita con mi plan» si la cubre un plan, o «Continuar al pago» seguido del valor si la pagas por separado.
+
+Cada paso que terminas queda resumido en una fila. Para corregirlo, toca «Cambiar». En el celular, desde que eliges el servicio, la barra de abajo muestra el servicio, la fecha y el valor; en el computador ese resumen está al lado, en «Tu cita».
 
 Antes de confirmar, la app te muestra hasta cuándo podrás cancelar o reprogramar y recuerda que alguien debe recibir al profesional.
 

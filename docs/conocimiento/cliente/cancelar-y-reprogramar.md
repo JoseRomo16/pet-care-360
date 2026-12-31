@@ -12,7 +12,7 @@ fuentes:
   - apps/web/src/components/ReprogramarCita.tsx
   - apps/web/src/lib/devoluciones.ts
   - apps/web/src/pages/legal/Terminos.tsx
-revisado: 2026-12-28
+revisado: 2026-12-31
 ---
 
 ## ¿Hasta cuándo puedo cancelar o reprogramar una cita?
@@ -35,7 +35,7 @@ Cancelar libera el horario para otra persona y no se puede deshacer. Al terminar
 ## ¿Cómo reprogramo una cita?
 1. Entra a «Citas», abre la cita y toca «Reprogramar».
 2. En «Reprogramar cita», elige el nuevo día y la nueva hora entre los horarios que muestra la app.
-3. Toca «Confirmar nuevo horario». Si te arrepientes, toca «Conservar horario».
+3. Toca «Confirmar nuevo horario». Ese botón queda fijo en la parte de abajo de la ventana. Si te arrepientes, toca «Conservar horario».
 
 Al reprogramar conservas tu pago o el uso de tu plan para el nuevo horario: no se devuelve nada. El nuevo horario debe cumplir la misma anticipación mínima que al reservar y, si la cita es con plan, no puede pasar de la fecha en que el plan vence. Si el mismo profesional no está libre en el nuevo horario, la app te asigna otro profesional disponible; si ninguno está libre, no te deja reprogramar a esa hora.
 

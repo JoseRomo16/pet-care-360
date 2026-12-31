@@ -9,7 +9,7 @@ import { irACheckout, useIniciarPagoCita } from '../../lib/pagos'
 import { usePerfil } from '../../lib/perfil'
 import { borrarPreferencia, leerPreferencia } from '../../lib/preferenciaReserva'
 import { planMasConveniente, planParaServicio } from '../../lib/planes'
-import { dinero, fechaLarga, hora, NOMBRE_ESPECIE, primerDiaAgendable } from '../../lib/format'
+import { diaDelMes, diaSemanaCorto, dinero, fechaLarga, hora, mesCorto, NOMBRE_ESPECIE, primerDiaAgendable } from '../../lib/format'
 import { useConfiguracion } from '../../lib/configuracion'
 import { avisoSinCobertura, buscarCiudad, listaLegible } from '../../lib/ciudades'
 import type { Horario, MedioPago, Servicio, Suscripcion } from '../../lib/types'
@@ -30,13 +30,20 @@ const CODIGOS_DE_PLAN = new Set(['PLAN_SIN_USOS', 'PLAN_VENCIDO', 'PLAN_FUERA_DE
 const PASOS = ['Mascota y servicio', 'Día y hora', 'Pago y confirmación'] as const
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-function Paso({ n, titulo, children }: { n: number; titulo: string; children: ReactNode }) {
+/** Un paso del asistente. Con `resumen` está terminado: queda en una fila y «Cambiar» lo vuelve a abrir. */
+function Paso({ n, titulo, resumen, cambiar, onCambiar, children }: {
+  n: number; titulo: string; resumen?: ReactNode; cambiar?: string; onCambiar?: () => void; children: ReactNode
+}) {
+  const plegado = resumen !== undefined
   return (
-    <section className="pc-paso pc-tarjeta" aria-labelledby={`paso-${n}`}>
-      <h2 className="pc-paso__titulo" id={`paso-${n}`} tabIndex={-1}>
-        <span className="pc-paso__num" aria-hidden="true">{n}</span>{titulo}
-      </h2>
-      {children}
+    <section className="pc-paso pc-tarjeta" data-plegado={plegado || undefined} aria-labelledby={`paso-${n}`}>
+      <div className="pc-paso__cabeza">
+        <h2 className="pc-paso__titulo" id={`paso-${n}`} tabIndex={-1}>
+          <span className="pc-paso__num" aria-hidden="true">{n}</span>{titulo}
+        </h2>
+        {plegado && <Boton variante="secondary" aria-label={`Cambiar ${cambiar}`} onClick={onCambiar}>Cambiar</Boton>}
+      </div>
+      {plegado ? <p className="pc-paso__resumen">{resumen}</p> : children}
     </section>
   )
 }
@@ -113,6 +120,8 @@ export default function Agendar() {
   const [direccion, setDireccion] = useState(usuario?.direccion ?? '')
   const [observaciones, setObservaciones] = useState('')
   const [elegida, setElegida] = useState<'plan' | 'pago'>()
+  // Paso ya terminado que la persona reabrió con «Cambiar» (0: ninguno).
+  const [editando, setEditando] = useState<0 | 1 | 2>(0)
 
   // Sin elección propia todavía, vale el servicio que se escogió en la portada.
   const idServicio = servicioElegido
@@ -153,17 +162,32 @@ export default function Agendar() {
   function elegirMascota(id: number) {
     setIdElegida(id)
     if (!idServicio) destino.current = 'grupo-servicio'
+    else if (!mascota) destino.current = horario ? 'paso-3' : 'paso-2'
   }
   function elegirServicio(id: number) {
     limpiarError()
     setIdServicio(id)
-    setHorario(undefined)
-    destino.current = 'paso-2'
+    // Volver a tocar el mismo servicio solo cierra el paso: no se pierde la hora.
+    if (id !== idServicio) setHorario(undefined)
+    setEditando(0)
+    destino.current = id === idServicio && horario ? 'paso-3' : 'paso-2'
   }
   function elegirHorario(h: Horario) {
     limpiarError()
-    if (!horario) destino.current = 'paso-3'
+    // Sin mascota todavía no hay paso 3: el foco va a lo que falta.
+    destino.current = mascota ? 'paso-3' : 'grupo-mascota'
+    setEditando(0)
+    // Elegida la hora, el día queda fijo: ya no lo mueve el paso del tiempo.
+    setDiaElegido(fecha)
     setHorario(h)
+  }
+  function abrirPaso(n: 1 | 2) {
+    destino.current = `paso-${n}`
+    setEditando(n)
+  }
+  function cerrarEdicion() {
+    destino.current = !horario ? 'paso-2' : mascota ? 'paso-3' : 'grupo-mascota'
+    setEditando(0)
   }
 
   // Cómo se cubre la atención: con el plan de la mascota (si le sirve para este servicio y día) o pagándola.
@@ -209,6 +233,9 @@ export default function Agendar() {
     }
   }
 
+  const paso1Listo = !!mascota && !!servicio && editando !== 1
+  const paso2Listo = !!horario && editando !== 2
+  const conPlan = via === 'plan' && !!usable
   const porElegir = <span className="pc-muted">Por elegir</span>
   const cuando = horario ? `${mayus(fechaLarga(fecha))}, ${hora(horario.hora_inicio)}` : idServicio ? `${mayus(fechaLarga(fecha))}, hora por elegir` : porElegir
 
@@ -242,8 +269,9 @@ export default function Agendar() {
       )}
 
       <div className="pc-detalle">
-        <div className="pc-detalle__principal">
-          <Paso n={1} titulo="Mascota y servicio">
+        <div className="pc-detalle__principal pc-agendar__principal">
+          <Paso n={1} titulo="Mascota y servicio" cambiar="mascota y servicio" onCambiar={() => abrirPaso(1)}
+            resumen={paso1Listo ? <><strong>{mascota.nombre}</strong> · {servicio.nombre} · {servicio.duracion_min} min, <span className="pc-numerico">{dinero(servicio.precio_base)}</span></> : undefined}>
             <Grupo id="grupo-mascota" titulo="¿Para quién es la cita?">
               <Consulta q={mascotas} filas={2}>
                 {(ms) => ms.length === 0 ? (
@@ -290,17 +318,22 @@ export default function Agendar() {
                 )}
               </Consulta>
             </Grupo>
+            {editando === 1 && mascota && servicio && (
+              <Boton variante="secondary" onClick={cerrarEdicion}>Listo</Boton>
+            )}
           </Paso>
 
-          {idServicio && (
-            <Paso n={2} titulo="Elige el día y la hora">
+          {idServicio && editando !== 1 && (
+            <Paso n={2} titulo="Elige el día y la hora" cambiar="día y hora" onCambiar={() => abrirPaso(2)}
+              resumen={paso2Listo ? <><strong>{mayus(fechaLarga(fecha))}, {hora(horario.hora_inicio)}</strong>{horario.personal ? ` · con ${horario.personal}` : ''}</> : undefined}>
               {preferencia && <p className="pc-texto pc-muted">En la portada preferiste las {preferencia.hora}. Elige entre los horarios disponibles.</p>}
               <SelectorHorario idServicio={idServicio} fecha={fecha} horario={horario}
                 onFecha={(d) => { limpiarError(); setDiaElegido(d); setHorario(undefined) }} onHorario={elegirHorario} />
+              {editando === 2 && horario && <Boton variante="secondary" onClick={cerrarEdicion}>Listo</Boton>}
             </Paso>
           )}
 
-          {horario && servicio && mascota && (
+          {horario && servicio && mascota && editando === 0 && (
             <Paso n={3} titulo="Confirma los detalles">
               {/* En escritorio este resumen vive en la columna lateral. */}
               <div className="pc-agendar__resumen-paso pc-datos-en-linea">
@@ -336,17 +369,34 @@ export default function Agendar() {
                   </Alerta>
                 </div>
               )}
-              <div className="pc-barra-accion pc-agendar__barra">
-                <Boton bloque icono={via === 'plan' ? CalendarCheck : CreditCard} cargando={enCurso} disabled={subs.isLoading || sinCobertura} onClick={confirmar}>
-                  {via === 'plan' ? 'Confirmar cita con mi plan' : `Continuar al pago · ${dinero(servicio.precio_base)}`}
-                </Boton>
-              </div>
               <p className="pc-texto pc-muted pc-agendar__nota">
                 {via === 'plan'
                   ? <>La encuentras en <Link to="/cliente/citas">Mis citas</Link>. Si la cancelas a tiempo, el uso vuelve a tu plan.</>
                   : <>Apartamos el horario mientras pagas. Si cancelas a tiempo, te devolvemos el pago.</>}
               </p>
             </Paso>
+          )}
+
+          {/* Barra inferior: lo elegido, su valor y continuar. En el celular queda fija sobre el menú. */}
+          {servicio && editando !== 1 && (
+            <div className="pc-barra-accion pc-agendar__barra" data-testid="barra-reserva" data-listo={!!(horario && mascota && editando === 0)}>
+              <p className="pc-agendar__barra-resumen">
+                <span>
+                  {servicio.nombre} · {diaSemanaCorto(fecha)} {diaDelMes(fecha)} {mesCorto(fecha)}
+                  {horario ? `, ${hora(horario.hora_inicio)}` : ''}
+                </span>
+                <strong className="pc-numerico">{conPlan ? 'Incluido en tu plan' : dinero(servicio.precio_base)}</strong>
+              </p>
+              {horario && mascota && editando === 0 ? (
+                <Boton bloque icono={via === 'plan' ? CalendarCheck : CreditCard} cargando={enCurso} disabled={subs.isLoading || sinCobertura} onClick={confirmar}>
+                  {via === 'plan' ? 'Confirmar cita con mi plan' : `Continuar al pago · ${dinero(servicio.precio_base)}`}
+                </Boton>
+              ) : (
+                <Boton bloque disabled={!horario || !mascota} onClick={cerrarEdicion}>
+                  {!horario ? 'Continuar: elige una hora' : !mascota ? 'Continuar: elige la mascota' : 'Continuar'}
+                </Boton>
+              )}
+            </div>
           )}
         </div>
 

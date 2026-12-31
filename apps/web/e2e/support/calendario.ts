@@ -34,8 +34,10 @@ export async function elegirDia(
   for (const h of excluirHoras) libres = libres.and(ambito.locator(`button:not([aria-label="${h}"])`))
 
   for (const i of orden) {
-    const etiqueta = (await dias.nth(i).getAttribute('aria-label'))!
-    if (etiqueta === actual) continue
+    const nombre = (await dias.nth(i).getAttribute('aria-label'))!
+    if (nombre === actual) continue
+    // El nombre del día es «lo que se ve, fecha completa»; la línea de horas libres nombra solo la fecha.
+    const etiqueta = nombre.slice(nombre.indexOf(', ') + 2)
     await dias.nth(i).click()
     // Se espera a la respuesta de ESE día: la línea de horas libres lo nombra; si no hay, sale el aviso.
     const conHoras = ambito.getByText(new RegExp(`horarios? libres? para ${etiqueta}`))

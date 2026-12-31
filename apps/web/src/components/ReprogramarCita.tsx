@@ -42,12 +42,15 @@ function Contenido({ cita, onCerrar }: { cita: CitaDetalle; onCerrar: () => void
       <SelectorHorario idServicio={cita.id_servicio} fecha={fecha} horario={horario} excluirCita={cita.id_cita}
         onFecha={(d) => { setElegido(d); setHorario(undefined) }} onHorario={setHorario} />
       <AlertaError error={reprogramar.error} titulo="No se pudo reprogramar" />
-      <div aria-live="polite" className="pc-texto">
-        {horario && <>Nuevo horario: <strong>{mayus(fechaLarga(fecha))}, {hora(horario.hora_inicio)} a {hora(horario.hora_fin)}</strong></>}
-      </div>
-      <div className="pc-dialogo__acciones">
-        <Boton variante="secondary" onClick={onCerrar}>Conservar horario</Boton>
-        <Boton icono={CalendarClock} disabled={!horario} cargando={reprogramar.isPending} onClick={confirmar}>Confirmar nuevo horario</Boton>
+      {/* Pie fijo del diálogo: el resumen y «Confirmar» no dependen de dónde vaya la lista de horas. */}
+      <div className="pc-reprogramar__pie">
+        <div aria-live="polite" className="pc-texto">
+          {horario && <>Nuevo horario: <strong>{mayus(fechaLarga(fecha))}, {hora(horario.hora_inicio)} a {hora(horario.hora_fin)}</strong></>}
+        </div>
+        <div className="pc-dialogo__acciones">
+          <Boton variante="secondary" onClick={onCerrar}>Conservar horario</Boton>
+          <Boton icono={CalendarClock} disabled={!horario} cargando={reprogramar.isPending} onClick={confirmar}>Confirmar nuevo horario</Boton>
+        </div>
       </div>
     </>
   )

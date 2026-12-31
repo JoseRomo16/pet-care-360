@@ -108,7 +108,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 ### Configuración — `/configuracion` (público, sin sesión)
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/configuracion` | `{ ciudades: string[], cita_antelacion_min: number, cita_traslado_min: number }` (`CIUDADES_COBERTURA`, `CITA_ANTELACION_MIN`, `CITA_TRASLADO_MIN`). La web los muestra y nunca los repite como números fijos. `Cache-Control: public, max-age=300`. |
+| GET | `/configuracion` | `{ ciudades: string[], cita_antelacion_min: number, cita_traslado_min: number, festivos: { fecha: "YYYY-MM-DD", nombre: string }[] }` (`CIUDADES_COBERTURA`, `CITA_ANTELACION_MIN`, `CITA_TRASLADO_MIN`; `festivos` son los de Colombia del año en curso y el siguiente, los mismos con los que se rechaza agendar). La web los muestra y nunca los repite como números fijos. `Cache-Control: public, max-age=300`. |
 | GET | `/health` | Salud del servicio (público, **siempre 200**): `{ status: "ok", service, migraciones_pendientes }`. `migraciones_pendientes` es solo la CANTIDAD de migraciones sin registrar en `schema_migrations` (`0` = al día; `null` = no comprobada o ilegible); los nombres van al registro del servidor, nunca aquí. Lee un valor en memoria: no consulta la base en cada llamada. |
 
 ### Pagos — `/pagos`

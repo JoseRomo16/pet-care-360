@@ -4,6 +4,7 @@ import { app, registrarCliente, loginAdmin, agendar, crearHuecos, congelarAhora 
 import { closePool, query } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { normalizarCiudad, buscarCiudad, listaLegible } from '../src/utils/ciudades.js';
+import { nombreFestivo } from '../src/utils/festivos.js';
 
 // Cobertura por ciudad (informe QA P1-4): solo se atiende en las ciudades de CIUDADES_COBERTURA (por defecto, Pasto).
 // Fecha y hora: reloj congelado en la franja de 19:00 a 24:00 de Colombia (la de más riesgo para el desfase con UTC) y reservas
@@ -60,11 +61,19 @@ describe('Comparación de ciudades', () => {
 });
 
 describe('GET /configuracion', () => {
-  it('es público y entrega ciudades, anticipación y traslado', async () => {
+  it('es público y entrega ciudades, anticipación, traslado y festivos', async () => {
     const r = await request(app).get('/api/v1/configuracion');
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ ciudades: ['Pasto'], cita_antelacion_min: 120, cita_traslado_min: 30 });
+    expect(r.body).toEqual({ ciudades: ['Pasto'], cita_antelacion_min: 120, cita_traslado_min: 30, festivos: expect.any(Array) });
     expect(r.headers['cache-control']).toMatch(/max-age/);
+  });
+
+  it('los festivos son los mismos con los que se rechaza agendar, de este año y el siguiente', async () => {
+    const { festivos } = (await request(app).get('/api/v1/configuracion')).body;
+    const anio = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric' }).format(new Date()));
+    expect(new Set(festivos.map((f) => Number(f.fecha.slice(0, 4))))).toEqual(new Set([anio, anio + 1]));
+    for (const f of festivos) expect(f.nombre).toBe(nombreFestivo(f.fecha));
+    expect(festivos).toContainEqual({ fecha: `${anio + 1}-01-01`, nombre: 'Año Nuevo' });
   });
 
   it('refleja las variables de entorno (agregar una ciudad no requiere código)', async () => {
