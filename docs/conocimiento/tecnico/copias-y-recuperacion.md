@@ -27,7 +27,7 @@ revisado: 2026-12-31
 
 El código y las migraciones están en el repositorio.
 
-**Estado: las copias automáticas están preparadas y ensayadas en local, pero NO activadas.** Hoy no hay ninguna copia programada hasta que el propietario siga la [guía](./copias-guia-propietario.md). POR COMPLETAR: fecha de activación y quién responde si el propietario no está.
+**Estado: las copias automáticas están activas desde el 31 de diciembre de 2026**, programadas a diario en el repositorio privado `petcare-copias` (montaje en la [guía](./copias-guia-propietario.md)). Ese día se ensayó la restauración de la primera copia y salió correcta. Falta el aviso externo (`COPIAS_PING_URL`). POR COMPLETAR: quién responde si el propietario no está.
 
 ## ¿Los exámenes y archivos médicos quedarán en la copia?
 **No, si se guardan en Supabase Storage.** Esta copia lleva solo la base: tendría la ficha de cada archivo, no el archivo. Antes de guardar exámenes en Storage hay que diseñar otra copia para ellos. Lo que se guarde en columnas de la base (como las fotos de perfil) sí va en la copia.

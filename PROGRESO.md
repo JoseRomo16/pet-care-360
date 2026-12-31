@@ -32,7 +32,7 @@ Un PR a la vez, abierto y sin integrar hasta que el propietario lo autorice. Apr
 **Primero, los cierres del trabajo anterior**
 1. Integrar el #36. Hecho.
 2. Validador de documentación (`docs/validador`, D5).
-3. Copias de seguridad automáticas (`ops/copias-de-seguridad`): primero la propuesta; aún no se programa.
+3. Copias de seguridad automáticas (`ops/copias-de-seguridad`). Hecho: #39 integrado y activadas el 31 de diciembre en el repositorio privado `petcare-copias`. El primer ensayo de restauración, el mismo día, salió correcto y sus recuentos coincidieron con los de producción. Falta el aviso externo (`COPIAS_PING_URL`); el próximo ensayo toca hacia el 31 de marzo de 2027.
 
 **Después, los turnos** (el 1 fue el #36):
 
