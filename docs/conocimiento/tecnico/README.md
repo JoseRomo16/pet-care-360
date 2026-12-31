@@ -15,6 +15,7 @@
 | [`google.md`](./google.md) | Inicio de sesión con Google |
 | [`supabase.md`](./supabase.md) | Base de datos |
 | [`copias-y-recuperacion.md`](./copias-y-recuperacion.md) | Copias de seguridad y recuperación |
+| [`copias-guia-propietario.md`](./copias-guia-propietario.md) | Paso a paso del propietario para activar las copias y ensayarlas |
 | [`github-actions.md`](./github-actions.md) | CI, tareas programadas y la desactivación a los 60 días |
 
 ## A quién se avisa

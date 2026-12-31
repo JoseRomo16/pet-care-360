@@ -1,24 +1,20 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, CalendarDays, CalendarPlus, ChevronRight, Pencil, PawPrint, Plus } from 'lucide-react'
-import { useCitas, useDarDeBajaMascota, useHistorialMascota, useGuardarMascota, useMascota, useMascotas, type MascotaEntrada } from '../../lib/queries'
+import { ChevronRight, PawPrint, Plus } from 'lucide-react'
+import { useGuardarMascota, useMascota, useMascotas, type MascotaEntrada } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
-import { edad, fechaCorta, NOMBRE_ESPECIE } from '../../lib/format'
+import { edad, NOMBRE_ESPECIE } from '../../lib/format'
 import { errorNacimiento } from '../../lib/nacimiento'
 import { leerPeso, useConfirmarPeso } from '../../lib/peso'
 import type { Mascota } from '../../lib/types'
-import { Confirmar } from '../../components/kit'
 import {
-  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Datos, Encabezado, Seccion, Selector, Vacio,
+  AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Encabezado, Selector, Vacio,
 } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
-import { proximas } from '../../lib/citas'
-import { FilaCitaCliente } from './Citas'
 import { CasillaMascota, SIN_AUTORIZACION_MASCOTA } from '../../components/Consentimientos'
 import { useConsentimientos, useOtorgarConsentimientos } from '../../lib/consentimientos'
-import { LineaTratamientos, TarjetaPeso, TarjetaVacunas } from './Salud'
 
 export function ListaMascotas() {
   const q = useMascotas()
@@ -51,116 +47,6 @@ export function ListaMascotas() {
               </li>
             ))}
           </ul>
-        )}
-      </Consulta>
-    </div>
-  )
-}
-
-/** Cabecera del perfil: avatar de la especie junto al nombre, como una ficha de salud. */
-function CabeceraMascota({ m }: { m: Mascota }) {
-  useEffect(() => { document.title = `${m.nombre} · PetCare 360°` }, [m.nombre])
-  const sobre = [NOMBRE_ESPECIE[m.especie], m.raza, edad(m.fecha_nacimiento)].filter(Boolean).join(', ')
-  return (
-    <header className="pc-encabezado">
-      <Link className="pc-volver" to="/cliente/mascotas"><ArrowLeft size={18} aria-hidden="true" />Mis mascotas</Link>
-      <div className="pc-perfil-mascota">
-        <Avatar tamano="lg"><IconoEspecie especie={m.especie} size={28} /></Avatar>
-        <div className="pc-perfil-mascota__texto">
-          <h1 className="pc-encabezado__titulo">{m.nombre}</h1>
-          <p className="pc-encabezado__sub">{sobre}</p>
-        </div>
-        {m.estado !== 'Activa' && <ChipEstado estado={m.estado} />}
-      </div>
-    </header>
-  )
-}
-
-export function DetalleMascota() {
-  const id = Number(useParams().id)
-  const q = useMascota(id)
-  const citas = useCitas({ id_mascota: id })
-  const historial = useHistorialMascota(id)
-  const [bajaAbierta, setBajaAbierta] = useState(false)
-  const baja = useDarDeBajaMascota()
-  const navegar = useNavigate()
-  const avisar = useAviso()
-
-  return (
-    <div className="pc-pantalla">
-      <Consulta q={q} esqueleto="detalle" filas={5} tituloError="Mascota" volver={{ to: '/cliente/mascotas', texto: 'Volver a mis mascotas' }}>
-        {(m) => (
-          <>
-            <CabeceraMascota m={m} />
-            <div className="pc-acciones">
-              {m.estado === 'Activa' && (
-                <BotonEnlace to={`/cliente/agendar?mascota=${id}`} icono={CalendarPlus}>Programar cita</BotonEnlace>
-              )}
-              <BotonEnlace to={`/cliente/mascotas/${id}/editar`} variante="secondary" icono={Pencil}>Editar</BotonEnlace>
-            </div>
-
-            <div className="pc-mascota-cuerpo">
-              <div className="pc-mascota-cuerpo__proximas">
-                <Seccion titulo="Próximas visitas">
-                  <Consulta q={citas} filas={1}>
-                    {(cs) => {
-                      const prox = proximas(cs)
-                      return prox.length > 0
-                        ? <ul className="pc-lista">{prox.map((c) => <FilaCitaCliente key={c.id_cita} cita={c} conMascota={false} />)}</ul>
-                        : <Vacio icono={CalendarDays} nivel="h3" titulo={`${m.nombre} no tiene visitas próximas`} />
-                    }}
-                  </Consulta>
-                </Seccion>
-              </div>
-
-              <div className="pc-mascota-cuerpo__ficha">
-                <Seccion titulo="Ficha">
-                  <div className="pc-tarjeta pc-datos-en-linea">
-                    <Datos items={[
-                      { etiqueta: 'Sexo', valor: m.sexo === 'M' ? 'Macho' : 'Hembra' },
-                      { etiqueta: 'Nacimiento', valor: m.fecha_nacimiento ? fechaCorta(m.fecha_nacimiento) : 'Sin registrar' },
-                      { etiqueta: 'Peso', valor: m.peso_kg ? `${Number(m.peso_kg).toLocaleString('es-CO')} kg` : 'Sin registrar' },
-                      { etiqueta: 'Color', valor: m.color ?? 'Sin registrar' },
-                      { etiqueta: 'Esterilizado', valor: m.esterilizado ? 'Sí' : 'No' },
-                      { etiqueta: 'Estado', valor: <ChipEstado estado={m.estado} /> },
-                    ]} />
-                    <div className="pc-ficha-condiciones">
-                      <span className="pc-ficha-condiciones__etiqueta">Condiciones médicas</span>
-                      <p className="pc-texto">{m.condiciones_medicas ?? 'Ninguna registrada'}</p>
-                    </div>
-                  </div>
-                  {m.estado === 'Activa' && (
-                    <Boton variante="peligro" className="pc-alinear-inicio" onClick={() => setBajaAbierta(true)}>
-                      Dar de baja a {m.nombre}
-                    </Boton>
-                  )}
-                </Seccion>
-              </div>
-
-              <div className="pc-mascota-cuerpo__historial">
-                <Consulta q={historial} filas={3}>
-                  {(h) => (
-                    <div className="pc-salud-secciones">
-                      <div className="pc-salud-par">
-                        <Seccion titulo="Vacunas"><TarjetaVacunas vacunas={h.vacunas} nombre={m.nombre} /></Seccion>
-                        <Seccion titulo="Peso"><TarjetaPeso pesos={h.pesos} nombre={m.nombre} respaldo={m.peso_kg} /></Seccion>
-                      </div>
-                      <Seccion titulo="Tratamientos y servicios">
-                        <LineaTratamientos tratamientos={h.tratamientos} nombre={m.nombre} enlace={(idCita) => `/cliente/citas/${idCita}`} />
-                      </Seccion>
-                    </div>
-                  )}
-                </Consulta>
-              </div>
-            </div>
-
-            <Confirmar abierto={bajaAbierta} onCerrar={() => setBajaAbierta(false)} titulo={`¿Dar de baja a ${m.nombre}?`}
-              texto="Ya no aparecerá para agendar citas. Su historial se conserva."
-              etiquetaConfirmar="Dar de baja" etiquetaCancelar="Conservar" cargando={baja.isPending} error={baja.error}
-              onConfirmar={() => baja.mutate(id, {
-                onSuccess: () => { avisar(`${m.nombre} fue dado de baja`); navegar('/cliente/mascotas') },
-              })} />
-          </>
         )}
       </Consulta>
     </div>
@@ -219,7 +105,7 @@ function FormMascota({ inicial, id }: { inicial?: Mascota; id?: number }) {
     // En edición se envían solo los campos con valor (PATCH parcial).
     Object.keys(body).forEach((k) => body[k as keyof MascotaEntrada] === undefined && delete body[k as keyof MascotaEntrada])
     guardar.mutate(body, {
-      onSuccess: (m) => { avisar(id ? 'Cambios guardados' : `${m.nombre} quedó registrado`); navegar(`/cliente/mascotas/${m.id_mascota}`, { replace: true }) },
+      onSuccess: (m) => { avisar(id ? 'Cambios guardados' : `${m.nombre} quedó registrado`); navegar(`/cliente/mascotas/${m.id_mascota}`, { replace: true, state: id ? null : { recienRegistrada: true } }) },
     })
   }
 

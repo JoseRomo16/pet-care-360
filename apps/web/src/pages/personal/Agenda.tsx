@@ -20,6 +20,8 @@ import { Alerta, AlertaError, AreaTexto, Boton, BotonEnlace, Campo, ChipEstado, 
 import { datosDeFormulario } from '../../lib/forms'
 import { OTRA_VACUNA, nombreDeVacuna } from '../../lib/vacunas'
 import { CampoVacuna } from './CampoVacuna'
+import { DatosInformados } from './DatosInformados'
+import { puedeVerHistoria } from '../../lib/salud'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { AlertaSalud, FichaCita } from '../../components/DetalleCita'
@@ -346,9 +348,9 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
 
 /** Lo que el profesional necesita saber de la mascota al llegar: peso y vacunas. */
 function SaludEnVisita({ cita }: { cita: CitaDetalle }) {
-  const q = useHistorialMascota(cita.id_mascota)
+  const q = useHistorialMascota(cita.id_mascota, puedeVerHistoria(cita))
   if (q.isPending || q.error || !q.data) return null
-  if (q.data.vacunas.length === 0 && q.data.pesos.length === 0 && q.data.tratamientos.length === 0) return null
+  if (q.data.vacunas.length === 0 && q.data.vacunas_sin_fecha.length === 0 && q.data.pesos.length === 0 && q.data.tratamientos.length === 0) return null
   return (
     <Seccion titulo={`Salud de ${cita.mascota.nombre}`}>
       <SaludCompacta historial={q.data} nombre={cita.mascota.nombre} />
@@ -478,6 +480,7 @@ export function AtencionCita() {
                   </Alerta>
                 )}
                 <FichaCita cita={c} />
+                <DatosInformados cita={c} />
                 <SaludEnVisita cita={c} />
                 {/* Avisar sirve para que la administración reasigne con tiempo: con la visita en marcha la API ya no lo admite. */}
                 {!c.no_puede_en && (c.estado === 'Programada' || c.estado === 'Confirmada') && !visitaYaEmpezo(c.fecha, c.hora_inicio, ahora) && (
