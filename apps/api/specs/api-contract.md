@@ -184,6 +184,8 @@ Administrador: el resto. Transiciones no listadas devuelven 422 `ESTADO_INVALIDO
   nota (`422 MOTIVO_REQUERIDO`); el Personal tampoco puede cancelar una visita ya iniciada (`CITA_YA_INICIADA`).
 - `GET /citas/:id` añade `cancelable_hasta`, `reprogramable_hasta` (ISO ‑05:00; nulos con la cita cerrada), `realizable_desde`,
   `no_atendida_desde` (no para el Cliente), `motivo_no_atendida`, `motivo_cancelacion`, `plan.uso` (`incluido|descontado|devuelto`).
+  Al equipo (no al Cliente), `plan.otro_modo: true` cuando el plan de la cita se pagó en el otro modo de pago (prueba o real): esa cita
+  no se puede reprogramar (422 `SUSCRIPCION_INVALIDA`). En cualquier otro caso el campo no se envía.
   Al Cliente nunca se le envían la nota interna, la excepción ni los motivos internos de la devolución (solo estado, método,
   monto y fechas). Al equipo (no Cliente) se le añaden condiciones médicas, sexo, fecha de nacimiento y esterilización de la
   mascota, siempre (aunque el cliente retire la autorización de datos de la mascota).

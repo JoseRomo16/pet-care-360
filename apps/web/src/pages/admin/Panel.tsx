@@ -333,7 +333,7 @@ function FormCambiarProfesional({ c, onVolver, onListo }: { c: CitaDetalle; onVo
       {opciones.isPending ? <Cargando filas={2} etiqueta="Buscando profesionales" /> : opciones.error ? (
         <ErrorCarga error={opciones.error} reintentar={() => void opciones.refetch()} />
       ) : opciones.data.length === 0 ? (
-        <Alerta tipo="aviso">No hay otro profesional libre a esa hora. Puedes reprogramar la visita o cancelarla.</Alerta>
+        <Alerta tipo="aviso">No hay otro profesional libre a esa hora. Puedes {c.plan?.otro_modo ? 'cancelar la visita' : 'reprogramar la visita o cancelarla'}.</Alerta>
       ) : (
         <Selector label="Nuevo profesional" value={elegido} onChange={(e) => setElegido(e.target.value)}>
           <option value="">Elige uno</option>
@@ -483,7 +483,9 @@ export function DetalleCitaAdmin() {
                   )}
                   {abierta ? (
                     <>
-                      {ventanaAbierta(c.reprogramable_hasta, ahora) ? <ReprogramarCita cita={c} /> : (
+                      {c.plan?.otro_modo ? (
+                        <p className="pc-texto pc-muted">No se puede reprogramar: el plan de esta visita se pagó en otro modo de pago (de prueba o real). Puedes {yaEmpezo ? 'cancelar la cita' : 'cambiar de profesional o cancelar la cita'}.</p>
+                      ) : ventanaAbierta(c.reprogramable_hasta, ahora) ? <ReprogramarCita cita={c} /> : (
                         <p className="pc-texto pc-muted">El plazo para reprogramar ya pasó. Puedes {yaEmpezo ? 'cancelar la cita' : 'cambiar de profesional o cancelar la cita'}.</p>
                       )}
                       {!yaEmpezo && <Boton variante="secondary" bloque icono={UserCog} onClick={() => setCambiando(true)}>Cambiar profesional</Boton>}

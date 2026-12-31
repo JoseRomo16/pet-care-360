@@ -1,7 +1,7 @@
 // Un plan solo sirve en el modo (de prueba o real) en que se pagó. Cambiar de modo no borra ni cancela nada: al volver, sirve.
 import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import request from 'supertest';
-import { app, registrarCliente, loginAdmin, crearHuecos, conSesionesLargas } from './helpers.js';
+import { app, registrarCliente, loginAdmin, loginPersonal, crearHuecos, conSesionesLargas } from './helpers.js';
 import { closePool, query } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 
@@ -88,6 +88,22 @@ describe('Plan pagado en modo de prueba, API en modo real', () => {
       const x = await request(app).patch(`/api/v1/citas/${cita.id_cita}/estado`).set(auth(admin))
         .send({ estado: 'Cancelada', nota: 'Cita de prueba' });
       expect(x.status).toBe(200);
+    });
+  });
+
+  it('el detalle avisa al equipo (plan.otro_modo) para no ofrecer «Reprogramar»; al cliente no, ni en su modo', async () => {
+    const c = await cliente();
+    const sus = await enPrueba(() => comprar(c));
+    const cita = await enPrueba(() => citaAgendada(c, sus));
+    const personal = await loginPersonal();
+    const detalle = async (token) => (await request(app).get(`/api/v1/citas/${cita.id_cita}`).set(auth(token))).body;
+    await enReal(async () => {
+      expect((await detalle(admin)).plan.otro_modo).toBe(true);
+      expect((await detalle(personal)).plan.otro_modo).toBe(true);
+      expect((await detalle(c.token)).plan).not.toHaveProperty('otro_modo');
+    });
+    await enPrueba(async () => {
+      for (const token of [admin, personal, c.token]) expect((await detalle(token)).plan).not.toHaveProperty('otro_modo');
     });
   });
 

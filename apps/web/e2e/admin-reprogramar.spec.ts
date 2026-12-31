@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { clienteActivo, registrarMascota } from './support/api'
-import { citaConfirmadaEn } from './support/bd'
+import { agendarConPlan, clienteActivo, comprarPlan, diaFuturo, registrarMascota } from './support/api'
+import { citaConfirmadaEn, sql } from './support/bd'
 import { DEMO } from './support/entorno'
 import { nombreMascota, propietarioNuevo } from './support/datos'
 import { iniciarSesion } from './support/sesion'
@@ -31,4 +31,27 @@ test('admin: pasado el plazo no se ofrece «Reprogramar» y se dice qué sí se 
   await expect(gestion.getByText('El plazo para reprogramar ya pasó. Puedes cancelar la cita.')).toBeVisible()
   await expect(reprogramar).toHaveCount(0)
   await expect(gestion.getByRole('button', { name: 'Cambiar profesional' })).toHaveCount(0)
+})
+
+test('admin: un plan pagado en el otro modo de pago explica por qué no se puede reprogramar', async ({ page }) => {
+  const { token } = await clienteActivo(propietarioNuevo('otromodo'))
+  const idMascota = await registrarMascota(token, nombreMascota())
+  const suscripcion = await comprarPlan(token, idMascota, 1)
+  const id = await agendarConPlan(token, { id_mascota: idMascota, id_suscripcion: suscripcion, id_servicio: 1, id_personal: 1, fecha: diaFuturo(12), hora_inicio: '10:00' })
+  const cambiarModo = (prueba: boolean) => sql('UPDATE pago SET es_prueba = $2 WHERE id_suscripcion = $1', [suscripcion, prueba])
+  await cambiarModo(false) // los pagos de estas pruebas son de prueba: así queda pagado «en el otro modo»
+  try {
+    await iniciarSesion(page, DEMO.admin.correo, DEMO.admin.contrasena)
+    await expect(page).toHaveURL(/\/admin$/)
+    await page.goto(`/admin/citas/${id}`)
+    const gestion = page.getByRole('complementary', { name: 'Gestión de la cita' })
+    await expect(gestion).toContainText('No se puede reprogramar: el plan de esta visita se pagó en otro modo de pago (de prueba o real).')
+    await expect(gestion).toContainText('Puedes cambiar de profesional o cancelar la cita.')
+    await expect(gestion.getByRole('button', { name: 'Reprogramar' })).toHaveCount(0)
+    await expect(gestion.getByRole('button', { name: 'Cambiar profesional' })).toBeVisible()
+    await expect(gestion.getByRole('button', { name: 'Cancelar cita' })).toBeVisible()
+  } finally {
+    await cambiarModo(true)
+    await sql(`UPDATE cita SET estado = 'Cancelada' WHERE id_cita = $1`, [id])
+  }
 })

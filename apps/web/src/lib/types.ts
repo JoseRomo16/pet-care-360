@@ -183,6 +183,8 @@ export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'persona
     uso: 'incluido' | 'descontado' | 'devuelto'
     /** Solo administrador: el uso volvió a un plan ya vencido y hay que ampliar su vigencia. */
     requiere_extension?: boolean
+    /** Solo equipo: el plan se pagó en el otro modo de pago (de prueba o real) y la cita no se puede reprogramar. */
+    otro_modo?: true
     fecha_fin?: string
   } | null
   /** Pago individual aprobado; null si no hay. */
