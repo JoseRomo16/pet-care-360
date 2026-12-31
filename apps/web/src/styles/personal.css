@@ -1,7 +1,7 @@
 /* Estilos propios del rol Personal (agenda y atención). Usa solo tokens --pc-color-* y clases de app.css.
  * Ruta del día ..... .pc-ruta(__resumen __lista __parada(--siguiente --cerrada) __enlace __hora __siguiente
  *                    __meta __acciones __botones)  [Agenda]
- * Atención ......... .pc-atencion(--fija __tarjeta __titulo __texto __botones)  [AtencionCita]
+ * Atención ......... .pc-atencion(--fija __tarjeta __titulo __texto __guia __fila __mas __opciones)  [AtencionCita]
  */
 
 /* ── Ruta del día ───────────────────────────────────────────────────────── */
@@ -74,13 +74,14 @@
 .pc-atencion__titulo { font: var(--pc-text-title); color: var(--pc-color-text); }
 .pc-atencion__texto { margin: 0; font: var(--pc-text-body-sm); color: var(--pc-color-text-muted); }
 .pc-atencion__tarjeta .pc-btn--bloque { width: 100%; min-width: 0; align-self: stretch; }
-.pc-atencion__botones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pc-space-2); }
-.pc-atencion__botones > .pc-btn { min-width: 0; padding-inline: var(--pc-space-3); }
-@media (min-width: 1024px) {
-  .pc-atencion__botones { grid-template-columns: minmax(0, 1fr); }
-}
+/* La acción que toca (o una línea de texto) y «Más opciones», en una sola fila. */
+.pc-atencion__fila { display: flex; align-items: center; gap: var(--pc-space-2); }
+.pc-atencion__fila > :first-child { flex: 1; min-width: 0; }
+.pc-atencion__mas { flex: none; width: var(--pc-touch-min); min-width: var(--pc-touch-min); padding: 0; }
+.pc-atencion__opciones { display: grid; gap: var(--pc-space-2); }
+.pc-atencion__opciones > .pc-atencion__texto { margin-bottom: var(--pc-space-2); }
 
-/* Móvil: con acciones pendientes la tarjeta se vuelve barra fija sobre las pestañas (al alcance del pulgar). */
+/* Móvil: con acciones pendientes la tarjeta se vuelve barra fija sobre las pestañas, de 96 px como mucho. */
 @keyframes pc-atencion-fundido { from { opacity: 0; } }
 @media (max-width: 1023.98px) {
   .pc-detalle--atencion { align-items: stretch; }
@@ -99,6 +100,8 @@
     border-top: 1px solid var(--pc-color-border);
     padding: var(--pc-space-3) var(--pc-gutter);
   }
+  .pc-atencion--fija .pc-atencion__guia { display: none; }
+  .pc-atencion--fija .pc-atencion__fila > p { line-height: 1.35; }
   .pc-atencion--fija .pc-atencion__titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
@@ -114,17 +117,8 @@
 .pc-alerta-salud__texto strong { font-weight: 700; }
 .pc-alerta-salud__detalle { color: var(--pc-color-text); font-weight: 600; overflow-wrap: anywhere; }
 .pc-alerta-salud__perfil { color: var(--pc-color-text-muted); font: var(--pc-text-label); }
-/* En la barra fija del móvil la alerta es compacta: sin el perfil (ya está en la ficha). */
+/* Variante del formulario de atención: menos relleno que la de la ficha. */
 .pc-alerta-salud--lateral { padding: var(--pc-space-2) var(--pc-space-3); }
-@media (max-width: 1023.98px) {
-  .pc-atencion--fija .pc-alerta-salud--lateral { max-height: 7.5rem; overflow-y: auto; }
-  .pc-atencion--fija .pc-alerta-salud--lateral .pc-alerta-salud__perfil { display: none; }
-  .pc-detalle--atencion:has(.pc-atencion--fija .pc-alerta-salud) { padding-bottom: 13rem; }
-}
-/* En escritorio la alerta vive junto a los botones: la de la ficha sobra. */
-@media (min-width: 1024px) {
-  .pc-detalle--atencion .pc-alerta-salud--ficha { display: none; }
-}
 
 /* ── Tira de 14 días con marca de los días que tienen visitas ───────────── */
 .pc-dia__marca {

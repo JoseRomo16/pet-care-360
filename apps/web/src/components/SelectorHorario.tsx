@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import { useEffect, useId, useMemo, useRef } from 'react'
 import { useDisponibilidad } from '../lib/queries'
 import { diaDelMes, diaSemanaCorto, fechaDeCalendario, fechaLarga, hoyISO, hora, mesCorto, sumarDias } from '../lib/format'
 import type { Horario } from '../lib/types'
+import { useConfiguracion } from '../lib/configuracion'
 import { Alerta, Cargando, ErrorCarga } from './ui'
 
 const DIAS_VISIBLES = 14
@@ -34,37 +35,76 @@ export function SelectorHorario({ idServicio, fecha, horario, onFecha, onHorario
   }, [fecha])
   const disp = useDisponibilidad(idServicio, fecha, excluirCita)
   const libres = disp.data?.horarios.filter((h) => h.disponible).length ?? 0
+  const otroDia = disp.isPlaceholderData // lo que se ve es del día anterior hasta que llegue el elegido
+  const fechaDatos = disp.data?.fecha ?? fecha
+  const festivosApi = useConfiguracion().data?.festivos
+  const festivos = useMemo(() => new Map(festivosApi?.map((f) => [f.fecha, f.nombre])), [festivosApi])
+  const id = useId()
+  const franjas = [
+    { nombre: 'Mañana', horas: disp.data?.horarios.filter((h) => h.hora_inicio < '12:00') ?? [] },
+    { nombre: 'Tarde', horas: disp.data?.horarios.filter((h) => h.hora_inicio >= '12:00') ?? [] },
+  ]
+
+  // Al reabrir el paso, el día ya elegido puede quedar fuera de la tira: se desplaza solo en horizontal.
+  const tira = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const cuadro = requestAnimationFrame(() => {
+      const t = tira.current
+      const b = t?.querySelector('[aria-pressed="true"]')
+      if (!t || !b) return
+      const [marco, dia] = [t.getBoundingClientRect(), b.getBoundingClientRect()]
+      if (dia.right > marco.right) t.scrollLeft += dia.left - marco.left - 16
+    })
+    return () => cancelAnimationFrame(cuadro)
+  }, [])
 
   return (
     <>
-      <div className="pc-dias pc-agendar__dias" role="group" aria-label="Día de la cita">
-        {dias.map((d) => (
-          <button key={d} type="button" className="pc-dia" aria-pressed={fecha === d}
-            aria-label={fechaLarga(d)} onClick={() => onFecha(d)}>
-            <span>{d === hoyISO() ? 'Hoy' : diaSemanaCorto(d)}</span>
-            <strong>{diaDelMes(d)}</strong>
-            <span>{mesCorto(d)}</span>
-          </button>
-        ))}
+      <div ref={tira} className="pc-dias pc-agendar__dias" role="group" aria-label="Día de la cita">
+        {dias.map((d) => {
+          const semana = d === hoyISO() ? 'Hoy' : diaSemanaCorto(d)
+          const festivo = festivos.get(d)
+          return (
+            <button key={d} type="button" className="pc-dia" aria-pressed={fecha === d}
+              // El nombre empieza por lo que se ve (WCAG 2.5.3) y termina con la fecha completa.
+              aria-label={`${semana} ${diaDelMes(d)} ${mesCorto(d)}${festivo ? ' Festivo' : ''}, ${fechaLarga(d)}`}
+              aria-describedby={festivo ? `${id}-${d}` : undefined} onClick={() => onFecha(d)}>
+              {/* Los espacios separan el texto visible tal como lo nombra el botón. */}
+              <span>{semana}</span>{' '}
+              <strong>{diaDelMes(d)}</strong>{' '}
+              <span>{mesCorto(d)}</span>{' '}
+              {festivo && <span className="pc-dia__festivo">Festivo</span>}
+              {festivo && <span id={`${id}-${d}`} hidden>Festivo: {festivo}</span>}
+            </button>
+          )
+        })}
       </div>
-      {disp.isPending ? <Cargando filas={2} etiqueta="Buscando horarios" /> : disp.error ? (
+      {disp.isPending || (otroDia && libres === 0) ? <Cargando filas={2} etiqueta="Buscando horarios" /> : disp.error ? (
         <ErrorCarga error={disp.error} reintentar={() => void disp.refetch()} />
       ) : libres === 0 ? (
         <Alerta tipo="aviso">{mensajeSinHorarios(fecha, disp.data?.motivo_sin_horarios, (disp.data?.horarios.length ?? 0) > 0)}</Alerta>
       ) : (
         <>
           <p className="pc-texto pc-agendar__libres">
-            <span className="pc-numerico">{libres}</span> {libres === 1 ? 'horario libre' : 'horarios libres'} para {fechaLarga(fecha)}.
+            <span className="pc-numerico">{libres}</span> {libres === 1 ? 'horario libre' : 'horarios libres'} para {fechaLarga(fechaDatos)}.
             {libres < (disp.data?.horarios.length ?? 0) ? ' Los tachados ya están ocupados.' : ''}
           </p>
-          <div className="pc-horas" role="group" aria-label="Hora de inicio">
-            {disp.data?.horarios.map((h) => (
-              <button key={h.hora_inicio} type="button" className="pc-hora" disabled={!h.disponible}
-                aria-pressed={horario?.hora_inicio === h.hora_inicio}
-                aria-label={`${hora(h.hora_inicio)}${h.disponible ? '' : ', ocupado'}`}
-                onClick={() => onHorario(h)}>
-                {hora(h.hora_inicio)}
-              </button>
+          <div className="pc-franjas" role="group" aria-label="Hora de inicio" aria-busy={otroDia || undefined}>
+            {franjas.map(({ nombre, horas }) => horas.length > 0 && (
+              <div key={nombre} className="pc-franja" role="group" aria-labelledby={`${id}-${nombre}`}>
+                <p className="pc-franja__titulo" id={`${id}-${nombre}`}>{nombre}</p>
+                <div className="pc-horas">
+                  {horas.map((h) => (
+                    <button key={h.hora_inicio} type="button" className="pc-hora" disabled={!h.disponible}
+                      aria-pressed={horario?.hora_inicio === h.hora_inicio}
+                      aria-disabled={otroDia || undefined}
+                      aria-label={`${hora(h.hora_inicio)}${h.disponible ? '' : ', ocupado'}`}
+                      onClick={() => { if (!otroDia) onHorario(h) }}>
+                      {hora(h.hora_inicio)}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </>

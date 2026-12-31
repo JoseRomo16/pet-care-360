@@ -98,6 +98,7 @@ test('«No atendida»: deshabilitada antes de tiempo con la hora; después del t
 
   await test.step('antes de tiempo: el botón está deshabilitado y dice desde cuándo', async () => {
     await page.goto(`/personal/citas/${citaFutura}`)
+    await page.getByRole('button', { name: 'Más opciones' }).click()
     await expect(page.getByRole('button', { name: 'No atendida' })).toBeDisabled()
     await expect(page.getByText(/No atendida: disponible desde el /)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Marcar realizada' })).toBeDisabled()
@@ -105,6 +106,7 @@ test('«No atendida»: deshabilitada antes de tiempo con la hora; después del t
 
   await test.step('pasados los 15 minutos: pide llamar al cliente y exige la nota', async () => {
     await page.goto(`/personal/citas/${citaPasada}`)
+    await page.getByRole('button', { name: 'Más opciones' }).click()
     await page.getByRole('button', { name: 'No atendida' }).click()
     const dialogo = page.getByRole('dialog', { name: '¿Marcar como no atendida?' })
     await expect(dialogo.getByText(/llama al cliente/)).toBeVisible()

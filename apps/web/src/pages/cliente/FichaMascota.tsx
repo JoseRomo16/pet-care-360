@@ -120,7 +120,7 @@ function EnlacePestana({ a, children }: { a: Pestana; children: ReactNode }) {
   )
 }
 
-/** Lo que toma, lo próximo, alergias y enfermedades, peso y ficha. */
+/** Lo próximo (vacunas y visitas), lo que toma, alergias y enfermedades, peso y ficha. «Dar de baja», al final. */
 function Resumen({ m, h, s, editar, retirar, onBaja }: PropsPestana & { onBaja: () => void }) {
   const citas = useCitas({ id_mascota: m.id_mascota })
   const activa = m.estado === 'Activa'
@@ -129,14 +129,9 @@ function Resumen({ m, h, s, editar, retirar, onBaja }: PropsPestana & { onBaja: 
   const control = h.tratamientos.filter((t) => t.proximo_control && t.proximo_control >= hoyISO() && !/vacun/i.test(`${t.tipo_tratamiento} ${t.servicio}`))
     .sort((a, b) => a.proximo_control!.localeCompare(b.proximo_control!))[0]
   return (
+    <>
     <div className="pc-mascota-cuerpo">
       <div className="pc-mascota-cuerpo__proximas">
-        <Seccion titulo="Qué toma ahora" accion={<EnlacePestana a="medicamentos">Ver medicamentos</EnlacePestana>}>
-          <div className="pc-tarjeta">
-            {actuales.length === 0 ? <p className="pc-texto pc-muted">No hay medicamentos registrados.</p>
-              : <ul className="pc-registros">{actuales.map((x) => <FilaMedicamento key={x.id_medicamento} med={x} />)}</ul>}
-          </div>
-        </Seccion>
         <Seccion titulo="Próxima vacuna o control" accion={<EnlacePestana a="vacunas">Ver vacunas</EnlacePestana>}>
           <div className="pc-tarjeta">
             {!vacuna && !control ? <p className="pc-texto pc-muted">No hay refuerzos ni controles programados.</p> : (
@@ -156,6 +151,12 @@ function Resumen({ m, h, s, editar, retirar, onBaja }: PropsPestana & { onBaja: 
                 : <Vacio icono={CalendarDays} nivel="h3" titulo={`${m.nombre} no tiene visitas próximas`} />
             }}
           </Consulta>
+        </Seccion>
+        <Seccion titulo="Qué toma ahora" accion={<EnlacePestana a="medicamentos">Ver medicamentos</EnlacePestana>}>
+          <div className="pc-tarjeta">
+            {actuales.length === 0 ? <p className="pc-texto pc-muted">No hay medicamentos registrados.</p>
+              : <ul className="pc-registros">{actuales.map((x) => <FilaMedicamento key={x.id_medicamento} med={x} />)}</ul>}
+          </div>
         </Seccion>
         <Seccion titulo="Alergias y enfermedades">
           <div className="pc-tarjeta">
@@ -196,13 +197,15 @@ function Resumen({ m, h, s, editar, retirar, onBaja }: PropsPestana & { onBaja: 
             ]} />
           </div>
         </Seccion>
-        {activa && (
-          <Plegable titulo="Más opciones">
-            <Boton variante="peligro" className="pc-alinear-inicio" onClick={onBaja}>Dar de baja a {m.nombre}</Boton>
-          </Plegable>
-        )}
       </div>
     </div>
+    {/* Fuera de la rejilla: en escritorio también queda debajo de toda la información. */}
+    {activa && (
+      <Plegable titulo="Más opciones">
+        <Boton variante="peligro" className="pc-alinear-inicio" onClick={onBaja}>Dar de baja a {m.nombre}</Boton>
+      </Plegable>
+    )}
+    </>
   )
 }
 

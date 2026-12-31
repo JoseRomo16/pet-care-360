@@ -46,9 +46,14 @@ test('vacuna vencida: tarjeta en el Inicio, Agendar con mascota y servicio elegi
     await expect(aviso).toContainText('Vacuna antirrábica (venció el')
     await aviso.getByRole('link', { name: `Programar vacunación de ${mascota}` }).click()
     await expect(cliente).toHaveURL(new RegExp(`/cliente/agendar\\?mascota=${idMascota}&servicio=2$`))
+    // Con todo elegido, el primer paso llega resumido; al abrirlo se ve marcada la misma elección.
+    const paso1 = cliente.getByRole('region', { name: 'Mascota y servicio' })
+    await expect(paso1).toContainText(mascota, { useInnerText: true })
+    await expect(paso1).toContainText('Vacunación', { useInnerText: true })
+    await expect(cliente.getByRole('heading', { name: 'Elige el día y la hora' })).toBeVisible()
+    await paso1.getByRole('button', { name: /^Cambiar/ }).click()
     await expect(cliente.getByRole('button', { name: new RegExp(`^${mascota}`) })).toHaveAttribute('aria-pressed', 'true')
     await expect(cliente.getByRole('button', { name: /^Vacunación/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(cliente.getByRole('heading', { name: 'Elige el día y la hora' })).toBeVisible()
 
     // 2 · Llega la visita: el profesional elige la vacuna de la lista (la que la mascota ya tiene, primero).
     const [hoy] = await sql<{ id_cita: number }>(

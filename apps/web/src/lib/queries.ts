@@ -135,6 +135,8 @@ export const useDisponibilidad = (idServicio?: number, fecha?: string, excluirCi
     queryFn: ({ signal }) => apiFetch<Disponibilidad>('GET', `/citas/disponibilidad${qs({ id_servicio: idServicio, fecha, excluir_cita: excluirCita })}`, { signal }),
     enabled: !!idServicio && !!fecha,
     staleTime: 0,
+    // Mientras llega el día nuevo se conservan las horas anteriores (sin poder tocarlas) y la página no salta.
+    placeholderData: keepPreviousData,
   })
 
 export interface NuevaCita {

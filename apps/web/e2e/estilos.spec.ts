@@ -82,7 +82,7 @@ test('B3 · en el móvil el aviso sale arriba y no tapa la barra de acciones; en
     await page.goto(`/personal/citas/${id}`)
     await page.getByRole('button', { name: 'Confirmar visita' }).click()
     await aviso.hover() // en pausa mientras se mide
-    await expect(page.getByRole('button', { name: 'Marcar realizada' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Más opciones' })).toBeVisible()
     await aviso.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
   }
   await iniciarSesion(page, DEMO.veterinario.correo, DEMO.veterinario.contrasena)

@@ -4,7 +4,7 @@ import { Check, Inbox, LifeBuoy, LogOut, Monitor, Moon, Sun, UserRound, type Luc
 import { OPCIONES_TEMA, useTema, type PreferenciaTema } from '../lib/tema'
 import { inicioDeRol, useAuth } from '../lib/auth-context'
 import { useResumenAyuda, type ResumenPersona } from '../lib/ayuda'
-import { nombreCorto } from '../lib/format'
+import { iniciales, nombreCorto } from '../lib/format'
 import type { Rol } from '../lib/types'
 import { AvatarUsuario } from './AvatarUsuario'
 
@@ -57,7 +57,7 @@ export function MenuCuenta({ rol }: { rol: Rol }) {
   return (
     <span className="pc-cuenta" ref={raiz}>
       <button ref={boton} type="button" className="pc-cuenta__boton" aria-haspopup="menu" aria-expanded={abierto}
-        aria-controls={abierto ? idMenu : undefined} aria-label={`Menú de cuenta de ${nombreCorto(usuario.nombres)}${nuevas > 0 ? ', tienes respuestas nuevas a tus solicitudes de ayuda' : ''}`}
+        aria-controls={abierto ? idMenu : undefined} aria-label={`Menú de cuenta de ${nombreCorto(usuario.nombres)}, ${iniciales(`${nombreCorto(usuario.nombres)} ${usuario.apellidos}`)}${nuevas > 0 ? ', tienes respuestas nuevas a tus solicitudes de ayuda' : ''}`}
         onClick={() => setAbierto((a) => !a)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !abierto) { e.preventDefault(); setAbierto(true) } }}>
         <AvatarUsuario tamano="sm" />

@@ -138,11 +138,13 @@ test('Agendar propone el primer día en que cabe una visita con 2 h de anticipac
   const hoyCabe = (m: number) => m + ANTICIPACION_MIN <= ULTIMO_INICIO_CONSULTA
   // Cerca del límite de las 3:00 p. m. el resultado depende de qué lado del minuto cayó la carga: no se afirma nada.
   if (hoyCabe(antes) === hoyCabe(despues)) {
-    await expect(elegido).toHaveAccessibleName(hoyCabe(antes) ? 'hoy' : 'mañana')
+    await expect(elegido).toHaveAccessibleName(hoyCabe(antes) ? /^Hoy \d+ \S+( Festivo)?, hoy$/ : /, mañana$/)
   }
 
   await test.step('ninguna hora de hoy es anterior a ahora + 2 h (ni siquiera tachada)', async () => {
-    await page.getByRole('group', { name: 'Día de la cita' }).getByRole('button', { name: 'hoy', exact: true }).click()
+    await page.getByRole('group', { name: 'Día de la cita' }).getByRole('button', { name: /, hoy$/ }).click()
+    // Mientras llega «hoy» siguen a la vista las horas del día anterior: se espera a las nuevas antes de leer.
+    await expect(page.locator('[aria-label="Hora de inicio"][aria-busy="true"]')).toHaveCount(0)
     const horas = page.getByRole('group', { name: 'Hora de inicio' }).getByRole('button')
     if (await horas.first().waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) {
       const etiquetas = (await horas.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? ''))).map((e) => e.replace(/, ocupado$/, ''))
@@ -172,8 +174,8 @@ test('Reprogramar abre en el día en que ya está la cita (aunque sea de las pr�
   const etiqueta = await page.evaluate((f) => new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
     .format(new Date(`${f}T00:00:00Z`)), fecha)
   const dias = dialogo.getByRole('group', { name: 'Día de la cita' })
-  await expect(dias.locator('[aria-pressed="true"]')).toHaveAccessibleName(etiqueta)
-  await expect(dias.getByRole('button', { name: 'hoy', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expect(dias.locator('[aria-pressed="true"]')).toHaveAccessibleName(new RegExp(`, ${etiqueta}$`))
+  await expect(dias.getByRole('button', { name: /, hoy$/ })).toHaveAttribute('aria-pressed', 'false')
   // Y ya hay horas para elegir ese día (se ofrece al menos la de la propia cita, que no se ocupa a sí misma).
   await expect(dialogo.getByRole('group', { name: 'Hora de inicio' }).locator('button:not([disabled])').first()).toBeVisible()
 })

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useParams } from 'react-router'
-import { CalendarCheck, CalendarX, Car, CheckCircle2, ChevronRight, ClipboardPlus, Clock, MapPin, Navigation, RefreshCw, UserX } from 'lucide-react'
+import { CalendarCheck, CalendarX, Car, CheckCircle2, ChevronRight, ClipboardPlus, Clock, Ellipsis, MapPin, Navigation, RefreshCw, UserX } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
 import {
   useCambiarEstadoCita, useCita, useCitas, useEnCamino, useHistorialMascota, useNoPuedoAtender, usePoliticas, useRegistrarTratamiento,
@@ -38,54 +39,58 @@ const MINUTOS_ETA = [10, 15, 20, 30, 45] as const
 /** Solo una visita confirmada de hoy admite el aviso «en camino» (regla de la API). */
 const puedeAvisarCamino = (c: Pick<Cita, 'estado' | 'fecha'>) => c.estado === 'Confirmada' && c.fecha === hoyISO()
 
-/**
- * «Voy en camino»: el profesional elige en cuánto llega (control segmentado) y confirma; el cliente
- * lo ve en vivo. Después muestra la hora estimada y permite actualizarla.
- */
-function EnCaminoAccion({ cita, mascota, secundario = false }: {
-  cita: Pick<Cita, 'id_cita' | 'estado' | 'fecha' | 'llegada_estimada'>; mascota: string
-  /** En el panel de atención el botón cede el protagonismo a «Marcar realizada». */
-  secundario?: boolean
+type CitaEnCamino = Pick<Cita, 'id_cita' | 'estado' | 'fecha' | 'llegada_estimada'>
+
+/** En cuánto llega (control segmentado) y confirmación: en línea en la Agenda, en un diálogo dentro de la visita. */
+function FormEnCamino({ cita, mascota, onCancelar, onEnviado }: {
+  cita: CitaEnCamino; mascota: string; onCancelar: () => void; onEnviado: () => void
 }) {
   const enCamino = useEnCamino(cita.id_cita)
   const avisar = useAviso()
-  const [eligiendo, setEligiendo] = useState(false)
   const [minutos, setMinutos] = useState<number>(15)
-  if (!puedeAvisarCamino(cita)) return null
-  const llegada = cita.llegada_estimada
 
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     enCamino.mutate(minutos, {
       onSuccess: (c) => {
-        setEligiendo(false)
+        onEnviado()
         avisar(c.llegada_estimada ? `Avisamos que llegas hacia las ${horaDeInstante(c.llegada_estimada)}` : 'Aviso enviado')
       },
     })
   }
 
-  if (eligiendo) {
-    return (
-      <form className="pc-eta" onSubmit={enviar}>
-        <AlertaError error={enCamino.error} titulo="No se pudo enviar el aviso" />
-        <fieldset className="pc-eta__grupo">
-          <legend className="pc-eta__pregunta">¿En cuánto llegas a la casa de {mascota}?</legend>
-          <div className="pc-eta__opciones">
-            {MINUTOS_ETA.map((m) => (
-              <label key={m} className="pc-eta__opcion">
-                <input type="radio" name="minutos" value={m} checked={minutos === m} onChange={() => setMinutos(m)} />
-                <span><span className="pc-numerico">{m}</span> min</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="pc-eta__botones">
-          <Boton type="submit" icono={Car} cargando={enCamino.isPending}>{llegada ? 'Actualizar aviso' : 'Enviar aviso'}</Boton>
-          <Boton variante="secondary" onClick={() => { setEligiendo(false); enCamino.reset() }}>Cancelar</Boton>
+  return (
+    <form className="pc-eta" onSubmit={enviar}>
+      <AlertaError error={enCamino.error} titulo="No se pudo enviar el aviso" />
+      <fieldset className="pc-eta__grupo">
+        <legend className="pc-eta__pregunta">¿En cuánto llegas a la casa de {mascota}?</legend>
+        <div className="pc-eta__opciones">
+          {MINUTOS_ETA.map((m) => (
+            <label key={m} className="pc-eta__opcion">
+              <input type="radio" name="minutos" value={m} checked={minutos === m} onChange={() => setMinutos(m)} />
+              <span><span className="pc-numerico">{m}</span> min</span>
+            </label>
+          ))}
         </div>
-      </form>
-    )
-  }
+      </fieldset>
+      <div className="pc-eta__botones">
+        <Boton type="submit" icono={Car} cargando={enCamino.isPending}>{cita.llegada_estimada ? 'Actualizar aviso' : 'Enviar aviso'}</Boton>
+        <Boton variante="secondary" onClick={onCancelar}>Cancelar</Boton>
+      </div>
+    </form>
+  )
+}
+
+/**
+ * «Voy en camino» en la Agenda: el profesional avisa y el cliente lo ve en vivo. Después muestra la hora estimada y permite
+ * actualizarla.
+ */
+function EnCaminoAccion({ cita, mascota }: { cita: CitaEnCamino; mascota: string }) {
+  const [eligiendo, setEligiendo] = useState(false)
+  if (!puedeAvisarCamino(cita)) return null
+  const llegada = cita.llegada_estimada
+
+  if (eligiendo) return <FormEnCamino cita={cita} mascota={mascota} onCancelar={() => setEligiendo(false)} onEnviado={() => setEligiendo(false)} />
 
   if (llegada) {
     return (
@@ -94,7 +99,7 @@ function EnCaminoAccion({ cita, mascota, secundario = false }: {
           <Car size={18} aria-hidden="true" />
           <span>En camino, llegas hacia las <strong className="pc-numerico">{horaDeInstante(llegada)}</strong></span>
         </p>
-        <Boton variante="secondary" pequeno icono={RefreshCw} onClick={() => setEligiendo(true)}>
+        <Boton variante="secondary" icono={RefreshCw} onClick={() => setEligiendo(true)}>
           Actualizar hora<span className="pc-sr"> de llegada a la visita de {mascota}</span>
         </Boton>
       </div>
@@ -102,7 +107,7 @@ function EnCaminoAccion({ cita, mascota, secundario = false }: {
   }
 
   return (
-    <Boton icono={Car} variante={secundario ? 'secondary' : 'primary'} className="pc-eta__iniciar" onClick={() => setEligiendo(true)}>
+    <Boton icono={Car} className="pc-eta__iniciar" onClick={() => setEligiendo(true)}>
       Voy en camino<span className="pc-sr"> a la visita de {mascota}</span>
     </Boton>
   )
@@ -451,6 +456,15 @@ export function AtencionCita() {
   const [realizando, setRealizando] = useState(false)
   const [ausente, setAusente] = useState(false)
   const [declinando, setDeclinando] = useState(false)
+  const [opciones, setOpciones] = useState(false)
+  const [avisandoCamino, setAvisandoCamino] = useState(false)
+  const botonMas = useRef<HTMLButtonElement>(null)
+  /** De «Más opciones» a otra ventana: se cierra primero para que, al terminar, el foco vuelva a su botón. */
+  function desdeOpciones(abrir: () => void) {
+    flushSync(() => setOpciones(false))
+    botonMas.current?.focus()
+    abrir()
+  }
   const noPuedo = useNoPuedoAtender(id)
   const retirar = useRetirarAviso(id)
   const volver = { to: '/personal', texto: 'Volver a la agenda' }
@@ -467,6 +481,12 @@ export function AtencionCita() {
           const puedeNoAtendida = llego(c.no_atendida_desde)
           // Con acciones pendientes, la tarjeta baja a una barra fija al alcance del pulgar (móvil).
           const conAcciones = c.estado === 'Programada' || c.estado === 'Confirmada' || (c.estado === 'Realizada' && !c.tratamiento)
+          // La barra lleva solo la acción que toca ahora (B1); las demás quedan en «Más opciones».
+          const avisaCamino = puedeAvisarCamino(c)
+          const llegada = avisaCamino ? c.llegada_estimada : null
+          const principal = puedeRealizar ? 'realizar' : avisaCamino && !llegada ? 'camino' : null
+          const textoRealizar = c.realizable_desde ? `Podrás marcarla como realizada desde ${textoInstante(c.realizable_desde, ahora)}, la hora de inicio.` : ''
+          const textoEnCamino = llegada && <>En camino, llegas hacia las <strong className="pc-numerico">{horaDeInstante(llegada)}</strong></>
           return (
             <div className="pc-detalle pc-detalle--atencion">
               <div className="pc-detalle__principal">
@@ -497,38 +517,36 @@ export function AtencionCita() {
               <aside className={`pc-detalle__lateral pc-atencion${conAcciones ? ' pc-atencion--fija' : ''}`} aria-labelledby="atencion-titulo">
                 <div className="pc-tarjeta pc-atencion__tarjeta">
                   <h2 id="atencion-titulo" className="pc-atencion__titulo">Atención</h2>
-                  {/* Alergias y condiciones, arriba de los botones: lo primero que se ve antes de tocar la puerta. */}
-                  {conAcciones && <AlertaSalud mascota={c.mascota} variante="lateral" />}
                   <AlertaError error={estado.error} />
                   {c.estado === 'Programada' && (
                     <>
-                      <p className="pc-atencion__texto">La visita espera tu confirmación.</p>
+                      <p className="pc-atencion__texto pc-atencion__guia">La visita espera tu confirmación.</p>
                       <Boton variante="rol" bloque icono={CalendarCheck} cargando={estado.isPending}
                         onClick={() => estado.mutate('Confirmada', { onSuccess: () => avisar('Visita confirmada') })}>Confirmar visita</Boton>
                     </>
                   )}
                   {c.estado === 'Confirmada' && (
-                    <>
-                      <EnCaminoAccion cita={c} mascota={c.mascota.nombre} secundario />
-                      {!puedeRealizar && c.realizable_desde && (
-                        <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada desde {textoInstante(c.realizable_desde, ahora)}, la hora de inicio.</p>
-                      )}
-                      <div className="pc-atencion__botones">
-                        <Boton variante="rol" icono={CheckCircle2} disabled={!puedeRealizar} aria-describedby={!puedeRealizar ? 'ayuda-realizada' : undefined}
-                          onClick={() => setRealizando(true)}>
-                          Marcar realizada
+                    <div className="pc-atencion__fila">
+                      {principal === 'realizar' ? (
+                        <Boton variante="rol" icono={CheckCircle2} onClick={() => setRealizando(true)}>Marcar realizada</Boton>
+                      ) : principal === 'camino' ? (
+                        <Boton variante="rol" icono={Car} onClick={() => setAvisandoCamino(true)}>
+                          Voy en camino<span className="pc-sr"> a la visita de {c.mascota.nombre}</span>
                         </Boton>
-                        <Boton variante="secondary" icono={UserX} disabled={!puedeNoAtendida} aria-describedby={!puedeNoAtendida ? 'ayuda-no-atendida' : undefined}
-                          onClick={() => setAusente(true)}>No atendida</Boton>
-                      </div>
-                      {!puedeNoAtendida && c.no_atendida_desde && (
-                        <p id="ayuda-no-atendida" className="pc-atencion__texto">No atendida: disponible desde <strong className="pc-numerico">{textoInstante(c.no_atendida_desde, ahora)}</strong></p>
+                      ) : textoEnCamino ? (
+                        <p className="pc-atencion__texto" role="status">{textoEnCamino}</p>
+                      ) : (
+                        <p className="pc-atencion__texto">{textoRealizar}</p>
                       )}
-                    </>
+                      <button ref={botonMas} type="button" className="pc-btn pc-btn--secondary pc-atencion__mas" aria-label="Más opciones"
+                        aria-haspopup="dialog" onClick={() => setOpciones(true)}>
+                        <Ellipsis size={20} aria-hidden="true" />
+                      </button>
+                    </div>
                   )}
                   {c.estado === 'Realizada' && !c.tratamiento && (
                     <>
-                      <p className="pc-atencion__texto">{textosAtencion(c.categoria).guia}</p>
+                      <p className="pc-atencion__texto pc-atencion__guia">{textosAtencion(c.categoria).guia}</p>
                       <Boton variante="rol" bloque icono={ClipboardPlus} onClick={() => setTratamiento(true)}>{textosAtencion(c.categoria).registrar}</Boton>
                     </>
                   )}
@@ -540,6 +558,37 @@ export function AtencionCita() {
                   )}
                 </div>
               </aside>
+              <Dialogo abierto={opciones && c.estado === 'Confirmada'} onCerrar={() => setOpciones(false)} titulo="Más opciones">
+                <div className="pc-atencion__opciones">
+                  {avisaCamino && principal !== 'camino' && (
+                    <>
+                      {textoEnCamino && <p className="pc-atencion__texto">{textoEnCamino}</p>}
+                      <Boton variante="secondary" bloque icono={llegada ? RefreshCw : Car} onClick={() => desdeOpciones(() => setAvisandoCamino(true))}>
+                        {llegada ? 'Actualizar hora de llegada' : 'Voy en camino'}
+                      </Boton>
+                    </>
+                  )}
+                  {!puedeRealizar && (
+                    <>
+                      <Boton variante="secondary" bloque icono={CheckCircle2} disabled aria-describedby="ayuda-realizada">Marcar realizada</Boton>
+                      <p id="ayuda-realizada" className="pc-atencion__texto">{textoRealizar}</p>
+                    </>
+                  )}
+                  <Boton variante="secondary" bloque icono={UserX} disabled={!puedeNoAtendida} aria-describedby={!puedeNoAtendida ? 'ayuda-no-atendida' : undefined}
+                    onClick={() => desdeOpciones(() => setAusente(true))}>No atendida</Boton>
+                  {!puedeNoAtendida && c.no_atendida_desde && (
+                    <p id="ayuda-no-atendida" className="pc-atencion__texto">No atendida: disponible desde <strong className="pc-numerico">{textoInstante(c.no_atendida_desde, ahora)}</strong></p>
+                  )}
+                </div>
+              </Dialogo>
+              <Dialogo abierto={avisandoCamino && avisaCamino} onCerrar={() => setAvisandoCamino(false)} titulo="Voy en camino">
+                <FormEnCamino cita={c} mascota={c.mascota.nombre} onCancelar={() => setAvisandoCamino(false)}
+                  onEnviado={() => {
+                    setAvisandoCamino(false)
+                    // El botón desde el que se abrió puede haber salido de la barra: el foco queda en «Más opciones».
+                    window.setTimeout(() => botonMas.current?.focus())
+                  }} />
+              </Dialogo>
               {/* Es definitivo, avisa al cliente y suma a lo que se le paga al profesional: se confirma antes de enviarlo (B2). */}
               <Dialogo abierto={realizando} onCerrar={() => { setRealizando(false); estado.reset() }} titulo="¿Marcar como realizada?">
                 <div className="pc-form">

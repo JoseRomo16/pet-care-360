@@ -85,7 +85,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--pc-space-2);
-  min-height: 36px;
+  min-height: 44px;
   color: var(--pc-color-on-chrome);
   font: 800 1.0625rem/1.25rem var(--pc-font-heading);
   text-decoration: none;
@@ -188,7 +188,7 @@
     align-items: center;
     gap: var(--pc-space-2);
     align-self: flex-start;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 var(--pc-space-2);
     color: var(--pc-color-on-chrome);
     font: 800 1.125rem/1.25rem var(--pc-font-heading);
@@ -1002,6 +1002,12 @@ li.pc-progreso__paso + li.pc-progreso__paso::before {
 .pc-dia:hover { border-color: var(--pc-color-border-strong); }
 .pc-dia[aria-pressed='true'] { background: var(--pc-color-primary); border-color: var(--pc-color-primary); color: var(--pc-color-on-primary); }
 .pc-dia[aria-pressed='true'] strong { color: inherit; }
+.pc-dia__festivo { font-weight: 600; color: var(--pc-color-warning); }
+.pc-dia[aria-pressed='true'] .pc-dia__festivo { color: inherit; }
+.pc-franjas, .pc-franja { display: grid; gap: var(--pc-space-2); }
+.pc-franjas { gap: var(--pc-space-3); transition: opacity var(--pc-dur-fast) var(--pc-ease); }
+.pc-franjas[aria-busy='true'] { opacity: 0.55; pointer-events: none; }
+.pc-franja__titulo { margin: 0; font: var(--pc-text-body-sm); font-weight: 600; color: var(--pc-color-text-secondary); }
 .pc-horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr)); gap: var(--pc-space-2); }
 .pc-hora {
   min-height: var(--pc-touch-min);
@@ -1149,6 +1155,20 @@ li.pc-progreso__paso + li.pc-progreso__paso::before {
 .pc-dialogo__titulo { font: var(--pc-text-h2); }
 .pc-dialogo__acciones { display: flex; gap: var(--pc-space-2); justify-content: flex-end; flex-wrap: wrap; margin-top: var(--pc-space-2); }
 @media (max-width: 559.98px) { .pc-dialogo__acciones > .pc-btn { flex: 1 1 auto; } }
+/* Reprogramar: resumen y acciones pegados al borde inferior; lo enfocado no queda debajo. */
+.pc-dialogo:has(.pc-reprogramar__pie) { scroll-padding-bottom: 11rem; }
+.pc-dialogo:has(.pc-reprogramar__pie) .pc-dialogo__cuerpo { display: flex; flex-direction: column; }
+.pc-reprogramar__pie {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--pc-space-2);
+  margin: 0 calc(var(--pc-space-5) * -1) calc(var(--pc-space-5) * -1);
+  padding: var(--pc-space-3) var(--pc-space-5);
+  background: var(--pc-color-bg-elevated);
+  border-top: 1px solid var(--pc-color-border);
+}
+.pc-reprogramar__pie .pc-dialogo__acciones { margin-top: 0; }
 
 /* ── Avisos flotantes (toasts): pila centrada bajo la barra superior ──────
    Arriba en móvil y tableta para no tapar las barras de acción fijas ni los avisos de la PWA (movil.css), que van abajo. */

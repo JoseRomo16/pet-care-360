@@ -23,7 +23,8 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 14 | Documentación D4: soporte técnico (arquitectura, integraciones, fallas, conciliación, paso de Wompi a real y copias) y correcciones de los manuales de D3 | `docs/soporte-tecnico` | Integrado (#35, 30 de diciembre). Solo documentación |
 | 15 | Arreglos antes de cobrar de verdad: planes por modo de pago, llaves de Wompi, fallos silenciosos, reprogramar fuera de plazo y texto del plazo de cancelación | `fix/antes-de-cobros-reales` | Integrado (#36, merge `d5490f4`, 30 de diciembre). Sin migración. CI de `main` en verde |
 | 16 | Documentación D5: validador de la documentación en el CI | `docs/validador` | Integrado (#37, merge `2b86a1e`). Solo documentación y CI |
-| 17 | Turno 2: fechas, validación de datos de salud y otros fallos de la revisión de calidad | `fix/qa-fechas-y-datos` | PR abierto, sin integrar. Sin migración. Sección «Turno 2» más abajo |
+| 17 | Turno 2: fechas, validación de datos de salud y otros fallos de la revisión de calidad | `fix/qa-fechas-y-datos` | **Integrado (#42, merge `31308cb`, 31 de diciembre).** Sin migración. Sección «Turno 2» más abajo |
+| 18 | Turno 4: la visita del profesional y la reserva en el celular (B1, B6, B8 y B9) | `feat/ux-visita-y-reserva` | PR abierto, sin integrar. Sin migración ni variables nuevas. Sección «Turno 4» más abajo |
 
 ## Orden vigente: cierres y turnos (30 de diciembre)
 
@@ -265,3 +266,13 @@ Un commit por punto, cada fallo reproducido primero con una prueba. **Sin migrac
 - **Reprogramar.** Con un plan pagado en el otro modo, la administración ve la explicación y no el botón.
 - **B2, B3, B19.** Confirmación antes de «Marcar realizada», aviso flotante que no tapa botones en móvil y alerta de condiciones con borde completo.
 - **A8** (mínimo de Wompi) se revisó y quedó como propuesta: no se cambió ningún precio.
+
+## Turno 4 (`feat/ux-visita-y-reserva`)
+Cada hallazgo se reprodujo primero con una prueba. **Sin migración y sin variables nuevas.** No cambia reglas de dinero, precios ni textos legales. B4 queda para el turno 5.
+
+- **B1.** La barra de la visita muestra solo la acción que toca («Confirmar visita», «Voy en camino», «Marcar realizada» o registrar la atención) o una línea de texto; las demás están en «Más opciones». Hora, dirección, «Cómo llegar» y «Llamar» van antes de la línea de avance, también en la ficha del administrador.
+- **B6.** Cada paso terminado de la reserva queda en una fila con «Cambiar»; las horas van en «Mañana» y «Tarde»; la tira marca los festivos; una barra inferior lleva servicio, fecha, valor y continuar. `GET /configuracion` suma `festivos`. «Nueva cita» de la administración hereda los grupos y los festivos.
+- **B8.** «Confirmar nuevo horario» queda fijo abajo en la ventana de reprogramar.
+- **B9.** «Resumen» abre con la próxima vacuna o control y las próximas visitas; «Dar de baja» queda al final. Se aparta del orden del plan H1, que ponía primero «qué toma ahora».
+- **Accesibilidad.** El nombre de cada día y el del botón de cuenta incluyen el texto visible (`axe`), y el enlace de la marca mide 44 px.
+- **Pendiente, fuera de alcance:** la reserva puede proponer un festivo como primer día.

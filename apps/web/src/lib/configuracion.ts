@@ -4,12 +4,14 @@ import { apiFetch } from './api'
 /**
  * Configuración pública de la API (GET /configuracion, sin sesión): la web la muestra y NUNCA repite estos valores como
  * números fijos. Ciudades de cobertura (CIUDADES_COBERTURA), anticipación mínima para reservar (CITA_ANTELACION_MIN) y
- * traslado entre visitas del mismo profesional (CITA_TRASLADO_MIN).
+ * traslado entre visitas del mismo profesional (CITA_TRASLADO_MIN) y festivos.
  */
 export interface Configuracion {
   ciudades: string[]
   cita_antelacion_min: number
   cita_traslado_min: number
+  /** Días sin atención de este año y el siguiente. Opcional: una API anterior no lo envía. */
+  festivos?: { fecha: string; nombre: string }[]
 }
 
 export const useConfiguracion = () =>
