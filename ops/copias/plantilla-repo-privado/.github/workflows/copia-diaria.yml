@@ -1,0 +1,109 @@
+# Copia diaria CIFRADA de la base de PetCare 360. PLANTILLA: solo funciona en un repositorio PRIVADO aparte.
+# El servidor de GitHub solo tiene la clave pública: hace la copia, pero no puede abrirla.
+#
+# Settings → Secrets and variables → Actions
+#   Secretos:   COPIAS_DATABASE_URL  postgresql://petcare_backup.<ref>:<clave>@aws-0-<region>.pooler.supabase.com:5432/postgres
+#               COPIAS_CA_CERT       contenido del certificado de Supabase (PEM)
+#               COPIAS_PING_URL      opcional: dirección de un control en Healthchecks.io (o similar), que avisa si
+#                                    pasan 26 horas sin señal. Sin ella, el trabajo advierte pero no falla
+#   Variables:  COPIAS_CLAVE_PUBLICA la clave pública de age (age1…). NUNCA la privada
+name: Copia diaria
+
+on:
+  schedule:
+    - cron: '23 8 * * *'   # 3:23 a. m. en Bogotá
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: copia
+  cancel-in-progress: false
+
+env:
+  PG_VERSION: '17'   # igual o superior a la del servidor (en Supabase: SHOW server_version)
+
+defaults:
+  run:
+    shell: bash   # con esto un fallo en medio de una tubería también detiene el paso
+
+jobs:
+  copia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write   # publicar la copia como «release» y borrar las viejas
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Negarse si el repositorio no es privado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GH_REPO" --jq .private)" != "true" ]; then
+            echo "::error::Este repositorio no es privado. Las copias no se guardan en un repositorio público."
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Instalar age y pg_dump
+        run: bash copias/instalar-herramientas.sh "$PG_VERSION"
+      - name: Crear la copia cifrada
+        env:
+          COPIA_DATABASE_URL: ${{ secrets.COPIAS_DATABASE_URL }}
+          CA_CERT: ${{ secrets.COPIAS_CA_CERT }}
+          COPIA_CLAVE_PUBLICA: ${{ vars.COPIAS_CLAVE_PUBLICA }}
+        run: |
+          printf '%s\n' "$CA_CERT" > "$RUNNER_TEMP/supabase-ca.crt"
+          PGSSLROOTCERT="$RUNNER_TEMP/supabase-ca.crt" bash copias/crear-copia.sh "$RUNNER_TEMP/salida"
+      - name: Guardarla y comprobar que quedó igual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          etiqueta="copia-$(date -u +%Y-%m-%d-%H%M%S)"
+          gh release create "$etiqueta" "$RUNNER_TEMP"/salida/*.age "$RUNNER_TEMP"/salida/*.sha256 \
+            --title "$etiqueta" --notes "Copia cifrada. Para abrirla hace falta la clave privada del propietario." >/dev/null
+          gh release download "$etiqueta" --dir "$RUNNER_TEMP/bajada"
+          cd "$RUNNER_TEMP/bajada"
+          sha256sum --check --quiet ./*.sha256
+          cmp ./*.age "$RUNNER_TEMP"/salida/*.age
+          echo "Guardada y comprobada: $etiqueta"
+      - name: Borrar las que sobran (quedan 30 diarias y 12 mensuales)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 500 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/etiquetas"
+          node copias/retencion.mjs < "$RUNNER_TEMP/etiquetas" > "$RUNNER_TEMP/sobran"
+          while IFS= read -r etiqueta; do
+            gh release delete "$etiqueta" --cleanup-tag --yes
+            echo "Borrada: $etiqueta"
+          done < "$RUNNER_TEMP/sobran"
+      - name: Señal al vigilante externo (opcional)
+        env:
+          PING_URL: ${{ secrets.COPIAS_PING_URL }}
+        run: |
+          if [ -z "$PING_URL" ]; then
+            echo "::warning::Falta COPIAS_PING_URL: nadie de fuera de GitHub avisará si las copias dejan de correr."
+          elif ! curl -fsS --max-time 15 --retry 2 -o /dev/null "$PING_URL" 2>/dev/null; then
+            echo "::warning::El vigilante externo no respondió. La copia sí quedó guardada."
+          fi
+
+  aviso:
+    needs: copia
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Abrir un aviso (o comentar el que ya está abierto)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITULO: 'La copia de seguridad falló'
+          TEXTO: 'La copia de hoy no se hizo o no quedó bien. Mira el paso en rojo: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+        run: |
+          abierto="$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == \"$TITULO\")][0].number // empty")"
+          if [ -n "$abierto" ]; then gh issue comment "$abierto" --body "$TEXTO"
+          else gh issue create --title "$TITULO" --body "$TEXTO" --assignee "$GITHUB_REPOSITORY_OWNER"; fi
