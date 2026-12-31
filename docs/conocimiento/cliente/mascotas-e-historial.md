@@ -42,10 +42,10 @@ Lo que agregas aparece como «Informado por ti». Puedes corregirlo o retirarlo 
 Que un veterinario de PetCare revisó los datos, por ejemplo con el carné, y dejó su nombre y la fecha. Desde ese momento ya no puedes cambiarla ni retirarla. Si hay un error, escríbenos desde «Necesito ayuda».
 
 ## ¿Cómo doy de baja a una mascota?
-En la ficha de tu mascota, en la pestaña «Resumen», abre «Más opciones», toca «Dar de baja a» seguido de su nombre y confirma con «Dar de baja». La mascota deja de aparecer para programar citas, pero su historial se conserva. Si te arrepientes antes de confirmar, toca «Conservar».
+En la ficha de tu mascota, en la pestaña «Resumen», baja hasta el final, abre «Más opciones», toca «Dar de baja a» seguido de su nombre y confirma con «Dar de baja». La mascota deja de aparecer para programar citas, pero su historial se conserva. Si te arrepientes antes de confirmar, toca «Conservar».
 
 ## ¿Dónde veo el historial de salud de mi mascota?
-Entra a «Mascotas» y abre la ficha de tu mascota. Tiene cuatro pestañas: «Resumen», «Vacunas», «Medicamentos» e «Historial». Ahí encuentras:
+Entra a «Mascotas» y abre la ficha de tu mascota. Tiene cuatro pestañas: «Resumen», «Vacunas», «Medicamentos» e «Historial». «Resumen» empieza por la próxima vacuna o control y las próximas visitas. Ahí encuentras:
 
 - **Vacunas:** cada vacuna con la fecha en que se aplicó, la del refuerzo y quién la informó o la aplicó.
 - **Medicamentos:** lo que toma ahora y, aparte, lo que ya terminó.
