@@ -24,6 +24,17 @@ export function DatosInformados({ cita }: { cita: CitaDetalle }) {
   const [porVerificar, setPorVerificar] = useState<VacunaRegistro | null>(null)
 
   if (cita.estado === 'Programada') return <p className="pc-nota">Al confirmar la visita verás aquí la historia de salud de {nombre}.</p>
+  // Un fallo de carga se dice: en silencio parecería que la mascota no tiene alergias ni medicamentos.
+  if (q.error && !q.data) {
+    return (
+      <Seccion titulo="Antes de atender">
+        <div className="pc-tarjeta" role="alert">
+          <p className="pc-texto">No pudimos cargar los medicamentos y las vacunas de {nombre}. Pregúntale al propietario antes de atender o vuelve a intentar.</p>
+          <Boton variante="secondary" className="pc-alinear-inicio" cargando={q.isFetching} onClick={() => void q.refetch()}>Reintentar</Boton>
+        </div>
+      </Seccion>
+    )
+  }
   if (!q.data || q.data.alcance !== 'completo') return null
   const { condiciones, medicamentos, vacunas } = q.data
   const actuales = medicamentos.filter((m) => m.actual)
