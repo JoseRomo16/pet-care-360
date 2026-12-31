@@ -13,3 +13,6 @@ apps/api/.mail-preview/
 *.dump.age
 *.dump.age.sha256
 petcare-clave*
+
+# Fórmulas de ejemplo generadas en local
+apps/api/.formula-preview/
