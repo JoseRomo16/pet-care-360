@@ -60,6 +60,7 @@ test('vacuna vencida: tarjeta en el Inicio, Agendar con mascota y servicio elegi
     await expect(personal.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
     await personal.goto(`/personal/citas/${hoy.id_cita}`)
     await personal.getByRole('button', { name: 'Marcar realizada' }).click()
+    await personal.getByRole('button', { name: 'Sí, marcar realizada' }).click()
     const dialogo = personal.getByRole('dialog', { name: `Tratamiento de ${mascota}` })
     const lista = dialogo.getByLabel('Vacuna')
     await expect(lista).toHaveValue('Vacuna antirrábica')                                  // propuesta: la que ya tenía (vencida)

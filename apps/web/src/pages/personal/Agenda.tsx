@@ -444,6 +444,7 @@ export function AtencionCita() {
   const ahora = useAhora(15_000)
   const avisar = useAviso()
   const [tratamiento, setTratamiento] = useState(false)
+  const [realizando, setRealizando] = useState(false)
   const [ausente, setAusente] = useState(false)
   const [declinando, setDeclinando] = useState(false)
   const noPuedo = useNoPuedoAtender(id)
@@ -508,8 +509,8 @@ export function AtencionCita() {
                         <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada desde {textoInstante(c.realizable_desde, ahora)}, la hora de inicio.</p>
                       )}
                       <div className="pc-atencion__botones">
-                        <Boton variante="rol" icono={CheckCircle2} cargando={estado.isPending} disabled={!puedeRealizar} aria-describedby={!puedeRealizar ? 'ayuda-realizada' : undefined}
-                          onClick={() => estado.mutate('Realizada', { onSuccess: () => { avisar('Visita marcada como realizada'); setTratamiento(true) } })}>
+                        <Boton variante="rol" icono={CheckCircle2} disabled={!puedeRealizar} aria-describedby={!puedeRealizar ? 'ayuda-realizada' : undefined}
+                          onClick={() => setRealizando(true)}>
                           Marcar realizada
                         </Boton>
                         <Boton variante="secondary" icono={UserX} disabled={!puedeNoAtendida} aria-describedby={!puedeNoAtendida ? 'ayuda-no-atendida' : undefined}
@@ -534,6 +535,20 @@ export function AtencionCita() {
                   )}
                 </div>
               </aside>
+              {/* Es definitivo, avisa al cliente y suma a lo que se le paga al profesional: se confirma antes de enviarlo (B2). */}
+              <Dialogo abierto={realizando} onCerrar={() => { setRealizando(false); estado.reset() }} titulo="¿Marcar como realizada?">
+                <div className="pc-form">
+                  <p className="pc-texto">Es definitivo y se avisa al cliente.</p>
+                  <AlertaError error={estado.error} />
+                  <div className="pc-dialogo__acciones">
+                    <Boton variante="secondary" onClick={() => { setRealizando(false); estado.reset() }}>Volver</Boton>
+                    <Boton cargando={estado.isPending}
+                      onClick={() => estado.mutate('Realizada', { onSuccess: () => { setRealizando(false); avisar('Visita marcada como realizada'); setTratamiento(true) } })}>
+                      Sí, marcar realizada
+                    </Boton>
+                  </div>
+                </div>
+              </Dialogo>
               <Dialogo abierto={tratamiento} onCerrar={() => setTratamiento(false)} titulo={textosAtencion(c.categoria).titulo(c.mascota.nombre)}>
                 <FormTratamiento cita={c} onListo={() => setTratamiento(false)} />
               </Dialogo>

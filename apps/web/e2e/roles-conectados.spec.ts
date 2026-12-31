@@ -67,6 +67,7 @@ test('de punta a punta: mascota con alergia → pago → el profesional ve la al
     const realizada = personal.getByRole('button', { name: 'Marcar realizada' })
     await expect(realizada).toBeEnabled()
     await realizada.click()
+    await personal.getByRole('button', { name: 'Sí, marcar realizada' }).click()
     const dialogo = personal.getByRole('dialog', { name: `Tratamiento de ${mascota}` })
     await expect(dialogo).toBeVisible()
     await dialogo.getByLabel('Descripción').fill('Revisión completa. Se evitó la penicilina por la alergia.')

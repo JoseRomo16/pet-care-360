@@ -6,7 +6,7 @@ import { DEMO } from './support/entorno'
 import { nombreMascota, propietarioNuevo } from './support/datos'
 import { iniciarSesion } from './support/sesion'
 
-// La visita del profesional: horas límite con su día (A5) y los datos imposibles o raros (A2).
+// La visita del profesional: horas límite con su día (A5) los datos imposibles o raros (A2) y «Marcar realizada» con confirmación (B2).
 
 const hoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
 const masDias = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
@@ -77,4 +77,25 @@ test('A2 · próximo control desde el día siguiente a la visita y el peso raro 
   const [fila] = await sql<{ peso_kg: string }>(
     'SELECT p.peso_kg FROM mascota p WHERE p.id_mascota = $1', [m.id])
   expect(Number(fila.peso_kg)).toBe(95)
+})
+
+test('B2 · «Marcar realizada» pide confirmar antes de enviar', async ({ page }) => {
+  const m = await mascotaNueva()
+  const id = await citaConfirmadaEn(m.id, 'Calle 1', { minutos: -5 })
+  const estado = async () => (await sql<{ estado: string }>('SELECT estado FROM cita WHERE id_cita = $1', [id]))[0].estado
+  await entrarComoVeterinario(page)
+  await page.goto(`/personal/citas/${id}`)
+
+  await page.getByRole('button', { name: 'Marcar realizada' }).click()
+  const confirmar = page.getByRole('dialog', { name: '¿Marcar como realizada?' })
+  await expect(confirmar).toContainText('Es definitivo y se avisa al cliente')
+  expect(await estado()).toBe('Confirmada')
+  await confirmar.getByRole('button', { name: 'Volver' }).click()
+  await expect(confirmar).toHaveCount(0)
+  expect(await estado()).toBe('Confirmada')
+
+  await page.getByRole('button', { name: 'Marcar realizada' }).click()
+  await confirmar.getByRole('button', { name: 'Sí, marcar realizada' }).click()
+  await expect(page.getByRole('dialog', { name: `Tratamiento de ${m.nombre}` })).toBeVisible()
+  expect(await estado()).toBe('Realizada')
 })

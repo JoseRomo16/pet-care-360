@@ -15,7 +15,7 @@ revisado: 2026-12-30
 Con una visita **confirmada** de **hoy**, pulsa **Voy en camino**, elige en cuántos minutos llegas y pulsa **Enviar aviso**. El cliente ve la hora estimada. Si cambia, pulsa **Actualizar hora**, elige los minutos y pulsa **Actualizar aviso**. La app no usa tu ubicación.
 
 ## ¿Cuándo marco la visita como realizada?
-Con la visita **confirmada**, desde la hora de inicio, pulsa **Marcar realizada**. El cliente recibe un resumen y puede calificar.
+Con la visita **confirmada**, desde la hora de inicio, pulsa **Marcar realizada** y confirma con **Sí, marcar realizada**: es definitivo. El cliente recibe un resumen y puede calificar.
 
 ## ¿Cómo registro el tratamiento?
 Al marcarla realizada se abre el formulario (también desde la visita). Escribe lo que hiciste, productos o medicamentos, recomendaciones y, si corresponde, el peso y la fecha del próximo control o vacuna. En una vacunación eliges la vacuna de la lista. El próximo control debe ser posterior al día de la visita. El peso máximo es 200 kg; si escribes uno poco común para la especie, la app te pide revisarlo y se guarda al pulsar **Guardar** otra vez.
