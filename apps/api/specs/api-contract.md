@@ -15,7 +15,7 @@ Base URL: `/api/v1`. Todo JSON. Autenticación: `Authorization: Bearer <jwt>`.
 
 **Contraseña nueva** (registro, restablecer, activar cuenta de profesional y cambiar): de 8 a 15 caracteres, con una letra y un número; si no, 400 `VALIDATION_ERROR` con el criterio que falla. El inicio de sesión y la «contraseña actual» aceptan hasta 72 para no dejar fuera cuentas anteriores (`src/utils/politicaContrasena.js`).
 
-Todas las rutas cuelgan de `/api/v1` (verificadas contra el código: 89 rutas más `/health`). Un recorrido por módulo; los detalles de cada regla están en `features/`. Para la lista de errores, ver «Códigos de error» al final. Límites por IP: global 300 peticiones / 15 min; `auth` y `/perfil/contrasena` 10 / 15 min; `reenviar-activacion` 5 / 15 min; «Necesito ayuda» 10 / 15 min (`AYUDA_LIMITE_IP_MAX`).
+Todas las rutas cuelgan de `/api/v1` (verificadas contra el código: 91 rutas más `/health`). Un recorrido por módulo; los detalles de cada regla están en `features/`. Para la lista de errores, ver «Códigos de error» al final. Límites por IP: global 300 peticiones / 15 min; `auth` y `/perfil/contrasena` 10 / 15 min; `reenviar-activacion` 5 / 15 min; «Necesito ayuda» 10 / 15 min (`AYUDA_LIMITE_IP_MAX`).
 
 ### Auth — `/auth`
 | Método | Ruta | Auth | RF | Descripción |
@@ -286,6 +286,16 @@ Cliente y Personal escriben y ven **solo lo suyo**; el Administrador ve y respon
 Errores nuevos: 409 `SOLICITUD_CERRADA` y `DATOS_SIN_RESPUESTA`; 429 `LIMITE_SOLICITUDES` (`details { tipo: abiertas\|diario\|mensajes_solicitud\|mensajes_dia, correo_soporte }`)
 y `DEMASIADAS_PETICIONES` (por IP; `details { correo_soporte }`). `POST /internal/recordatorios` devuelve además `ayuda { autocierre,
 depuracion { activa, simulacro, generales, datos, borradas } }` (cierre automático y retención; ver el spec).
+
+### Clientes — `/clientes` (solo Administrador; solo lectura) · `features/13-clientes-admin.md`
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/clientes[?q&cuenta&plan&page&limit]` | `cuenta`: `activa` \| `por_activar` \| `inactiva`; `plan`: `vigente`; `limit` 20 por defecto, máx. 100. `q` (máx. 80) busca en nombre, correo, documento, celular y mascota, con los comodines escapados. `{ data[{ id_cliente, nombre, correo, telefono, tipo_documento, documento (enmascarado), ciudad, cuenta, mascotas[], plan_vigente, proxima_cita{id_cita, fecha, hora_inicio, estado}\|null }], meta{page, limit, total} }`. |
+| GET | `/clientes/:id` | Ficha: `{ modo_prueba, cliente{id_cliente, nombres, apellidos, tipo_documento, numero_documento, correo, telefono, direccion, ciudad, fecha_registro, cuenta, correo_verificado}, mascotas[{id_mascota, nombre, especie, raza, estado, edad_meses}], planes[] (forma de GET /suscripciones), citas{proximas, ultimas}, pagos, devoluciones{…, pendientes}, ayuda }`; cada bloque es `{ total, items[] }`. Pagos, devoluciones y planes, solo del modo de pago activo. **Sin datos clínicos.** Registra `security.ficha_cliente_abierta`. |
+
+Errores: 400 con filtros desconocidos o id inválido; 401 sin sesión; 403 para Cliente y Personal; 404 si no existe o la cuenta no es de un cliente. Ambas respuestas llevan `Cache-Control: no-store`.
+Para enlazar a la ficha, la administración recibe además `id_cliente` en `GET /citas/:id` (`cliente`), en `GET /devoluciones` y en `persona` de `/ayuda/solicitudes` (`null` si escribió un profesional).
 
 ### Finanzas — `/finanzas` (solo Administrador; todo es de lectura)
 

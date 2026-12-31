@@ -39,7 +39,7 @@ const COLS = `
   s.id_solicitud, s.categoria, s.tipo_datos, s.asunto, s.estado, s.rol_origen, s.id_cita, s.creada_en, s.actualizada_en,
   s.sin_responder_desde, s.primera_respuesta_en, s.cerrada_en, s.cerrada_por, to_char(s.fecha_limite,'YYYY-MM-DD') AS fecha_limite,
   (s.ultima_respuesta_en IS NOT NULL AND (s.usuario_visto_en IS NULL OR s.usuario_visto_en < s.ultima_respuesta_en)) AS respuesta_nueva,
-  u.nombres, u.apellidos, u.correo, u.telefono`;
+  u.id_usuario, u.nombres, u.apellidos, u.correo, u.telefono`;
 
 /**
  * Plazo legal de una solicitud de datos personales (null en las demás). Corre hasta la PRIMERA respuesta del equipo: desde
@@ -71,13 +71,13 @@ function darForma(fila, user, hoy) {
     cerrada_por: fila.cerrada_por,
     plazo: plazoDe(fila, hoy),
     ...(admin
-      ? { persona: { nombre: `${fila.nombres} ${fila.apellidos}`.trim(), rol: fila.rol_origen, correo: fila.correo } }
+      ? { persona: { nombre: `${fila.nombres} ${fila.apellidos}`.trim(), rol: fila.rol_origen, correo: fila.correo, id_cliente: fila.rol_origen === 'Cliente' ? fila.id_usuario : null } }
       : { respuesta_nueva: fila.respuesta_nueva }),
     ...(fila.extracto !== undefined ? { extracto: fila.extracto } : {}),
   };
 }
 
-const escaparLike = (t) => t.replace(/[\\%_]/g, (c) => `\\${c}`);
+export const escaparLike = (t) => t.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** Lista paginada. Una persona solo recibe lo suyo (el filtro sale de la sesión, nunca de un parámetro); el administrador, todo. */
 export async function listar(user, q) {

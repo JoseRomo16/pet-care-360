@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { CalendarPlus, ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, TriangleAlert, UserCog, UserX, X, XCircle } from 'lucide-react'
+import { CalendarPlus, ChevronDown, ChevronRight, ClipboardList, SearchX, SlidersHorizontal, TriangleAlert, UserCog, UserX, UsersRound, X, XCircle } from 'lucide-react'
 import {
   useCambiarEstadoCita, useCambiarProfesional, useCita, useCitas, useCorregirNoAtendida, useExtenderPlan, usePersonal, usePoliticas,
   useProfesionalesParaCambio, useRetirarAviso,
@@ -96,7 +96,7 @@ export default function Panel() {
 
   return (
     <div className="pc-pantalla">
-      <Encabezado titulo="Panel" sub={`Operación de ${fechaLarga(hoy)}.`} acciones={<AtajosTeclado />} />
+      <Encabezado titulo="Panel" sub={`Operación de ${fechaLarga(hoy)}.`} acciones={<><AtajosTeclado /><BotonEnlace to="/admin/clientes" variante="secondary" icono={UsersRound} className="pc-solo-movil">Clientes</BotonEnlace></>} />
       <Consulta q={citas} esqueleto="tabla" filas={4}>
         {(cs) => {
           const deHoy = cs.filter((c) => c.fecha === hoy).sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))

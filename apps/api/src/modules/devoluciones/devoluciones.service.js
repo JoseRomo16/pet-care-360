@@ -399,7 +399,7 @@ export async function confirmarAnulacionPasarela(client, idPago) {
 async function filas({ estado, id } = {}) {
   const r = await query(
     `SELECT ${COLS}, p.referencia, p.medio_pago, p.proveedor,
-            u.nombres || ' ' || u.apellidos AS cliente, u.correo AS cliente_correo,
+            u.nombres || ' ' || u.apellidos AS cliente, u.id_usuario AS id_cliente, u.correo AS cliente_correo,
             s.nombre AS servicio, m.nombre AS mascota,
             to_char(c.fecha,'YYYY-MM-DD') AS fecha_cita, to_char(c.hora_inicio,'HH24:MI') AS hora_cita
        FROM devolucion d

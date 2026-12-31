@@ -45,6 +45,8 @@ Contrato de datos: `apps/api/specs/api-contract.md`.
 | `/personal/historial` | Personal | — | `GET /citas/historial?page` (QA P3‑9: visitas atendidas, promedio y comentarios; sin datos del cliente) |
 | `/admin` | Admin | Panel | `GET /citas`, `/planes`, `/personal` |
 | `/admin/citas` | Admin | — | `GET /citas` con filtros |
+| `/admin/clientes` | Admin | — | `GET /clientes`; tabla desde 1024 px, tarjetas por debajo. Búsqueda, filtros y página en la URL |
+| `/admin/clientes/:id` | Admin | — | `GET /clientes/:id`; solo lectura, sin datos clínicos (spec 13 de la API) |
 | `/admin/finanzas` | Admin | — | `GET /finanzas/resumen`, `/finanzas/movimientos`, `/finanzas/movimientos.csv`, `/finanzas/planes`, `/finanzas/profesionales[/:id]`, `/finanzas/liquidaciones` (`POST` registra un pago). Pestañas Resumen · Movimientos · Planes vendidos · Profesionales (tabla comparativa y, con `prof` en la URL, el detalle de uno con «Registrar pago» e historial; alertas de profesionales sin porcentaje y de visitas sin cobro; «Sin definir» cuando no hay porcentaje, nunca $0); la pestaña, el periodo (`periodo`, `desde`, `hasta`) y los filtros viven en la URL |
 | `/admin/devoluciones` | Admin | — | `GET /devoluciones`, `/devoluciones/resumen`, `PATCH /devoluciones/:id/devuelta`, `POST /devoluciones/:id/reintentar` |
 | `/admin/catalogo` | Admin | 19 | `/planes`, `/servicios` (`?todos=true`) |

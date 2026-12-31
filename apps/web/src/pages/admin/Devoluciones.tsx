@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { RefreshCw, Undo2, CheckCheck } from 'lucide-react'
 import { ApiError } from '../../lib/api'
 import { useCierreVerificado, useDevoluciones, useMarcarDevuelta, useReintentarDevolucion, useResumenDevoluciones, type DevolucionAdmin } from '../../lib/devoluciones'
@@ -84,7 +85,7 @@ function Fila({ d, onAviso }: { d: DevolucionAdmin; onAviso: (texto: string) => 
   return (
     <li className="pc-tarjeta pc-devolucion">
       <div className="pc-plan-suscrito__cabeza">
-        <h3 className="pc-tarjeta__titulo">{dinero(d.monto)} · {d.cliente ?? 'Cliente'}</h3>
+        <h3 className="pc-tarjeta__titulo">{dinero(d.monto)} · {d.id_cliente ? <Link className="pc-enlace-cliente" to={`/admin/clientes/${d.id_cliente}`}>{d.cliente}</Link> : 'Cliente'}</h3>
         <ChipEstado estado={d.estado} />
       </div>
       <p className="pc-texto pc-muted">
@@ -121,6 +122,9 @@ export default function Devoluciones() {
   const [estado, setEstado] = useState<EstadoDevolucion | ''>('')
   const [aviso, setAviso] = useState<string | null>(null)
   const q = useDevoluciones(estado || undefined)
+  // `?id=` (desde la ficha del cliente) muestra solo esa devolución.
+  const [sp, setSp] = useSearchParams()
+  const id = Number(sp.get('id')) || null
   const resumen = useResumenDevoluciones()
   const r = resumen.data
   return (
@@ -133,17 +137,23 @@ export default function Devoluciones() {
           <Boton variante="secondary" onClick={() => setAviso(null)}>Entendido</Boton>
         </Alerta>
       )}
-      <div className="pc-filtro-simple">
-        <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoDevolucion | '')}>
-          <option value="">Todas</option>{ESTADOS.map((e) => <option key={e}>{e}</option>)}
-        </Selector>
-      </div>
+      {id ? (
+        <div><Boton variante="secondary" onClick={() => setSp({}, { replace: true })}>Ver todas las devoluciones</Boton></div>
+      ) : (
+        <div className="pc-filtro-simple">
+          <Selector label="Estado" required={false} value={estado} onChange={(e) => setEstado(e.target.value as EstadoDevolucion | '')}>
+            <option value="">Todas</option>{ESTADOS.map((e) => <option key={e}>{e}</option>)}
+          </Selector>
+        </div>
+      )}
       <Consulta q={q}>
-        {(ds) => ds.length === 0 ? (
-          <Vacio icono={Undo2} titulo="No hay devoluciones" texto="Cuando se cancele una cita pagada, el profesional no asista o autorices una excepción, aparecerá aquí." />
-        ) : (
-          <ul className="pc-lista-tarjetas" aria-label="Devoluciones">{ds.map((d) => <Fila key={d.id_devolucion} d={d} onAviso={setAviso} />)}</ul>
-        )}
+        {(todas) => {
+          const ds = id ? todas.filter((d) => d.id_devolucion === id) : todas
+          if (ds.length > 0) return <ul className="pc-lista-tarjetas" aria-label="Devoluciones">{ds.map((d) => <Fila key={d.id_devolucion} d={d} onAviso={setAviso} />)}</ul>
+          return id
+            ? <Vacio icono={Undo2} titulo="No encontramos esa devolución" texto="Puede ser muy antigua o de un pago del otro modo (de prueba o real)." />
+            : <Vacio icono={Undo2} titulo="No hay devoluciones" texto="Cuando se cancele una cita pagada, el profesional no asista o autorices una excepción, aparecerá aquí." />
+        }}
       </Consulta>
     </div>
   )

@@ -44,7 +44,7 @@ export interface PlazoAyuda {
   respondida_en?: string
 }
 
-export interface PersonaAyuda { nombre: string; rol: 'Cliente' | 'Personal'; correo: string; telefono?: string | null }
+export interface PersonaAyuda { nombre: string; rol: 'Cliente' | 'Personal'; correo: string; telefono?: string | null; /** Null si escribió un profesional. */ id_cliente: number | null }
 
 export interface SolicitudAyuda {
   id_solicitud: number

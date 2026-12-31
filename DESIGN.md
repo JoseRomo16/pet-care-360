@@ -554,6 +554,7 @@ Mosaicos blancos de esquina 16 con sombra de tarjeta, ícono de 20 px en un cuad
 ### Navigation
 - **Barra superior (móvil)**: pino profundo de 56 px, isotipo bugambilia + «PETCARE 360°» en blanco, botón salir a la derecha.
 - **Barra de pestañas (móvil)**: blanca con filete superior, hasta 5 destinos de 64 px; ícono de 24 px y etiqueta de 12 px en tinta tenue. Activa: texto en el tono profundo del rol 600 y cápsula de 56 × 30 px en el tinte del rol detrás del ícono, `aria-current="page"`.
+- **Destinos que no caben en la barra (Administrador, móvil)**: Clientes, Devoluciones y Solicitudes de ayuda van en el menú de cuenta, visible en todas las pantallas; no se agrega un sexto destino.
 - **Barra lateral (escritorio)**: pino, ítems de 44 px con ícono de 20 px en el acento claro del rol y texto 14/500 #BFD8CF; hover pino elevado; activo como píldora llena del color del rol (bugambilia o turquesa con texto blanco; mango con texto pino en el Administrador).
 - **Encabezado de pantalla**: H1 + subtítulo 14 tenue; acciones a la derecha; «Volver» como enlace turquesa de 44 px.
 - **Cabecera de sección**: título Title y, a la derecha, «Ver todas» como enlace turquesa 14/600 con área de 44 px.
