@@ -11,7 +11,7 @@ import {
 } from '../../lib/format'
 import { useAhora } from '../../lib/useAhora'
 import { ApiError, erroresPorCampo } from '../../lib/api'
-import { estadoVisible, lugarDeVisita, urlMapa, visitaYaEmpezo } from '../../lib/citas'
+import { estadoVisible, lugarDeVisita, textoInstante, urlMapa, visitaYaEmpezo } from '../../lib/citas'
 import type { Cita, CitaDetalle } from '../../lib/types'
 import type { NuevoTratamiento } from '../../lib/queries'
 import { esEstetica, textosAtencion } from '../../lib/atencion'
@@ -511,7 +511,7 @@ export function AtencionCita() {
                     <>
                       <EnCaminoAccion cita={c} mascota={c.mascota.nombre} secundario />
                       {!puedeRealizar && c.realizable_desde && (
-                        <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada desde las {horaDeInstante(c.realizable_desde)}, la hora de inicio.</p>
+                        <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada desde {textoInstante(c.realizable_desde, ahora)}, la hora de inicio.</p>
                       )}
                       <div className="pc-atencion__botones">
                         <Boton variante="rol" icono={CheckCircle2} cargando={estado.isPending} disabled={!puedeRealizar} aria-describedby={!puedeRealizar ? 'ayuda-realizada' : undefined}
@@ -522,7 +522,7 @@ export function AtencionCita() {
                           onClick={() => setAusente(true)}>No atendida</Boton>
                       </div>
                       {!puedeNoAtendida && c.no_atendida_desde && (
-                        <p id="ayuda-no-atendida" className="pc-atencion__texto">No atendida: disponible desde las <strong className="pc-numerico">{horaDeInstante(c.no_atendida_desde)}</strong></p>
+                        <p id="ayuda-no-atendida" className="pc-atencion__texto">No atendida: disponible desde <strong className="pc-numerico">{textoInstante(c.no_atendida_desde, ahora)}</strong></p>
                       )}
                     </>
                   )}
