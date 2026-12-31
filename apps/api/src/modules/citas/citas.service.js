@@ -538,6 +538,7 @@ export async function obtener(user, idCita) {
   if (user.rol !== 'Cliente') {
     // Solo quien atiende o administra recibe los datos de contacto del propietario...
     detalle.cliente = { nombres: u_nombres, apellidos: u_apellidos, telefono: u_telefono };
+    if (user.rol === 'Administrador') detalle.cliente.id_cliente = dueno; // enlace a su ficha (solo la administración)
     // ...y la información de SEGURIDAD de la mascota (alergias, condiciones), aunque el cliente haya retirado la
     // autorización de datos de la mascota: quien entra a la casa debe saberla siempre.
     Object.assign(detalle.mascota, {

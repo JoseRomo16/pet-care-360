@@ -15,6 +15,7 @@ import pagosRoutes from './modules/pagos/pagos.routes.js';
 import citasRoutes from './modules/citas/citas.routes.js';
 import devolucionesRoutes from './modules/devoluciones/devoluciones.routes.js';
 import ayudaRoutes from './modules/ayuda/ayuda.routes.js';
+import clientesRoutes from './modules/clientes/clientes.routes.js';
 import finanzasRoutes from './modules/finanzas/finanzas.routes.js';
 import personalRoutes from './modules/personal/personal.routes.js';
 import perfilRoutes from './modules/perfil/perfil.routes.js';
@@ -79,6 +80,7 @@ export function createApp() {
   app.use('/api/v1/citas', citasRoutes);
   app.use('/api/v1/devoluciones', devolucionesRoutes);
   app.use('/api/v1/ayuda', ayudaRoutes);                  // «Necesito ayuda»: solicitudes y bandeja del administrador
+  app.use('/api/v1/clientes', clientesRoutes);            // ficha del cliente para la administración (solo lectura)
   app.use('/api/v1/finanzas', finanzasRoutes);
   app.use('/api/v1/personal', personalRoutes);
   app.use('/api/v1/perfil', perfilRoutes);
