@@ -19,6 +19,7 @@ export interface DevolucionAdmin {
   medio_pago: string
   proveedor: string
   cliente: string | null
+  id_cliente: number | null
   cliente_correo: string | null
   servicio: string | null
   mascota: string | null

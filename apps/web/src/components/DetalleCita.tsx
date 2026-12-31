@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { Clock, MapPin, Navigation, Phone, Pill, Scissors, ShieldCheck, Stethoscope, TriangleAlert, UserRound } from 'lucide-react'
 import { esEstetica, textosAtencion } from '../lib/atencion'
 import type { CitaDetalle } from '../lib/types'
@@ -65,7 +66,7 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
           {cita.cliente && (
             <>
               <dt><UserRound size={16} role="img" aria-label="Propietario" /></dt>
-              <dd>{cita.cliente.nombres} {cita.cliente.apellidos}, <span className="pc-numerico">{cita.cliente.telefono}</span></dd>
+              <dd>{cita.cliente.id_cliente ? <Link className="pc-enlace-cliente" to={`/admin/clientes/${cita.cliente.id_cliente}`}>{cita.cliente.nombres} {cita.cliente.apellidos}</Link> : `${cita.cliente.nombres} ${cita.cliente.apellidos}`}, <span className="pc-numerico">{cita.cliente.telefono}</span></dd>
             </>
           )}
         </dl>

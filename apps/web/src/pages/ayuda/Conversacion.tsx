@@ -79,7 +79,7 @@ function Detalle({ d, admin }: { d: DetalleSolicitud; admin: boolean }) {
     .filter(Boolean).join(' · ')
 
   const datosAdmin = admin && d.persona ? [
-    { etiqueta: 'Persona', valor: `${d.persona.nombre} · ${d.persona.rol === 'Personal' ? 'Profesional' : 'Cliente'}` },
+    { etiqueta: 'Persona', valor: d.persona.id_cliente ? <><Link className="pc-enlace-cliente" to={`/admin/clientes/${d.persona.id_cliente}`}>{d.persona.nombre}</Link> · Cliente</> : `${d.persona.nombre} · ${d.persona.rol === 'Personal' ? 'Profesional' : 'Cliente'}` },
     { etiqueta: 'Correo', valor: <a href={`mailto:${d.persona.correo}`}>{d.persona.correo}</a> },
     ...(d.persona.telefono ? [{ etiqueta: 'Teléfono', valor: d.persona.telefono }] : []),
   ] : []

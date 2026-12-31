@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Search, SearchX } from 'lucide-react'
 import { useBuscarMascotas, useProgramarCita, useServicios } from '../../lib/queries'
@@ -31,7 +31,9 @@ function Paso({ n, titulo, children }: { n: number; titulo: string; children: Re
 export default function NuevaCita() {
   const [escrito, setEscrito] = useState('')
   const [buscado, setBuscado] = useState('')
-  const [mascota, setMascota] = useState<MascotaEncontrada>()
+  // Desde la ficha de un cliente llega la mascota ya elegida (en el estado de navegación, no en la URL).
+  const { state } = useLocation() as { state: { mascota?: MascotaEncontrada } | null }
+  const [mascota, setMascota] = useState(state?.mascota)
   const [idServicio, setIdServicio] = useState<number>()
   const [diaElegido, setDiaElegido] = useState<string>()
   const [horario, setHorario] = useState<Horario>()
@@ -76,6 +78,7 @@ export default function NuevaCita() {
               maxLength={60} autoComplete="off" ayuda="Escribe al menos 2 letras." />
             <Boton type="submit" icono={Search} disabled={escrito.trim().length < 2} cargando={hallazgos.isFetching && buscado === escrito.trim()}>Buscar</Boton>
           </form>
+          {mascota && buscado.length < 2 && <p className="pc-texto">Agendas para <strong>{mascota.nombre}</strong>, de {mascota.propietario}. Si es otra mascota, búscala arriba.</p>}
           {buscado.length >= 2 && (
             hallazgos.isPending ? null : hallazgos.error ? <ErrorCarga error={hallazgos.error} reintentar={() => void hallazgos.refetch()} /> : (
               hallazgos.data.length === 0 ? (

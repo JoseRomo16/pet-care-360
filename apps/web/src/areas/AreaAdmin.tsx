@@ -7,6 +7,8 @@ import Catalogo from '../pages/admin/Catalogo'
 import Calificaciones from '../pages/admin/Calificaciones'
 import PersonalAdmin from '../pages/admin/PersonalAdmin'
 import BandejaAyuda from '../pages/admin/BandejaAyuda'
+import Clientes from '../pages/admin/Clientes'
+import ClienteDetalle from '../pages/admin/ClienteDetalle'
 import Conversacion from '../pages/ayuda/Conversacion'
 import Perfil from '../pages/Perfil'
 import { Protegida, Raiz } from './comun'
@@ -20,6 +22,8 @@ export default function AreaAdmin() {
         <Route path="citas" element={<CitasAdmin />} />
         <Route path="citas/nueva" element={<NuevaCita />} />
         <Route path="citas/:id" element={<DetalleCitaAdmin />} />
+        <Route path="clientes" element={<Clientes />} />
+        <Route path="clientes/:id" element={<ClienteDetalle />} />
         <Route path="catalogo" element={<Catalogo />} />
         <Route path="finanzas" element={<Finanzas />} />
         <Route path="devoluciones" element={<Devoluciones />} />

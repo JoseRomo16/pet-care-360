@@ -196,7 +196,8 @@ export interface CitaDetalle extends Omit<Cita, 'mascota' | 'especie' | 'persona
     devolucion_metodo: 'pasarela' | 'manual'
   } | null
   devolucion: Devolucion | null
-  cliente?: { nombres: string; apellidos: string; telefono: string }
+  /** `id_cliente` solo llega a la administración (enlace a su ficha). */
+  cliente?: { nombres: string; apellidos: string; telefono: string; id_cliente?: number }
   /** Último instante (ISO con zona de Bogotá) en que el cliente puede cancelar / reprogramar; null si la cita está cerrada. */
   cancelable_hasta: string | null
   reprogramable_hasta: string | null

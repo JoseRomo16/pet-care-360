@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
-import { Check, Inbox, LifeBuoy, LogOut, Monitor, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { Check, Inbox, LifeBuoy, LogOut, Monitor, Moon, Sun, Undo2, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import { OPCIONES_TEMA, useTema, type PreferenciaTema } from '../lib/tema'
 import { inicioDeRol, useAuth } from '../lib/auth-context'
 import { useResumenAyuda, type ResumenPersona } from '../lib/ayuda'
@@ -71,6 +71,17 @@ export function MenuCuenta({ rol }: { rol: Rol }) {
             <span className="pc-menu__detalle">{NOMBRE_ROL[rol]}</span>
           </div>
           <div className="pc-menu__separador" role="separator" />
+          {/* Destinos de la administración que no caben en la barra inferior del celular («Solicitudes de ayuda» va más abajo). */}
+          {rol === 'Administrador' && (
+            <>
+              <Link role="menuitem" className="pc-menu__item" to="/admin/clientes" onClick={() => cerrar(false)}>
+                <UsersRound size={18} aria-hidden="true" /><span>Clientes</span>
+              </Link>
+              <Link role="menuitem" className="pc-menu__item" to="/admin/devoluciones" onClick={() => cerrar(false)}>
+                <Undo2 size={18} aria-hidden="true" /><span>Devoluciones</span>
+              </Link>
+            </>
+          )}
           <Link role="menuitem" className="pc-menu__item" to={`${inicioDeRol(rol)}/perfil`} onClick={() => cerrar(false)}>
             <UserRound size={18} aria-hidden="true" /><span>Mi perfil</span>
           </Link>
