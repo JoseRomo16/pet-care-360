@@ -580,7 +580,7 @@ Mosaicos blancos de esquina 16 con sombra de tarjeta, ícono de 20 px en un cuad
 - **Vacío**: superficie con ícono de 24 px en cuadro de 48 px en el tinte del rol, título 16/600 y una frase de 40ch; dentro de tarjeta pierde la sombra.
 - **Cargando**: esqueleto con la forma de la lista, latido de opacidad (estático con movimiento reducido).
 - **Diálogo**: `<dialog>` nativo, hasta 520 px, esquina 16, sombra elevada, velo tinta al 50 %, cuerpo con padding 24 y acciones a la derecha (a lo ancho bajo 560 px).
-- **Aviso flotante**: cápsula pino profundo con texto blanco 14/500 e ícono menta, centrado sobre la barra de pestañas; en escritorio centrado en el área de contenido.
+- **Aviso flotante**: cápsula pino profundo con texto blanco 14/500 e ícono menta, centrado bajo la barra superior en móvil y tableta (nunca sobre una barra de acciones); en escritorio, abajo y centrado en el área de contenido.
 
 ### Signature: tarjeta de próxima visita (Cliente)
 La pieza que abre el Inicio del Cliente: bloque lleno en mango #FFB01F con texto en tinta y dos huellas de un mango más claro en la esquina, padding 24 desde 600 px; sin visitas, el estado vacío usa el mismo bloque. Cabecera con el chip de estado, servicio en H2, el cuándo en 14/500 tabular, un filete de tinta al 20 % y debajo quién (avatar de iniciales + nombre + oficio) y dónde (ícono en tinta + dirección), cerrando con «Ver detalles». Toda la tarjeta es el enlace; al pasar sube a la sombra elevada. En escritorio la acción va a la derecha del título y quién/dónde se reparten en dos columnas.

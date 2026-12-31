@@ -62,3 +62,49 @@ test('A7 · «Sin costo adicional» se lee bien sobre la forma de pago elegida, 
     }
   }
 })
+
+/** ¿Se cruzan dos elementos en pantalla? */
+async function seCruzan(a: Locator, b: Locator) {
+  const [x, y] = [(await a.boundingBox())!, (await b.boundingBox())!]
+  return x.x < y.x + y.width && y.x < x.x + x.width && x.y < y.y + y.height && y.y < x.y + x.height
+}
+
+test('B3 · en el móvil el aviso sale arriba y no tapa la barra de acciones; en escritorio sigue abajo', async ({ page, context }) => {
+  const { token } = await clienteActivo(propietarioNuevo('aviso'))
+  const idMascota = await registrarMascota(token, nombreMascota())
+  const programada = async () => {
+    const id = await citaConfirmadaEn(idMascota, 'Calle 1', { minutos: 4 * 24 * 60 })
+    await sql(`UPDATE cita SET estado = 'Programada' WHERE id_cita = $1`, [id])
+    return id
+  }
+  const aviso = page.locator('.pc-aviso').filter({ hasText: 'Visita confirmada' })
+  const confirmar = async (id: number) => {
+    await page.goto(`/personal/citas/${id}`)
+    await page.getByRole('button', { name: 'Confirmar visita' }).click()
+    await aviso.hover() // en pausa mientras se mide
+    await expect(page.getByRole('button', { name: 'Marcar realizada' })).toBeVisible()
+    await aviso.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  }
+  await iniciarSesion(page, DEMO.veterinario.correo, DEMO.veterinario.contrasena)
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+
+  await page.setViewportSize({ width: 360, height: 740 })
+  const primera = await programada()
+  await confirmar(primera)
+  expect(await seCruzan(aviso, page.locator('.pc-atencion--fija'))).toBe(false)
+  expect(await seCruzan(aviso, page.locator('.pc-topbar'))).toBe(false)
+  // El aviso «Sin conexión» de la PWA se queda abajo: tampoco chocan entre sí.
+  await context.setOffline(true)
+  const sinConexion = page.locator('.pc-pwa-aviso')
+  await expect(sinConexion).toBeVisible()
+  expect(await seCruzan(aviso, sinConexion)).toBe(false)
+  await context.setOffline(false)
+  await sql(`UPDATE cita SET estado = 'Cancelada' WHERE id_cita = $1`, [primera])
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const segunda = await programada()
+  await confirmar(segunda)
+  const caja = (await aviso.boundingBox())!
+  expect(800 - (caja.y + caja.height)).toBeLessThanOrEqual(32)
+  await sql(`UPDATE cita SET estado = 'Cancelada' WHERE id_cita = $1`, [segunda])
+})
