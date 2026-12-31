@@ -16,8 +16,8 @@
 | **D1** | `docs/orden-y-vigencia` | Corregir lo viejo (contrato de la API, modelo de datos, README, despliegue, producto, seguridad, visión general, progreso) y crear la estructura `docs/conocimiento/` (cómo se escribe, glosario y una carpeta por audiencia con su índice). Deja guardado este plan. | Integrado (#31, 28 de diciembre) |
 | **D2** | `docs/ayuda-cliente` | Artículos para clientes (`docs/conocimiento/cliente/`), ampliar la página `/ayuda` con lo que hoy falta, y **50 preguntas de evaluación**, **10 de ellas sobre cosas que el asistente no debe responder** (p. ej. datos de otra persona, diagnóstico de una mascota, cobros o devoluciones que solo decide la administración, asuntos legales). | Integrado (#33, 30 de diciembre) |
 | **D3** | `docs/mesa-de-ayuda` | **Catálogo de errores** (cada código de la API, qué ve la persona y qué hacer), **20 casos frecuentes** de soporte, **escalamiento** (qué resuelve cada nivel y cuándo pasa al siguiente) y los **manuales del profesional y del administrador**. | Integrado (#34, 30 de diciembre) |
-| **D4** | `docs/soporte-tecnico` | **Arquitectura**, **un documento por integración** (Wompi, Brevo, Google, Supabase, GitHub Actions) y **procedimientos ante fallas** (qué mirar, en qué orden y a quién avisar). | PR abierto, sin integrar |
-| **D5** | `docs/validador` | Un **script sin dependencias**, que corre en el CI, y revisa: encabezados de los artículos, enlaces, **códigos de error sin documentar** y **datos internos en páginas públicas**. | Pendiente |
+| **D4** | `docs/soporte-tecnico` | **Arquitectura**, **un documento por integración** (Wompi, Brevo, Google, Supabase, GitHub Actions) y **procedimientos ante fallas** (qué mirar, en qué orden y a quién avisar). | Integrado (#35, 30 de diciembre) |
+| **D5** | `docs/validador` | Un **script sin dependencias**, que corre en el CI, y revisa: encabezados de los artículos, enlaces, **códigos de error sin documentar** y **datos internos en páginas públicas**. | PR abierto, sin integrar |
 
 ## Qué contiene cada etapa, con más detalle
 
@@ -46,6 +46,7 @@
 ### D5 · Validador
 - Sin dependencias (solo Node), en el workflow `ci.yml`, con salida clara de qué archivo y qué línea falla.
 - Revisa: cada artículo de `docs/conocimiento/` tiene los ocho campos del encabezado; los enlaces internos existen; **todo código de error del código fuente figura en el contrato**; y las páginas marcadas **públicas** no contienen datos internos (rutas de administración, variables de entorno, claves, nombres de tablas).
+- Implementado en [`.github/scripts/validar-docs.mjs`](../.github/scripts/validar-docs.mjs) (job `docs` del CI), con sus pruebas al lado. Se corre con `node .github/scripts/validar-docs.mjs`. Los enlaces se revisan en todos los `.md` del repositorio; un código cuenta como documentado si el contrato lo nombra, en su tabla o junto a la ruta.
 
 ## Lo que este plan no hace
 - No construye el asistente con IA ni lo conecta a la app.

@@ -253,7 +253,7 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `SIN_PLAN` | 422 | `PATCH /citas/:id/extender-plan` sobre una visita que no usa un plan. |
 | `ERROR_INTERNO` | 500 | Error no controlado (sin stack trace en producción). |
 
-Además de los de esta tabla, cada módulo documenta los suyos junto a su ruta (citas, finanzas, «Necesito ayuda», catálogo): `CITA_NO_REPROGRAMABLE`, `REPROGRAMACION_TARDIA`, `CITA_NO_REASIGNABLE`, `CITA_YA_INICIADA`, `PLAN_CON_COMPRAS`, `PLAN_BASE_INVALIDO`, `PLAN_ANUAL_DUPLICADO`, `PLAN_ANUAL_VIGENCIA_FIJA`, `RANGO_DEMASIADO_GRANDE`, `SIN_VISITAS_POR_PAGAR`, `PORCENTAJE_SIN_DEFINIR`, `TOTAL_CAMBIO`, `PRODUCCION_LIQUIDADA`, `SOLICITUD_CERRADA`, `DATOS_SIN_RESPUESTA`, `LIMITE_SOLICITUDES`. El validador de documentación (D5) revisará que cada código del código fuente figure en esta página.
+Además de los de esta tabla, cada módulo documenta los suyos junto a su ruta (citas, finanzas, «Necesito ayuda», catálogo): `CITA_NO_REPROGRAMABLE`, `REPROGRAMACION_TARDIA`, `CITA_NO_REASIGNABLE`, `CITA_YA_INICIADA`, `PLAN_CON_COMPRAS`, `PLAN_BASE_INVALIDO`, `PLAN_ANUAL_DUPLICADO`, `PLAN_ANUAL_VIGENCIA_FIJA`, `RANGO_DEMASIADO_GRANDE`, `SIN_VISITAS_POR_PAGAR`, `PORCENTAJE_SIN_DEFINIR`, `TOTAL_CAMBIO`, `PRODUCCION_LIQUIDADA`, `SOLICITUD_CERRADA`, `DATOS_SIN_RESPUESTA`, `LIMITE_SOLICITUDES`. El validador de documentación (`.github/scripts/validar-docs.mjs`, en el CI) exige que cada código del código fuente figure en esta página.
 
 ### Devoluciones — `/devoluciones` (solo Administrador)
 

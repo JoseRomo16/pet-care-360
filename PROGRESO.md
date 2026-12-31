@@ -1,6 +1,6 @@
 # Progreso: plan de QA y Finanzas
 
-Orden vigente (cola de la noche del 28 al 29 de diciembre; sustituye al anterior): **planes anuales desde el panel** → QA PR C (roles conectados) → Finanzas PR 1 (ingresos) → Finanzas PR 2 (profesionales) → QA PR D (salud y pulido) → «Necesito ayuda» (#30) → documentación (`docs/PLAN_DOCUMENTACION.md`: D1 `docs/orden-y-vigencia` primero; el archivo `PLAN_DOCUMENTACION_RAG.md` nunca existió y lo reemplazó ese plan). Cada rama sale de la anterior y cada PR dice de cuál depende; **ninguno se integra solo: los integra el propietario, en ese orden**.
+Cola de la noche del 28 al 29 de diciembre, ya cumplida (el orden vigente está en «Orden vigente: cierres y turnos»): **planes anuales desde el panel** → QA PR C (roles conectados) → Finanzas PR 1 (ingresos) → Finanzas PR 2 (profesionales) → QA PR D (salud y pulido) → «Necesito ayuda» (#30) → documentación (`docs/PLAN_DOCUMENTACION.md`: D1 `docs/orden-y-vigencia` primero; el archivo `PLAN_DOCUMENTACION_RAG.md` nunca existió y lo reemplazó ese plan). Cada rama sale de la anterior y cada PR dice de cuál depende; **ninguno se integra solo: los integra el propietario, en ese orden**.
 Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se abre el PR sin integrarlo y se espera su CI en verde. Esta noche el propietario autorizó seguir de un PR al siguiente sin esperar aprobación de las listas de archivos; la integración sigue siendo suya.
 
 | # | PR | Rama | Estado |
@@ -21,7 +21,33 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 12 | Documentación D2: ayuda al cliente (11 artículos, `/ayuda` ampliada y 50 preguntas de evaluación) | `docs/ayuda-cliente` | Integrado (#33, 30 de diciembre). Solo documentación y textos de `/ayuda` |
 | 13 | Documentación D3: mesa de ayuda (catálogo de errores, 20 casos, escalamiento y manuales del profesional y del administrador) | `docs/mesa-de-ayuda` | Integrado (#34, 30 de diciembre). Solo documentación |
 | 14 | Documentación D4: soporte técnico (arquitectura, integraciones, fallas, conciliación, paso de Wompi a real y copias) y correcciones de los manuales de D3 | `docs/soporte-tecnico` | Integrado (#35, 30 de diciembre). Solo documentación |
-| 15 | Arreglos antes de cobrar de verdad: planes por modo de pago, llaves de Wompi, fallos silenciosos, reprogramar fuera de plazo y texto del plazo de cancelación | `fix/antes-de-cobros-reales` | PR abierto, sin integrar. Sin migración |
+| 15 | Arreglos antes de cobrar de verdad: planes por modo de pago, llaves de Wompi, fallos silenciosos, reprogramar fuera de plazo y texto del plazo de cancelación | `fix/antes-de-cobros-reales` | Integrado (#36, merge `d5490f4`, 30 de diciembre). Sin migración. CI de `main` en verde |
+| 16 | Documentación D5: validador de la documentación en el CI | `docs/validador` | PR abierto, sin integrar |
+
+## Orden vigente: cierres y turnos (30 de diciembre)
+
+Un PR a la vez, abierto y sin integrar hasta que el propietario lo autorice. Aprobar un plan no autoriza integrar, aplicar migraciones ni cambiar Render o Supabase.
+
+**Primero, los cierres del trabajo anterior**
+1. Integrar el #36. Hecho.
+2. Validador de documentación (`docs/validador`, D5).
+3. Copias de seguridad automáticas (`ops/copias-de-seguridad`): primero la propuesta; aún no se programa.
+
+**Después, los turnos** (el 1 fue el #36):
+
+| Turno | Rama | Contenido | Antes hace falta |
+|---|---|---|---|
+| 2 | `fix/qa-fechas-y-datos` | Fechas y validación de datos de salud y otros fallos de la revisión de calidad | Los cierres |
+| 3 | `feat/historial-datos-anteriores` | Vacunas, medicamentos, alergias y enfermedades anteriores; acceso del personal | Turno 2 |
+| 4 | `feat/ux-visita-y-reserva` | Pantalla de la visita y reserva en el celular | Turno 3 |
+| 5 | `feat/formula-medica` | Atención por pasos y fórmula en PDF | Turno 4 y revisión de un veterinario |
+| 6 | `feat/historial-documentos` | Exámenes y otros documentos | Turno 5 y copias de seguridad funcionando |
+| 7 | `feat/avisos-salud` | Avisos al cliente sobre la salud | Turno 6 |
+| 8 | `feat/ux-planes-y-admin` | Planes, perfil y panel de administración | Turno 7 |
+| 9 | `feat/admin-clientes` | Sección de clientes | Turno 8 |
+| 10 | `feat/identidad` | Identidad visual única | Turno 9 |
+
+**Wompi:** pagos y devoluciones se probaron en el sandbox el 28 y el 30 de diciembre; falta una compra real.
 
 ## Pendiente fuera de estos PR
 - Datos legales y de contacto reales (P1-6): los entrega el propietario; no se inventan.
