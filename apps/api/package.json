@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "admin:create": "node scripts/create-admin.js",
     "mail:preview": "node scripts/mail-preview.js",
+    "formula:preview": "node scripts/formula-preview.js",
     "recordatorios": "node scripts/recordatorios.js",
     "ayuda:mantenimiento": "node scripts/ayuda-mantenimiento.js",
     "finanzas:rellenar": "node scripts/finanzas-rellenar.js"
@@ -30,11 +31,13 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^10.6.10",
+    "pdfkit": "^0.21.0",
     "pg": "^8.12.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "supertest": "^7.0.0",
+    "unpdf": "^3.1.1",
     "vitest": "^5.1.2"
   }
 }
