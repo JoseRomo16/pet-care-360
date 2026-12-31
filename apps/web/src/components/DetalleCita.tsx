@@ -45,6 +45,41 @@ export function AlertaSalud({ mascota, variante = 'ficha' }: { mascota: CitaDeta
 
 /** Ficha de la cita compartida por los tres roles; cada rol añade sus acciones. */
 export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: ReactNode }) {
+  const progreso = <ProgresoCita estado={cita.estado} enCamino={!!cita.en_camino_desde} sinProgramar={cita.cancelada_por_pago} />
+  // El aviso «en camino» es para quien espera en casa; el profesional lo gestiona en su barra.
+  const enCamino = cita.estado === 'Confirmada' && cita.en_camino_desde && cita.llegada_estimada && (
+    <EstadoEnCamino profesional={cita.personal.nombre} desde={cita.en_camino_desde} llegada={cita.llegada_estimada}
+      fecha={cita.fecha} horaInicio={cita.hora_inicio} />
+  )
+  const datos = (
+    <dl className="pc-datos">
+      <dt><Clock size={16} role="img" aria-label="Cuándo" /></dt>
+      <dd>{mayus(fechaLarga(cita.fecha))}, {hora(cita.hora_inicio)} a {hora(cita.hora_fin)}</dd>
+      <dt><MapPin size={16} role="img" aria-label="Dirección" /></dt>
+      <dd data-testid="lugar-visita">{lugarDeVisita(cita)}</dd>
+      {cita.cliente && (
+        <>
+          <dt><UserRound size={16} role="img" aria-label="Propietario" /></dt>
+          <dd>{cita.cliente.nombres} {cita.cliente.apellidos}, <span className="pc-numerico">{cita.cliente.telefono}</span></dd>
+        </>
+      )}
+    </dl>
+  )
+  // Acciones de contacto: solo para quien va a la casa (el Cliente ya está en ella).
+  const contacto = cita.cliente && (
+    <div className="pc-acciones-contacto">
+      {cita.direccion_atencion && (
+        <a className="pc-btn pc-btn--secondary" href={urlMapa(cita)} target="_blank" rel="noopener noreferrer">
+          <Navigation size={18} aria-hidden="true" />Cómo llegar<span className="pc-sr"> (abre Google Maps en otra pestaña)</span>
+        </a>
+      )}
+      {cita.cliente.telefono && (
+        <a className="pc-btn pc-btn--secondary" href={`tel:${cita.cliente.telefono.replace(/[^\d+]/g, '')}`}>
+          <Phone size={18} aria-hidden="true" />Llamar<span className="pc-sr"> a {cita.cliente.nombres}</span>
+        </a>
+      )}
+    </div>
+  )
   return (
     <>
       <div className="pc-tarjeta">
@@ -58,40 +93,8 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
         </div>
         {/* Quien entra a la casa ve primero lo que puede poner en riesgo a la mascota. */}
         {cita.cliente && <AlertaSalud mascota={cita.mascota} />}
-        <ProgresoCita estado={cita.estado} enCamino={!!cita.en_camino_desde} sinProgramar={cita.cancelada_por_pago} />
-        {/* El aviso «en camino» es para quien espera en casa; el profesional lo gestiona en su panel. */}
-        {!cita.cliente && cita.estado === 'Confirmada' && cita.en_camino_desde && cita.llegada_estimada && (
-          <EstadoEnCamino profesional={cita.personal.nombre} desde={cita.en_camino_desde} llegada={cita.llegada_estimada}
-            fecha={cita.fecha} horaInicio={cita.hora_inicio} />
-        )}
-        <hr className="pc-separador" />
-        <dl className="pc-datos">
-          <dt><Clock size={16} role="img" aria-label="Cuándo" /></dt>
-          <dd>{mayus(fechaLarga(cita.fecha))}, {hora(cita.hora_inicio)} a {hora(cita.hora_fin)}</dd>
-          <dt><MapPin size={16} role="img" aria-label="Dirección" /></dt>
-          <dd data-testid="lugar-visita">{lugarDeVisita(cita)}</dd>
-          {cita.cliente && (
-            <>
-              <dt><UserRound size={16} role="img" aria-label="Propietario" /></dt>
-              <dd>{cita.cliente.nombres} {cita.cliente.apellidos}, <span className="pc-numerico">{cita.cliente.telefono}</span></dd>
-            </>
-          )}
-        </dl>
-        {/* Acciones de contacto: solo para quien va a la casa (el Cliente ya está en ella). */}
-        {cita.cliente && (
-          <div className="pc-acciones-contacto">
-            {cita.direccion_atencion && (
-              <a className="pc-btn pc-btn--secondary" href={urlMapa(cita)} target="_blank" rel="noopener noreferrer">
-                <Navigation size={18} aria-hidden="true" />Cómo llegar<span className="pc-sr"> (abre Google Maps en otra pestaña)</span>
-              </a>
-            )}
-            {cita.cliente.telefono && (
-              <a className="pc-btn pc-btn--secondary" href={`tel:${cita.cliente.telefono.replace(/[^\d+]/g, '')}`}>
-                <Phone size={18} aria-hidden="true" />Llamar<span className="pc-sr"> a {cita.cliente.nombres}</span>
-              </a>
-            )}
-          </div>
-        )}
+        {/* Quien va a la casa necesita cuándo, dónde y cómo llamar sin desplazarse (B1): van antes de la línea de avance. */}
+        {cita.cliente ? <>{datos}{contacto}{progreso}</> : <>{progreso}{enCamino}<hr className="pc-separador" />{datos}</>}
         {cita.observaciones && (
           <p className="pc-nota">
             <strong>Indicaciones: </strong>{cita.observaciones}

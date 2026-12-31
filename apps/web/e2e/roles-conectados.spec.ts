@@ -261,7 +261,10 @@ test('un aviso «No puedo atenderla» en una visita ya Confirmada se retira: «S
     await expect(personal.getByText('Listo: sigues a cargo de la visita', { exact: true })).toBeVisible()
     await expect(personal.getByText('Avisaste que no puedes atenderla.')).toHaveCount(0)
     await expect(personal.getByRole('button', { name: 'Sí puedo atenderla' })).toHaveCount(0)
+    await expect(personal.getByRole('button', { name: 'Más opciones' })).toBeVisible()
+    await personal.getByRole('button', { name: 'Más opciones' }).click()
     await expect(personal.getByRole('button', { name: 'Marcar realizada' })).toBeVisible() // sigue Confirmada
+    await personal.keyboard.press('Escape')
     await expect(personal.getByRole('button', { name: 'No puedo atenderla' })).toBeVisible()
     expect((await sql<{ estado: string; no_puede_en: string | null }>('SELECT estado, no_puede_en FROM cita WHERE id_cita = $1', [idCita]))[0])
       .toMatchObject({ estado: 'Confirmada', no_puede_en: null })
@@ -279,7 +282,9 @@ test('un aviso «No puedo atenderla» en una visita ya Confirmada se retira: «S
     await expect(admin.getByRole('button', { name: 'Cambiar profesional' })).toBeVisible() // la cita sigue abierta y a nombre de Carlos
     await personal.reload()
     await expect(personal.getByText('Avisaste que no puedes atenderla.')).toHaveCount(0)
+    await personal.getByRole('button', { name: 'Más opciones' }).click()
     await expect(personal.getByRole('button', { name: 'Marcar realizada' })).toBeVisible()
+    await personal.keyboard.press('Escape')
 
     // Con la visita ya empezada y un aviso vigente, ni el profesional ni la administración ven el botón de retirarlo.
     await personal.getByRole('button', { name: 'No puedo atenderla' }).click()

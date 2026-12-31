@@ -158,12 +158,6 @@
 @media (max-width: 400px) {
   .pc-eta--enviado { grid-template-columns: minmax(0, 1fr); }
 }
-/* Panel de atención: el aviso queda dentro de la tarjeta, sin caja propia. */
-.pc-atencion__tarjeta .pc-eta--enviado { grid-template-columns: minmax(0, 1fr); background: var(--pc-color-bg-subtle); }
-@media (max-width: 1023.98px) {
-  /* La barra fija crece con el aviso y la elección: se reserva su alto. */
-  .pc-detalle--atencion:has(.pc-atencion--fija .pc-eta) { padding-bottom: 16rem; }
-}
 
 /* ── Historial de salud ─────────────────────────────────────────────────── */
 .pc-salud { gap: var(--pc-space-3); }

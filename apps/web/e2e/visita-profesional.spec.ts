@@ -32,7 +32,9 @@ test('A5 · en una visita de otro día las horas límite dicen el día', async (
   await page.goto(`/personal/citas/${id}`)
   const atencion = page.getByRole('complementary', { name: 'Atención' })
   await expect(atencion).toContainText(`Podrás marcarla como realizada desde el ${dia}, 9:00 a. m., la hora de inicio.`)
-  await expect(atencion).toContainText(`No atendida: disponible desde el ${dia}, 9:15 a. m.`)
+  await atencion.getByRole('button', { name: 'Más opciones' }).click()
+  const opciones = page.getByRole('dialog', { name: 'Más opciones' })
+  await expect(opciones).toContainText(`No atendida: disponible desde el ${dia}, 9:15 a. m.`)
   await sql(`UPDATE cita SET estado = 'Cancelada' WHERE id_cita = $1`, [id])
 })
 
