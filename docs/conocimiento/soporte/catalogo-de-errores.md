@@ -41,7 +41,7 @@ Cada error de la API tiene un código y un mensaje en español. La persona ve el
 | `CORREO_NO_CONFIGURADO` | No podemos enviar correos | Escalar a soporte técnico. |
 | `CONTRASENA_INCORRECTA` | La contraseña actual no es correcta | Volver a escribirla o usar la recuperación. |
 | `CONTRASENA_REPETIDA` | La nueva debe ser distinta | Elegir otra. |
-| `CONSENTIMIENTO_REQUERIDO` | Falta una autorización | Aceptar la autorización que pide la pantalla. Nadie puede aceptarla por la persona. |
+| `CONSENTIMIENTO_REQUERIDO` | Falta una autorización | Aceptar la autorización que pide la pantalla; la acepta la propia persona. Al crear un profesional con cuenta, la administración marca que él ya autorizó el tratamiento de sus datos. |
 | `FOTO_NO_VALIDA` | La foto no es JPEG ni WebP | Usar otra imagen. |
 | `FOTO_MUY_GRANDE` | La foto supera el tamaño permitido | Usar una foto más liviana. |
 
@@ -66,8 +66,8 @@ Cada error de la API tiene un código y un mensaje en español. La persona ve el
 | Código | Qué ve la persona | Qué hacer |
 |---|---|---|
 | `CANCELACION_TARDIA` | Ya no puede cancelar desde la app | Recibir el caso por «Necesito ayuda»; lo decide la administración. |
-| `CITA_YA_INICIADA` | La visita ya empezó | Si nadie atendió, se registra «No atendida». |
-| `REPROGRAMACION_TARDIA` | Falta poco para la visita | Ofrecer escribir a la administración. |
+| `CITA_YA_INICIADA` | La visita ya empezó | Ya no se cancela desde la cuenta del cliente ni se cambia de profesional. Si nadie atendió, se registra «No atendida». |
+| `REPROGRAMACION_TARDIA` | Falta poco para la visita | Escalar a la administración. Tampoco puede reprogramarla: puede cancelarla o cambiar de profesional. |
 | `CITA_NO_REPROGRAMABLE` | Ese estado no se reprograma | Solo se reprograman visitas programadas o confirmadas. |
 | `CITA_NO_REASIGNABLE` | A esa cita no se le cambia el profesional | Solo se cambia en visitas programadas o confirmadas. |
 | `CITA_MODIFICADA` | La cita cambió mientras la revisaba | Abrirla de nuevo y repetir. |
@@ -123,7 +123,7 @@ Cada error de la API tiene un código y un mensaje en español. La persona ve el
 | `PLAN_ANUAL_VIGENCIA_FIJA` | La vigencia de un anual no cambia | No enviar otra vigencia. |
 | `CUENTA_YA_ACTIVA` | El profesional ya activó | Enviar enlace de restablecimiento. |
 | `CUENTA_PENDIENTE` | Aún no activó | Reenviar la activación. |
-| `CUENTA_INACTIVA` | La cuenta está inactiva | Activar al profesional primero. |
+| `CUENTA_INACTIVA` | La cuenta está inactiva | Cambiar primero su «Estado» a «Disponible» en Personal. |
 | `SIN_CUENTA` | El profesional no tiene cuenta | No hay correo que enviar. |
 | `RANGO_DEMASIADO_GRANDE` | Demasiados movimientos para descargar | Acotar las fechas. |
 | `SIN_VISITAS_POR_PAGAR` | No hay nada por pagar en ese periodo | Revisar las fechas. |

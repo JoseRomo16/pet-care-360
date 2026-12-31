@@ -26,13 +26,13 @@ En **Agenda** ves la ruta del día, una tira de días (ayer y los próximos 14),
 Abre la visita y pulsa **Confirmar visita** (o **Confirmar** en la siguiente visita de la agenda). Al confirmar, el cliente recibe un aviso. Si la administración o el cliente cambian el horario, la visita vuelve a quedar por confirmar.
 
 ## ¿Qué veo de la mascota antes de llegar?
-En la visita ves las condiciones médicas registradas, sus datos, vacunas y peso, y el contacto del cliente. Úsalos solo para atender esa visita.
+En la visita ves las condiciones médicas registradas, las indicaciones, la dirección y el nombre y teléfono del cliente (con el botón **Llamar**). Si la mascota tiene historial, también sus vacunas, peso y atenciones anteriores. Úsalos solo para atender esa visita.
 
 ## ¿Dónde veo las visitas que ya hice?
 En **Historial** ves tus visitas realizadas y no atendidas, con la calificación y el comentario del cliente cuando los deja.
 
 ## ¿Cómo escribo a la administración?
-Entra a **Ayuda** (en el celular, abre el menú de tu cuenta y elige **Mis solicitudes**) y pulsa **Necesito ayuda** o **Nueva solicitud**. La respuesta llega en la app y por correo.
+Entra a **Ayuda** (en el celular, abre el menú de tu cuenta y elige **Mis solicitudes**; en el computador está en el menú lateral) y pulsa **Necesito ayuda** o **Nueva solicitud**. La respuesta llega en la app y por correo.
 
 ## ¿Cómo se calcula mi pago?
 La app registra lo que produce cada visita y la administración anota los pagos que te hace; la app no mueve dinero. POR COMPLETAR: condiciones de pago que defina la administración.

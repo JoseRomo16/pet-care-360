@@ -19,16 +19,16 @@ El **Panel** muestra visitas por atender y de hoy, profesionales disponibles, de
 En **Citas**, pulsa **Nueva cita**: busca la mascota, elige el servicio, el día y la hora. No genera cobro: úsala para cortesías o atenciones ya cobradas por fuera. Puedes saltarte la anticipación mínima, pero no la cobertura, los festivos ni el traslado entre visitas.
 
 ## ¿Cómo reprogramo o cambio de profesional?
-Abre la cita. **Reprogramar** cambia día y hora sin devolver dinero. **Cambiar profesional** solo ofrece a quienes pueden tomarla; la cita vuelve a «Programada» y se avisa al cliente y a los dos profesionales. Con la visita empezada ya no se puede cambiar de profesional.
+Abre la cita. **Reprogramar** cambia día y hora sin devolver dinero; la cita vuelve a «Programada» y, si el profesional no está libre en el nuevo horario, la app asigna otro. Cuando falta poco para la visita ya no se puede reprogramar, tampoco desde la administración. **Cambiar profesional** solo ofrece a quienes pueden tomarla; la cita vuelve a «Programada» y se avisa al cliente y a los dos profesionales. Con la visita empezada ya no se puede cambiar de profesional.
 
 ## ¿Qué hago cuando un profesional avisa que no puede?
-Abre la cita, lee el motivo y elige **Cambiar profesional** o **Cancelar cita**. El cliente todavía no sabe nada. Si el profesional sí puede, pulsa **Retirar aviso**.
+Abre la cita, lee el motivo y elige **Cambiar profesional** o **Cancelar cita**. El cliente todavía no sabe nada. Si el profesional sí puede, pulsa **Retirar aviso** (confirmar una cita «Programada» también retira el aviso). Con la visita empezada ya no se cambia de profesional ni se retira el aviso.
 
 ## ¿Cómo cancelo una cita?
-Pulsa **Cancelar cita** y escribe el motivo: el cliente lo ve. Lee en el diálogo el efecto sobre el pago o el plan antes de confirmar. Si la visita ya empezó no hay devolución automática: queda una «Pendiente manual» para que decidas.
+Pulsa **Cancelar cita** y escribe el motivo: el cliente lo ve. Lee en el diálogo el efecto sobre el pago o el plan antes de confirmar. Si la visita ya empezó no hay devolución automática: si estaba pagada, queda una «Pendiente manual» para que decidas.
 
 ## ¿Cómo registro que no se atendió?
-Desde la cita, **El cliente no estuvo** (no se devuelve el pago y el uso del plan se descuenta) o **El profesional no asistió** (se devuelve el pago o el uso y se avisa al cliente). La nota es obligatoria.
+Desde la hora de inicio, en la cita, pulsa **El cliente no estuvo** (solo con la cita «Confirmada»; no se devuelve el pago y el uso del plan se descuenta) o **El profesional no asistió** (con la cita «Programada» o «Confirmada»; se devuelve el pago o el uso y se avisa al cliente). La nota es obligatoria.
 
 ## ¿Cómo corrijo una «No atendida» o autorizo una excepción?
 En la cita usa **El profesional sí faltó** o **Autorizar excepción (devolver)** y escribe la razón. Se devuelve una sola vez y queda registrado a tu nombre. Si esa visita ya se pagó al profesional, la app no la cambia.

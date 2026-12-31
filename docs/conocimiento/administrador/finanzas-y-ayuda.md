@@ -13,13 +13,13 @@ revisado: 2026-12-30
 ---
 
 ## ¿Qué significan las cifras de Finanzas?
-**Cobrado** es lo que entró por fecha de pago; **Devuelto**, las devoluciones procesadas; **Neto**, la resta. **Producido** es el valor de las visitas hechas, por fecha de la cita. El neto no descuenta la comisión de la pasarela. Es control interno, no contabilidad ni facturación.
+**Cobrado** es lo que entró por fecha de pago; **Devuelto**, las devoluciones procesadas; **Neto**, la resta. **Valor de las visitas hechas en el periodo** (en la pestaña «Profesionales» se llama **Producido**) va por fecha de la cita. El neto no descuenta la comisión de la pasarela. Es control interno, no contabilidad ni facturación.
 
 ## ¿Qué es un pago de prueba?
 Un pago hecho con llaves de prueba: no es dinero real. Finanzas muestra solo los del modo activo y avisa cuando estás viendo pruebas.
 
 ## ¿Cómo descargo los movimientos?
-En movimientos, filtra las fechas y descarga el archivo CSV. Si hay demasiadas filas, acota el rango.
+En **Finanzas**, pestaña **Movimientos**, elige el periodo y los filtros y pulsa **Descargar CSV**. Si hay demasiadas filas, acota el periodo.
 
 ## ¿Cómo registro el pago a un profesional?
 En **Finanzas**, abre **Profesionales**, elige a la persona y el periodo y pulsa **Registrar pago**. La app solo lo anota: el dinero se entrega por fuera. Si alguna visita está sin monto, define antes su porcentaje.
