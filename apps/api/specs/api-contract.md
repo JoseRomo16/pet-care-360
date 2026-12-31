@@ -52,7 +52,7 @@ Todas las rutas cuelgan de `/api/v1` (verificadas contra el código: 100 rutas m
 | POST | `/mascotas` | Cliente | RF-03 | Registra mascota del usuario autenticado. |
 | GET | `/mascotas` | Cliente | RF-03 | Lista las mascotas del usuario. |
 | GET | `/mascotas/:id` | Cliente(dueño) | RF-03 | Detalle de una mascota propia. |
-| PATCH | `/mascotas/:id` | Cliente(dueño) | RF-03 | Actualiza datos de la mascota. |
+| PATCH | `/mascotas/:id` | Cliente(dueño) | RF-03 | Actualiza datos de la mascota. Los límites de abajo solo se aplican a los campos enviados. |
 | DELETE | `/mascotas/:id` | Cliente(dueño) | RF-03 | Baja lógica (estado=Inactiva). |
 | GET | `/mascotas/buscar?q=` | Administrador | QA P2‑4 | Busca mascotas **activas** de clientes con cuenta activa por nombre de la mascota, del propietario o correo (`q` 2‑60; los comodines `%` y `_` se tratan como texto). Máx. 20; devuelve solo `id_mascota, nombre, especie, raza, propietario, ciudad`. Es para «Nueva cita» del administrador. |
 | GET | `/mascotas/vacunas-pendientes` | Cliente | QA P2‑8 | Vacunas **vencidas** de las mascotas `Activa` del cliente: `[{ id_mascota, mascota, vacuna, aplicada, proxima }]` (la última aplicación de cada vacuna, con el mismo cálculo del historial; solo `Vencida`, no «Por vencer»). Solo lo propio; Personal/Admin → 403. |
@@ -64,6 +64,10 @@ Todas las rutas cuelgan de `/api/v1` (verificadas contra el código: 100 rutas m
 | POST | `/mascotas/:id/vacunas/:idRegistro/verificar` | Veterinario(con cita) | H1 | `{ version }`. Solo las informadas por el cliente; si no → 422 `NO_REQUIERE_VERIFICACION`. |
 
 Reglas completas: `features/12-historial-medico.md`.
+
+**Límites de la ficha** (`POST` y `PATCH`; si no, 400 `VALIDATION_ERROR` con `details`): `peso_kg` entre 0,01 y 200 (el mismo máximo de la visita);
+`fecha_nacimiento` ni futura ni de hace más de 40 años (día de America/Bogota). Un dato guardado antes fuera de estos límites se sigue
+leyendo y se corrige con `PATCH`.
 
 **`GET /mascotas/:id/historial`** →
 ```json
@@ -149,7 +153,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | POST | `/citas/:id/retirar-aviso` | Personal(asignado), Administrador | Pulido QA | Sin cuerpo. **Retira el aviso «no puedo atenderla»** («Sí puedo atenderla» del profesional, «Retirar aviso» de la administración): limpia `no_puede_motivo` y `no_puede_en` **sin cambiar el estado, sin cambiar de profesional y sin enviar ningún correo** (el cliente nunca supo del aviso). Es el único camino para una visita **Confirmada** (confirmar solo existe en Programada). Solo con un aviso activo (si no, 409 `SIN_AVISO`; atómico: dos clics a la vez dan 200 y 409), la visita Programada/Confirmada (422 `ESTADO_INVALIDO`) y **antes de la hora de inicio** (422 `CITA_YA_INICIADA`). Un aviso posterior es otro aviso y vuelve a llegar a la administración. Cliente → 403; sin sesión → 401; cita de otro profesional o inexistente → 404. Devuelve la cita como `GET /citas/:id`. |
 | GET | `/citas/:id/profesionales` | Administrador | QA P2‑4 | Profesionales que pueden tomar la visita: asignables (ficha Disponible y, si tienen cuenta, activada), del cargo que exige el servicio y libres a esa hora (traslado incluido). Cita cerrada → 422 `CITA_NO_REASIGNABLE`; visita ya empezada → 422 `CITA_YA_INICIADA`. |
 | PATCH | `/citas/:id/profesional` | Administrador | QA P2‑4 | `{ id_personal }`. Cambia al profesional de una cita Programada/Confirmada en la misma fecha y hora; la cita vuelve a `Programada` (el nuevo debe confirmarla) y se borran `en_camino` y el aviso «no puedo». Transacción con el día bloqueado y `FOR UPDATE`. 422: `CITA_NO_REASIGNABLE`, `CITA_YA_INICIADA` (la hora de inicio ya llegó o pasó), `PROFESIONAL_SIN_CAMBIOS`, `PROFESIONAL_NO_DISPONIBLE`, `CITA_MODIFICADA` (cambió mientras tanto). Avisa al cliente (aunque tenga apagados los recordatorios: cambia quién llega a su casa), al nuevo profesional y al anterior. |
-| POST | `/citas/:id/tratamiento` | Personal(asignado)/Admin | RF-08 | Registra TRATAMIENTO; requiere cita Realizada. `peso_kg` opcional (>0, ≤200, 2 decimales): en la misma transacción actualiza `mascota.peso_kg`. |
+| POST | `/citas/:id/tratamiento` | Personal(asignado)/Admin | RF-08 | Registra TRATAMIENTO; requiere cita Realizada. `peso_kg` opcional (>0, ≤200, 2 decimales): en la misma transacción actualiza `mascota.peso_kg`. `proximo_control` opcional, **posterior a la fecha de la cita** (si no, 400 `VALIDATION_ERROR` en `proximo_control`). |
 | POST | `/citas/:id/calificacion` | Cliente(dueño) | RF-12 | Califica (1..5) una cita Realizada; única por cita. |
 
 ### Consentimientos — `/consentimientos` (JWT, solo los propios) · `features/09-legal-consentimientos.md`
@@ -187,6 +191,8 @@ Administrador: el resto. Transiciones no listadas devuelven 422 `ESTADO_INVALIDO
   nota (`422 MOTIVO_REQUERIDO`); el Personal tampoco puede cancelar una visita ya iniciada (`CITA_YA_INICIADA`).
 - `GET /citas/:id` añade `cancelable_hasta`, `reprogramable_hasta` (ISO ‑05:00; nulos con la cita cerrada), `realizable_desde`,
   `no_atendida_desde` (no para el Cliente), `motivo_no_atendida`, `motivo_cancelacion`, `plan.uso` (`incluido|descontado|devuelto`).
+  A todos los roles, `plan.otro_modo: true` cuando el plan de la cita se pagó en el otro modo de pago (prueba o real): esa cita
+  no se puede reprogramar (422 `SUSCRIPCION_INVALIDA`). En cualquier otro caso el campo no se envía.
   Al Cliente nunca se le envían la nota interna, la excepción ni los motivos internos de la devolución (solo estado, método,
   monto y fechas). Al equipo (no Cliente) se le añaden condiciones médicas, sexo, fecha de nacimiento y esterilización de la
   mascota, siempre (aunque el cliente retire la autorización de datos de la mascota).

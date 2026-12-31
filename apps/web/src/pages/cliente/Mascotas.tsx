@@ -3,13 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ChevronRight, PawPrint, Plus } from 'lucide-react'
 import { useGuardarMascota, useMascota, useMascotas, type MascotaEntrada } from '../../lib/queries'
 import { erroresPorCampo } from '../../lib/api'
-import { edad } from '../../lib/format'
+import { edad, NOMBRE_ESPECIE } from '../../lib/format'
+import { errorNacimiento } from '../../lib/nacimiento'
+import { leerPeso, useConfirmarPeso } from '../../lib/peso'
 import type { Mascota } from '../../lib/types'
 import {
   AlertaError, AreaTexto, Avatar, Boton, BotonEnlace, Campo, ChipEstado, Consulta, Encabezado, Selector, Vacio,
 } from '../../components/ui'
 import { datosDeFormulario } from '../../lib/forms'
-import { ESPECIE } from '../../lib/salud'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
 import { CasillaMascota, SIN_AUTORIZACION_MASCOTA } from '../../components/Consentimientos'
@@ -34,7 +35,7 @@ export function ListaMascotas() {
                   <span className="pc-fila__cuerpo">
                     <span className="pc-fila__titulo">{m.nombre}</span>
                     <span className="pc-fila__meta">
-                      <span>{m.raza ?? ESPECIE[m.especie]}</span>
+                      <span>{m.raza ?? NOMBRE_ESPECIE[m.especie]}</span>
                       {edad(m.fecha_nacimiento) && <span>{edad(m.fecha_nacimiento)}</span>}
                     </span>
                   </span>
@@ -63,11 +64,28 @@ function FormMascota({ inicial, id }: { inicial?: Mascota; id?: number }) {
   // La autorización de datos de salud se pide al registrar la primera mascota (no en el registro de la cuenta).
   const pideAutorizacion = !id && !consentimientos.data?.consentimientos.find((c) => c.tipo === 'datos_mascota')?.vigente
   const campos = erroresPorCampo(guardar.error)
+  const [errores, setErrores] = useState<{ peso_kg?: string; fecha_nacimiento?: string }>({})
+  const confirmarPeso = useConfirmarPeso()
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     // e.currentTarget vale null tras un await: se guarda el formulario antes de otorgar la autorización.
     const formulario = e.currentTarget
+    const d = datosDeFormulario(formulario)
+    // Lo que no cambió no se valida ni se envía: un registro antiguo fuera de rango no impide editar el resto.
+    const nacimiento = d.fecha_nacimiento === inicial?.fecha_nacimiento ? undefined : d.fecha_nacimiento
+    const mismoPeso = !!inicial?.peso_kg && !!d.peso_kg && Number(d.peso_kg.replace(',', '.')) === Number(inicial.peso_kg)
+    const peso = mismoPeso ? {} : leerPeso(d.peso_kg)
+    const nuevos = {
+      fecha_nacimiento: errorNacimiento(nacimiento),
+      peso_kg: peso.error ?? (peso.valor !== undefined ? confirmarPeso(peso.valor, d.especie) : undefined),
+    }
+    setErrores(nuevos)
+    const conError = nuevos.fecha_nacimiento ? 'fecha_nacimiento' : nuevos.peso_kg ? 'peso_kg' : undefined
+    if (conError) {
+      formulario.querySelector<HTMLInputElement>(`[name="${conError}"]`)?.focus()
+      return
+    }
     if (pideAutorizacion) {
       if (!autoriza) {
         setSinAutorizar(SIN_AUTORIZACION_MASCOTA)
@@ -78,11 +96,10 @@ function FormMascota({ inicial, id }: { inicial?: Mascota; id?: number }) {
       setSinAutorizar(undefined)
       try { await otorgar.mutateAsync({ tipos: ['datos_mascota'], origen: 'mascota' }) } catch { return }
     }
-    const d = datosDeFormulario(formulario)
     const body: MascotaEntrada = {
       nombre: d.nombre, especie: d.especie as Mascota['especie'], sexo: d.sexo as Mascota['sexo'],
-      raza: d.raza, color: d.color, fecha_nacimiento: d.fecha_nacimiento, condiciones_medicas: d.condiciones_medicas,
-      peso_kg: d.peso_kg ? Number(d.peso_kg.replace(',', '.')) : undefined,
+      raza: d.raza, color: d.color, fecha_nacimiento: nacimiento, condiciones_medicas: d.condiciones_medicas,
+      peso_kg: peso.valor,
       esterilizado: d.esterilizado === 'si',
     }
     // En edición se envían solo los campos con valor (PATCH parcial).
@@ -104,9 +121,11 @@ function FormMascota({ inicial, id }: { inicial?: Mascota; id?: number }) {
       </Selector>
       <Campo label="Raza" name="raza" opcional defaultValue={inicial?.raza ?? ''} maxLength={40} />
       <Campo label="Color" name="color" opcional defaultValue={inicial?.color ?? ''} maxLength={30} />
-      <Campo label="Fecha de nacimiento" name="fecha_nacimiento" type="date" opcional defaultValue={inicial?.fecha_nacimiento ?? ''} error={campos.fecha_nacimiento} />
+      <Campo label="Fecha de nacimiento" name="fecha_nacimiento" type="date" opcional defaultValue={inicial?.fecha_nacimiento ?? ''} error={errores.fecha_nacimiento ?? campos.fecha_nacimiento}
+        onInput={() => errores.fecha_nacimiento && setErrores((x) => ({ ...x, fecha_nacimiento: undefined }))} />
       <Campo label="Peso (kg)" name="peso_kg" inputMode="decimal" opcional defaultValue={inicial?.peso_kg ? String(Number(inicial.peso_kg)) : ''}
-        pattern="[0-9]+([.,][0-9]{1,2})?" ayuda="Ej.: 12,5" error={campos.peso_kg} />
+        pattern="[0-9]+([.,][0-9]{1,2})?" ayuda="Ej.: 12,5" error={errores.peso_kg ?? campos.peso_kg}
+        onInput={() => errores.peso_kg && setErrores((x) => ({ ...x, peso_kg: undefined }))} />
       <Selector label="¿Está esterilizado?" name="esterilizado" defaultValue={inicial?.esterilizado ? 'si' : 'no'}>
         <option value="no">No</option><option value="si">Sí</option>
       </Selector>

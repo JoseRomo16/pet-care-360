@@ -63,7 +63,7 @@ Cada vacuna del historial tiene un estado según la fecha de su próximo refuerz
 - **Sin refuerzo:** no hay una fecha para el próximo refuerzo.
 - **Sin fecha:** no se sabe cuándo se aplicó, así que la app no dice que está al día.
 
-Cuando una vacuna está vencida, el inicio de la app muestra un aviso con el nombre de tu mascota y el botón «Agendar vacunación», que abre «Programar cita» con la mascota y la vacunación ya elegidas. Cuando el profesional vuelve a aplicar la misma vacuna, la anterior deja de figurar como vencida.
+Cuando una vacuna está vencida, el inicio de la app muestra un aviso con el nombre de tu mascota y el botón «Programar vacunación», que abre «Programar cita» con la mascota y la vacunación ya elegidas. Cuando el profesional vuelve a aplicar la misma vacuna, la anterior deja de figurar como vencida.
 
 ## ¿Me avisan cuando se acerca un control o una vacuna?
 Sí, por correo, cuando se acerca el próximo control de tu mascota. Puedes apagar estos avisos en «Perfil», en «Avisos por correo», con la opción «Controles y vacunas». Estos avisos llegan por correo.

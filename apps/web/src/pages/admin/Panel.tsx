@@ -11,7 +11,7 @@ import { erroresPorCampo } from '../../lib/api'
 import { efectoDeCancelar, useResumenDevoluciones } from '../../lib/devoluciones'
 import { useResumenAyuda, type ResumenAdmin } from '../../lib/ayuda'
 import { useResumenFinanzas } from '../../lib/finanzas'
-import { dinero, diaSemanaCorto, fechaCorta, fechaLarga, hora, hoyISO, sumarDias } from '../../lib/format'
+import { dinero, diaSemanaCorto, elDia, fechaCorta, fechaLarga, hora, hoyISO, sumarDias } from '../../lib/format'
 import type { Cita, CitaDetalle, EstadoCita, MotivoNoAtendida } from '../../lib/types'
 import { CeldaFila, Tabla } from '../../components/kit'
 import {
@@ -49,9 +49,9 @@ function Cifra({ valor, label, contexto, to }: {
 }
 
 /** Reparto en barras: etiqueta y cifra en una línea, la barra debajo (el largo es un rect SVG, sin estilos en línea). */
-function Barras({ datos, etiqueta, tonos }: { datos: [string, number][]; etiqueta: string; tonos?: Record<string, string> }) {
-  const max = Math.max(1, ...datos.map(([, n]) => n))
-  const total = datos.reduce((s, [, n]) => s + n, 0)
+function Barras({ datos, etiqueta, tonos, total = datos.reduce((s, [, n]) => s + n, 0) }: {
+  datos: [string, number][]; etiqueta: string; tonos?: Record<string, string>; total?: number
+}) {
   return (
     <ul className="pc-reparto" aria-label={etiqueta}>
       {datos.map(([k, n]) => (
@@ -62,7 +62,7 @@ function Barras({ datos, etiqueta, tonos }: { datos: [string, number][]; etiquet
           </span>
           <span className="pc-reparto__pista" aria-hidden="true">
             <svg className="pc-reparto__svg" viewBox="0 0 100 1" preserveAspectRatio="none" focusable="false">
-              <rect className="pc-reparto__rect" width={(n / max) * 100} height="1" />
+              <rect className="pc-reparto__rect" width={total ? (n / total) * 100 : 0} height="1" />
             </svg>
           </span>
         </li>
@@ -147,7 +147,7 @@ export default function Panel() {
                       <div className="pc-tarjeta"><Barras datos={porEstado} etiqueta="Citas por estado" tonos={TONO_BARRA} /></div>
                     </Seccion>
                     <Seccion titulo="Servicios más pedidos">
-                      <div className="pc-tarjeta"><Barras datos={porServicio} etiqueta="Servicios más pedidos" /></div>
+                      <div className="pc-tarjeta"><Barras datos={porServicio} etiqueta="Servicios más pedidos" total={cs.length} /></div>
                     </Seccion>
                   </div>
                 )}
@@ -324,17 +324,18 @@ function FormCambiarProfesional({ c, onVolver, onListo }: { c: CitaDetalle; onVo
   const opciones = useProfesionalesParaCambio(c.id_cita)
   const cambiar = useCambiarProfesional(c.id_cita)
   const [elegido, setElegido] = useState('')
+  const ahora = useAhora(15_000)
   const enviar = () => { if (elegido && !cambiar.isPending) cambiar.mutate(Number(elegido), { onSuccess: onListo }) }
   return (
     <form className="pc-form" onSubmit={(e) => { e.preventDefault(); enviar() }}>
       <p className="pc-texto">
-        La visita sigue el <strong>{fechaLarga(c.fecha)}</strong> a las <strong>{hora(c.hora_inicio)}</strong> Solo aparecen los profesionales habilitados,
+        La visita sigue <strong>{elDia(c.fecha)}</strong> a las <strong>{hora(c.hora_inicio)}</strong> Solo aparecen los profesionales habilitados,
         con el cargo que exige el servicio y libres a esa hora (con el traslado).
       </p>
       {opciones.isPending ? <Cargando filas={2} etiqueta="Buscando profesionales" /> : opciones.error ? (
         <ErrorCarga error={opciones.error} reintentar={() => void opciones.refetch()} />
       ) : opciones.data.length === 0 ? (
-        <Alerta tipo="aviso">No hay otro profesional libre a esa hora. Puedes reprogramar la visita o cancelarla.</Alerta>
+        <Alerta tipo="aviso">No hay otro profesional libre a esa hora. Puedes {!c.plan?.otro_modo && ventanaAbierta(c.reprogramable_hasta, ahora) ? 'reprogramar la visita o cancelarla' : 'cancelar la visita'}.</Alerta>
       ) : (
         <Selector label="Nuevo profesional" value={elegido} onChange={(e) => setElegido(e.target.value)}>
           <option value="">Elige uno</option>
@@ -363,7 +364,7 @@ function ResumenInasistencia({ c }: { c: CitaDetalle }) {
           { etiqueta: 'Motivo', valor: c.motivo_no_atendida ?? 'Sin motivo registrado (visita anterior a la política)' },
           ...(c.nota_no_atendida ? [{ etiqueta: 'Nota', valor: c.nota_no_atendida }] : []),
           ...(c.excepcion_devolucion
-            ? [{ etiqueta: 'Excepción', valor: `${c.excepcion_motivo ?? 'Autorizada'}${c.excepcion_en ? ` · ${fechaCorta(c.excepcion_en.slice(0, 10))}` : ''}` }]
+            ? [{ etiqueta: 'Excepción', valor: `${c.excepcion_motivo ?? 'Autorizada'}${c.excepcion_en ? ` · ${fechaCorta(c.excepcion_en)}` : ''}` }]
             : []),
         ]} />
         <p className="pc-texto pc-muted">
@@ -386,7 +387,7 @@ function AmpliarPlan({ c }: { c: CitaDetalle }) {
   return (
     <Alerta tipo="aviso">
       <strong>El plan venció y el uso devuelto no sirve todavía</strong>
-      <p>El plan «{c.plan.nombre}» venció{c.plan.fecha_fin ? ` el ${fechaLarga(c.plan.fecha_fin)}` : ''}. Amplía su vigencia para que el cliente pueda usar el uso devuelto.</p>
+      <p>El plan «{c.plan.nombre}» venció{c.plan.fecha_fin ? ` ${elDia(c.plan.fecha_fin)}` : ''}. Amplía su vigencia para que el cliente pueda usar el uso devuelto.</p>
       <Boton variante="secondary" onClick={() => setAbierto(true)}>Ampliar vigencia</Boton>
       <Dialogo abierto={abierto} onCerrar={() => setAbierto(false)} titulo="Ampliar la vigencia del plan">
         <FormAmpliar fecha={fecha} onFecha={setFecha} cargando={extender.isPending} error={extender.error} onVolver={() => setAbierto(false)}
@@ -484,7 +485,9 @@ export function DetalleCitaAdmin() {
                   )}
                   {abierta ? (
                     <>
-                      {ventanaAbierta(c.reprogramable_hasta, ahora) ? <ReprogramarCita cita={c} /> : (
+                      {c.plan?.otro_modo ? (
+                        <p className="pc-texto pc-muted">No se puede reprogramar: el plan de esta visita se pagó en otro modo de pago (de prueba o real). Puedes {yaEmpezo ? 'cancelar la cita' : 'cambiar de profesional o cancelar la cita'}.</p>
+                      ) : ventanaAbierta(c.reprogramable_hasta, ahora) ? <ReprogramarCita cita={c} /> : (
                         <p className="pc-texto pc-muted">El plazo para reprogramar ya pasó. Puedes {yaEmpezo ? 'cancelar la cita' : 'cambiar de profesional o cancelar la cita'}.</p>
                       )}
                       {!yaEmpezo && <Boton variante="secondary" bloque icono={UserCog} onClick={() => setCambiando(true)}>Cambiar profesional</Boton>}

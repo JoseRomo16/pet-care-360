@@ -580,7 +580,7 @@ Mosaicos blancos de esquina 16 con sombra de tarjeta, ícono de 20 px en un cuad
 - **Vacío**: superficie con ícono de 24 px en cuadro de 48 px en el tinte del rol, título 16/600 y una frase de 40ch; dentro de tarjeta pierde la sombra.
 - **Cargando**: esqueleto con la forma de la lista, latido de opacidad (estático con movimiento reducido).
 - **Diálogo**: `<dialog>` nativo, hasta 520 px, esquina 16, sombra elevada, velo tinta al 50 %, cuerpo con padding 24 y acciones a la derecha (a lo ancho bajo 560 px).
-- **Aviso flotante**: cápsula pino profundo con texto blanco 14/500 e ícono menta, centrado sobre la barra de pestañas; en escritorio centrado en el área de contenido.
+- **Aviso flotante**: cápsula pino profundo con texto blanco 14/500 e ícono menta, centrado bajo la barra superior en móvil y tableta (nunca sobre una barra de acciones); en escritorio, abajo y centrado en el área de contenido.
 
 ### Signature: tarjeta de próxima visita (Cliente)
 La pieza que abre el Inicio del Cliente: bloque lleno en mango #FFB01F con texto en tinta y dos huellas de un mango más claro en la esquina, padding 24 desde 600 px; sin visitas, el estado vacío usa el mismo bloque. Cabecera con el chip de estado, servicio en H2, el cuándo en 14/500 tabular, un filete de tinta al 20 % y debajo quién (avatar de iniciales + nombre + oficio) y dónde (ícono en tinta + dirección), cerrando con «Ver detalles». Toda la tarjeta es el enlace; al pasar sube a la sombra elevada. En escritorio la acción va a la derecha del título y quién/dónde se reparten en dos columnas.
@@ -648,7 +648,7 @@ Reglas observadas en el código:
 ## Role surfaces
 
 ### Cliente (bugambilia)
-Teléfono, en casa. Densidad aireada. Inicio: saludo en H1, tarjeta héroe de próxima visita (con el bloque «va en camino» cuando aplica), tres accesos de colores (Agendar visita, Mis mascotas, Planes), mascotas con su próxima cita en una pastilla de tinte bugambilia y la lista «Después» con columna de fecha. Ficha de mascota: Vacunas y Peso lado a lado, Tratamientos en línea de tiempo y la Ficha en la columna lateral. Agendar en tres pasos numerados; en escritorio el resumen vive en la columna lateral fija. Planes en rejilla con el precio en Display y el recomendado con borde bugambilia completo.
+Teléfono, en casa. Densidad aireada. Inicio: saludo en H1, tarjeta héroe de próxima visita (con el bloque «va en camino» cuando aplica), tres accesos de colores (Programar cita, Mis mascotas, Planes), mascotas con su próxima cita en una pastilla de tinte bugambilia y la lista «Después» con columna de fecha. Ficha de mascota: Vacunas y Peso lado a lado, Tratamientos en línea de tiempo y la Ficha en la columna lateral. Agendar en tres pasos numerados; en escritorio el resumen vive en la columna lateral fija. Planes en rejilla con el precio en Display y el recomendado con borde bugambilia completo.
 
 ### Personal (turquesa)
 Teléfono en la calle, una mano. Densidad media. Agenda del día con selector de días y la ruta (hora grande, parada siguiente teñida de turquesa), con «Voy en camino» y la elección de llegada en la parada siguiente. En el detalle de atención, la salud compacta de la mascota y la tarjeta de acciones, que en móvil se vuelve barra fija sobre las pestañas con dos botones al alcance del pulgar; el registro de atención incluye el peso en kg.
@@ -666,7 +666,7 @@ Escritorio. Densidad alta. Estructura más profunda (#072C25) con ítem activo m
 - **Do** pintar cada estado con su par tinte/texto y un punto o ícono, siguiendo el mapeo de estados de cita y de vacuna.
 - **Do** escribir títulos, botones y la marca en Bricolage Grotesque y todo lo demás en Inter, con `tabular-nums` en horas, fechas, pesos y minutos («9:00 a. m.», «12,5 kg», «8 min»).
 - **Do** dar a cada pantalla sus estados vacío, cargando y error con la forma del contenido real.
-- **Do** escribir botones con verbo + objeto en sentence case («Agendar visita», «Voy en camino», «Enviar aviso»).
+- **Do** escribir botones con verbo + objeto en sentence case («Programar cita», «Voy en camino», «Enviar aviso»).
 - **Do** mostrar el atajo de teclado con `.pc-kbd` y registrarlo en el diálogo «Atajos de teclado».
 
 ### Don't:

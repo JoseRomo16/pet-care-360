@@ -7,11 +7,12 @@ import {
   useRetirarAviso,
 } from '../../lib/queries'
 import {
-  diaDelMes, diaSemanaCorto, fechaFila, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, nombreCorto, sumarDias,
+  diaDelMes, diaSemanaCorto, fechaFila, fechaLarga, hora, horaDeInstante, horaPartes, hoyISO, mesCorto, NOMBRE_ESPECIE, nombreCorto, sumarDias,
 } from '../../lib/format'
 import { useAhora } from '../../lib/useAhora'
+import { leerPeso, PESO_MAXIMO_KG, useConfirmarPeso } from '../../lib/peso'
 import { ApiError, erroresPorCampo } from '../../lib/api'
-import { estadoVisible, lugarDeVisita, urlMapa, visitaYaEmpezo } from '../../lib/citas'
+import { estadoVisible, lugarDeVisita, textoInstante, urlMapa, visitaYaEmpezo } from '../../lib/citas'
 import type { Cita, CitaDetalle } from '../../lib/types'
 import type { NuevoTratamiento } from '../../lib/queries'
 import { esEstetica, textosAtencion } from '../../lib/atencion'
@@ -149,7 +150,7 @@ function Parada({ cita, siguiente }: { cita: Cita; siguiente: boolean }) {
           {siguiente && <span className="pc-ruta__siguiente">Siguiente</span>}
           <span className="pc-fila__titulo">{cita.servicio} para {cita.mascota}</span>
           <span className="pc-fila__meta pc-ruta__meta">
-            <span><IconoEspecie especie={cita.especie} size={15} />{cita.especie}</span>
+            <span><IconoEspecie especie={cita.especie} size={15} />{NOMBRE_ESPECIE[cita.especie]}</span>
             <span><Clock size={15} aria-hidden="true" />Hasta {hora(cita.hora_fin)}</span>
             <span><MapPin size={15} aria-hidden="true" />{lugarDeVisita(cita)}</span>
           </span>
@@ -192,7 +193,7 @@ function FilaVisita({ cita }: { cita: Cita }) {
           <span className="pc-fila__titulo">{cita.servicio} para {cita.mascota}</span>
           <span className="pc-fila__meta">
             <span className="pc-numerico">{hora(cita.hora_inicio)}</span>
-            <span><IconoEspecie especie={cita.especie} size={15} />{cita.especie}</span>
+            <span><IconoEspecie especie={cita.especie} size={15} />{NOMBRE_ESPECIE[cita.especie]}</span>
           </span>
           <span className="pc-fila__estado"><ChipEstado estado={estadoVisible(cita)} /></span>
         </span>
@@ -281,16 +282,6 @@ export default function Agenda() {
   )
 }
 
-/** Valida el peso como la API: > 0, ≤ 200 y hasta 2 decimales. Devuelve el número o un mensaje. */
-function leerPeso(texto?: string): { valor?: number; error?: string } {
-  if (!texto) return {}
-  const limpio = texto.replace(',', '.')
-  if (!/^\d+(\.\d{1,2})?$/.test(limpio)) return { error: 'Escribe el peso en kilos, con hasta dos decimales (ej.: 12,5).' }
-  const valor = Number(limpio)
-  if (valor <= 0 || valor > 200) return { error: 'El peso debe ser mayor que 0 y de máximo 200 kg.' }
-  return { valor }
-}
-
 function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => void }) {
   const registrar = useRegistrarTratamiento(cita.id_cita)
   const estetica = esEstetica(cita.categoria)
@@ -298,11 +289,14 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
   const avisar = useAviso()
   const campos = erroresPorCampo(registrar.error)
   const [errorPeso, setErrorPeso] = useState<string>()
+  const confirmarPeso = useConfirmarPeso()
   // En una vacunación la vacuna se elige de una lista (QA P2-9); en lo demás, el tipo sigue siendo un texto.
   const esVacuna = /vacun/i.test(cita.servicio)
   const [vacuna, setVacuna] = useState<string>()
   const [otraVacuna, setOtraVacuna] = useState('')
   const [errorVacuna, setErrorVacuna] = useState<string>()
+  // El control va después de la visita y, si esta se registra tarde, nunca en una fecha que ya pasó.
+  const [diaSiguiente, hoy] = [sumarDias(cita.fecha, 1), hoyISO()]
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const { peso_kg: pesoTexto, ...resto } = datosDeFormulario(e.currentTarget)
@@ -313,8 +307,10 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
     }
     setErrorVacuna(undefined)
     const peso = leerPeso(pesoTexto)
-    setErrorPeso(peso.error)
-    if (peso.error) {
+    // Un peso imposible bloquea; uno poco común se guarda al enviarlo por segunda vez.
+    const avisoPeso = peso.error ?? (peso.valor !== undefined ? confirmarPeso(peso.valor, cita.mascota.especie) : undefined)
+    setErrorPeso(avisoPeso)
+    if (avisoPeso) {
       e.currentTarget.querySelector<HTMLInputElement>('[name="peso_kg"]')?.focus()
       return
     }
@@ -343,9 +339,9 @@ function FormTratamiento({ cita, onListo }: { cita: CitaDetalle; onListo: () => 
       )}
       <AreaTexto label={t.recomendaciones} name="recomendaciones" opcional maxLength={2000} />
       <div className="pc-form__fila">
-        <Campo label="Peso (kg)" name="peso_kg" type="number" step="0.01" min="0.01" max="200" inputMode="decimal" opcional
+        <Campo label="Peso (kg)" name="peso_kg" type="number" step="0.01" min="0.01" max={PESO_MAXIMO_KG} inputMode="decimal" opcional
           ayuda="Ej.: 12,5" error={errorPeso ?? campos.peso_kg} onInput={() => errorPeso && setErrorPeso(undefined)} />
-        <Campo label={t.proximo} name="proximo_control" type="date" opcional min={hoyISO()} error={campos.proximo_control} />
+        <Campo label={t.proximo} name="proximo_control" type="date" opcional min={diaSiguiente > hoy ? diaSiguiente : hoy} error={campos.proximo_control} />
       </div>
       <Boton type="submit" bloque cargando={registrar.isPending}>{t.guardar}</Boton>
     </form>
@@ -452,6 +448,7 @@ export function AtencionCita() {
   const ahora = useAhora(15_000)
   const avisar = useAviso()
   const [tratamiento, setTratamiento] = useState(false)
+  const [realizando, setRealizando] = useState(false)
   const [ausente, setAusente] = useState(false)
   const [declinando, setDeclinando] = useState(false)
   const noPuedo = useNoPuedoAtender(id)
@@ -514,18 +511,18 @@ export function AtencionCita() {
                     <>
                       <EnCaminoAccion cita={c} mascota={c.mascota.nombre} secundario />
                       {!puedeRealizar && c.realizable_desde && (
-                        <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada desde las {horaDeInstante(c.realizable_desde)}, la hora de inicio.</p>
+                        <p id="ayuda-realizada" className="pc-atencion__texto">Podrás marcarla como realizada desde {textoInstante(c.realizable_desde, ahora)}, la hora de inicio.</p>
                       )}
                       <div className="pc-atencion__botones">
-                        <Boton variante="rol" icono={CheckCircle2} cargando={estado.isPending} disabled={!puedeRealizar} aria-describedby={!puedeRealizar ? 'ayuda-realizada' : undefined}
-                          onClick={() => estado.mutate('Realizada', { onSuccess: () => { avisar('Visita marcada como realizada'); setTratamiento(true) } })}>
+                        <Boton variante="rol" icono={CheckCircle2} disabled={!puedeRealizar} aria-describedby={!puedeRealizar ? 'ayuda-realizada' : undefined}
+                          onClick={() => setRealizando(true)}>
                           Marcar realizada
                         </Boton>
                         <Boton variante="secondary" icono={UserX} disabled={!puedeNoAtendida} aria-describedby={!puedeNoAtendida ? 'ayuda-no-atendida' : undefined}
                           onClick={() => setAusente(true)}>No atendida</Boton>
                       </div>
                       {!puedeNoAtendida && c.no_atendida_desde && (
-                        <p id="ayuda-no-atendida" className="pc-atencion__texto">No atendida: disponible desde las <strong className="pc-numerico">{horaDeInstante(c.no_atendida_desde)}</strong></p>
+                        <p id="ayuda-no-atendida" className="pc-atencion__texto">No atendida: disponible desde <strong className="pc-numerico">{textoInstante(c.no_atendida_desde, ahora)}</strong></p>
                       )}
                     </>
                   )}
@@ -543,6 +540,20 @@ export function AtencionCita() {
                   )}
                 </div>
               </aside>
+              {/* Es definitivo, avisa al cliente y suma a lo que se le paga al profesional: se confirma antes de enviarlo (B2). */}
+              <Dialogo abierto={realizando} onCerrar={() => { setRealizando(false); estado.reset() }} titulo="¿Marcar como realizada?">
+                <div className="pc-form">
+                  <p className="pc-texto">Es definitivo y se avisa al cliente.</p>
+                  <AlertaError error={estado.error} />
+                  <div className="pc-dialogo__acciones">
+                    <Boton variante="secondary" onClick={() => { setRealizando(false); estado.reset() }}>Volver</Boton>
+                    <Boton cargando={estado.isPending}
+                      onClick={() => estado.mutate('Realizada', { onSuccess: () => { setRealizando(false); avisar('Visita marcada como realizada'); setTratamiento(true) } })}>
+                      Sí, marcar realizada
+                    </Boton>
+                  </div>
+                </div>
+              </Dialogo>
               <Dialogo abierto={tratamiento} onCerrar={() => setTratamiento(false)} titulo={textosAtencion(c.categoria).titulo(c.mascota.nombre)}>
                 <FormTratamiento cita={c} onListo={() => setTratamiento(false)} />
               </Dialogo>

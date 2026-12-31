@@ -31,7 +31,7 @@ export function FormaDePago({ servicio, precio, cargando, usable, motivo, sugeri
           <span className="pc-forma__texto">
             <span className="pc-forma__titulo">Usar mi plan {usable.sub.plan}</span>
             <span className="pc-forma__meta">
-              Te quedan <span className="pc-numerico">{usable.uso.restantes}</span> de <span className="pc-numerico">{usable.uso.incluidos}</span> {nombre},
+              {usable.uso.restantes === 1 ? 'Te queda' : 'Te quedan'} <span className="pc-numerico">{usable.uso.restantes}</span> de <span className="pc-numerico">{usable.uso.incluidos}</span> {nombre},
               vence el {fechaCorta(usable.sub.fecha_fin)}
             </span>
             <span className="pc-forma__ahorro">Sin costo adicional</span>

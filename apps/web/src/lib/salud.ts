@@ -2,11 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import { claves } from './queries'
 import { fechaCorta, mesCorto } from './format'
-import type { CitaDetalle, Mascota, OrigenSalud, PrecisionFecha, SaludMascota, VacunaRegistro } from './types'
+import type { CitaDetalle, OrigenSalud, PrecisionFecha, SaludMascota, VacunaRegistro } from './types'
 
 // Datos de salud anteriores a PetCare: consultas, cambios y textos compartidos por la ficha del cliente y la visita del profesional.
-
-export const ESPECIE: Record<Mascota['especie'], string> = { Canino: 'Perro', Felino: 'Gato', Otro: 'Otra especie' }
 
 export type TipoRegistro = 'vacunas' | 'medicamentos' | 'condiciones'
 

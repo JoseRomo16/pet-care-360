@@ -37,6 +37,9 @@ async function citaRealizada(token, idMascota, { servicio = 2, personal = 1, fec
   return c.body.id_cita;
 }
 
+/** El próximo control debe ser posterior a su visita: para registrar refuerzos ya vencidos, la visita se fecha hace un mes. */
+const haceUnMes = (idCita) => query('UPDATE cita SET fecha = $2 WHERE id_cita = $1', [idCita, sumarDias(-30)]);
+
 const aplicar = async (idCita, cuerpo) => {
   const carlos = await loginPersonal(CARLOS);
   const r = await request(app).post(`/api/v1/citas/${idCita}/tratamiento`).set(auth(carlos)).send({ descripcion: 'x', ...cuerpo });
@@ -53,6 +56,7 @@ describe('Vacunas vencidas del cliente (P2-8): GET /mascotas/vacunas-pendientes'
   it('una vacuna se pone al día cuando se aplica de nuevo con el mismo nombre; con otro texto la anterior sigue vencida (lo que evita la lista de P2-9)', async () => {
     const { token, idMascota } = await clienteConMascota('Refuerzo');
     const a1 = await citaRealizada(token, idMascota, { fecha: '2036-02-04', hora: '08:00' });
+    await haceUnMes(a1);
     await aplicar(a1, { tipo_tratamiento: 'Vacuna antirrábica', proximo_control: sumarDias(-5) });
     await aplicar(a1, { tipo_tratamiento: 'Vacuna múltiple', proximo_control: sumarDias(-3) });
     expect((await get('/mascotas/vacunas-pendientes', token)).body.map((v) => v.vacuna).sort()).toEqual(['Vacuna antirrábica', 'Vacuna múltiple']);
@@ -70,6 +74,7 @@ describe('Vacunas vencidas del cliente (P2-8): GET /mascotas/vacunas-pendientes'
   it('nunca muestra mascotas de otro cliente ni de una mascota dada de baja', async () => {
     const dueno = await clienteConMascota('Ajena');
     const c = await citaRealizada(dueno.token, dueno.idMascota, { fecha: '2036-02-07', hora: '08:00' });
+    await haceUnMes(c);
     await aplicar(c, { tipo_tratamiento: 'Vacuna antirrábica', proximo_control: sumarDias(-2) });
     const otro = await registrarCliente();
     expect((await get('/mascotas/vacunas-pendientes', otro.token)).body).toEqual([]);

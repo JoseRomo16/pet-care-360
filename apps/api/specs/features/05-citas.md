@@ -58,6 +58,8 @@ mascotas; ajena → 404) y Administrador; Personal → 403.
   actual → 422 `REPROGRAMACION_TARDIA`.
 - Pasado `reprogramable_hasta`, la web de la administración no ofrece «Reprogramar»: dice que puede cambiar de profesional o cancelar (con la
   visita empezada, solo cancelar). La regla de la API no cambia.
+- Con un plan pagado en el otro modo de pago, ni la web del cliente ni la de la administración ofrecen «Reprogramar»: lo explican y dejan
+  cancelar (`plan.otro_modo`).
 - El nuevo inicio debe ser posterior a ahora (422 `FECHA_INVALIDA`), distinto del actual
   (422 `HORARIO_SIN_CAMBIOS`) y caer en la jornada 08:00–18:00 en pasos de 30 min, terminando
   antes del cierre (422 `HORARIO_FUERA_DE_JORNADA`). Servicio inactivo → 422 `SERVICIO_INACTIVO`.
@@ -112,6 +114,7 @@ Lo que hace cada rol se ve en los otros dos.
 - `peso_kg` opcional (número > 0, ≤ 200, máx. 2 decimales): queda en el tratamiento y,
   en la misma transacción, actualiza `MASCOTA.peso_kg` (peso actual). Alimenta la curva
   de peso de `GET /mascotas/:id/historial` (ver `02-mascotas.md`).
+- `proximo_control` opcional: debe ser posterior a la fecha de la cita → si no, 400 `VALIDATION_ERROR` (no se guarda nada).
 
 ## Calificación (RF-12) — POST /citas/:id/calificacion
 - Solo el Cliente dueño de la mascota de la cita.

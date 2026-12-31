@@ -200,7 +200,7 @@ async function exigirUsoDePlan(client, { idSuscripcion, idMascota, idServicio, f
   if (usados >= inc.rows[0].n) {
     const n = inc.rows[0].n;
     throw AppError.negocio('PLAN_SIN_USOS',
-      `Ya usaste las ${n} atenciones de «${inc.rows[0].nombre}» incluidas en tu plan ${plan} (${n} de ${n}). Puedes comprar otro plan o pagar esta atención por separado`);
+      `Ya usaste ${n === 1 ? 'la atención' : `las ${n} atenciones`} de «${inc.rows[0].nombre}» ${n === 1 ? 'incluida' : 'incluidas'} en tu plan ${plan} (${n} de ${n}). Puedes comprar otro plan o pagar esta atención por separado`);
   }
 }
 
@@ -263,7 +263,7 @@ function exigirDentroDeJornada(horaInicio, duracionMin) {
   const ini = aMinutos(horaInicio);
   if (ini < JORNADA_INICIO || ini % PASO_MIN !== 0 || ini + duracionMin > JORNADA_FIN) {
     throw AppError.negocio('HORARIO_FUERA_DE_JORNADA',
-      `El horario debe estar entre las 8:00 a. m. y las 6:00 p. m., en pasos de ${PASO_MIN} minutos, y terminar antes del cierre`);
+      `El horario debe estar entre las 8:00\u00a0a.\u00a0m. y las 6:00\u00a0p.\u00a0m., en pasos de ${PASO_MIN} minutos, y terminar antes del cierre`);
   }
 }
 
@@ -442,10 +442,10 @@ export async function listar(user, filtros = {}) {
   return r.rows;
 }
 
-/** 'HH:MM' → «9:15 a. m.» (para los mensajes de error). */
+/** 'HH:MM' → «9:15 a. m.» (para los mensajes de error), con espacios que no se parten (\u00a0). */
 function hora12(hhmm) {
   const [h, m] = String(hhmm).split(':').map(Number);
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}\u00a0${h < 12 ? 'a.\u00a0m.' : 'p.\u00a0m.'}`;
 }
 
 /**
@@ -536,6 +536,8 @@ export async function obtener(user, idCita) {
     cancelable_hasta: v.cancelable_hasta,
     reprogramable_hasta: v.reprogramable_hasta,
   };
+  // Plan pagado en el otro modo de pago: la cita no se puede reprogramar y la web no debe ofrecerlo (a ningún rol).
+  if (plan && !await pagadoEnModo({ query }, cita.id_suscripcion)) detalle.plan.otro_modo = true;
   if (user.rol !== 'Cliente') {
     // Solo quien atiende o administra recibe los datos de contacto del propietario...
     detalle.cliente = { nombres: u_nombres, apellidos: u_apellidos, telefono: u_telefono };
@@ -995,6 +997,11 @@ export async function registrarTratamiento(user, idCita, data) {
   const cita = await obtener(user, idCita);
   if (cita.estado !== 'Realizada') {
     throw AppError.negocio('ESTADO_INVALIDO', 'Solo se registra tratamiento en citas Realizadas');
+  }
+  if (data.proximo_control && data.proximo_control <= String(cita.fecha).slice(0, 10)) {
+    throw AppError.validation('Revisa los datos ingresados', [{
+      campo: 'proximo_control', etiqueta: 'Próximo control', mensaje: 'Debe ser posterior a la fecha de la visita',
+    }]);
   }
   // El peso medido en la atención también pasa a ser el peso actual de la mascota.
   return withTransaction(async (client) => {

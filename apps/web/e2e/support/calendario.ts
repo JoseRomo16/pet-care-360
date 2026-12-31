@@ -38,7 +38,7 @@ export async function elegirDia(
     if (etiqueta === actual) continue
     await dias.nth(i).click()
     // Se espera a la respuesta de ESE día: la línea de horas libres lo nombra; si no hay, sale el aviso.
-    const conHoras = ambito.getByText(`horarios libres para ${etiqueta}`)
+    const conHoras = ambito.getByText(new RegExp(`horarios? libres? para ${etiqueta}`))
     const sinHoras = ambito.locator('.pc-alerta--aviso').filter({ hasText: /Hoy ya no hay|Ese día no atendemos|Prueba con otro día|prueba con otro/i })
     await expect(conHoras.or(sinHoras)).toBeVisible()
     if (await conHoras.isVisible() && await libres.count() >= minimo) return libres

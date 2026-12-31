@@ -135,7 +135,7 @@ test('plan: se compra, se usa al agendar (consume un uso) y se muestra lo que qu
     await horas.nth(movil ? 2 : 1).click()
     const usar = page.getByRole('radio', { name: /Usar mi plan Plan Básico/ })
     await expect(usar).toBeChecked()
-    await expect(page.getByText(/Te quedan 1 de 1/)).toBeVisible()
+    await expect(page.getByText(/Te queda 1 de 1/)).toBeVisible()
     await expect(page.getByRole('radio', { name: /Pagar solo esta atención/ })).not.toBeChecked()
     await page.getByRole('button', { name: 'Confirmar cita con mi plan' }).click()
     await expect(page).toHaveURL(/\/cliente\/citas\/\d+$/)

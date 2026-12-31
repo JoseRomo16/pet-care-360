@@ -67,6 +67,7 @@ test('de punta a punta: mascota con alergia → pago → el profesional ve la al
     const realizada = personal.getByRole('button', { name: 'Marcar realizada' })
     await expect(realizada).toBeEnabled()
     await realizada.click()
+    await personal.getByRole('button', { name: 'Sí, marcar realizada' }).click()
     const dialogo = personal.getByRole('dialog', { name: `Tratamiento de ${mascota}` })
     await expect(dialogo).toBeVisible()
     await dialogo.getByLabel('Descripción').fill('Revisión completa. Se evitó la penicilina por la alergia.')
@@ -334,7 +335,7 @@ test('el administrador agenda una cita desde «Nueva cita» (busca la mascota, e
 
     // 4 · Confirma: queda registrada sin cobro y el detalle lo dice.
     await expect(admin.getByRole('heading', { name: 'Confirma' })).toBeVisible()
-    await admin.getByRole('button', { name: 'Agendar cita' }).click()
+    await admin.getByRole('button', { name: 'Programar cita' }).click()
     await expect(admin).toHaveURL(/\/admin\/citas\/\d+$/)
     await expect(admin.getByRole('heading', { level: 1, name: 'Desparasitación' })).toBeVisible()
     await expect(admin.getByRole('region', { name: 'Profesional, cobro y calificación' })).toContainText('Sin cobro registrado')

@@ -19,7 +19,7 @@ revisado: 2026-12-28
 ---
 
 ## ¿Cómo agendo una visita?
-1. Entra a «Citas» y toca «Programar cita» (también puedes empezar desde el inicio con «Agendar visita» o desde la ficha de tu mascota con «Programar cita»).
+1. Entra a «Citas» y toca «Programar cita» (también puedes empezar desde el inicio o desde la ficha de tu mascota, con el mismo botón).
 2. En «Mascota y servicio», elige para quién es la cita y qué servicio necesitas.
 3. En «Día y hora», elige el día y la hora de inicio entre los horarios que muestra la app.
 4. En «Pago y confirmación» revisa los detalles (mascota, servicio, cuándo, quién te atiende, ciudad y valor). Confirma o corrige la dirección de la visita y, si quieres, escribe las indicaciones para el profesional (por ejemplo, «timbre dañado, llamar al llegar»).

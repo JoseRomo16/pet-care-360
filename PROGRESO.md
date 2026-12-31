@@ -22,7 +22,8 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 13 | Documentación D3: mesa de ayuda (catálogo de errores, 20 casos, escalamiento y manuales del profesional y del administrador) | `docs/mesa-de-ayuda` | Integrado (#34, 30 de diciembre). Solo documentación |
 | 14 | Documentación D4: soporte técnico (arquitectura, integraciones, fallas, conciliación, paso de Wompi a real y copias) y correcciones de los manuales de D3 | `docs/soporte-tecnico` | Integrado (#35, 30 de diciembre). Solo documentación |
 | 15 | Arreglos antes de cobrar de verdad: planes por modo de pago, llaves de Wompi, fallos silenciosos, reprogramar fuera de plazo y texto del plazo de cancelación | `fix/antes-de-cobros-reales` | Integrado (#36, merge `d5490f4`, 30 de diciembre). Sin migración. CI de `main` en verde |
-| 16 | Documentación D5: validador de la documentación en el CI | `docs/validador` | PR abierto, sin integrar |
+| 16 | Documentación D5: validador de la documentación en el CI | `docs/validador` | Integrado (#37, merge `2b86a1e`). Solo documentación y CI |
+| 17 | Turno 2: fechas, validación de datos de salud y otros fallos de la revisión de calidad | `fix/qa-fechas-y-datos` | PR abierto, sin integrar. Sin migración. Sección «Turno 2» más abajo |
 
 ## Orden vigente: cierres y turnos (30 de diciembre)
 
@@ -46,6 +47,8 @@ Un PR a la vez, abierto y sin integrar hasta que el propietario lo autorice. Apr
 | 8 | `feat/ux-planes-y-admin` | Planes, perfil y panel de administración | Turno 7 |
 | 9 | `feat/admin-clientes` | Sección de clientes | Turno 8 |
 | 10 | `feat/identidad` | Identidad visual única | Turno 9 |
+
+**Trabajo en paralelo (31 de diciembre).** Desde `d5490f4` hubo ramas a la vez. El orden previsto era turno 2, fórmula en PDF, copias, historial y clientes; la fórmula (#38), las copias (#39) y el historial médico (#40, con la migración 022 ya aplicada en Supabase) entraron antes, y el turno 2 los incluye. La sección de clientes (#41) sigue abierta.
 
 **Wompi:** pagos y devoluciones se probaron en el sandbox el 28 y el 30 de diciembre; falta una compra real.
 
@@ -250,3 +253,15 @@ Los cuatro fallos anotados al escribir D4, reproducidos primero con una prueba q
 4. **Reprogramar.** Fuera de plazo la administración no ve el botón, sino qué puede hacer.
 
 **Plazo de cancelación (commit aparte).** En la web se muestra solo la hora si vence hoy; si no, «mañana» o el día. En los correos va siempre la fecha completa.
+
+## Turno 2 (`fix/qa-fechas-y-datos`)
+Un commit por punto, cada fallo reproducido primero con una prueba. **Sin migración y sin variables nuevas.** No cambia reglas de dinero, precios ni textos legales.
+
+- **A1.** Las fechas con hora se muestran en el día de Colombia.
+- **A2.** API y web rechazan pesos y nacimientos imposibles y confirman los pesos raros; un registro antiguo fuera de rango se ve y se puede corregir.
+- **A3, A4.** Un solo estado por fila en «Citas»; las barras del Panel muestran la parte sobre el total.
+- **A5.** La visita de otro día dice desde cuándo se puede marcar.
+- **A6, A7.** Singulares, horas que no se parten, «Perro/Gato/Otra», «Programar cita» y contraste de «Sin costo adicional».
+- **Reprogramar.** Con un plan pagado en el otro modo, la administración ve la explicación y no el botón.
+- **B2, B3, B19.** Confirmación antes de «Marcar realizada», aviso flotante que no tapa botones en móvil y alerta de condiciones con borde completo.
+- **A8** (mínimo de Wompi) se revisó y quedó como propuesta: no se cambió ningún precio.

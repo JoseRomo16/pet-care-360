@@ -99,7 +99,7 @@ test('«No atendida»: deshabilitada antes de tiempo con la hora; después del t
   await test.step('antes de tiempo: el botón está deshabilitado y dice desde cuándo', async () => {
     await page.goto(`/personal/citas/${citaFutura}`)
     await expect(page.getByRole('button', { name: 'No atendida' })).toBeDisabled()
-    await expect(page.getByText(/No atendida: disponible desde las/)).toBeVisible()
+    await expect(page.getByText(/No atendida: disponible desde el /)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Marcar realizada' })).toBeDisabled()
   })
 

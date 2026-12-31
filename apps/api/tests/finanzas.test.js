@@ -264,6 +264,9 @@ describe('Finanzas · ingresos del periodo', () => {
 
   it('modo real: no aparece ningún pago de prueba, y los reales sí; cada respuesta lo dice', async () => {
     const antes = env.pagos.modoPrueba;
+    // La base es compartida y otros archivos (planes_modo) dejan pagos reales; el resumen de planes no filtra por
+    // fechas. Se apartan mientras dura la prueba para poder afirmar exactamente lo que hay en modo real.
+    const ajenos = (await query('UPDATE pago SET es_prueba = TRUE WHERE es_prueba = FALSE RETURNING id_pago')).rows.map((r) => r.id_pago);
     try {
       env.pagos.modoPrueba = false;
       const vacio = await get(`/resumen?desde=${W.desde}&hasta=${W.hasta}`, admin);
@@ -288,6 +291,7 @@ describe('Finanzas · ingresos del periodo', () => {
     } finally {
       env.pagos.modoPrueba = antes;
       await query('UPDATE pago SET es_prueba = TRUE WHERE id_pago = $1', [datos.plan.idPago]);
+      await query('UPDATE pago SET es_prueba = FALSE WHERE id_pago = ANY($1)', [ajenos]);
     }
   });
 

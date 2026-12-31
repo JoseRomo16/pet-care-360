@@ -109,7 +109,7 @@
   background: var(--pc-color-success-bg); color: var(--pc-color-success);
 }
 .pc-alerta-salud svg { flex: none; margin-top: 1px; }
-.pc-alerta-salud--hay { background: var(--pc-color-warning-bg); color: var(--pc-color-warning); box-shadow: inset 4px 0 0 currentColor; }
+.pc-alerta-salud--hay { background: var(--pc-color-warning-bg); color: var(--pc-color-warning); border: 1px solid var(--pc-color-warning-dot); }
 .pc-alerta-salud__texto { display: grid; gap: 2px; min-width: 0; font: var(--pc-text-body-sm); }
 .pc-alerta-salud__texto strong { font-weight: 700; }
 .pc-alerta-salud__detalle { color: var(--pc-color-text); font-weight: 600; overflow-wrap: anywhere; }

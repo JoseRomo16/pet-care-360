@@ -64,7 +64,7 @@ test('plan agotado: la opción del plan desaparece con el motivo, se paga la ate
     await elegirConsulta(page, mascota, 12)
     await expect(page.getByRole('radio', { name: /Usar mi plan/ })).toHaveCount(0)
     await expect(page.getByText(/No puedes usar tu plan para esta cita/)).toBeVisible()
-    await expect(page.getByText(/Ya usaste las 1 consulta general incluidas en tu Plan Básico/)).toBeVisible()
+    await expect(page.getByText(/Ya usaste la atención de consulta general incluida en tu Plan Básico/)).toBeVisible()
     await expect(page.getByRole('link', { name: 'Ver planes y comprar otro' })).toBeVisible()
     await page.getByRole('button', { name: /^Continuar al pago/ }).click()
     await pagarYAprobar(page)

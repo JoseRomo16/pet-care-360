@@ -2,9 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, CalendarDays, CalendarPlus, ChevronDown, Pencil, Pill, Plus, ShieldPlus, Syringe } from 'lucide-react'
 import { useCitas, useDarDeBajaMascota, useHistorialMascota, useMascota } from '../../lib/queries'
-import { edad, fechaCorta, hoyISO, pesoKg } from '../../lib/format'
+import { edad, fechaCorta, hoyISO, NOMBRE_ESPECIE, pesoKg } from '../../lib/format'
 import { proximas } from '../../lib/citas'
-import { ESPECIE, fechaConPrecision, textoOrigen, useRetirarRegistro, useSalud, type TipoRegistro } from '../../lib/salud'
+import { fechaConPrecision, textoOrigen, useRetirarRegistro, useSalud, type TipoRegistro } from '../../lib/salud'
 import type { HistorialMascota, Mascota, MedicamentoMascota, SaludMascota } from '../../lib/types'
 import { Confirmar } from '../../components/kit'
 import { Avatar, Boton, BotonEnlace, ChipEstado, Consulta, Datos, Pestanas, Seccion, Vacio } from '../../components/ui'
@@ -32,7 +32,7 @@ interface PropsPestana {
 /** Nombre, edad, último peso y alergias: lo que se busca primero, en cualquier pestaña. */
 function CabeceraMascota({ m, salud }: { m: Mascota; salud?: SaludMascota }) {
   useEffect(() => { document.title = `${m.nombre} · PetCare 360°` }, [m.nombre])
-  const sobre = [ESPECIE[m.especie], m.raza, edad(m.fecha_nacimiento)].filter(Boolean).join(', ')
+  const sobre = [NOMBRE_ESPECIE[m.especie], m.raza, edad(m.fecha_nacimiento)].filter(Boolean).join(', ')
   const alergias = salud?.condiciones.filter((c) => c.tipo === 'alergia').map((c) => c.descripcion).join(', ')
   return (
     <header className="pc-encabezado">

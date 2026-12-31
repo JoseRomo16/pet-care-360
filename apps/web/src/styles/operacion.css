@@ -286,5 +286,8 @@
 .pc-citas__cliente { min-width: 8rem; max-width: 13rem; }
 .pc-citas__mascota { min-width: 6rem; max-width: 11rem; }
 .pc-alerta p + p { margin-top: var(--pc-space-2); }
-.pc-tabla .pc-citas__chip { display: flex; flex-wrap: wrap; gap: var(--pc-space-1); }
+/* El `display` va solo donde .pc-solo-estrecho se muestra: fuera de ahí repetiría la columna Estado. */
+.pc-tabla .pc-citas__chip { flex-wrap: wrap; gap: var(--pc-space-1); }
+@media (max-width: 719.98px) { .pc-tabla .pc-citas__chip { display: flex; } }
+@media (min-width: 1024px) { .pc-gestion--editando .pc-tabla .pc-citas__chip { display: flex; } }
 .pc-agendar-admin { display: grid; gap: var(--pc-space-4); max-width: 44rem; }

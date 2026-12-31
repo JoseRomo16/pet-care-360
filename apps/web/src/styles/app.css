@@ -1150,11 +1150,12 @@ li.pc-progreso__paso + li.pc-progreso__paso::before {
 .pc-dialogo__acciones { display: flex; gap: var(--pc-space-2); justify-content: flex-end; flex-wrap: wrap; margin-top: var(--pc-space-2); }
 @media (max-width: 559.98px) { .pc-dialogo__acciones > .pc-btn { flex: 1 1 auto; } }
 
-/* ── Avisos flotantes (toasts): pila centrada sobre la barra de pestañas ─── */
+/* ── Avisos flotantes (toasts): pila centrada bajo la barra superior ──────
+   Arriba en móvil y tableta para no tapar las barras de acción fijas ni los avisos de la PWA (movil.css), que van abajo. */
 .pc-avisos {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--pc-tabbar-h) + var(--pc-space-4) + env(safe-area-inset-bottom));
+  top: calc(var(--pc-topbar-h) + var(--pc-space-2) + env(safe-area-inset-top));
   z-index: 50;
   transform: translateX(-50%);
   display: grid;
@@ -1191,7 +1192,7 @@ li.pc-progreso__paso + li.pc-progreso__paso::before {
 .pc-aviso :focus-visible { outline-color: #FFFFFF; }
 @media (pointer: coarse) { .pc-aviso__cerrar { width: var(--pc-touch-min); height: var(--pc-touch-min); } }
 @keyframes pc-aparecer { from { opacity: 0; transform: translateY(8px); } }
-@media (min-width: 1024px) { .pc-avisos { bottom: var(--pc-space-5); left: calc(50% + var(--pc-sidebar-w) / 2); } }
+@media (min-width: 1024px) { .pc-avisos { top: auto; bottom: var(--pc-space-5); left: calc(50% + var(--pc-sidebar-w) / 2); } }
 
 /* ── Calificación con estrellas ─────────────────────────────────────────── */
 .pc-estrellas { border: 0; margin: 0; padding: 0; display: grid; gap: var(--pc-space-2); min-width: 0; }

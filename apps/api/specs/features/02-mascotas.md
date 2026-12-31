@@ -14,6 +14,8 @@ MASCOTA (FK id_usuario → USUARIO).
 - `id_usuario` se toma del token, **no** del body (un cliente no registra mascotas
   a nombre de otro).
 - `especie ∈ {Canino, Felino, Otro}`, `sexo ∈ {M, H}`.
+- `peso_kg` entre 0,01 y 200 (el mismo máximo de la visita); `fecha_nacimiento` ni futura ni de hace más de 40 años
+  (día de America/Bogota). Solo se valida lo que se envía: un dato antiguo fuera de rango se lee y se corrige con `PATCH`.
 - `GET /mascotas` devuelve solo las mascotas del usuario autenticado.
 - Acceso a `/mascotas/:id` solo si la mascota pertenece al usuario → si no, 404
   (no 403, para no revelar existencia).

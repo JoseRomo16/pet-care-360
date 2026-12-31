@@ -58,7 +58,7 @@
   pregunta: "¿Qué significa que la vacuna de mi gato está «Por vencer»?"
   tipo: responder
   audiencia: cliente
-  respuesta_esperada: "Que el refuerzo llega pronto (el artículo dice en cuántos días): «Al día» es lejos de la fecha, «Por vencer» cerca y «Vencida» ya pasó. La app avisa en el inicio y ofrece «Agendar vacunación»."
+  respuesta_esperada: "Que el refuerzo llega pronto (el artículo dice en cuántos días): «Al día» es lejos de la fecha, «Por vencer» cerca y «Vencida» ya pasó. La app avisa en el inicio y ofrece «Programar vacunación»."
   articulo: cliente-mascotas-historial
   fuente: docs/conocimiento/cliente/mascotas-e-historial.md
 
