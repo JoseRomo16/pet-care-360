@@ -50,7 +50,6 @@ function Cifra({ valor, label, contexto, to }: {
 
 /** Reparto en barras: etiqueta y cifra en una línea, la barra debajo (el largo es un rect SVG, sin estilos en línea). */
 function Barras({ datos, etiqueta, tonos }: { datos: [string, number][]; etiqueta: string; tonos?: Record<string, string> }) {
-  const max = Math.max(1, ...datos.map(([, n]) => n))
   const total = datos.reduce((s, [, n]) => s + n, 0)
   return (
     <ul className="pc-reparto" aria-label={etiqueta}>
@@ -62,7 +61,7 @@ function Barras({ datos, etiqueta, tonos }: { datos: [string, number][]; etiquet
           </span>
           <span className="pc-reparto__pista" aria-hidden="true">
             <svg className="pc-reparto__svg" viewBox="0 0 100 1" preserveAspectRatio="none" focusable="false">
-              <rect className="pc-reparto__rect" width={(n / max) * 100} height="1" />
+              <rect className="pc-reparto__rect" width={total ? (n / total) * 100 : 0} height="1" />
             </svg>
           </span>
         </li>
