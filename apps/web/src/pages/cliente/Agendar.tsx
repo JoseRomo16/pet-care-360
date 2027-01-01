@@ -9,7 +9,7 @@ import { irACheckout, useIniciarPagoCita } from '../../lib/pagos'
 import { usePerfil } from '../../lib/perfil'
 import { borrarPreferencia, leerPreferencia } from '../../lib/preferenciaReserva'
 import { planMasConveniente, planParaServicio } from '../../lib/planes'
-import { diaDelMes, diaSemanaCorto, dinero, fechaLarga, hora, mesCorto, NOMBRE_ESPECIE, primerDiaAgendable } from '../../lib/format'
+import { diaDelMes, diaSemanaCorto, dinero, fechaLarga, hora, mesCorto, NOMBRE_ESPECIE, primerDiaAgendable, siguienteDiaAtendido } from '../../lib/format'
 import { useConfiguracion } from '../../lib/configuracion'
 import { avisoSinCobertura, buscarCiudad, listaLegible } from '../../lib/ciudades'
 import type { Horario, MedioPago, Servicio, Suscripcion } from '../../lib/types'
@@ -134,8 +134,9 @@ export default function Agendar() {
   const idMascota = idElegida ?? (mascotas.data?.length === 1 ? mascotas.data[0].id_mascota : undefined)
 
   const servicio = servicios.data?.find((s) => s.id_servicio === idServicio)
-  const diaSugerido = primerDiaAgendable(config?.cita_antelacion_min, servicio?.duracion_min)
-  const fecha = diaElegido ?? (preferencia && preferencia.fecha >= diaSugerido ? preferencia.fecha : diaSugerido)
+  const diaSugerido = primerDiaAgendable(config?.cita_antelacion_min, servicio?.duracion_min, config?.festivos)
+  const fecha = diaElegido
+    ?? (preferencia && preferencia.fecha >= diaSugerido ? siguienteDiaAtendido(preferencia.fecha, config?.festivos) : diaSugerido)
   const mascota = mascotas.data?.find((m) => m.id_mascota === idMascota)
   const pasoActual = !mascota || !idServicio ? 1 : !horario ? 2 : 3
 

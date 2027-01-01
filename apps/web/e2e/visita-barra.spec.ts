@@ -67,9 +67,10 @@ async function soloBotones(barra: Locator, nombres: RegExp[]) {
 
 /** Zonas táctiles de 44 × 44 px como mínimo. */
 async function tactiles(ambito: Locator) {
-  // Se mide con la entrada ya terminada: mientras el diálogo crece (desde scale .98), un control de 44 px se lee de 43.
-  await ambito.evaluate((el) => Promise.all(el.getAnimations({ subtree: true })
-    .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => null))))
+  // Un diálogo que aún se está abriendo se ve a escala 0,98 y sus 44 px miden 43: se mide cuando termina de aparecer.
+  await ambito.page().evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+    .map((a) => a.finished.catch(() => null))))
   for (const control of await ambito.locator('button:visible, a[href]:visible').all()) {
     const caja = (await control.boundingBox())!
     const nombre = (await control.getAttribute('aria-label')) ?? (await control.innerText())

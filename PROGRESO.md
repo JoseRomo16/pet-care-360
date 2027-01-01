@@ -24,7 +24,8 @@ Reglas: un PR a la vez; se corren todas las pruebas contra una base local, se ab
 | 15 | Arreglos antes de cobrar de verdad: planes por modo de pago, llaves de Wompi, fallos silenciosos, reprogramar fuera de plazo y texto del plazo de cancelación | `fix/antes-de-cobros-reales` | Integrado (#36, merge `d5490f4`, 30 de diciembre). Sin migración. CI de `main` en verde |
 | 16 | Documentación D5: validador de la documentación en el CI | `docs/validador` | Integrado (#37, merge `2b86a1e`). Solo documentación y CI |
 | 17 | Turno 2: fechas, validación de datos de salud y otros fallos de la revisión de calidad | `fix/qa-fechas-y-datos` | **Integrado (#42, merge `31308cb`, 31 de diciembre).** Sin migración. Sección «Turno 2» más abajo |
-| 18 | Turno 4: la visita del profesional y la reserva en el celular (B1, B6, B8 y B9) | `feat/ux-visita-y-reserva` | PR abierto, sin integrar. Sin migración ni variables nuevas. Sección «Turno 4» más abajo |
+| 18 | Turno 4: la visita del profesional y la reserva en el celular (B1, B6, B8 y B9) | `feat/ux-visita-y-reserva` | **Integrado (#44, merge `42cf8e6`, 31 de diciembre).** Sin migración ni variables nuevas. Sección «Turno 4» más abajo |
+| 19 | Reserva: festivos, fecha de «Nueva cita» y «Continuar al pago» en computador | `fix/reserva-primer-dia` | PR abierto, sin integrar. Sin migración ni variables nuevas. Sección «Después del turno 4» más abajo |
 
 ## Orden vigente: cierres y turnos (30 de diciembre)
 
@@ -42,7 +43,7 @@ Un PR a la vez, abierto y sin integrar hasta que el propietario lo autorice. Apr
 | 2 | `fix/qa-fechas-y-datos` | Fechas y validación de datos de salud y otros fallos de la revisión de calidad | Los cierres |
 | 3 | `feat/historial-datos-anteriores` | Vacunas, medicamentos, alergias y enfermedades anteriores; acceso del personal | Turno 2 |
 | 4 | `feat/ux-visita-y-reserva` | Pantalla de la visita y reserva en el celular | Turno 3 |
-| 5 | `feat/formula-medica` | Atención por pasos y fórmula en PDF | Turno 4 y revisión de un veterinario |
+| 5 | `feat/formula-medica` | Atención por pasos y fórmula en PDF | Turno 4 (hecho) y revisión de un veterinario (aprobó la muestra sin correcciones) |
 | 6 | `feat/historial-documentos` | Exámenes y otros documentos | Turno 5 y copias de seguridad funcionando |
 | 7 | `feat/avisos-salud` | Avisos al cliente sobre la salud | Turno 6 |
 | 8 | `feat/ux-planes-y-admin` | Planes, perfil y panel de administración | Turno 7 |
@@ -275,7 +276,16 @@ Cada hallazgo se reprodujo primero con una prueba. **Sin migración y sin variab
 - **B8.** «Confirmar nuevo horario» queda fijo abajo en la ventana de reprogramar.
 - **B9.** «Resumen» abre con la próxima vacuna o control y las próximas visitas; «Dar de baja» queda al final. Se aparta del orden del plan H1, que ponía primero «qué toma ahora».
 - **Accesibilidad.** El nombre de cada día y el del botón de cuenta incluyen el texto visible (`axe`), y el enlace de la marca mide 44 px.
-- **Pendiente, fuera de alcance:** la reserva puede proponer un festivo como primer día.
+- **Pendiente, fuera de alcance:** la reserva puede proponer un festivo como primer día (se corrige en `fix/reserva-primer-dia`).
+
+## Después del turno 4 (`fix/reserva-primer-dia`)
+Cada fallo se reprodujo primero con una prueba de fecha fija. **Sin migración, sin variables nuevas** y sin cambios de precios, pagos ni textos legales.
+
+- La reserva, la portada y «Nueva cita» no proponen un festivo: ofrecen el siguiente día en que sí se atiende.
+- En «Nueva cita», elegida la hora, la fecha ya no cambia con el paso del tiempo.
+- En computador, «Continuar al pago» queda a la vista en el paso de confirmar.
+- **Prueba inestable corregida:** `visita-barra.spec.ts` medía los botones de un diálogo mientras se abría (escala 0,98 → 43 px). Dejó en rojo el CI de `main` tras integrar el #44, en los dos intentos. Ahora mide cuando el diálogo termina de aparecer; el mínimo sigue en 44 px.
+- **Anotado, sin corregir:** al reprogramar una cita cuya fecha ya pasó, el día propuesto todavía puede ser un festivo.
 
 ## Turno 5 (`feat/formula-medica`) — H2 del historial médico, con B4
 **Migración 023** (solo agrega) **y sin variables nuevas.** Se aplica en Supabase **antes** de integrar. No cambia reglas de dinero, precios ni textos legales.

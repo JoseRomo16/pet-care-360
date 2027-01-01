@@ -9,14 +9,14 @@ fuentes:
   - apps/api/specs/features/05-citas.md
   - apps/web/src/pages/admin/Panel.tsx
   - apps/web/src/pages/admin/NuevaCita.tsx
-revisado: 2026-12-30
+revisado: 2026-12-31
 ---
 
 ## ¿Qué muestra el Panel y qué hago con cada cifra?
 El **Panel** muestra visitas por atender y de hoy, profesionales disponibles, devoluciones por resolver, ingresos de hoy y solicitudes de ayuda. Cada cifra abre su sección. Atiende primero las solicitudes de datos personales vencidas o por vencer y las visitas de hoy con la marca «Avisó que no puede».
 
 ## ¿Cómo agendo una visita para un cliente?
-En **Citas**, pulsa **Nueva cita**: busca la mascota, elige el servicio, el día y la hora. No genera cobro: úsala para cortesías o atenciones ya cobradas por fuera. Puedes saltarte la anticipación mínima, pero no la cobertura, los festivos ni el traslado entre visitas.
+En **Citas**, pulsa **Nueva cita**: busca la mascota, elige el servicio, el día y la hora. La fecha propuesta nunca es un festivo y, una vez elegida la hora, no cambia sola. No genera cobro: úsala para cortesías o atenciones ya cobradas por fuera. Puedes saltarte la anticipación mínima, pero no la cobertura, los festivos ni el traslado entre visitas.
 
 ## ¿Cómo reprogramo o cambio de profesional?
 Abre la cita. **Reprogramar** cambia día y hora sin devolver dinero; la cita vuelve a «Programada» y, si el profesional no está libre en el nuevo horario, la app asigna otro. Cuando falta poco para la visita ya no se puede reprogramar, tampoco desde la administración: en lugar del botón, la app dice que puedes cambiar de profesional o cancelar (con la visita empezada, solo cancelar). Una cita cubierta por un plan pagado en otro modo de pago (de prueba o real) tampoco se puede reprogramar: en lugar del botón, la app lo explica. **Cambiar profesional** solo ofrece a quienes pueden tomarla; la cita vuelve a «Programada» y se avisa al cliente y a los dos profesionales. Con la visita empezada ya no se puede cambiar de profesional.
