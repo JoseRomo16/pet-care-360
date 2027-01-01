@@ -31,7 +31,7 @@ El próximo control debe ser posterior al día de la visita. El peso máximo es 
 1. Antes de la primera, entra a **Perfil** y en **Tu firma** sube la imagen de tu firma (PNG o JPG, hasta 200 KB).
 2. En el paso **Fórmula** pulsa **Agregar medicamento**. Cada uno lleva una o varias etapas de dosis. La app calcula las fechas; las dosis las escribes tú. El día 1 es el de la emisión; puedes elegir un inicio posterior.
 3. Escribe el peso, o el motivo por el que no se pesó.
-4. Pulsa **Revisar y emitir**, confirma que revisaste las alergias y que no hay medicamentos de control especial, mira la **Vista previa** si quieres y pulsa **Emitir fórmula** y **Sí, emitir**.
+4. Pulsa **Revisar y emitir**, confirma que revisaste las alergias y que no hay medicamentos de control especial, mira la **Vista previa** si quieres y pulsa **Emitir fórmula** y **Sí, emitir**. Si la ficha de la mascota tiene escrito algo sobre alergias o condiciones médicas, la fórmula lo imprime tal cual, aparte de las alergias registradas.
 
 También puedes formular con la visita **confirmada** desde su día: **Más opciones** y **Formular**. Se puede formular hasta 30 días después de la visita. En una visita ya registrada, el botón **Formular** está en la parte de «Atención».
 

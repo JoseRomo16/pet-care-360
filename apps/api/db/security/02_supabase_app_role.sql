@@ -43,6 +43,18 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO petcare_app;
 
+-- Fórmulas (migración 023): no se borran. El GRANT de arriba devuelve DELETE cada vez que se ejecuta este archivo, así que se
+-- quita aquí. `personal_firma` sí lo conserva: el veterinario puede quitar su firma.
+DO $$
+DECLARE tabla TEXT;
+BEGIN
+  FOREACH tabla IN ARRAY ARRAY['formula', 'formula_item', 'formula_etapa', 'formula_consecutivo', 'examen_solicitado', 'formula_acceso'] LOOP
+    IF to_regclass('public.' || tabla) IS NOT NULL THEN
+      EXECUTE format('REVOKE DELETE ON public.%I FROM petcare_app', tabla);
+    END IF;
+  END LOOP;
+END$$;
+
 -- ─────────────────────────────────────────────────────────────
 -- Rol de keep-alive (GitHub Action .github/workflows/supabase-keepalive.yml).
 -- Solo puede conectarse y ejecutar `SELECT 1`: sin privilegios sobre ninguna tabla,

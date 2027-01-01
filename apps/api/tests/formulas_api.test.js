@@ -481,3 +481,51 @@ describe('Casos que encontró la revisión', () => {
     expect(r.status, JSON.stringify(r.body)).toBe(201);
   });
 });
+
+describe('Lo que dice la ficha sobre alergias o condiciones', () => {
+  beforeAll(async () => { expect((await api('post', '/formulas/mi-firma', carlos).send({ imagen: png() })).status).toBe(200); });
+
+  const ETIQUETA = 'Informado en la ficha (alergias o condiciones médicas):';
+  async function visitaCon(texto, alergia) {
+    const idMascota = await mascotaNueva();
+    await query('UPDATE mascota SET condiciones_medicas = $2 WHERE id_mascota = $1', [idMascota, texto]);
+    if (alergia) await api('post', `/mascotas/${idMascota}/condiciones`, dueno.token).send({ tipo: 'alergia', descripcion: alergia }).expect(201);
+    return { idMascota, idCita: await cita(idMascota) };
+  }
+  const guardado = async (idFormula) => (await query('SELECT contenido FROM formula WHERE id_formula = $1', [idFormula])).rows[0].contenido.alergias;
+  const previa = (idCita) => binario(api('post', `/citas/${idCita}/formula/vista-previa`, carlos).send(receta()));
+
+  it('solo el texto libre: sale en la vista previa, en la fórmula, en lo guardado y en la anulada; no se vuelve alergia', async () => {
+    const { idMascota, idCita } = await visitaCon('Alergia a la penicilina');
+    const vista = await textoPdf((await previa(idCita)).body);
+    const f = (await emitir(idCita)).body;
+    const emitido = await textoPdf((await pdf(f.id_formula, dueno.token)).body);
+    await api('post', `/formulas/${f.id_formula}/anular`, carlos).send({ motivo: 'Se corrige' }).expect(200);
+    const anulada = await textoPdf((await pdf(f.id_formula, dueno.token)).body);
+    expect(anulada).toContain('ANULADA');
+    for (const texto of [vista, emitido, anulada]) {
+      expect(texto).toContain(`${ETIQUETA} Alergia a la penicilina.`);
+      expect(texto).not.toMatch(/ninguna/i);
+    }
+    expect(await guardado(f.id_formula)).toEqual({ lista: [], ficha: 'Alergia a la penicilina', revisadas: true });
+    expect((await query(`SELECT 1 FROM condicion_mascota WHERE id_mascota = $1`, [idMascota])).rowCount).toBe(0);
+  });
+
+  it('texto libre y alergias registradas: salen los dos, y un texto del máximo de la ficha llega completo', async () => {
+    const largo = `${'Dato ficticio de la ficha. '.repeat(36)}FIN-DEL-TEXTO`.slice(-1000);
+    const { idCita } = await visitaCon(largo, 'Polen');
+    const f = (await emitir(idCita)).body;
+    const texto = await textoPdf((await pdf(f.id_formula, dueno.token)).body);
+    expect(texto).toContain('Alergias: Polen.');
+    expect(texto).toContain(ETIQUETA);
+    expect(texto).toContain('FIN-DEL-TEXTO');
+    expect(await guardado(f.id_formula)).toMatchObject({ lista: ['Polen'], ficha: largo.trim() });
+  });
+
+  it('sin texto ni alergias: «ninguna informada por el propietario»', async () => {
+    const { idCita } = await visitaCon(null);
+    const f = (await emitir(idCita)).body;
+    expect(await textoPdf((await pdf(f.id_formula, dueno.token)).body)).toContain('Alergias: ninguna informada por el propietario.');
+    expect(await guardado(f.id_formula)).toEqual({ lista: [], revisadas: true });
+  });
+});

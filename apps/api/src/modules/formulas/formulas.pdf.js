@@ -319,12 +319,18 @@ function componer(doc, f, { ejemplo, borrador }) {
     filasMascota.forEach((c, i) => avanzar(fila([...(filasPropietario[i] ?? []), ...c], { despues: 2 }))); // la mascota siempre trae cuatro
   }
   y += 8;
-  avanzar(fila([{
-    nodo: nodo('P'),
-    tramos: [['Alergias: ', FUERTE], ...(f.alergias.lista.length
-      ? [[`${f.alergias.lista.join('; ')}.`, FUERTE], [' Revisado antes de formular.', NORMAL]]
-      : [['ninguna informada por el propietario. Revisado antes de formular.', NORMAL]])],
-  }], { antes: 5, despues: 5, marco: 1 }));
+  // Con texto en la ficha nunca se dice «ninguna»: se imprime tal cual, aparte de las alergias registradas.
+  const { lista: alergias, ficha } = f.alergias;
+  const tramosAlergias = [];
+  if (alergias.length) tramosAlergias.push(['Alergias: ', FUERTE], [`${alergias.join('; ')}.`, FUERTE]);
+  if (ficha) {
+    tramosAlergias.push([`${alergias.length ? '\n' : ''}Informado en la ficha (alergias o condiciones médicas): `, FUERTE],
+      [/[.!?]$/.test(ficha) ? ficha : `${ficha}.`, FUERTE]);
+  }
+  if (!tramosAlergias.length) tramosAlergias.push(['Alergias: ', FUERTE], ['ninguna informada por el propietario.', NORMAL]);
+  tramosAlergias.push([' Revisado antes de formular.', NORMAL]);
+  // Partible: un texto largo sigue en la página siguiente en vez de salirse de la hoja.
+  avanzar(fila([{ nodo: nodo('P'), tramos: tramosAlergias }], { antes: 5, despues: 5, marco: 1, partible: true }));
 
   // ── Medicamentos ─────────────────────────────────────────────────────────────────────────────────────────────────
   const COLS = [[0, 0.15], [0.15, 0.27], [0.42, 0.28], [0.7, 0.3]].map(([a, b]) => ({ x: ANCHO * a, max: ANCHO * b - 8 }));

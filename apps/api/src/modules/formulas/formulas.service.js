@@ -80,8 +80,8 @@ const alergiasDeFicha = async (db, idMascota) => (await db.query(
 /** El contenido completo, con lo que pone la API (nunca lo que diga el envío sobre propietario, mascota o profesional). */
 async function armarContenido(db, { cita, yo, datos, consecutivo, emitidaEn, firma }) {
   const emision = diaEnColombia(emitidaEn);
-  const ficha = (await alergiasDeFicha(db, cita.id_mascota)).map((a) => a.descripcion);
-  const conocidas = new Set(ficha.map((a) => a.toLocaleLowerCase('es')));
+  const registradas = (await alergiasDeFicha(db, cita.id_mascota)).map((a) => a.descripcion);
+  const conocidas = new Set(registradas.map((a) => a.toLocaleLowerCase('es')));
   const nuevas = datos.alergias_adicionales.filter((a) => !conocidas.has(a.toLocaleLowerCase('es')) && conocidas.add(a.toLocaleLowerCase('es')));
   const { diagnostico, antecedentes, pronostico, recomendaciones, nota_compra: notaCompra, proximo_control: control } = datos;
   const contenido = validarContenidoFormula({
@@ -101,7 +101,7 @@ async function armarContenido(db, { cita, yo, datos, consecutivo, emitidaEn, fir
       nombre: cita.mascota, especie: cita.especie, raza: cita.raza, sexo: cita.sexo, edad: edadTexto(cita.fecha_nacimiento, emision),
       peso: datos.peso_kg != null ? { kg: datos.peso_kg } : { motivo_sin_peso: datos.motivo_sin_peso },
     },
-    alergias: { lista: [...ficha, ...nuevas], revisadas: true },
+    alergias: { lista: [...registradas, ...nuevas], ficha: cita.condiciones_medicas, revisadas: true },
     medicamentos: datos.medicamentos.map((m) => ({ ...m, inicio: m.inicio ?? emision })),
     diagnostico, antecedentes, pronostico, recomendaciones, nota_compra: notaCompra, proximo_control: control,
     examenes_solicitados: datos.examenes_solicitados ?? [],

@@ -18,7 +18,7 @@ Es una **copia** en JSON de lo impreso, estricta (un campo desconocido se rechaz
 - `consecutivo` `F-AAAA-000000`, `historia_clinica` `HC-000000`, `fecha_atencion` (AAAA-MM-DD) y `emitida_en` (instante con zona).
 - `empresa` { nombre, lema?, razon_social?, nit?, telefono? } · `propietario` { nombre, documento, telefono?, direccion? }.
 - `mascota` { nombre, especie, raza?, sexo M/H, edad? (texto ya calculado), `peso`: { kg } **o** { motivo_sin_peso } }.
-- `alergias` { lista (vacía = «ninguna informada»), `revisadas: true` }.
+- `alergias` { lista de alergias registradas, `ficha`, `revisadas: true` }. `ficha` es el texto libre `condiciones_medicas` de la mascota, tal cual y sin clasificarlo: se imprime como «Informado en la ficha (alergias o condiciones médicas)», junto a la lista. «Ninguna informada por el propietario» solo sale si no hay ni alergias ni texto. Lo pone la API y queda guardado; un texto de más de 4000 caracteres impide emitir, nunca se recorta.
 - `medicamentos` (1 a 20) { nombre genérico, nombre_comercial?, forma, concentracion?, via, `cantidad` { valor, unidad }, inicio,
   `etapas` (1 a 6) { dosis, frecuencia, duracion }, indicaciones?, reemplazo? }.
   `duracion`: { tipo: 'dias', dias 1 a 730 } · { tipo: 'hasta_control' } · { tipo: 'indefinida' }.
