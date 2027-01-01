@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useParams } from 'react-router'
-import { CalendarCheck, CalendarX, Car, CheckCircle2, ChevronRight, ClipboardPlus, Clock, Ellipsis, MapPin, Navigation, RefreshCw, UserX } from 'lucide-react'
+import { CalendarCheck, CalendarX, Car, CheckCircle2, ChevronRight, ClipboardPlus, Clock, Ellipsis, FilePlus2, MapPin, Navigation, RefreshCw, UserX } from 'lucide-react'
 import { useAuth } from '../../lib/auth-context'
 import {
   useCambiarEstadoCita, useCita, useCitas, useEnCamino, useHistorialMascota, useNoPuedoAtender, usePoliticas, useRegistrarTratamiento,
@@ -28,6 +28,9 @@ import { IconoEspecie } from '../../components/Filas'
 import { AlertaSalud, FichaCita } from '../../components/DetalleCita'
 import { SaludCompacta } from '../cliente/Salud'
 import '../../styles/salud.css'
+import { useContextoAtencion } from '../../lib/formulas'
+import { Atencion } from './Atencion'
+import { sinAtencionPorPasos } from './medicamentos'
 
 /** Días que muestra la tira: los mismos 14 que el cliente puede elegir al agendar (más ayer, para cerrar lo pendiente). */
 const DIAS_AGENDA = 14
@@ -452,7 +455,11 @@ export function AtencionCita() {
   const politicas = usePoliticas().data
   const ahora = useAhora(15_000)
   const avisar = useAviso()
-  const [tratamiento, setTratamiento] = useState(false)
+  // Qué atención está abierta. Se fija al abrir: guardar el tratamiento no cambia de pantalla a mitad de la emisión.
+  const [atencion, setAtencion] = useState<'completa' | 'formula' | null>(null)
+  // Solo un médico veterinario tiene este contexto (la API lo niega a los demás): decide la atención por pasos y «Formular».
+  const contexto = useContextoAtencion(id, !!q.data && !esEstetica(q.data.categoria) && (q.data.estado === 'Confirmada' || q.data.estado === 'Realizada'))
+  const puedeFormular = !!contexto.data?.puede_formular
   const [realizando, setRealizando] = useState(false)
   const [ausente, setAusente] = useState(false)
   const [declinando, setDeclinando] = useState(false)
@@ -547,11 +554,14 @@ export function AtencionCita() {
                   {c.estado === 'Realizada' && !c.tratamiento && (
                     <>
                       <p className="pc-atencion__texto pc-atencion__guia">{textosAtencion(c.categoria).guia}</p>
-                      <Boton variante="rol" bloque icono={ClipboardPlus} onClick={() => setTratamiento(true)}>{textosAtencion(c.categoria).registrar}</Boton>
+                      <Boton variante="rol" bloque icono={ClipboardPlus} onClick={() => setAtencion('completa')}>{textosAtencion(c.categoria).registrar}</Boton>
                     </>
                   )}
                   {c.estado === 'Realizada' && c.tratamiento && (
-                    <p className="pc-atencion__texto">{textosAtencion(c.categoria).hecho(c.mascota.nombre)}</p>
+                    <>
+                      <p className="pc-atencion__texto">{textosAtencion(c.categoria).hecho(c.mascota.nombre)}</p>
+                      {puedeFormular && <Boton variante="rol" bloque icono={FilePlus2} onClick={() => setAtencion('formula')}>Formular</Boton>}
+                    </>
                   )}
                   {(c.estado === 'Cancelada' || c.estado === 'No atendida') && (
                     <p className="pc-atencion__texto">Esta visita quedó como {c.estado.toLowerCase()}: no requiere acciones.</p>
@@ -567,6 +577,9 @@ export function AtencionCita() {
                         {llegada ? 'Actualizar hora de llegada' : 'Voy en camino'}
                       </Boton>
                     </>
+                  )}
+                  {puedeFormular && (
+                    <Boton variante="secondary" bloque icono={FilePlus2} onClick={() => desdeOpciones(() => setAtencion('formula'))}>Formular</Boton>
                   )}
                   {!puedeRealizar && (
                     <>
@@ -597,14 +610,21 @@ export function AtencionCita() {
                   <div className="pc-dialogo__acciones">
                     <Boton variante="secondary" onClick={() => { setRealizando(false); estado.reset() }}>Volver</Boton>
                     <Boton cargando={estado.isPending}
-                      onClick={() => estado.mutate('Realizada', { onSuccess: () => { setRealizando(false); avisar('Visita marcada como realizada'); setTratamiento(true) } })}>
+                      onClick={() => estado.mutate('Realizada', { onSuccess: () => { setRealizando(false); avisar('Visita marcada como realizada'); setAtencion('completa') } })}>
                       Sí, marcar realizada
                     </Boton>
                   </div>
                 </div>
               </Dialogo>
-              <Dialogo abierto={tratamiento} onCerrar={() => setTratamiento(false)} titulo={textosAtencion(c.categoria).titulo(c.mascota.nombre)}>
-                <FormTratamiento cita={c} onListo={() => setTratamiento(false)} />
+              <Dialogo abierto={atencion !== null} onCerrar={() => setAtencion(null)} completo={!esEstetica(c.categoria)}
+                titulo={atencion === 'formula' ? `Fórmula para ${c.mascota.nombre}` : textosAtencion(c.categoria).titulo(c.mascota.nombre)}>
+                {atencion === null ? null : !esEstetica(c.categoria) && contexto.data ? (
+                  <Atencion cita={c} contexto={contexto.data} modo={atencion} onListo={() => setAtencion(null)} />
+                ) : atencion === 'completa' && (esEstetica(c.categoria) || sinAtencionPorPasos(contexto.error)) ? (
+                  <FormTratamiento cita={c} onListo={() => setAtencion(null)} />
+                ) : (
+                  <Consulta q={contexto} filas={3}>{() => null}</Consulta>
+                )}
               </Dialogo>
               <Dialogo abierto={declinando} onCerrar={() => { setDeclinando(false); noPuedo.reset() }} titulo="No puedo atender esta visita">
                 <FormNoPuedo cita={c} cargando={noPuedo.isPending} error={noPuedo.error} onVolver={() => { setDeclinando(false); noPuedo.reset() }}

@@ -6,6 +6,7 @@ import { MAX_FOTO_BYTES } from './perfil.schema.js';
 import { signToken } from '../../utils/jwt.js';
 import { invalidarSesion } from '../../utils/sesiones.js';
 import { paraMisDatos as saludParaMisDatos } from '../salud/salud.service.js';
+import { paraMisDatos as formulasParaMisDatos } from '../formulas/formulas.service.js';
 
 // Preferencias que aplican a cada rol. El Administrador no tiene ninguna.
 const PREFERENCIAS_POR_ROL = {
@@ -154,6 +155,7 @@ export async function misDatos(id) {
       `SELECT t.* FROM tratamiento t JOIN cita x ON x.id_cita = t.id_cita ${propias} ORDER BY t.id_tratamiento`,
     ),
     ...await saludParaMisDatos(id), // vacunas, medicamentos y condiciones informados (también los retirados)
+    ...await formulasParaMisDatos(id), // fórmulas (sin la imagen de la firma) y exámenes solicitados
     suscripciones: await filas(`SELECT x.* FROM suscripcion x ${propias} ORDER BY x.id_suscripcion`),
     pagos: await filas(
       `SELECT g.* FROM pago g

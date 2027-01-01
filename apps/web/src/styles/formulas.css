@@ -1,0 +1,38 @@
+/* Fórmulas veterinarias y firma del veterinario. Solo variables de tokens.css. */
+.pc-formula { gap: var(--pc-space-1); }
+.pc-formula:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; border-radius: var(--pc-radius-sm); }
+.pc-formula__cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pc-space-2); }
+.pc-formula__acciones { display: flex; flex-wrap: wrap; gap: var(--pc-space-2); margin-top: var(--pc-space-2); }
+
+/* La firma es tinta oscura sobre papel: su fondo es blanco también en el tema oscuro. */
+.pc-firma__vista {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  max-height: 8rem;
+  object-fit: contain;
+  padding: var(--pc-space-2);
+  background: var(--pc-color-on-fixed);
+  border: 1px solid var(--pc-color-border-control);
+  border-radius: var(--pc-radius-md);
+}
+.pc-firma__archivo {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--pc-touch-min);
+  font: var(--pc-text-body-sm);
+  color: var(--pc-color-text);
+  cursor: pointer;
+}
+.pc-firma__archivo::file-selector-button {
+  min-height: var(--pc-touch-min);
+  margin-right: var(--pc-space-3);
+  padding: var(--pc-space-2) var(--pc-space-4);
+  border: 1px solid var(--pc-color-border-strong);
+  border-radius: var(--pc-radius-pill);
+  background: var(--pc-color-bg-elevated);
+  color: var(--pc-color-text);
+  font: var(--pc-text-button);
+  cursor: pointer;
+}
+.pc-firma__archivo:focus-visible { outline: 2px solid var(--pc-color-focus); outline-offset: 2px; border-radius: var(--pc-radius-sm); }

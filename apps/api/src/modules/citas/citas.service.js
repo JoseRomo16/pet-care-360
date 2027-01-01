@@ -10,7 +10,7 @@ import * as avisos from '../notificaciones/notificaciones.service.js';
 import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
 import { exigirCobertura } from './cobertura.js';
 import { personalAsignableSql } from '../personal/asignable.js';
-import { condicionesParaCita } from '../salud/acceso.js';
+import { condicionesParaCita, VETERINARIO } from '../salud/acceso.js';
 import { registrarProduccion } from '../finanzas/produccion.js';
 
 // Jornada de atención a domicilio (spec 07): 08:00–18:00 en pasos de 30 min.
@@ -531,7 +531,7 @@ export async function obtener(user, idCita) {
     devolucion,
     // La reserva se canceló porque el pago se rechazó o venció: nunca llegó a «Programada» (la web no marca ese paso).
     cancelada_por_pago: cita.estado === 'Cancelada' && MOTIVOS_PAGO.includes(cita.motivo_cancelacion),
-    tratamiento: trat.rows[0] ?? null,
+    tratamiento: sinClinicoParaAdmin(user, trat.rows[0]),
     calificacion: cal.rows[0] ?? null,
     cancelable_hasta: v.cancelable_hasta,
     reprogramable_hasta: v.reprogramable_hasta,
@@ -992,6 +992,13 @@ export async function cambiarProfesional(user, idCita, idPersonal) {
   return obtener(user, idCita);
 }
 
+/** La administración gestiona la visita: no recibe la valoración clínica (spec 14). */
+function sinClinicoParaAdmin(user, tratamiento) {
+  if (!tratamiento || user.rol !== 'Administrador') return tratamiento ?? null;
+  const { motivo: _m, temperatura_c: _t, hallazgos: _h, diagnostico: _d, ...resto } = tratamiento;
+  return resto;
+}
+
 /** Registra el tratamiento de una cita Realizada (Personal asignado o Administrador). */
 export async function registrarTratamiento(user, idCita, data) {
   const cita = await obtener(user, idCita);
@@ -1004,16 +1011,37 @@ export async function registrarTratamiento(user, idCita, data) {
     }]);
   }
   // El peso medido en la atención también pasa a ser el peso actual de la mascota.
+  // La valoración clínica y los exámenes son del médico veterinario asignado: ni el estilista ni la administración.
+  const conClinico = ['motivo', 'temperatura_c', 'hallazgos', 'diagnostico'].some((k) => data[k] != null) || !!data.examenes?.length;
+  if (conClinico && !(user.rol === 'Personal' && cita.personal.cargo === VETERINARIO)) {
+    throw AppError.sinPermiso('La valoración clínica y los exámenes los registra un médico veterinario');
+  }
+  const valores = [idCita, data.tipo_tratamiento, data.descripcion, data.medicamentos ?? null,
+    data.dosis ?? null, data.recomendaciones ?? null, data.proximo_control ?? null,
+    data.peso_kg ?? null, data.motivo ?? null, data.temperatura_c ?? null, data.hallazgos ?? null, data.diagnostico ?? null];
   return withTransaction(async (client) => {
-    const r = await client.query(
+    await client.query('SELECT 1 FROM cita WHERE id_cita = $1 FOR UPDATE', [idCita]);
+    // Si la respuesta se perdió y se reenvía lo mismo, no queda dos veces en la historia.
+    const igual = await client.query(
+      `SELECT * FROM tratamiento
+        WHERE id_cita = $1 AND tipo_tratamiento = $2 AND descripcion = $3
+          AND medicamentos IS NOT DISTINCT FROM $4 AND dosis IS NOT DISTINCT FROM $5 AND recomendaciones IS NOT DISTINCT FROM $6
+          AND proximo_control IS NOT DISTINCT FROM $7::date AND peso_kg IS NOT DISTINCT FROM $8::numeric
+          AND motivo IS NOT DISTINCT FROM $9 AND temperatura_c IS NOT DISTINCT FROM $10::numeric
+          AND hallazgos IS NOT DISTINCT FROM $11 AND diagnostico IS NOT DISTINCT FROM $12
+        LIMIT 1`, valores);
+    const r = igual.rowCount ? igual : await client.query(
       `INSERT INTO tratamiento
          (id_cita, tipo_tratamiento, descripcion, medicamentos, dosis, recomendaciones,
-          proximo_control, peso_kg)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [idCita, data.tipo_tratamiento, data.descripcion, data.medicamentos ?? null,
-       data.dosis ?? null, data.recomendaciones ?? null, data.proximo_control ?? null,
-       data.peso_kg ?? null],
-    );
+          proximo_control, peso_kg, motivo, temperatura_c, hallazgos, diagnostico)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`, valores);
+    for (const x of data.examenes ?? []) {
+      await client.query(
+        `INSERT INTO examen_solicitado (id_cita, id_mascota, nombre, nota)
+         SELECT $1, $2, $3::varchar, $4::varchar
+          WHERE NOT EXISTS (SELECT 1 FROM examen_solicitado WHERE id_cita = $1 AND nombre = $3::varchar AND estado <> 'anulado')`,
+        [idCita, cita.id_mascota, x.nombre, x.nota ?? null]);
+    }
     if (data.peso_kg != null) {
       await client.query('UPDATE mascota SET peso_kg = $1 WHERE id_mascota = $2',
         [data.peso_kg, cita.id_mascota]);

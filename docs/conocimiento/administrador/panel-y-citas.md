@@ -35,3 +35,6 @@ En la cita usa **El profesional sí faltó** o **Autorizar excepción (devolver)
 
 ## ¿Cómo amplío un plan que venció con un uso devuelto?
 Si la cita muestra que el plan venció, pulsa **Ampliar vigencia**, elige la fecha y escribe el motivo.
+
+## ¿Qué veo de una fórmula veterinaria?
+En la visita, en «Fórmula»: número, fecha, estado y profesional. No ves los medicamentos ni puedes descargarla. Solo puedes anularla si el veterinario que la emitió está **desactivado**: pulsa «Anular», escribe el motivo y pulsa «Anular fórmula». Queda quién la anuló y cuándo.

@@ -12,6 +12,7 @@ import mascotasRoutes from './modules/mascotas/mascotas.routes.js';
 import catalogoRoutes from './modules/catalogo/catalogo.routes.js';
 import suscripcionesRoutes from './modules/suscripciones/suscripciones.routes.js';
 import pagosRoutes from './modules/pagos/pagos.routes.js';
+import formulasRoutes from './modules/formulas/formulas.routes.js';
 import citasRoutes from './modules/citas/citas.routes.js';
 import devolucionesRoutes from './modules/devoluciones/devoluciones.routes.js';
 import ayudaRoutes from './modules/ayuda/ayuda.routes.js';
@@ -60,6 +61,7 @@ export function createApp() {
 
   app.use(httpsOnly);           // fuerza HTTPS en producción
   app.use(cors(corsOptions()));
+  app.use('/api/v1/formulas/mi-firma', express.json({ limit: '300kb' })); // la imagen de la firma (hasta 200 KB) no cabe en el límite general
   app.use(express.json({ limit: '100kb' }));  // límite de cuerpo
   app.use(accessLog);           // log de acceso (sin datos sensibles)
   app.use(globalLimiter);       // rate limit global
@@ -77,6 +79,7 @@ export function createApp() {
   app.use('/api/v1/suscripciones', suscripcionesRoutes);
   app.use('/api/v1/pagos', pagosRoutes);
   app.use('/api/v1/citas', citasRoutes);
+  app.use('/api/v1/formulas', formulasRoutes);
   app.use('/api/v1/devoluciones', devolucionesRoutes);
   app.use('/api/v1/ayuda', ayudaRoutes);                  // «Necesito ayuda»: solicitudes y bandeja del administrador
   app.use('/api/v1/finanzas', finanzasRoutes);

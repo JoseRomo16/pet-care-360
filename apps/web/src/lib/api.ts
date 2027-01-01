@@ -1,4 +1,5 @@
 import { config } from './config'
+import { borrarBorradores } from './borrador'
 import { guardarAvisoAcceso, guardarSesion, leerSesion } from './session'
 
 /** Un error de validación: `etiqueta` es el nombre legible del campo («Indicaciones»). */
@@ -58,7 +59,10 @@ async function enviar(metodo: Metodo, ruta: string, opts: Opciones, accept: stri
     const e = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error
     if (res.status === 401 && sesion) {
       // Sesión revocada (cambió la contraseña, cuenta desactivada…): aviso neutro en «Acceso».
-      if (e?.code === 'SESION_REVOCADA') guardarAvisoAcceso('Tu sesión terminó. Inicia sesión de nuevo para continuar.')
+      if (e?.code === 'SESION_REVOCADA') {
+        guardarAvisoAcceso('Tu sesión terminó. Inicia sesión de nuevo para continuar.')
+        borrarBorradores()
+      }
       guardarSesion(null)
     }
     throw new ApiError(res.status, e?.code ?? 'ERROR_DESCONOCIDO', e?.message ?? `Error ${res.status}`, e?.details)
@@ -76,6 +80,12 @@ export async function apiFetch<T>(metodo: Metodo, ruta: string, opts: Opciones =
 /** Descarga un archivo (p. ej. CSV) con la sesión actual y los mismos errores que `apiFetch`. */
 export async function apiDescargar(ruta: string, opts: Pick<Opciones, 'signal'> = {}): Promise<Blob> {
   const res = await enviar('GET', ruta, opts, 'text/csv')
+  return res.blob()
+}
+
+/** PDF con la sesión actual: una fórmula emitida (GET) o la vista previa (POST). */
+export async function apiPdf(ruta: string, body?: unknown): Promise<Blob> {
+  const res = await enviar(body === undefined ? 'GET' : 'POST', ruta, { body }, 'application/pdf')
   return res.blob()
 }
 

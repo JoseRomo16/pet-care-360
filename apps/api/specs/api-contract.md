@@ -166,6 +166,19 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 ### Interno — `/internal/recordatorios` (planificador, no es API pública)
 `POST /internal/recordatorios` con el secreto `CRON_SECRET` en `X-Cron-Secret` o `Authorization: Bearer`. Sin `CRON_SECRET` configurado responde **404** (apagado); con secreto inválido, 401 `NO_AUTENTICADO`. Envía los recordatorios de visita (24 h y 2 h), los de vacunas, libera reservas vencidas y corre el mantenimiento de «Necesito ayuda». Cuerpo opcional: `limite`, `simulacro_ayuda` (true = no modifica nada en «ayuda»). Respuesta: `{ ahora, cita24h, cita2h, salud, reservasLiberadas, devoluciones, ayuda }`. `reservasLiberadas`, `devoluciones` y `ayuda` son `null` si esa parte falló (los recordatorios salen igual y la respuesta sigue siendo 200; el workflow termina en rojo). `devoluciones` = `{ revisadas, cerradas, vencidas, sin_respuesta, errores }`: la **conciliación de anulaciones** (ver Devoluciones); si Wompi no responde, los recordatorios ya salieron y el campo queda en `null` o con `sin_respuesta`. La llama GitHub Actions (`.github/workflows/recordatorios.yml`) cada 30 minutos entre las 07:00 y las 20:59 de Bogotá; el cron de GitHub no es exacto.
 
+### Fórmula veterinaria — `features/14-formula-medica.md` (H2)
+| Método | Ruta | Quién | Qué hace |
+|---|---|---|---|
+| GET/POST/DELETE | `/formulas/mi-firma` | Médico veterinario | Su firma `{ imagen }` (PNG o JPEG en base64, ≤ 200 KB; cuerpo propio de 300 KB). Se guarda sin datos ocultos. |
+| GET | `/citas/:id/atencion` | Veterinario asignado | Lo que ve antes de empezar: alergias, qué toma, vacunas por verificar, peso, firma, fórmula vigente, fórmulas suyas anteriores y `puede_formular`. |
+| POST | `/citas/:id/formula/vista-previa` | Veterinario asignado | Valida todo y devuelve un PDF «BORRADOR». No guarda nada ni usa número. |
+| POST | `/citas/:id/formula` | Veterinario asignado | Emite. `{ clave (UUID), alergias_revisadas: true, sin_control_especial: true, peso_kg \| motivo_sin_peso, medicamentos[1–20], … }`. Repetir el mismo envío → 200 con la misma; la `clave` ya usada con otro contenido o anulada → 409 `ENVIO_YA_USADO`; con una vigente → 409 `FORMULA_VIGENTE`. Solo visita **Confirmada** desde su día, o **Realizada** hasta 30 días después → 422 `FORMULA_NO_DISPONIBLE`. Sin firma → 422 `FIRMA_REQUERIDA`; sin tarjeta → 422 `TARJETA_REQUERIDA`. |
+| GET | `/formulas/:id`, `/formulas/:id/pdf` | Dueño · quien la emitió · veterinario con cita vigente de la mascota | Detalle y PDF (`no-store`); cada consulta y descarga queda registrada. La administración ve solo el resumen (PDF → 403). Otro → 404. |
+| GET | `/mascotas/:id/formulas` | Los mismos | Lista: número, fecha, estado, profesional, `puede_descargar`, `puede_anular`. |
+| POST | `/formulas/:id/anular` | Quien la emitió; Administrador solo si esa persona está desactivada | `{ motivo }` (3–300). El PDF original no cambia; la descarga muestra «ANULADA». Ya anulada → 409 `FORMULA_ANULADA`. |
+
+`POST /citas/:id/tratamiento` admite además `motivo`, `temperatura_c` (30–45), `hallazgos`, `diagnostico` y `examenes[{ nombre, nota? }]`: esos cinco solo los registra el médico veterinario asignado (estilista o administración → 403 `SIN_PERMISO`). `GET /mascotas/:id/salud` suma `examenes` (pendientes) y, en los medicamentos que vienen de una fórmula, `formula` y `etapas`.
+
 ## Transiciones de estado de CITA
 
 ```
@@ -257,6 +270,12 @@ Permisos del rol Personal: `features/06-personal.md`.
 | `PAGO_NO_PENDIENTE` | 422 | `POST /pagos/:referencia/checkout` sobre un pago que ya no se puede continuar (venció, aprobado, rechazado, devuelto o de otra pasarela). |
 | `PAGO_EN_PROCESO` | 409 | `POST /pagos/:referencia/checkout` con una transacción ya en curso en la pasarela: se espera su resultado, no se paga de nuevo. |
 | `DEVOLUCION_EN_PROCESO` | 409 | «Marcar como devuelta» una devolución de tarjeta que está `Solicitada` (la anulación sigue en curso o esperando confirmación de Wompi): devolverlo por fuera podría pagar dos veces. Pasa a `Fallida` sola (pasados 60 min, tras dos revisiones de la tarea periódica con ≥ 25 min entre ellas) y entonces se puede marcar. |
+| `FORMULA_NO_DISPONIBLE` | 422 | La visita no admite fórmula: no está confirmada ni realizada, aún no llega su día o pasaron más de 30 días. |
+| `FIRMA_REQUERIDA` | 422 | Emitir sin haber cargado la firma. |
+| `TARJETA_REQUERIDA` | 422 | La ficha del veterinario no tiene tarjeta profesional. |
+| `FORMULA_VIGENTE` | 409 | La visita ya tiene una fórmula vigente: se anula antes de emitir otra. |
+| `FORMULA_ANULADA` | 409 | Anular una fórmula que ya está anulada. |
+| `ENVIO_YA_USADO` | 409 | La `clave` del envío ya quedó en una fórmula anulada o con otro contenido: se manda con una nueva. |
 | `PASARELA_NO_RESPONDE` | 503 | «Marcar como devuelta» un pago de tarjeta cuando Wompi no responde a la consulta: no se marca nada hasta confirmar que no la anuló ya. |
 | `TRANSACCION_NO_COINCIDE` | 422 | La transacción que informa Wompi no tiene la referencia o el monto de este pago: no se marca como devuelta; se revisa a mano en el panel de Wompi. |
 | `TRANSACCION_NO_ENCONTRADA` | 422 | «Marcar como devuelta» un pago de tarjeta cuando Wompi responde que la transacción no existe (404): no se marca; se revisa en el panel de Wompi. |

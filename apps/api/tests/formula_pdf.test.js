@@ -399,7 +399,7 @@ describe('documento PDF', () => {
       const vistos = [];
       registerHooks({ load(url, ctx, next) { vistos.push(url); return next(url, ctx); } });
       await import(${JSON.stringify(new URL('../src/app.js', import.meta.url).href)});
-      const antes = vistos.filter((u) => /pdfkit|fontkit|modules\\/formulas/.test(u)).length;
+      const antes = vistos.filter((u) => /pdfkit|fontkit/.test(u)).length;
       await import(${JSON.stringify(new URL('../src/modules/formulas/formulas.pdf.js', import.meta.url).href)});
       console.log(JSON.stringify([antes, vistos.length > 50, vistos.some((u) => /pdfkit|fontkit/.test(u))]));
       process.exit(0);`;
@@ -409,3 +409,51 @@ describe('documento PDF', () => {
 });
 
 it('la firma de ejemplo es una imagen válida', () => expect(revisarFirma(Buffer.from(firmaDePrueba(), 'base64')).tipo).toBe('image/png'));
+
+describe('Texto de la ficha junto a las alergias', () => {
+  const ETIQUETA_FICHA = 'Informado en la ficha (alergias o condiciones médicas):';
+  const conFicha = (ficha, lista = []) => ({ ...contenidoDeEjemplo(1), alergias: { lista, ficha, revisadas: true } });
+  const anulacion = { anulada_en: '2027-01-02T09:05:00-05:00', motivo: 'Motivo de prueba' };
+
+  it('solo el texto de la ficha: se imprime identificado y nunca dice «ninguna»', async () => {
+    for (const f of [conFicha('Alergia a la penicilina'), { ...conFicha('Alergia a la penicilina.'), anulacion }]) {
+      const { texto } = await generar(f);
+      expect(texto).toContain(`${ETIQUETA_FICHA} Alergia a la penicilina.`);
+      expect(texto).toContain('Revisado antes de formular.');
+      expect(texto).not.toMatch(/ninguna|penicilina\.\./i);
+      expect(texto).not.toContain('Alergias: '); // no se convierte en alergia registrada
+    }
+  });
+
+  it('texto de la ficha y alergias registradas: salen los dos, cada uno con su nombre', async () => {
+    const { texto } = await generar(conFicha('Alergia a la penicilina', ['Alergia ficticia']));
+    expect(texto).toContain('Alergias: Alergia ficticia.');
+    expect(texto).toContain(`${ETIQUETA_FICHA} Alergia a la penicilina.`);
+    expect(texto).not.toMatch(/ninguna/i);
+    expect(texto.split('Revisado antes de formular.').length - 1).toBe(1);
+  });
+
+  it('sin ninguno de los dos (o con la ficha en blanco) dice que el propietario no informó', async () => {
+    for (const ficha of [undefined, null, '   ']) {
+      const { texto } = await generar(conFicha(ficha));
+      expect(texto).toContain('Alergias: ninguna informada por el propietario. Revisado antes de formular.');
+      expect(texto).not.toContain(ETIQUETA_FICHA);
+    }
+  });
+
+  it('un texto largo sale completo, repartido en las páginas que haga falta', async () => {
+    const renglones = Array.from({ length: 90 }, (_, i) => `Dato ficticio número ${i}.`);
+    const f = conFicha(renglones.join('\n'));
+    const pdf = await generar(f);
+    for (const r of renglones) expect(pdf.texto).toContain(r);
+    expect(pdf.paginas.length).toBeGreaterThan(1);
+    expect(pdf.paginas[0].texto).toContain(renglones[0]); // empieza en la primera página, no se aparta entero
+    revisarReglas(pdf, f);
+  });
+
+  it('lo que no se podría imprimir entero se rechaza: nunca se corta', async () => {
+    await expect(generarFormulaPdf(conFicha('palabra '.repeat(600)))).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR', details: [expect.objectContaining({ campo: 'alergias.ficha' })],
+    });
+  });
+});

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { clienteActivo, comprarPlan, registrarMascota, veterinarioActivo } from './support/api'
 import { retirarProfesional, sql, ventanaRelativa } from './support/bd'
 import { nombreMascota, propietarioNuevo } from './support/datos'
@@ -9,6 +9,9 @@ import { iniciarSesion } from './support/sesion'
 // plan, historial del profesional y detalles de perfil y catálogo. Cada prueba usa su propio cliente y mascota.
 
 const HOY_BOGOTA = `(now() AT TIME ZONE 'America/Bogota')::date`
+
+const paso = (dialogo: Locator, nombre: string) =>
+  dialogo.getByRole('navigation', { name: 'Pasos de la atención' }).getByRole('button', { name: nombre }).click()
 
 test('un cliente nuevo, sin mascotas, es guiado a «Registra tu primera mascota» desde la tarjeta de visitas', async ({ page }) => {
   const p = propietarioNuevo('nuevo')
@@ -67,6 +70,7 @@ test('vacuna vencida: tarjeta en el Inicio, Agendar con mascota y servicio elegi
     await personal.getByRole('button', { name: 'Marcar realizada' }).click()
     await personal.getByRole('button', { name: 'Sí, marcar realizada' }).click()
     const dialogo = personal.getByRole('dialog', { name: `Tratamiento de ${mascota}` })
+    await paso(dialogo, 'Tratamiento')
     const lista = dialogo.getByLabel('Vacuna')
     await expect(lista).toHaveValue('Vacuna antirrábica')                                  // propuesta: la que ya tenía (vencida)
     await expect(lista.locator(`optgroup[label="Ya aplicadas a ${mascota}"] option`)).toHaveText(['Vacuna antirrábica'])
@@ -75,6 +79,7 @@ test('vacuna vencida: tarjeta en el Inicio, Agendar con mascota y servicio elegi
     await dialogo.getByLabel('Descripción').fill('Refuerzo aplicado sin novedad.')
     // Sin fecha del próximo control la vacuna quedaría «Sin refuerzo» y no «Al día»: se anota.
     const proximo = new Date(Date.now() + 330 * 86400000).toISOString().slice(0, 10)
+    await paso(dialogo, 'Recomendaciones')
     await dialogo.getByLabel('Próximo control').fill(proximo)
     await dialogo.getByRole('button', { name: 'Guardar tratamiento' }).click()
     await expect(personal.getByText('Tratamiento registrado', { exact: true }).first()).toBeVisible()

@@ -150,6 +150,11 @@ export interface Tratamiento {
   recomendaciones: string | null
   proximo_control: string | null
   fecha_registro: string
+  motivo?: string | null
+  /** NUMERIC: llega como texto. */
+  temperatura_c?: string | number | null
+  hallazgos?: string | null
+  diagnostico?: string | null
 }
 
 export interface Calificacion {
@@ -413,6 +418,9 @@ export interface MedicamentoMascota extends RegistroSalud {
   hasta: string | null
   actual: boolean
   indicado_por: string | null
+  /** Solo si viene de una fórmula emitida: no se edita (si está mal, se anula la fórmula). */
+  formula?: { id_formula: number; consecutivo: string } | null
+  etapas?: { dosis: string; frecuencia: string; duracion: string }[]
 }
 
 export interface CondicionMascota extends RegistroSalud {
@@ -427,4 +435,6 @@ export interface SaludMascota {
   condiciones: CondicionMascota[]
   medicamentos: MedicamentoMascota[]
   vacunas: VacunaRegistro[]
+  /** Exámenes que pidió un veterinario y siguen pendientes. */
+  examenes: { id_examen: number; nombre: string; nota: string | null; creado_en: string }[]
 }

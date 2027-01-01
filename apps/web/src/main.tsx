@@ -26,10 +26,12 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { EstadoPwa } from './components/EstadoPwa'
 import { iniciarPwa } from './lib/pwa'
 import { iniciarTeclado } from './lib/teclado'
+import { borrarBorradoresVencidos } from './lib/borrador'
 import { LEGAL_COMPLETO, PENDIENTES_LEGIBLES } from './legal/responsable'
 
 iniciarPwa()
 iniciarTeclado()
+borrarBorradoresVencidos()
 // Advertencia (no bloquea nada): los textos legales aún tienen datos de la empresa por completar (legal/responsable.ts).
 if (import.meta.env.DEV && !LEGAL_COMPLETO) console.warn(`[legal] Faltan datos del responsable por completar: ${PENDIENTES_LEGIBLES.join(', ')}.`)
 

@@ -9,6 +9,7 @@ import { AlertaError, Boton, Campo, Consulta, Encabezado, Seccion } from '../com
 import { datosDeFormulario } from '../lib/forms'
 import { useAviso } from '../components/aviso-context'
 import { FotoPerfil } from '../components/FotoPerfil'
+import { Firma } from '../components/Firma'
 import { SelectorCiudad } from '../components/SelectorCiudad'
 import { ConsentimientosPerfil } from '../components/Consentimientos'
 import { BotonTema } from '../components/BotonTema'
@@ -79,6 +80,7 @@ export default function Perfil() {
               </div>
               <div className="pc-perfil__columna">
                 {perfil.data?.ficha && <FichaProfesional ficha={perfil.data.ficha} />}
+                {u.rol === 'Personal' && <Firma />}
                 {perfil.data && <PreferenciasRol preferencias={perfil.data.preferencias} />}
                 <Seccion titulo="Apariencia">
                   <div className="pc-card pc-apariencia">

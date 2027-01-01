@@ -292,6 +292,12 @@ export interface NuevoTratamiento {
   proximo_control?: string
   /** >0, ≤200, hasta 2 decimales: actualiza también el peso de la mascota. */
   peso_kg?: number
+  motivo?: string
+  temperatura_c?: number
+  hallazgos?: string
+  diagnostico?: string
+  /** Solo sin fórmula: con fórmula, los exámenes van en ella. */
+  examenes?: { nombre: string; nota?: string }[]
 }
 
 export function useRegistrarTratamiento(id: number) {
@@ -299,9 +305,11 @@ export function useRegistrarTratamiento(id: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: NuevoTratamiento) => apiFetch('POST', `/citas/${id}/tratamiento`, { body }),
-    onSuccess: () => {
+    // También si falla: la respuesta pudo perderse con el registro ya hecho.
+    onSettled: () => {
       invalidar(id)
       void qc.invalidateQueries({ queryKey: ['historial'] })
+      void qc.invalidateQueries({ queryKey: ['atencion'] })
       void qc.invalidateQueries({ queryKey: claves.mascotas })
     },
   })

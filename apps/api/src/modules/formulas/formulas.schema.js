@@ -5,7 +5,7 @@ import { limpiarTexto, noImprimibles } from './formulas.texto.js';
 import { MAX_DIAS_ETAPA, diaEnColombia, esFecha, problemasDeEtapas } from './formulas.etapas.js';
 import { FIRMA, FirmaInvalida, revisarFirma } from './formulas.firma.js';
 
-export const LIMITES = Object.freeze({ medicamentos: 20, etapas: 6, alergias: 20, examenes: 15 });
+export const LIMITES = Object.freeze({ medicamentos: 20, etapas: 6, alergias: 40, examenes: 15, ficha: 4000 });
 
 // El largo se mide después de limpiar, pero se corta antes un texto descomunal para no gastar memoria en él.
 const base = (max, opciones) => z.string().max(max * 4, `Máximo ${max} caracteres`)
@@ -65,7 +65,8 @@ export const contenidoFormulaSchema = z.object({
   fecha_atencion: fecha,
   emitida_en: instante,
   empresa: z.object({
-    nombre: texto(60), lema: opcional(texto(80)), razon_social: texto(120), nit: texto(30), telefono: opcional(texto(30)),
+    // Razón social y NIT salen de la configuración: si faltan, esa línea no se imprime (no se inventan).
+    nombre: texto(60), lema: opcional(texto(80)), razon_social: opcional(texto(120)), nit: opcional(texto(30)), telefono: opcional(texto(30)),
   }).strict(),
   propietario: z.object({
     nombre: texto(120), documento: texto(40), telefono: opcional(texto(30)), direccion: opcional(texto(200)),
@@ -79,7 +80,10 @@ export const contenidoFormulaSchema = z.object({
     ], { error: 'Escribe el peso o el motivo por el que no se pudo pesar' }),
   }).strict(),
   // Lista vacía = «ninguna informada». El profesional siempre confirma que las revisó.
-  alergias: z.object({ lista: z.array(texto(80)).max(LIMITES.alergias), revisadas: z.literal(true) }).strict(),
+  // `ficha`: el texto libre de la ficha, tal cual. No se clasifica como alergia; más largo que esto se rechaza, nunca se corta.
+  alergias: z.object({
+    lista: z.array(texto(160)).max(LIMITES.alergias), ficha: opcional(parrafo(LIMITES.ficha)), revisadas: z.literal(true),
+  }).strict(),
   medicamentos: z.array(medicamento).min(1, 'Agrega al menos un medicamento').max(LIMITES.medicamentos),
   diagnostico: opcional(parrafo(1000)),
   antecedentes: opcional(parrafo(1000)),
@@ -97,8 +101,9 @@ export const contenidoFormulaSchema = z.object({
   if (f.fecha_atencion > diaEnColombia(f.emitida_en)) error(['fecha_atencion'], 'La atención no puede ser posterior a la emisión');
   if (f.proximo_control && f.proximo_control < f.fecha_atencion) error(['proximo_control'], 'El control no puede ser anterior a la atención');
   if (f.anulacion && Date.parse(f.anulacion.anulada_en) < Date.parse(f.emitida_en)) error(['anulacion', 'anulada_en'], 'La anulación no puede ser anterior a la emisión');
+  const diaEmision = diaEnColombia(f.emitida_en); // el día 1: un medicamento puede empezar después, nunca antes
   f.medicamentos.forEach((m, i) => {
-    if (m.inicio < f.fecha_atencion) error(['medicamentos', i, 'inicio'], 'El tratamiento no puede empezar antes de la atención');
+    if (m.inicio < diaEmision) error(['medicamentos', i, 'inicio'], 'El tratamiento no puede empezar antes del día de la emisión');
     for (const { indice, mensaje } of problemasDeEtapas(m.inicio, m.etapas, f.proximo_control ?? null)) {
       error(['medicamentos', i, 'etapas', ...(indice === null ? [] : [indice, 'duracion'])], mensaje);
     }

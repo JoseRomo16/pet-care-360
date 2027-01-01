@@ -56,9 +56,9 @@ export const huellaPdf = (pdf) => createHash('sha256').update(pdf).digest('hex')
 
 /**
  * Genera el PDF de una fórmula. El mismo contenido da los mismos bytes (la fecha del documento sale del contenido).
- * `ejemplo: true` agrega la franja «EJEMPLO… SIN VALIDEZ» en todas las páginas.
+ * `ejemplo: true` agrega la franja «EJEMPLO… SIN VALIDEZ» en todas las páginas; `borrador: true`, la de la vista previa.
  */
-export async function generarFormulaPdf(contenido, { ejemplo = false } = {}) {
+export async function generarFormulaPdf(contenido, { ejemplo = false, borrador = false } = {}) {
   const f = validarContenidoFormula(contenido);
   const { PDFDocument, fuentes } = await cargar();
   const doc = new PDFDocument({
@@ -73,13 +73,13 @@ export async function generarFormulaPdf(contenido, { ejemplo = false } = {}) {
   const partes = [];
   const listo = new Promise((ok, mal) => { doc.on('data', (d) => partes.push(d)); doc.on('end', ok); doc.on('error', mal); });
   for (const [nombre, datos] of Object.entries(fuentes)) doc.registerFont(nombre, datos);
-  componer(doc, f, ejemplo);
+  componer(doc, f, { ejemplo, borrador });
   doc.end();
   await listo;
   return Buffer.concat(partes);
 }
 
-function componer(doc, f, ejemplo) {
+function componer(doc, f, { ejemplo, borrador }) {
   let y = 0;
   let alContinuar = null; // qué repetir arriba si el bloque actual sigue en otra página
 
@@ -227,7 +227,7 @@ function componer(doc, f, ejemplo) {
     ], { despues: 4 }));
     raya(X, X + ANCHO, y, 1, PINO);
     y += 8;
-    const avisos = [f.anulacion && 'FÓRMULA ANULADA. NO USAR', ejemplo && 'EJEMPLO CON DATOS FICTICIOS. SIN VALIDEZ'].filter(Boolean);
+    const avisos = [f.anulacion && 'FÓRMULA ANULADA. NO USAR', ejemplo && 'EJEMPLO CON DATOS FICTICIOS. SIN VALIDEZ', borrador && 'BORRADOR. SIN VALIDEZ'].filter(Boolean);
     if (avisos.length) { pintarFila(franja(avisos.join(' · '), false)); y += 6; }
   }
 
@@ -238,7 +238,7 @@ function componer(doc, f, ejemplo) {
   }
   // Alto del encabezado mínimo, sin pintarlo: el texto fijo más la franja, si la hay.
   inicioContinuacion = ARRIBA + fila([{ tramos: [[f.empresa.nombre, FUERTE], [` · Fórmula veterinaria ${f.consecutivo} · Historia clínica ${f.historia_clinica}`, CHICO]] }], { despues: 4 }).alto + 8
-    + (f.anulacion || ejemplo ? RENGLON + 14 : 0);
+    + (f.anulacion || ejemplo || borrador ? RENGLON + 14 : 0);
 
   const titulo = (texto, antes = 12) => fila([{ tramos: [[texto, e('titulo', PINO, 12)]], nodo: nodo('H2') }], { antes, despues: 4, renglon: 14, t: 12 });
   /** Lista «dato: valor» accesible. `datos` = [[etiqueta, texto]]; devuelve celdas por fila. */
@@ -269,9 +269,9 @@ function componer(doc, f, ejemplo) {
     { ...izq, tramos: [[f.empresa.lema ?? '', CHICO]], nodo: f.empresa.lema ? nodo('P') : null },
     { ...der, tramos: [[f.consecutivo, FUERTE], [` · Historia clínica ${f.historia_clinica}`, NORMAL]], nodo: nodo('P') },
   ]));
-  const datosEmpresa = [f.empresa.razon_social, `NIT ${f.empresa.nit}`, f.empresa.telefono].filter(Boolean).join(' · ');
+  const datosEmpresa = [f.empresa.razon_social, f.empresa.nit && `NIT ${f.empresa.nit}`, f.empresa.telefono].filter(Boolean).join(' · ');
   pintarFila(fila([
-    { ...izq, tramos: [[datosEmpresa, CHICO]], nodo: nodo('P') },
+    { ...izq, tramos: [[datosEmpresa, CHICO]], nodo: datosEmpresa ? nodo('P') : null },
     { ...der, tramos: [[`Atención: ${fechaLarga(f.fecha_atencion)} · Emitida: ${fechaHora(f.emitida_en)}`, CHICO]], nodo: nodo('P') },
   ], { despues: 8 }));
   raya(X, X + ANCHO, y, 1.5, PINO);
@@ -285,6 +285,7 @@ function componer(doc, f, ejemplo) {
     y += 6;
   }
   if (ejemplo) { pintarFila(franja('EJEMPLO CON DATOS FICTICIOS. SIN VALIDEZ. NO USAR PARA COMPRAR NI ADMINISTRAR MEDICAMENTOS', true)); y += 6; }
+  if (borrador) { pintarFila(franja('BORRADOR PARA REVISAR. NO ES UNA FÓRMULA Y NO TIENE VALIDEZ', true)); y += 6; }
 
   // ── Propietario y mascota ────────────────────────────────────────────────────────────────────────────────────────
   const { propietario: p, mascota: m } = f;
@@ -318,12 +319,18 @@ function componer(doc, f, ejemplo) {
     filasMascota.forEach((c, i) => avanzar(fila([...(filasPropietario[i] ?? []), ...c], { despues: 2 }))); // la mascota siempre trae cuatro
   }
   y += 8;
-  avanzar(fila([{
-    nodo: nodo('P'),
-    tramos: [['Alergias: ', FUERTE], ...(f.alergias.lista.length
-      ? [[`${f.alergias.lista.join('; ')}.`, FUERTE], [' Revisado antes de formular.', NORMAL]]
-      : [['ninguna informada por el propietario. Revisado antes de formular.', NORMAL]])],
-  }], { antes: 5, despues: 5, marco: 1 }));
+  // Con texto en la ficha nunca se dice «ninguna»: se imprime tal cual, aparte de las alergias registradas.
+  const { lista: alergias, ficha } = f.alergias;
+  const tramosAlergias = [];
+  if (alergias.length) tramosAlergias.push(['Alergias: ', FUERTE], [`${alergias.join('; ')}.`, FUERTE]);
+  if (ficha) {
+    tramosAlergias.push([`${alergias.length ? '\n' : ''}Informado en la ficha (alergias o condiciones médicas): `, FUERTE],
+      [/[.!?]$/.test(ficha) ? ficha : `${ficha}.`, FUERTE]);
+  }
+  if (!tramosAlergias.length) tramosAlergias.push(['Alergias: ', FUERTE], ['ninguna informada por el propietario.', NORMAL]);
+  tramosAlergias.push([' Revisado antes de formular.', NORMAL]);
+  // Partible: un texto largo sigue en la página siguiente en vez de salirse de la hoja.
+  avanzar(fila([{ nodo: nodo('P'), tramos: tramosAlergias }], { antes: 5, despues: 5, marco: 1, partible: true }));
 
   // ── Medicamentos ─────────────────────────────────────────────────────────────────────────────────────────────────
   const COLS = [[0, 0.15], [0.15, 0.27], [0.42, 0.28], [0.7, 0.3]].map(([a, b]) => ({ x: ANCHO * a, max: ANCHO * b - 8 }));
@@ -419,9 +426,10 @@ function componer(doc, f, ejemplo) {
   // ── Pie de todas las páginas ─────────────────────────────────────────────────────────────────────────────────────
   const { count } = doc.bufferedPageRange();
   const PIE = e('normal', GRIS, 8);
-  let pie = paraImprimir([`Fórmula ${f.consecutivo}`, m.nombre, f.anulacion && 'ANULADA', ejemplo && 'Ejemplo sin validez'].filter(Boolean).join(' · '));
+  const marcas = [f.anulacion && 'ANULADA', ejemplo && 'Ejemplo sin validez', borrador && 'Borrador sin validez'];
+  let pie = paraImprimir([`Fórmula ${f.consecutivo}`, m.nombre, ...marcas].filter(Boolean).join(' · '));
   if (ancho(pie, PIE) > ANCHO - 90) {
-    pie = paraImprimir([`Fórmula ${f.consecutivo}`, f.anulacion && 'ANULADA', ejemplo && 'Ejemplo sin validez'].filter(Boolean).join(' · '));
+    pie = paraImprimir([`Fórmula ${f.consecutivo}`, ...marcas].filter(Boolean).join(' · '));
   }
   for (let i = 0; i < count; i += 1) {
     doc.switchToPage(i);

@@ -286,3 +286,18 @@ Cada fallo se reprodujo primero con una prueba de fecha fija. **Sin migración, 
 - En computador, «Continuar al pago» queda a la vista en el paso de confirmar.
 - **Prueba inestable corregida:** `visita-barra.spec.ts` medía los botones de un diálogo mientras se abría (escala 0,98 → 43 px). Dejó en rojo el CI de `main` tras integrar el #44, en los dos intentos. Ahora mide cuando el diálogo termina de aparecer; el mínimo sigue en 44 px.
 - **Anotado, sin corregir:** al reprogramar una cita cuya fecha ya pasó, el día propuesto todavía puede ser un festivo.
+
+## Turno 5 (`feat/formula-medica`) — H2 del historial médico, con B4
+**Migración 023** (solo agrega) **y sin variables nuevas.** Se aplica en Supabase **antes** de integrar. No cambia reglas de dinero, precios ni textos legales.
+
+- **Atención por pasos** para el médico veterinario (estilistas: formulario corto). En el celular, pantalla completa, «Guardar» siempre a la vista y borrador en el dispositivo por usuario y visita (B4).
+- **Fórmula:** etapas de dosis con fechas calculadas, peso o motivo, alergias revisadas y declaración de control especial; número por año, una vigente por visita, firma del veterinario, anulación con motivo y PDF guardado una sola vez.
+- **Quién la ve:** dueño y veterinario (descarga registrada); administración solo número, fecha, estado y profesional; estilista nada.
+- **Ficha:** los medicamentos de una fórmula pasan a «qué toma ahora»; fórmulas y exámenes pendientes en «Historial».
+- **Opcionales que la muestra no trae y el plan sí:** «Pronóstico» y «Nota de compra».
+- **Una prueba existente ajustada:** «la API no carga el generador al arrancar» contaba cualquier archivo de `modules/formulas`; ahora hay rutas, así que vigila pdfkit y fontkit. Tres E2E de la visita pasan además por los pasos.
+- **Revisión antes del PR** (cada punto con su prueba): repetir un envío ya anulado o cambiado se rechaza (`ENVIO_YA_USADO`); repetir el registro de atención no lo duplica; sin firma o tarjeta se puede guardar el tratamiento; el límite de 30 días vale también para visitas confirmadas sin cerrar; la administración no recibe la valoración clínica; los borradores vencidos se borran al abrir la app; los medicamentos de fórmula no gastan el tope de la ficha.
+- **Corrección tras la revisión del propietario:** la fórmula imprimía «ninguna informada» aunque la ficha tuviera escrito «Alergia a la penicilina» en condiciones médicas (ahora lo imprime tal cual, desde la API); y volver a ejecutar `02_supabase_app_role.sql` devolvía a la API el borrado de fórmulas (el script lo vuelve a quitar).
+- **Para después, sin corregir:** decidir qué pasa con la fórmula si se cancela la visita.
+- **Anotado sin corregir:** `01_app_role.sql` (PostgreSQL propio) también devuelve ese borrado si se vuelve a ejecutar; «Subir foto» y «Atajos de teclado» miden 36 px y «Ayuda» 43 px; cancelar o marcar «no atendida» una visita ya formulada no anula la fórmula; si cambian al profesional después de formular, la anula solo quien la emitió.
+- **Pendiente:** avisos al cliente (turno 7), subir resultados de exámenes (turno 6), confirmación de abogado sobre la firma en imagen y el tiempo de conservación.

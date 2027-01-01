@@ -3,11 +3,13 @@ id: profesional-durante-la-visita
 titulo: ¿Qué hago antes, durante y después de una visita?
 audiencia: [profesional]
 visibilidad: publica
-temas: [voy en camino, realizada, tratamiento, no atendida, no puedo atenderla]
-errores: [FECHA_NO_ES_HOY, VISITA_NO_INICIADA, NO_ATENDIDA_PRONTO, NOTA_REQUERIDA, CITA_YA_INICIADA, YA_AVISADO]
+temas: [voy en camino, realizada, tratamiento, fórmula, firma, anular fórmula, no atendida, no puedo atenderla]
+errores: [FECHA_NO_ES_HOY, VISITA_NO_INICIADA, NO_ATENDIDA_PRONTO, NOTA_REQUERIDA, CITA_YA_INICIADA, YA_AVISADO, FORMULA_NO_DISPONIBLE, FIRMA_REQUERIDA, TARJETA_REQUERIDA, FORMULA_VIGENTE, FORMULA_ANULADA, ENVIO_YA_USADO]
 fuentes:
   - apps/api/specs/features/05-citas.md
   - apps/web/src/pages/personal/Agenda.tsx
+  - apps/web/src/pages/personal/Atencion.tsx
+  - apps/api/specs/features/14-formula-medica.md
 revisado: 2026-12-31
 ---
 
@@ -21,7 +23,20 @@ Con una visita **confirmada** de **hoy**, pulsa **Voy en camino**, elige en cuá
 Con la visita **confirmada**, desde la hora de inicio, pulsa **Marcar realizada** y confirma con **Sí, marcar realizada**: es definitivo. El cliente recibe un resumen y puede calificar. Antes de la hora el botón aparece desactivado en **Más opciones**.
 
 ## ¿Cómo registro el tratamiento?
-Al marcarla realizada se abre el formulario (también desde la visita). Escribe lo que hiciste, productos o medicamentos, recomendaciones y, si corresponde, el peso y la fecha del próximo control o vacuna. En una vacunación eliges la vacuna de la lista. El próximo control debe ser posterior al día de la visita. El peso máximo es 200 kg; si escribes uno poco común para la especie, la app te pide revisarlo y se guarda al pulsar **Guardar** otra vez.
+Al marcarla realizada se abre la atención (también desde la visita, con **Registrar tratamiento**). Si eres médico veterinario va **por pasos**: Antes, Valoración, Tratamiento, Fórmula, Exámenes, Recomendaciones y Revisar. Puedes saltar a cualquiera; **Guardar tratamiento** está abajo mientras no haya medicamentos; con medicamentos, el botón es **Revisar y emitir** (y sigue **Guardar tratamiento** si te falta la firma o la tarjeta: lo formulado queda en el borrador). En el celular ocupa toda la pantalla, y lo que escribes queda como borrador en ese dispositivo hasta que guardas o cierras sesión (o pasan 48 horas). Los estilistas tienen el formulario corto.
+
+El próximo control debe ser posterior al día de la visita. El peso máximo es 200 kg; si escribes uno poco común para la especie, la app te pide revisarlo y se guarda al pulsar **Guardar** otra vez. En una vacunación eliges la vacuna de la lista.
+
+## ¿Cómo hago una fórmula?
+1. Antes de la primera, entra a **Perfil** y en **Tu firma** sube la imagen de tu firma (PNG o JPG, hasta 200 KB).
+2. En el paso **Fórmula** pulsa **Agregar medicamento**. Cada uno lleva una o varias etapas de dosis. La app calcula las fechas; las dosis las escribes tú. El día 1 es el de la emisión; puedes elegir un inicio posterior.
+3. Escribe el peso, o el motivo por el que no se pesó.
+4. Pulsa **Revisar y emitir**, confirma que revisaste las alergias y que no hay medicamentos de control especial, mira la **Vista previa** si quieres y pulsa **Emitir fórmula** y **Sí, emitir**. Si la ficha de la mascota tiene escrito algo sobre alergias o condiciones médicas, la fórmula lo imprime tal cual, aparte de las alergias registradas.
+
+También puedes formular con la visita **confirmada** desde su día: **Más opciones** y **Formular**. Se puede formular hasta 30 días después de la visita. En una visita ya registrada, el botón **Formular** está en la parte de «Atención».
+
+## ¿Cómo corrijo una fórmula?
+Una fórmula emitida no se edita. En la visita, en **Fórmula**, pulsa **Anular**, escribe el motivo y pulsa **Anular fórmula**; después emite otra. La anulada se conserva y su descarga dice «ANULADA». Solo la anula quien la emitió.
 
 ## ¿Qué hago si nadie abre la puerta?
 1. Llama al cliente al teléfono que muestra la visita.

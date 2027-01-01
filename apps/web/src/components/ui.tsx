@@ -591,8 +591,10 @@ export function Pestanas<T extends string>({ etiqueta, opciones, valor, onCambia
 }
 
 // ── Diálogo modal (elemento nativo: foco atrapado y Escape gratis) ───────
-export function Dialogo({ abierto, onCerrar, titulo, children }: {
+export function Dialogo({ abierto, onCerrar, titulo, children, completo }: {
   abierto: boolean; onCerrar: () => void; titulo: string; children: ReactNode
+  /** Contenido largo: ancho y, en el celular, pantalla completa. */
+  completo?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
@@ -603,7 +605,9 @@ export function Dialogo({ abierto, onCerrar, titulo, children }: {
     if (!abierto && d.open) d.close()
   }, [abierto])
   return (
-    <dialog ref={ref} className="pc-dialogo" aria-labelledby={id} onClose={onCerrar}
+    <dialog ref={ref} className={completo ? 'pc-dialogo pc-dialogo--completo' : 'pc-dialogo'} aria-labelledby={id}
+      // Solo el cierre de ESTE diálogo: el de uno abierto encima (una confirmación) no cierra el de abajo.
+      onClose={(e) => { if (e.target === ref.current) onCerrar() }}
       onClick={(e) => { if (e.target === ref.current) onCerrar() }}>
       {abierto && (
         <div className="pc-dialogo__cuerpo">
