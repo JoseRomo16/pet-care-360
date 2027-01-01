@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as controller from './citas.controller.js';
+import { rutasDeCita } from '../formulas/formulas.routes.js';
 import { validate } from '../../middleware/validate.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import {
@@ -66,5 +67,8 @@ router.get('/', lectores, validate(listarQuerySchema, 'query'), controller.lista
 router.get('/:id', lectores, validate(idParamSchema, 'params'), controller.obtener);
 router.patch('/:id/estado', lectores,
   validate(idParamSchema, 'params'), validate(cambiarEstadoSchema), controller.cambiarEstado);
+
+// Atención y fórmula de la visita (solo el veterinario asignado).
+rutasDeCita(router);
 
 export default router;

@@ -10,6 +10,7 @@ import { Confirmar } from '../../components/kit'
 import { Avatar, Boton, BotonEnlace, ChipEstado, Consulta, Datos, Pestanas, Seccion, Vacio } from '../../components/ui'
 import { useAviso } from '../../components/aviso-context'
 import { IconoEspecie } from '../../components/Filas'
+import { SeccionFormulas } from '../../components/Formulas'
 import { FilaCitaCliente } from './Citas'
 import { DialogoSalud, type EdicionSalud } from './FormulariosSalud'
 import { LineaHistorial, TarjetaPeso, TarjetaVacunas } from './Salud'
@@ -83,7 +84,10 @@ function FilaMedicamento({ med, acciones }: { med: MedicamentoMascota; acciones?
       origen={`${textoOrigen({ ...med, profesional: med.registrada_por }, true)}${med.indicado_por ? `. Lo indicó ${med.indicado_por}` : ''}`}
       detalle={(
         <>
-          {como && <span className="pc-registro__detalle">{como}</span>}
+          {med.formula && med.etapas?.length
+            ? med.etapas.map((e, i) => <span key={i} className="pc-registro__detalle">{e.dosis} · {e.frecuencia} · {e.duracion}</span>)
+            : como && <span className="pc-registro__detalle">{como}</span>}
+          {med.formula && <span className="pc-registro__detalle pc-numerico">Según la fórmula {med.formula.consecutivo}</span>}
           {med.para_que && <span className="pc-registro__detalle">Para: {med.para_que}</span>}
           <span className="pc-registro__detalle pc-numerico">{cuando}</span>
         </>
@@ -254,6 +258,27 @@ function FilaVacunaAnterior({ v, acciones }: { v: SaludMascota['vacunas'][number
   )
 }
 
+function Historial({ m, h, s }: PropsPestana) {
+  return (
+    <>
+      <SeccionFormulas idMascota={m.id_mascota} titulo="Fórmulas" />
+      {s.examenes.length > 0 && (
+        <Seccion titulo="Exámenes solicitados">
+          <div className="pc-tarjeta">
+            <ul className="pc-registros">
+              {s.examenes.map((x) => (
+                <FilaRegistro key={x.id_examen} titulo={x.nombre} origen={`Pedido el ${fechaCorta(x.creado_en)}. Pendiente`}
+                  detalle={x.nota && <span className="pc-registro__detalle">{x.nota}</span>} />
+              ))}
+            </ul>
+          </div>
+        </Seccion>
+      )}
+      <LineaHistorial tratamientos={h.tratamientos} informadas={s.vacunas} nombre={m.nombre} enlace={(idCita) => `/cliente/citas/${idCita}`} />
+    </>
+  )
+}
+
 function Medicamentos({ m, s, editar, retirar }: PropsPestana) {
   const actuales = s.medicamentos.filter((x) => x.actual)
   const terminados = s.medicamentos.filter((x) => !x.actual)
@@ -342,9 +367,7 @@ export function DetalleMascota() {
                         )}
                         {pestana === 'vacunas' && <Vacunas {...comun} />}
                         {pestana === 'medicamentos' && <Medicamentos {...comun} />}
-                        {pestana === 'historial' && (
-                          <LineaHistorial tratamientos={h.tratamientos} informadas={s.vacunas} nombre={m.nombre} enlace={(idCita) => `/cliente/citas/${idCita}`} />
-                        )}
+                        {pestana === 'historial' && <Historial {...comun} />}
                       </>
                     )
                   }}

@@ -1,12 +1,12 @@
 # Feature 14 — Fórmula médica: documento PDF
 
-**Estado:** solo existe el **módulo que genera el documento** (`apps/api/src/modules/formulas/`). No hay tablas, rutas ni pantallas, y
-nada de la API lo importa: no se carga al arrancar. Lo que falta está en «Pendiente para H2».
+**Estado:** en uso desde H2 (turno 5): tablas (migración 023), rutas y pantallas. El generador del documento está en
+`apps/api/src/modules/formulas/` y carga pdfkit solo al dibujar, no al arrancar.
 
 ## Contrato
 | Función | Archivo | Qué hace |
 |---|---|---|
-| `generarFormulaPdf(contenido, { ejemplo })` → `Promise<Buffer>` | `formulas.pdf.js` | Valida y genera el PDF. No usa base, red ni reloj |
+| `generarFormulaPdf(contenido, { ejemplo, borrador })` → `Promise<Buffer>` | `formulas.pdf.js` | Valida y genera el PDF. No usa base, red ni reloj |
 | `validarContenidoFormula(contenido)` | `formulas.pdf.js` | Devuelve el contenido limpio, que es **lo que se debe guardar**. Error: 400 `VALIDATION_ERROR` con `details [{ campo, mensaje }]` |
 | `huellaPdf(buffer)` | `formulas.pdf.js` | SHA-256 en hexadecimal |
 | `calcularEtapas(inicio, etapas, fechaControl)` | `formulas.etapas.js` | `[{ tipo, dias, inicio, fin }]`. Calcula **fechas, nunca dosis** |
@@ -16,7 +16,7 @@ nada de la API lo importa: no se carga al arrancar. Lo que falta está en «Pend
 ### Contenido (`contenidoFormulaSchema`, `version: 1`)
 Es una **copia** en JSON de lo impreso, estricta (un campo desconocido se rechaza). Obligatorio, salvo lo marcado con `?`:
 - `consecutivo` `F-AAAA-000000`, `historia_clinica` `HC-000000`, `fecha_atencion` (AAAA-MM-DD) y `emitida_en` (instante con zona).
-- `empresa` { nombre, lema?, razon_social, nit, telefono? } · `propietario` { nombre, documento, telefono?, direccion? }.
+- `empresa` { nombre, lema?, razon_social?, nit?, telefono? } · `propietario` { nombre, documento, telefono?, direccion? }.
 - `mascota` { nombre, especie, raza?, sexo M/H, edad? (texto ya calculado), `peso`: { kg } **o** { motivo_sin_peso } }.
 - `alergias` { lista (vacía = «ninguna informada»), `revisadas: true` }.
 - `medicamentos` (1 a 20) { nombre genérico, nombre_comercial?, forma, concentracion?, via, `cantidad` { valor, unidad }, inicio,
@@ -75,17 +75,16 @@ retraso. No se ha medido en Render.
 
 Fuentes: Inter y Bricolage Grotesque en TTF estáticas, con su licencia OFL. Cómo se generaron: `src/modules/formulas/fuentes/LEEME.md`.
 
-## Pendiente para H2
-1. **Tablas** (con RLS y permisos de `petcare_app`): `formula`, `formula_item`, `formula_etapa`, `examen_solicitado`, `condicion_mascota`,
-   `personal_firma`, `formula_consecutivo`. Guardar el contenido validado, el PDF y su huella.
-2. **Consecutivo único** en la misma transacción de la emisión, y clave de idempotencia: dos a la vez no repiten número y el doble toque no emite dos.
-3. **Rutas y permisos:** emite solo un médico veterinario con tarjeta y cita asignada no cancelada; nunca un estilista ni la administración.
-   Lectura según la sección 7 del plan, con registro de cada descarga.
-4. **Firma:** la sube el propio veterinario. El cuerpo JSON de la API admite 100 KB: hace falta una ruta con su propio límite. Cambiarla no toca lo emitido.
-5. **Anulación:** el PDF original no cambia; la descarga muestra otro, generado con `anulacion`.
-6. **Generar de a una** (cola o candado) si hay varias a la vez, por la memoria de Render.
-7. Declaración de que la fórmula no incluye medicamentos de control especial, confirmación de alergias y vista previa con marca de borrador.
-8. Pantallas, «Descargar mis datos», supresión de la cuenta y artículos de `docs/conocimiento`.
+## Emisión, lectura y anulación (H2, migración 023)
+- **Tablas** (RLS y permisos de `petcare_app`, sin `DELETE` salvo la firma): `formula` (contenido, firma de ese momento, PDF y huella), `formula_item`, `formula_etapa`, `formula_consecutivo`, `examen_solicitado`, `personal_firma`, `formula_acceso`; `medicamento_mascota` y `tratamiento` suman columnas. Nada se borra ni se transforma.
+- **Emite** un médico veterinario con tarjeta y firma, asignado a la cita: **Confirmada** desde su día o **Realizada**, siempre hasta 30 días después de la visita. Una vigente por visita.
+- **Número** `F-AAAA-000000` (por año) en la misma transacción: dos a la vez no repiten y una emisión fallida no deja hueco. La `clave` del envío hace que un doble toque no emita dos; si esa fórmula se anuló o el contenido cambió, responde 409 `ENVIO_YA_USADO`. Historia `HC-` + id de la mascota.
+- **Quién la lee:** el dueño, quien la emitió y un veterinario con cita vigente de la mascota. La administración ve número, fecha, estado y profesional, y en la atención no recibe motivo, temperatura, hallazgos ni diagnóstico. El estilista, nada. Cada consulta y descarga queda en `formula_acceso`.
+- **Anula** quien la emitió; la administración solo si esa persona está desactivada. Siempre con motivo (quién y cuándo quedan). El PDF guardado no se reescribe: la copia «ANULADA» se arma al descargar.
+- Al emitir, los medicamentos pasan a «qué toma ahora» y los exámenes quedan pendientes; al anular se retiran sin borrarse. Las alergias que agregue el veterinario quedan en la ficha. Un examen ya pedido al registrar la atención pasa a la fórmula sin duplicarse, y repetir el mismo registro de atención no lo duplica. Los medicamentos de fórmula no gastan el tope de la ficha.
+- Se genera de a una (cola en el proceso). El día 1 es el de la emisión; un medicamento puede empezar después, nunca antes.
+- Sin razón social o NIT configurados (`EMPRESA_RAZON_SOCIAL`, `EMPRESA_NIT`), esa línea no se imprime. `borrador: true` marca la vista previa.
+- La supresión de una cuenta es manual: las fórmulas no se borran en cascada; cuánto conservarlas está por confirmar.
 
 ### Debe confirmarlo un abogado
 - Validez de la firma en imagen; si hace falta firma manuscrita o electrónica certificada.
@@ -99,4 +98,4 @@ Fuentes: Inter y Bricolage Grotesque en TTF estáticas, con su licencia OFL. Có
 - Los nombres «Primera, Después, Luego, Etapa 4…» y el texto «Revisado antes de formular».
 
 ## Pruebas
-`tests/formula_pdf.test.js`. Vista previa con datos ficticios: `npm run formula:preview` (carpeta `.formula-preview/`, no se versiona).
+`tests/formula_pdf.test.js` y `tests/formulas_api.test.js`. Vista previa con datos ficticios: `npm run formula:preview` (carpeta `.formula-preview/`, no se versiona).

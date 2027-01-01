@@ -3,6 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { ahoraNegocio, fechaLarga } from '../../utils/tiempo.js';
 import { exigir as exigirConsentimiento } from '../consentimientos/consentimientos.service.js';
 import { accesoSalud } from './acceso.js';
+import { textoDuracion } from '../formulas/formulas.etapas.js';
 import { claveVacuna, vacunasAplicadas } from './vacunas.js';
 
 /**
@@ -42,6 +43,7 @@ export const vacunasInformadas = (idMascota) => vigentes('vacunas', idMascota);
 
 /** ¿Es un registro que esta persona puede corregir o retirar? Cada quien, solo lo suyo; el cliente, mientras no esté verificado. */
 function esSuyo(user, acceso, fila) {
+  if (fila.id_formula) return false; // viene de una fórmula: no se edita; si está mal, se anula la fórmula
   if (user.rol === 'Cliente') return fila.origen === 'cliente';
   return acceso.idPersonal != null && fila.origen === 'veterinario' && fila.id_personal === acceso.idPersonal;
 }
@@ -64,6 +66,46 @@ function presentar(user, acceso, tipo, fila) {
   };
 }
 
+/**
+ * Lo que viene de una fórmula, con sus etapas: la dosis que se muestra es la de la etapa de HOY (o la primera, si aún no empieza).
+ * Es contenido clínico de la fórmula: la administración no lo recibe.
+ */
+async function medicamentosConEtapas(user, acceso, filas) {
+  const visibles = filas.filter((f) => !f.id_formula || user.rol !== 'Administrador');
+  const items = visibles.filter((f) => f.id_item).map((f) => f.id_item);
+  const etapas = items.length
+    ? (await query(
+      `SELECT e.id_item, e.dosis, e.frecuencia, e.duracion, e.dias, e.inicio, e.fin, f.consecutivo, (f.emitida_en AT TIME ZONE 'America/Bogota')::date AS emision
+         FROM formula_etapa e JOIN formula_item i ON i.id_item = e.id_item JOIN formula f ON f.id_formula = i.id_formula
+        WHERE e.id_item = ANY($1) ORDER BY e.id_item, e.orden`, [items])).rows
+    : [];
+  const hoy = ahoraNegocio().fecha;
+  return visibles.map((fila) => {
+    const base = presentar(user, acceso, 'medicamentos', fila);
+    const suyas = etapas.filter((e) => e.id_item === fila.id_item);
+    if (!suyas.length) return { ...base, formula: null, etapas: [] };
+    const actual = suyas.findLast((e) => String(e.inicio) <= hoy) ?? suyas[0];
+    return {
+      ...base,
+      dosis: actual.dosis,
+      frecuencia: actual.frecuencia,
+      formula: { id_formula: fila.id_formula, consecutivo: suyas[0].consecutivo },
+      etapas: suyas.map((e) => ({
+        dosis: e.dosis, frecuencia: e.frecuencia,
+        duracion: textoDuracion({ tipo: e.duracion, dias: e.dias, inicio: String(e.inicio), fin: e.fin && String(e.fin) }, String(e.emision)),
+      })),
+    };
+  });
+}
+
+/** Exámenes que pidió un veterinario y siguen pendientes (los resultados se suben en H3). La administración no los recibe. */
+async function examenesPendientes(user, idMascota) {
+  if (user.rol === 'Administrador') return [];
+  return (await query(
+    `SELECT id_examen, nombre, nota, estado, creado_en FROM examen_solicitado
+      WHERE id_mascota = $1 AND estado = 'pendiente' ORDER BY id_examen DESC`, [idMascota])).rows;
+}
+
 /** Todo lo vigente de la mascota. Con alcance 'cuidados', solo alergias y condiciones: lo demás viaja vacío. */
 export async function listar(user, idMascota) {
   const acceso = await accesoSalud(user, idMascota);
@@ -77,8 +119,9 @@ export async function listar(user, idMascota) {
   return {
     alcance: acceso.alcance,
     condiciones: condiciones.map(ver('condiciones')),
-    medicamentos: medicamentos.map(ver('medicamentos')),
+    medicamentos: await medicamentosConEtapas(user, acceso, medicamentos),
     vacunas: vacunas.map(ver('vacunas')),
+    examenes: completo ? await examenesPendientes(user, idMascota) : [],
   };
 }
 
@@ -201,7 +244,9 @@ export async function crear(user, idMascota, tipo, datos) {
     if (mascota.estado !== 'Activa') throw AppError.negocio('MASCOTA_INACTIVA', `${mascota.nombre} está dada de baja: no se pueden agregar datos nuevos`);
     const { tabla, pk, retirada, campos } = TIPOS[tipo];
     const n = (await db.query(
-      `SELECT count(*)::int AS total, count(*) FILTER (WHERE ${retirada} IS NULL)::int AS vigentes FROM ${tabla} WHERE id_mascota = $1`,
+      // Lo que viene de una fórmula no gasta el tope: nadie puede retirarlo.
+      `SELECT count(*)::int AS total, count(*) FILTER (WHERE ${retirada} IS NULL)::int AS vigentes FROM ${tabla} WHERE id_mascota = $1
+        ${tipo === 'medicamentos' ? 'AND id_formula IS NULL' : ''}`,
       [idMascota])).rows[0];
     if (n.vigentes >= TOPES[tipo] || n.total >= TOPES[tipo] * FACTOR_TOTAL) {
       throw AppError.negocio('LIMITE_REGISTROS', 'Llegaste al máximo de registros de este tipo. Escríbenos por «Necesito ayuda» si necesitas agregar más.');

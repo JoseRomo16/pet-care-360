@@ -604,6 +604,13 @@ Las tablas del Administrador (Panel, Citas, Catálogo, Personal) se recorren sin
 ### Signature: acceso de marca
 Pantallas de acceso y registro: panel pino profundo con el isotipo y «PETCARE 360°», el lema en Display Bricolage Grotesque blanco («El cuidado de tu mascota llega a tu puerta.»), una bajada en #BFD8CF y, en escritorio, la ilustración de la casa con huellas mango y arco bugambilia, y tres puntos con íconos en bugambilia, turquesa y mango claros sobre cuadros pino elevado. La tarjeta del formulario lleva el título en pino y cierra con un pie menta («¿Aún no tienes cuenta? Crea tu cuenta»). En móvil la franja pino lleva dos huellas decorativas y el panel blanco sube sobre ella con esquinas de 24 px; la variante compacta oculta lema y bajada.
 
+### Atención por pasos y fórmula (turno 5, `atencion.css` y `formulas.css`)
+- **Diálogo largo** (`Dialogo completo`): 44rem en escritorio; bajo 760 px ocupa toda la pantalla, sin animación de entrada.
+- **Pasos** (`.pc-pasos-atencion`): fila de cápsulas de 44 px que se desplaza; la actual lleva borde de 2 px y negrita (no depende del color) y `aria-current="step"`. Se puede saltar a cualquiera y la fila se desplaza hasta el actual. Lo que se agrega (medicamento, etapa o examen) recibe el foco.
+- **Pie fijo** (`.pc-atencion-pie`): «Atrás», «Siguiente» y la acción principal («Guardar tratamiento», «Revisar y emitir» o «Emitir fórmula»), siempre a la vista; si falta la firma o la tarjeta, «Guardar tratamiento» queda además como secundario; al dar error se va al paso y el campo recibe el foco.
+- **Borrador:** se avisa con «Recuperamos tu borrador» y «Descartar borrador».
+- **Fórmula en la visita:** región «Fórmula» con número, fecha, profesional, chip «Vigente» o «Anulada», «Descargar PDF» y «Anular» solo a quien puede.
+
 ## Motion
 
 - **Rápida** 120 ms: hover, presión de botones (`scale(.98)`), tarjetas (`scale(.99)`), cambios de color, opciones de llegada.

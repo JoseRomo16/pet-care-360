@@ -1,14 +1,23 @@
 import type { ReactNode } from 'react'
 import { Clock, MapPin, Navigation, Phone, Pill, Scissors, ShieldCheck, Stethoscope, TriangleAlert, UserRound } from 'lucide-react'
 import { esEstetica, textosAtencion } from '../lib/atencion'
-import type { CitaDetalle } from '../lib/types'
+import type { CitaDetalle, Tratamiento } from '../lib/types'
 import { edad, fechaCorta, fechaLarga, hora, NOMBRE_ESPECIE } from '../lib/format'
 import { ChipEstado, ProgresoCita, Seccion } from './ui'
 import { IconoEspecie } from './Filas'
 import { EstadoEnCamino } from './Visita'
+import { SeccionFormulas } from './Formulas'
 import { estadoVisible, lugarDeVisita, urlMapa } from '../lib/citas'
 
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+const gradosC = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 })
+
+/** Lo que se encontró en la consulta: solo lo que venga registrado. */
+function valoracion(t: Tratamiento): [string, string][] {
+  const temperatura = t.temperatura_c == null || t.temperatura_c === '' ? null : `${gradosC.format(Number(t.temperatura_c))}\u00a0°C`
+  return ([['Motivo de la consulta', t.motivo], ['Temperatura', temperatura], ['Hallazgos', t.hallazgos], ['Diagnóstico', t.diagnostico]] as const)
+    .flatMap(([etiqueta, valor]) => (valor ? [[etiqueta, valor]] : []))
+}
 
 /**
  * Información de seguridad de la mascota para quien entra a la casa (profesional y administrador): alergias y condiciones
@@ -45,6 +54,7 @@ export function AlertaSalud({ mascota, variante = 'ficha' }: { mascota: CitaDeta
 
 /** Ficha de la cita compartida por los tres roles; cada rol añade sus acciones. */
 export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: ReactNode }) {
+  const datosValoracion = cita.tratamiento ? valoracion(cita.tratamiento) : []
   const progreso = <ProgresoCita estado={cita.estado} enCamino={!!cita.en_camino_desde} sinProgramar={cita.cancelada_por_pago} />
   // El aviso «en camino» es para quien espera en casa; el profesional lo gestiona en su barra.
   const enCamino = cita.estado === 'Confirmada' && cita.en_camino_desde && cita.llegada_estimada && (
@@ -112,6 +122,11 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
               <span className="pc-tarjeta__titulo">{cita.tratamiento.tipo_tratamiento}</span>
             </div>
             <p className="pc-texto">{cita.tratamiento.descripcion}</p>
+            {datosValoracion.length > 0 && (
+              <dl className="pc-tratamiento__datos">
+                {datosValoracion.map(([etiqueta, valor]) => <div key={etiqueta}><dt>{etiqueta}</dt><dd>{valor}</dd></div>)}
+              </dl>
+            )}
             <dl className="pc-datos">
               {cita.tratamiento.medicamentos && (<><dt><Pill size={16} role="img" aria-label={esEstetica(cita.categoria) ? 'Productos usados' : 'Medicamentos'} /></dt>
                 <dd>{cita.tratamiento.medicamentos}{cita.tratamiento.dosis ? `, ${cita.tratamiento.dosis}` : ''}</dd></>)}
@@ -121,6 +136,8 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
           </div>
         </Seccion>
       )}
+
+      <SeccionFormulas idMascota={cita.id_mascota} idCita={cita.id_cita} titulo="Fórmula" />
 
       {children}
 

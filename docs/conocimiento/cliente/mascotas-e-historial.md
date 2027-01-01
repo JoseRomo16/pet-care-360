@@ -3,10 +3,11 @@ id: cliente-mascotas-historial
 titulo: ¿Cómo registro a mi mascota y veo su historial de salud y vacunas?
 audiencia: [cliente]
 visibilidad: publica
-temas: [mascota, registrar mascota, historial, vacunas, vacuna anterior, medicamentos, alergias, enfermedades, vacuna vencida, peso, tratamientos, autorización de salud, dar de baja]
+temas: [mascota, registrar mascota, historial, fórmula, exámenes, vacunas, vacuna anterior, medicamentos, alergias, enfermedades, vacuna vencida, peso, tratamientos, autorización de salud, dar de baja]
 errores: [CONSENTIMIENTO_REQUERIDO]
 fuentes:
   - apps/api/specs/features/02-mascotas.md
+  - apps/api/specs/features/14-formula-medica.md
   - apps/api/specs/features/09-notificaciones.md
   - apps/web/src/pages/cliente/Mascotas.tsx
   - apps/web/src/pages/cliente/Salud.tsx
@@ -70,3 +71,6 @@ Sí, por correo, cuando se acerca el próximo control de tu mascota. Puedes apag
 
 ## ¿Quién puede ver el historial de mi mascota?
 Lo ves tú, la administración y el veterinario que confirmó una visita con tu mascota, hasta 30 días después de esa visita. Quien va por estética solo ve las alergias y enfermedades, para cuidarla bien. Otro cliente no puede verlo.
+
+## ¿Dónde veo la fórmula que me dio el veterinario?
+En la visita (en «Citas», ábrela) o en la ficha de tu mascota, pestaña «Historial», en «Fórmulas». Toca «Descargar PDF». Los medicamentos aparecen también en «Medicamentos», con sus etapas; no se pueden editar. Si el veterinario la anula, la descarga dice «ANULADA» con la fecha y el motivo, y deja de aparecer en lo que toma ahora. Los exámenes que pidió quedan en «Exámenes solicitados».

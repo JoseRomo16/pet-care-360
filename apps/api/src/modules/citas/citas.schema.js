@@ -54,6 +54,14 @@ export const tratamientoSchema = z.object({
   dosis: z.string().max(100).optional(),
   recomendaciones: z.string().max(2000).optional(),
   proximo_control: z.string().date().optional(),
+  // Valoración: queda en la historia; no se imprime en la fórmula.
+  motivo: z.string().max(500).optional(),
+  temperatura_c: z.number().min(30, 'La temperatura mínima es 30 °C').max(45, 'La temperatura máxima es 45 °C')
+    .refine((v) => Math.abs(v * 10 - Math.round(v * 10)) < 1e-9, 'Máximo 1 decimal').optional(),
+  hallazgos: z.string().max(2000).optional(),
+  diagnostico: z.string().max(1000).optional(),
+  // Exámenes pedidos sin fórmula (con fórmula, van en ella).
+  examenes: z.array(z.object({ nombre: z.string().trim().min(1).max(120), nota: z.string().trim().max(200).optional() }).strict()).max(15).optional(),
   // Peso medido en la atención; también actualiza mascota.peso_kg.
   peso_kg: pesoKg
     .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9, 'Máximo 2 decimales')

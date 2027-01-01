@@ -399,7 +399,7 @@ describe('documento PDF', () => {
       const vistos = [];
       registerHooks({ load(url, ctx, next) { vistos.push(url); return next(url, ctx); } });
       await import(${JSON.stringify(new URL('../src/app.js', import.meta.url).href)});
-      const antes = vistos.filter((u) => /pdfkit|fontkit|modules\\/formulas/.test(u)).length;
+      const antes = vistos.filter((u) => /pdfkit|fontkit/.test(u)).length;
       await import(${JSON.stringify(new URL('../src/modules/formulas/formulas.pdf.js', import.meta.url).href)});
       console.log(JSON.stringify([antes, vistos.length > 50, vistos.some((u) => /pdfkit|fontkit/.test(u))]));
       process.exit(0);`;

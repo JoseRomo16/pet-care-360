@@ -1,3 +1,4 @@
+import { borrarBorradores, borrarBorradoresVencidos } from './borrador'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
@@ -19,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const abrir = useCallback((s: Sesion) => {
     qc.clear()
+    borrarBorradoresVencidos()
     guardarSesion(s)
     return s.usuario
   }, [qc])
@@ -27,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     abrir(await apiFetch<Sesion>('POST', '/auth/login', { body: { correo, contrasena }, anonimo: true })), [abrir])
 
   const cerrarSesion = useCallback(() => {
+    borrarBorradores() // tienen datos de salud: no quedan en el dispositivo
     guardarSesion(null)
     qc.clear()
   }, [qc])

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { avisoPesoPocoComun, leerPeso, PESO_MAXIMO_KG } from '../src/lib/peso'
 import { clienteActivo, registrarMascota } from './support/api'
 import { citaConfirmadaEn, sql } from './support/bd'
@@ -10,6 +10,9 @@ import { iniciarSesion } from './support/sesion'
 
 const hoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
 const masDias = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
+
+const paso = (dialogo: Locator, nombre: string) =>
+  dialogo.getByRole('navigation', { name: 'Pasos de la atención' }).getByRole('button', { name: nombre }).click()
 
 async function mascotaNueva() {
   const nombre = nombreMascota()
@@ -59,8 +62,11 @@ test('A2 · próximo control después de la visita y nunca en el pasado; el peso
   await page.goto(`/personal/citas/${id}`)
   await page.getByRole('button', { name: 'Registrar tratamiento' }).click()
   const dialogo = page.getByRole('dialog', { name: `Tratamiento de ${m.nombre}` })
+  await paso(dialogo, 'Recomendaciones')
   await expect(dialogo.getByLabel('Próximo control')).toHaveAttribute('min', hoyBogota()) // visita de hace 3 días: no se propone una fecha que ya pasó
+  await paso(dialogo, 'Tratamiento')
   await dialogo.getByLabel('Descripción').fill('Control sin novedad.')
+  await paso(dialogo, 'Valoración')
   const peso = dialogo.getByLabel('Peso (kg)')
   const guardar = dialogo.getByRole('button', { name: 'Guardar tratamiento' })
 
