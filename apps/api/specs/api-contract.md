@@ -177,7 +177,7 @@ días → `Por vencer`; después → `Al día`. Orden: Vencida, Por vencer, Al d
 | GET | `/mascotas/:id/formulas` | Los mismos | Lista: número, fecha, estado, profesional, `puede_descargar`, `puede_anular`. |
 | POST | `/formulas/:id/anular` | Quien la emitió; Administrador solo si esa persona está desactivada | `{ motivo }` (3–300). El PDF original no cambia; la descarga muestra «ANULADA». Ya anulada → 409 `FORMULA_ANULADA`. |
 
-`POST /citas/:id/tratamiento` admite además `motivo`, `temperatura_c` (30–45), `hallazgos`, `diagnostico` y `examenes[{ nombre, nota? }]`. `GET /mascotas/:id/salud` suma `examenes` (pendientes) y, en los medicamentos que vienen de una fórmula, `formula` y `etapas`.
+`POST /citas/:id/tratamiento` admite además `motivo`, `temperatura_c` (30–45), `hallazgos`, `diagnostico` y `examenes[{ nombre, nota? }]`: esos cinco solo los registra el médico veterinario asignado (estilista o administración → 403 `SIN_PERMISO`). `GET /mascotas/:id/salud` suma `examenes` (pendientes) y, en los medicamentos que vienen de una fórmula, `formula` y `etapas`.
 
 ## Transiciones de estado de CITA
 

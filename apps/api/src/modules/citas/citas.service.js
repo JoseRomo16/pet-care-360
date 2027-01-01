@@ -10,7 +10,7 @@ import * as avisos from '../notificaciones/notificaciones.service.js';
 import { hayChoque, citasOcupadas } from '../../utils/agenda.js';
 import { exigirCobertura } from './cobertura.js';
 import { personalAsignableSql } from '../personal/asignable.js';
-import { condicionesParaCita } from '../salud/acceso.js';
+import { condicionesParaCita, VETERINARIO } from '../salud/acceso.js';
 import { registrarProduccion } from '../finanzas/produccion.js';
 
 // Jornada de atención a domicilio (spec 07): 08:00–18:00 en pasos de 30 min.
@@ -1011,6 +1011,11 @@ export async function registrarTratamiento(user, idCita, data) {
     }]);
   }
   // El peso medido en la atención también pasa a ser el peso actual de la mascota.
+  // La valoración clínica y los exámenes son del médico veterinario asignado: ni el estilista ni la administración.
+  const conClinico = ['motivo', 'temperatura_c', 'hallazgos', 'diagnostico'].some((k) => data[k] != null) || !!data.examenes?.length;
+  if (conClinico && !(user.rol === 'Personal' && cita.personal.cargo === VETERINARIO)) {
+    throw AppError.sinPermiso('La valoración clínica y los exámenes los registra un médico veterinario');
+  }
   const valores = [idCita, data.tipo_tratamiento, data.descripcion, data.medicamentos ?? null,
     data.dosis ?? null, data.recomendaciones ?? null, data.proximo_control ?? null,
     data.peso_kg ?? null, data.motivo ?? null, data.temperatura_c ?? null, data.hallazgos ?? null, data.diagnostico ?? null];

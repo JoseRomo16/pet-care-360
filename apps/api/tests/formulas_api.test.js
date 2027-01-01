@@ -11,14 +11,19 @@ import { closePool, query } from '../src/config/db.js';
 import { empresa } from '../src/config/empresa.js';
 import { ahoraNegocio } from '../src/utils/tiempo.js';
 
-afterAll(closePool);
+// La base se comparte entre archivos: los veterinarios de esta prueba no pueden quedar libres en la agenda de las demás.
+const creados = [];
+afterAll(async () => {
+  await query(`UPDATE personal SET estado = 'Inactivo' WHERE id_personal = ANY($1::int[])`, [creados]);
+  await closePool();
+});
 
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 const api = (metodo, ruta, token) => { const r = request(app)[metodo](`/api/v1${ruta}`); return token ? r.set(auth(token)) : r; };
 const binario = (r) => r.buffer(true).parse((res, listo) => { const partes = []; res.on('data', (d) => partes.push(d)); res.on('end', () => listo(null, Buffer.concat(partes))); });
 const hoy = () => ahoraNegocio().fecha;
 const masDias = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
-const hueco = crearHuecos(40);
+const hueco = crearHuecos(2500); // rango propio (ver los demás archivos de pruebas)
 
 async function textoPdf(bytes) {
   const doc = await getDocumentProxy(new Uint8Array(bytes));
@@ -64,6 +69,7 @@ async function profesional(cargo, extra = {}) {
   expect(r.status).toBe(201);
   await api('post', '/auth/activar').send({ token: r.body.token_dev, contrasena: 'ClavePropia9' });
   const login = await api('post', '/auth/login').send({ correo, contrasena: 'ClavePropia9' });
+  creados.push(r.body.id_personal);
   return { token: login.body.token, id: r.body.id_personal };
 }
 
@@ -391,6 +397,24 @@ describe('Qué toma ahora, exámenes y datos', () => {
     expect(texto).toContain(f.consecutivo);
     expect(texto).toContain('Ecografía');
     expect(texto).not.toMatch(/"firma":"/);
+  });
+});
+
+describe('Quién registra la valoración clínica', () => {
+  it('ni un estilista ni la administración guardan valoración clínica ni piden exámenes', async () => {
+    const { rows: [{ id_personal: idDiana }] } = await query(`SELECT id_personal FROM personal WHERE correo = 'diana.estetica@vetsur.co'`);
+    const { rows: [{ id_servicio }] } = await query(
+      `SELECT s.id_servicio FROM servicio s WHERE s.categoria ILIKE 'est%' AND s.estado = 'Activo' ORDER BY s.id_servicio LIMIT 1`);
+    const idCita = await cita(await mascotaNueva(), { personal: idDiana, servicio: id_servicio, estado: 'Realizada' });
+    const base = { tipo_tratamiento: 'Baño', descripcion: 'Baño y corte.' };
+    for (const token of [diana, admin]) {
+      for (const extra of [{ diagnostico: 'Dermatitis' }, { hallazgos: 'Piel irritada' }, { examenes: [{ nombre: 'Raspado' }] }]) {
+        const r = await api('post', `/citas/${idCita}/tratamiento`, token).send({ ...base, ...extra });
+        expect(r.status, JSON.stringify(extra)).toBe(403);
+      }
+    }
+    expect((await query('SELECT 1 FROM examen_solicitado WHERE id_cita = $1', [idCita])).rowCount).toBe(0);
+    expect((await api('post', `/citas/${idCita}/tratamiento`, diana).send(base)).status).toBe(201);
   });
 });
 
