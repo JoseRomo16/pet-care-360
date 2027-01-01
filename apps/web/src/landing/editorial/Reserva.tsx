@@ -18,9 +18,9 @@ function Formulario({ inicial, servicios, onCerrar }: Omit<Props, 'abierta'>) {
   const navegar = useNavigate()
   const [servicio, setServicio] = useState(inicial || servicios[0]?.nombre || '')
   const config = useConfiguracion().data
-  // Primer día con cupo según la anticipación mínima de la API (hoy, o mañana si ya no cabe una visita); lo que la persona
+  // Primer día con atención y con cupo según la anticipación mínima de la API (nunca un festivo); lo que la persona
   // elija a mano se respeta.
-  const sugerido = primerDiaAgendable(config?.cita_antelacion_min)
+  const sugerido = primerDiaAgendable(config?.cita_antelacion_min, undefined, config?.festivos)
   const [elegido, setElegido] = useState<string>()
   const fecha = elegido && elegido >= sugerido ? elegido : sugerido
   const [hora, setHora] = useState('09:00')

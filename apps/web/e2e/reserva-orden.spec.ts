@@ -40,7 +40,11 @@ test('elegir la hora antes que la mascota lleva el foco a lo que falta: la masco
 
 test('elegida la hora, el día no cambia solo aunque pase el tiempo', async ({ page }) => {
   const [mascota] = await entrar(page, 'reloj')
-  // Las horas son fijas: la prueba trata del reloj del navegador, no del de la API.
+  // Fecha, horas y festivos fijos: la prueba trata del reloj del navegador, no del día en que corre.
+  await page.route('**/api/v1/configuracion', (ruta) => ruta.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { ciudades: ['Pasto'], cita_antelacion_min: 120, cita_traslado_min: 30, festivos: [] },
+  }))
   await page.route('**/citas/disponibilidad?**', async (ruta) => {
     const fecha = new URL(ruta.request().url()).searchParams.get('fecha')!
     await ruta.fulfill({
@@ -49,9 +53,8 @@ test('elegida la hora, el día no cambia solo aunque pase el tiempo', async ({ p
     })
   })
   // Consulta de 40 min con 2 h de anticipación: hasta las 3:00 p. m. todavía cabe hoy (último inicio 5:00 p. m.).
-  // El «hoy» es el real: la sesión vence en un día y la web la compara con el reloj del navegador.
-  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
-  await page.clock.install({ time: new Date(`${hoy}T14:55:00-05:00`) })
+  // Es un miércoles pasado: la web cierra la sesión si su reloj va más allá del vencimiento del token.
+  await page.clock.install({ time: new Date('2026-08-05T14:55:00-05:00') })
   await page.goto('/cliente/agendar')
   await page.getByRole('button', { name: new RegExp(`^${mascota}`) }).click()
   await page.getByRole('button', { name: /^Consulta general/ }).click()

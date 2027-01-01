@@ -24,10 +24,18 @@ function minutosAhora(): number {
  * Primer día en que vale la pena buscar horarios: hoy, o mañana si ya no quedaría un cupo con la anticipación mínima
  * (la fija la API: `cita_antelacion_min` de GET /configuracion). La jornada es de 08:00 a 18:00 en franjas de 30 minutos y
  * la visita debe terminar antes del cierre, así que el último inicio posible depende de la duración del servicio.
+ * Los festivos (`festivos` de GET /configuracion) no se proponen: se pasa al siguiente día en que sí se atiende.
  */
-export function primerDiaAgendable(antelacionMin = 0, duracionMin = 20): string {
+export function primerDiaAgendable(antelacionMin = 0, duracionMin = 20, festivos?: { fecha: string }[]): string {
   const ultimoInicio = Math.floor((18 * 60 - duracionMin) / 30) * 30
-  return minutosAhora() + antelacionMin <= ultimoInicio ? hoyISO() : sumarDias(hoyISO(), 1)
+  return siguienteDiaAtendido(minutosAhora() + antelacionMin <= ultimoInicio ? hoyISO() : sumarDias(hoyISO(), 1), festivos)
+}
+
+/** El mismo día, o el siguiente que no sea festivo. */
+export function siguienteDiaAtendido(iso: string, festivos: { fecha: string }[] = []): string {
+  let dia = iso
+  while (festivos.some((f) => f.fecha === dia)) dia = sumarDias(dia, 1)
+  return dia
 }
 
 /** Suma días a una fecha de calendario. */
