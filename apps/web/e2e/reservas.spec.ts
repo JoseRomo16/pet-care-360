@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { nombreFestivo } from '../../api/src/utils/festivos.js'
 import { elegirDia } from './support/calendario'
 import { clienteActivo, diaFuturo, pagarCita, registrarMascota } from './support/api'
 import { sql } from './support/bd'
@@ -138,7 +139,13 @@ test('Agendar propone el primer día en que cabe una visita con 2 h de anticipac
   const hoyCabe = (m: number) => m + ANTICIPACION_MIN <= ULTIMO_INICIO_CONSULTA
   // Cerca del límite de las 3:00 p. m. el resultado depende de qué lado del minuto cayó la carga: no se afirma nada.
   if (hoyCabe(antes) === hoyCabe(despues)) {
-    await expect(elegido).toHaveAccessibleName(hoyCabe(antes) ? /^Hoy \d+ \S+( Festivo)?, hoy$/ : /, mañana$/)
+    // El primero con atención: un festivo no se propone.
+    const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
+    const masDias = (n: number) => new Date(Date.parse(`${hoy}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+    let n = hoyCabe(antes) ? 0 : 1
+    while (nombreFestivo(masDias(n))) n += 1
+    const completa = new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${masDias(n)}T00:00:00Z`))
+    await expect(elegido).toHaveAccessibleName(n === 0 ? /^Hoy \d+ \S+, hoy$/ : n === 1 ? /, mañana$/ : new RegExp(`, ${completa}$`))
   }
 
   await test.step('ninguna hora de hoy es anterior a ahora + 2 h (ni siquiera tachada)', async () => {

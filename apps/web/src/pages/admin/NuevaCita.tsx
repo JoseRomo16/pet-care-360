@@ -9,6 +9,7 @@ import type { Horario, MascotaEncontrada } from '../../lib/types'
 import { Alerta, AlertaError, AreaTexto, Avatar, Boton, Campo, Consulta, Datos, Encabezado, ErrorCarga, Vacio } from '../../components/ui'
 import { IconoEspecie } from '../../components/Filas'
 import { SelectorHorario } from '../../components/SelectorHorario'
+import { useConfiguracion } from '../../lib/configuracion'
 import { useAviso } from '../../components/aviso-context'
 
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
@@ -42,9 +43,10 @@ export default function NuevaCita() {
   const navegar = useNavigate()
   const qc = useQueryClient()
   const avisar = useAviso()
+  const config = useConfiguracion().data
 
   const servicio = servicios.data?.find((s) => s.id_servicio === idServicio)
-  const fecha = diaElegido ?? primerDiaAgendable(0, servicio?.duracion_min)
+  const fecha = diaElegido ?? primerDiaAgendable(0, servicio?.duracion_min, config?.festivos)
   const campos = erroresPorCampo(programar.error)
 
   function buscar(e: FormEvent) {
@@ -127,7 +129,7 @@ export default function NuevaCita() {
         {mascota && servicio && (
           <Paso n={3} titulo="Día y hora">
             <SelectorHorario idServicio={servicio.id_servicio} fecha={fecha} horario={horario}
-              onFecha={(d) => { setDiaElegido(d); setHorario(undefined); programar.reset() }} onHorario={(h) => { setHorario(h); programar.reset() }} />
+              onFecha={(d) => { setDiaElegido(d); setHorario(undefined); programar.reset() }} onHorario={(h) => { setDiaElegido(fecha); setHorario(h); programar.reset() }} />
           </Paso>
         )}
 

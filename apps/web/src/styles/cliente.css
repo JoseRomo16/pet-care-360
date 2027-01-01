@@ -207,6 +207,17 @@
   .pc-agendar__nota { text-align: left; }
   /* En escritorio el resumen está en la columna lateral; la barra solo aparece cuando ya se puede confirmar. */
   .pc-agendar__barra-resumen, .pc-agendar__barra[data-listo='false'] { display: none; }
+  /* Confirmar es largo: el botón queda pegado al borde inferior, y lo enfocado no queda debajo. */
+  .pc-agendar__barra.pc-barra-accion {
+    position: sticky;
+    bottom: var(--pc-space-3);
+    padding: var(--pc-space-3) var(--pc-space-5);
+    background: var(--pc-color-bg-elevated);
+    border: 1px solid var(--pc-color-border);
+    border-radius: var(--pc-radius-lg);
+    box-shadow: var(--pc-shadow-raised);
+  }
+  html:has(.pc-agendar__barra[data-listo='true']) { scroll-padding-bottom: 6rem; }
 }
 /* Resumen del paso 3: filas con filetes directamente en la tarjeta (sin panel anidado). */
 .pc-agendar__resumen-paso { padding-bottom: var(--pc-space-4); border-bottom: 1px solid var(--pc-color-border); }
