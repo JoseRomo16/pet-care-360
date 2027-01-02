@@ -4,12 +4,12 @@ titulo: ¿Cómo manejo el Panel y las citas?
 audiencia: [administrador]
 visibilidad: interna
 temas: [panel, citas, reprogramar, cambiar profesional, cancelar, no atendida, plan]
-errores: [CITA_NO_REASIGNABLE, CITA_YA_INICIADA, CITA_MODIFICADA, YA_DEVUELTA, PRODUCCION_LIQUIDADA, MOTIVO_REQUERIDO]
+errores: [CITA_NO_REASIGNABLE, CITA_YA_INICIADA, CITA_MODIFICADA, YA_DEVUELTA, PRODUCCION_LIQUIDADA, MOTIVO_REQUERIDO, FORMULA_VIGENTE]
 fuentes:
   - apps/api/specs/features/05-citas.md
   - apps/web/src/pages/admin/Panel.tsx
   - apps/web/src/pages/admin/NuevaCita.tsx
-revisado: 2026-12-31
+revisado: 2027-01-01
 ---
 
 ## ¿Qué muestra el Panel y qué hago con cada cifra?
@@ -38,3 +38,5 @@ Si la cita muestra que el plan venció, pulsa **Ampliar vigencia**, elige la fec
 
 ## ¿Qué veo de una fórmula veterinaria?
 En la visita, en «Fórmula»: número, fecha, estado y profesional. No ves los medicamentos ni puedes descargarla. Solo puedes anularla si el veterinario que la emitió está **desactivado**: pulsa «Anular», escribe el motivo y pulsa «Anular fórmula». Queda quién la anuló y cuándo.
+
+Con una fórmula **vigente**, la visita no se puede cancelar ni marcar como no atendida (ni «El cliente no estuvo» ni «El profesional no asistió»). Primero la anula el veterinario que la emitió o, si está desactivado, tú.

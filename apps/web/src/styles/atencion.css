@@ -25,6 +25,11 @@
 }
 .pc-pasos-atencion__paso[aria-current='step'] { border-width: 2px; border-color: var(--pc-color-text); font-weight: 700; }
 .pc-pasos-atencion__numero { font-variant-numeric: tabular-nums; }
+/* En escritorio caben todos sin desplazar: la ventana es un poco más ancha y, si son siete, pueden pasar a otra línea. */
+@media (min-width: 760px) {
+  .pc-dialogo--completo { width: min(48rem, calc(100vw - 2 * var(--pc-space-4))); }
+  .pc-pasos-atencion { flex-wrap: wrap; overflow-x: visible; }
+}
 
 .pc-atencion-pie {
   position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--pc-space-2);

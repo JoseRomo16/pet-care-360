@@ -529,3 +529,92 @@ describe('Lo que dice la ficha sobre alergias o condiciones', () => {
     expect(await guardado(f.id_formula)).toEqual({ lista: [], revisadas: true });
   });
 });
+
+// Una fórmula vigente es de una visita que ocurrió: no puede quedar «Cancelada» ni «No atendida» sin anularla antes.
+describe('Fórmula vigente y estado de la visita', () => {
+  beforeAll(async () => { await api('post', '/formulas/mi-firma', carlos).send({ imagen: png() }).expect(200); });
+  const pasar = (idCita, token, cuerpo) => api('patch', `/citas/${idCita}/estado`, token).send(cuerpo);
+  const estadoDe = async (idCita) => (await query('SELECT estado FROM cita WHERE id_cita = $1', [idCita])).rows[0].estado;
+  const rechazada = async (r, idCita, estado = 'Confirmada') => {
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    expect(r.body.error.code).toBe('FORMULA_VIGENTE');
+    expect(r.body.error.message).toMatch(/anular/i);
+    expect(await estadoDe(idCita)).toBe(estado);
+  };
+
+  it('no la cancela la administración ni queda «No atendida»; tras anularla, sí', async () => {
+    const { idCita, f } = await emitida();
+    await rechazada(await pasar(idCita, admin, { estado: 'Cancelada', nota: 'Prueba' }), idCita);
+    await llegaElDiaDe(idCita, { minutosDespues: 20 });
+    for (const [token, cuerpo] of [
+      [carlos, { estado: 'No atendida', nota: 'Nadie abrió' }],
+      [admin, { estado: 'No atendida', motivo: 'Profesional no asistió', nota: 'Prueba' }],
+    ]) await rechazada(await pasar(idCita, token, cuerpo), idCita);
+    await api('post', `/formulas/${f.id_formula}/anular`, carlos).send({ motivo: 'Se cancela la visita' }).expect(200);
+    await pasar(idCita, admin, { estado: 'Cancelada', nota: 'Prueba' }).expect(200);
+  });
+
+  it('tampoco la cancela el cliente (visita reprogramada con la fórmula ya emitida)', async () => {
+    const { idCita } = await emitida();
+    const { fecha, hora_inicio: hora } = hueco();
+    await query(`UPDATE cita SET fecha = $2, hora_inicio = $3::time, hora_fin = $3::time + interval '30 minutes' WHERE id_cita = $1`, [idCita, fecha, hora]);
+    await rechazada(await pasar(idCita, dueno.token, { estado: 'Cancelada' }), idCita);
+  });
+
+  it('con quien la emitió desactivado, el mensaje manda a la administración, que la anula y cancela', async () => {
+    const otro = await profesional('Médico veterinario', { tarjeta_profesional: 'TP-556' });
+    await api('post', '/formulas/mi-firma', otro.token).send({ imagen: png() }).expect(200);
+    const idCita = await cita(await mascotaNueva(), { personal: otro.id });
+    const f = (await emitir(idCita, receta(), otro.token)).body;
+    await query(`UPDATE personal SET estado = 'Inactivo' WHERE id_personal = $1`, [otro.id]);
+    const r = await pasar(idCita, admin, { estado: 'Cancelada', nota: 'Prueba' });
+    await rechazada(r, idCita);
+    expect(r.body.error.message).toMatch(/administración/i);
+    await api('post', `/formulas/${f.id_formula}/anular`, admin).send({ motivo: 'Profesional desactivado' }).expect(200);
+    await pasar(idCita, admin, { estado: 'Cancelada', nota: 'Prueba' }).expect(200);
+  });
+});
+
+describe('Peso de la visita', () => {
+  beforeAll(async () => { await api('post', '/formulas/mi-firma', carlos).send({ imagen: png() }).expect(200); });
+  const contexto = async (idCita) => (await api('get', `/citas/${idCita}/atencion`, carlos)).body;
+  const pesos = async (idMascota, idCita) => ({
+    ficha: Number((await query('SELECT peso_kg FROM mascota WHERE id_mascota = $1', [idMascota])).rows[0].peso_kg),
+    visita: (await query('SELECT peso_kg::float AS kg FROM tratamiento WHERE id_cita = $1', [idCita])).rows.map((r) => r.kg),
+    historial: (await api('get', `/mascotas/${idMascota}/historial`, dueno.token)).body.pesos.map((p) => p.peso_kg),
+  });
+  async function pesada(kg) {
+    const idMascota = await mascotaNueva();
+    const idCita = await cita(idMascota, { estado: 'Realizada' });
+    await api('post', `/citas/${idCita}/tratamiento`, carlos)
+      .send({ tipo_tratamiento: 'Consulta', descripcion: 'Valoración.', ...(kg ? { peso_kg: kg } : {}) }).expect(201);
+    return { idMascota, idCita };
+  }
+
+  it('la atención trae el peso registrado en esa visita, no el último de la ficha', async () => {
+    const { idMascota, idCita } = await pesada(8.4);
+    await query('UPDATE mascota SET peso_kg = 9.9 WHERE id_mascota = $1', [idMascota]);
+    expect((await contexto(idCita)).peso_visita_kg).toBe(8.4);
+    expect((await contexto(await cita(await mascotaNueva()))).peso_visita_kg).toBeNull();
+  });
+
+  it('si al formular cambia, la ficha, el historial y el PDF quedan con el mismo valor', async () => {
+    const { idMascota, idCita } = await pesada(8.4);
+    const f = (await emitir(idCita, receta({ peso_kg: 8.6 }))).body;
+    expect(await pesos(idMascota, idCita)).toEqual({ ficha: 8.6, visita: [8.6], historial: [8.6] });
+    expect(await textoPdf((await pdf(f.id_formula, dueno.token)).body)).toContain('8,6 kg');
+  });
+
+  it('una visita registrada sin peso lo recibe al formular', async () => {
+    const { idMascota, idCita } = await pesada(null);
+    await emitir(idCita, receta({ peso_kg: 7.2 })).expect(201);
+    expect(await pesos(idMascota, idCita)).toEqual({ ficha: 7.2, visita: [7.2], historial: [7.2] });
+  });
+
+  it('sin cambiarlo, no pisa un peso más reciente de la ficha', async () => {
+    const { idMascota, idCita } = await pesada(8.4);
+    await query('UPDATE mascota SET peso_kg = 9.9 WHERE id_mascota = $1', [idMascota]);
+    await emitir(idCita, receta({ peso_kg: 8.4 })).expect(201);
+    expect(await pesos(idMascota, idCita)).toEqual({ ficha: 9.9, visita: [8.4], historial: [8.4] });
+  });
+});

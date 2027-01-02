@@ -9,6 +9,7 @@ import { borrarBorrador, guardarBorrador, leerBorrador } from '../../lib/borrado
 import { textosAtencion } from '../../lib/atencion'
 import { fechaCorta, pesoKg, sumarDias } from '../../lib/format'
 import { leerPeso, useConfirmarPeso } from '../../lib/peso'
+import { textoAlergias } from '../../lib/salud'
 import { OTRA_VACUNA, nombreDeVacuna } from '../../lib/vacunas'
 import type { CitaDetalle } from '../../lib/types'
 import { Alerta, AlertaError, AreaTexto, Boton, Campo, Dialogo } from '../../components/ui'
@@ -62,13 +63,15 @@ export function Atencion({ cita, contexto, modo, onListo }: {
   const avisar = useAviso()
   const esVacuna = /vacun/i.test(cita.servicio)
 
+  // Si la visita ya tiene peso, llega escrito (H4).
+  const pesoDeVisita = contexto.peso_visita_kg == null ? '' : String(contexto.peso_visita_kg)
   const vacio = (): Borrador => ({
-    clave: nuevaClave(), motivo: '', peso: '', motivoSinPeso: '', temperatura: '', hallazgos: '', diagnostico: '',
+    clave: nuevaClave(), motivo: '', peso: pesoDeVisita, motivoSinPeso: '', temperatura: '', hallazgos: '', diagnostico: '',
     tipo: cita.servicio.slice(0, 40), otraVacuna: '', descripcion: '', productos: '', dosis: '', medicamentos: [], examenes: [],
     recomendaciones: '', proximo: '', pronostico: '', notaCompra: '', alergias: '', tratamientoGuardado: false,
   })
   const [guardado] = useState(() => leerBorrador<Borrador>(idUsuario, cita.id_cita))
-  const [d, setD] = useState<Borrador>(() => guardado ?? vacio())
+  const [d, setD] = useState<Borrador>(() => (guardado ? { ...guardado, peso: guardado.peso || (guardado.motivoSinPeso ? '' : pesoDeVisita) } : vacio()))
   const [recuperado, setRecuperado] = useState(!!guardado)
   const tocado = useRef(!!guardado)
   useEffect(() => { if (tocado.current) guardarBorrador(idUsuario, cita.id_cita, d) }, [d, idUsuario, cita.id_cita])
@@ -95,7 +98,7 @@ export function Atencion({ cita, contexto, modo, onListo }: {
   const [errorRevision, setErrorRevision] = useState<unknown>(null)
   const confirmarPeso = useConfirmarPeso()
   const registrar = useRegistrarTratamiento(cita.id_cita)
-  const emitir = useEmitirFormula(cita.id_cita)
+  const emitir = useEmitirFormula(cita.id_cita, cita.id_mascota)
   const vista = useVistaPrevia(cita.id_cita)
   const ocupado = registrar.isPending || emitir.isPending || validando
 
@@ -297,7 +300,7 @@ export function Atencion({ cita, contexto, modo, onListo }: {
             <AlertaSalud mascota={cita.mascota} variante="lateral" />
             <dl className="pc-resumen-atencion">
               <dt>Alergias registradas</dt>
-              <dd>{alergiasDeFicha.join(', ') || 'Ninguna registrada'}</dd>
+              <dd>{textoAlergias(alergiasDeFicha.join(', '), contexto.condiciones_medicas)}</dd>
               <dt>Qué toma ahora</dt>
               <dd>
                 {contexto.medicamentos.length
@@ -356,7 +359,7 @@ export function Atencion({ cita, contexto, modo, onListo }: {
         {paso === 'formula' && (
           <>
             <Alerta tipo={alergiasDeFicha.length || contexto.condiciones_medicas ? 'aviso' : 'info'}>
-              <p><strong>Alergias:</strong> {alergiasDeFicha.join(', ') || 'ninguna registrada'}{contexto.condiciones_medicas && `. En la ficha: ${contexto.condiciones_medicas}`}</p>
+              <p><strong>Alergias:</strong> {textoAlergias(alergiasDeFicha.join(', '), contexto.condiciones_medicas, 'ninguna registrada')}</p>
             </Alerta>
             {errores.formula && <p className="pc-campo__error" role="alert">{errores.formula}</p>}
             <PasoFormula lista={d.medicamentos} onCambiar={(medicamentos) => { cambiar({ medicamentos }); setErrores({}) }} errores={errores} hoy={contexto.fecha_hoy} anteriores={contexto.formulas_anteriores}
@@ -426,7 +429,7 @@ export function Atencion({ cita, contexto, modo, onListo }: {
               {examenes.length > 0 && (<><dt>Exámenes</dt><dd>{examenes.map((x) => x.nombre).join(', ')}</dd></>)}
               {d.proximo && (<><dt>{t.proximo}</dt><dd>{fechaCorta(d.proximo)}</dd></>)}
               <dt>Alergias</dt>
-              <dd>{alergiasDeFicha.join(', ') || 'Ninguna registrada'}{contexto.condiciones_medicas && `. En la ficha: ${contexto.condiciones_medicas}`}</dd>
+              <dd>{textoAlergias(alergiasDeFicha.join(', '), contexto.condiciones_medicas)}</dd>
             </dl>
             <Campo label="Otra alergia que deba quedar en la ficha" name="alergias_adicionales" value={d.alergias} maxLength={200} opcional ayuda="Si son varias, sepáralas con comas."
               onChange={(e) => cambiar({ alergias: e.target.value })} />

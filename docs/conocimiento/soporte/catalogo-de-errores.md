@@ -149,7 +149,7 @@ Cada error de la API tiene un código y un mensaje en español. La persona ve el
 | `FORMULA_NO_DISPONIBLE` | Esta visita no admite fórmula | Se formula en una visita confirmada desde su día, o realizada hasta 30 días después. |
 | `FIRMA_REQUERIDA` | Falta la firma del veterinario | El veterinario la carga en «Perfil», en «Tu firma». |
 | `TARJETA_REQUERIDA` | Falta la tarjeta profesional | La administración la registra en «Personal». |
-| `FORMULA_VIGENTE` | La visita ya tiene una fórmula | Anularla con el motivo y emitir otra. |
+| `FORMULA_VIGENTE` | La visita ya tiene una fórmula | Para emitir otra, o para cancelar o marcar «No atendida» la visita, anularla primero con el motivo. La anula quien la emitió; la administración, solo si esa persona está desactivada. |
 | `FORMULA_ANULADA` | Ya estaba anulada | No hay que hacer nada más. |
 | `ENVIO_YA_USADO` | Ese envío ya se usó | Revisar la fórmula de la visita y volver a pulsar «Emitir fórmula». |
 | `NO_REQUIERE_VERIFICACION` | La agregó un veterinario | No hay que hacer nada. |

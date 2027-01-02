@@ -10,7 +10,7 @@ fuentes:
   - apps/web/src/pages/personal/Agenda.tsx
   - apps/web/src/pages/personal/Atencion.tsx
   - apps/api/specs/features/14-formula-medica.md
-revisado: 2026-12-31
+revisado: 2027-01-01
 ---
 
 ## ¿Dónde están los botones de la visita?
@@ -30,13 +30,15 @@ El próximo control debe ser posterior al día de la visita. El peso máximo es 
 ## ¿Cómo hago una fórmula?
 1. Antes de la primera, entra a **Perfil** y en **Tu firma** sube la imagen de tu firma (PNG o JPG, hasta 200 KB).
 2. En el paso **Fórmula** pulsa **Agregar medicamento**. Cada uno lleva una o varias etapas de dosis. La app calcula las fechas; las dosis las escribes tú. El día 1 es el de la emisión; puedes elegir un inicio posterior.
-3. Escribe el peso, o el motivo por el que no se pesó.
+3. Escribe el peso, o el motivo por el que no se pesó. Si la visita ya tiene un peso registrado, llega escrito; si lo cambias al emitir, la ficha, el historial y la fórmula quedan con el nuevo valor.
 4. Pulsa **Revisar y emitir**, confirma que revisaste las alergias y que no hay medicamentos de control especial, mira la **Vista previa** si quieres y pulsa **Emitir fórmula** y **Sí, emitir**. Si la ficha de la mascota tiene escrito algo sobre alergias o condiciones médicas, la fórmula lo imprime tal cual, aparte de las alergias registradas.
 
 También puedes formular con la visita **confirmada** desde su día: **Más opciones** y **Formular**. Se puede formular hasta 30 días después de la visita. En una visita ya registrada, el botón **Formular** está en la parte de «Atención».
 
 ## ¿Cómo corrijo una fórmula?
 Una fórmula emitida no se edita. En la visita, en **Fórmula**, pulsa **Anular**, escribe el motivo y pulsa **Anular fórmula**; después emite otra. La anulada se conserva y su descarga dice «ANULADA». Solo la anula quien la emitió.
+
+Mientras la fórmula esté vigente, la visita no se puede cancelar ni marcar como no atendida: primero anúlala.
 
 ## ¿Qué hago si nadie abre la puerta?
 1. Llama al cliente al teléfono que muestra la visita.
