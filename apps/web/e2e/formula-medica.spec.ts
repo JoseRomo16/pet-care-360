@@ -240,7 +240,8 @@ test('sin firma se guarda el tratamiento y los medicamentos quedan en el borrado
   await dialogo.getByRole('button', { name: 'Guardar tratamiento' }).click()
   await expect(dialogo).toBeHidden()
   expect(await sql('SELECT 1 FROM tratamiento WHERE id_cita = $1', [v.id])).toHaveLength(1)
-  await page.unroute(atencion)
+  // Se espera a la respuesta simulada que vaya en camino: quitar la ruta a medias la da por atendida dos veces.
+  await page.unrouteAll({ behavior: 'wait' })
   await page.reload()
   await page.getByRole('button', { name: 'Formular' }).click()
   const otra = page.getByRole('dialog', { name: `Fórmula para ${v.mascota}` })
