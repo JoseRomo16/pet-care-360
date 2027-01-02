@@ -212,6 +212,23 @@ export async function listarDeMascota(user, idMascota) {
   return rows.map((f) => presentar(user, f, a));
 }
 
+// ── Peso de la visita ─
+const pesoDeVisita = async (db, idCita) => (await db.query(
+  'SELECT peso_kg::float AS kg FROM tratamiento WHERE id_cita = $1 AND peso_kg IS NOT NULL ORDER BY id_tratamiento DESC LIMIT 1', [idCita])).rows[0]?.kg ?? null;
+
+/**
+ * El peso de la fórmula queda en la visita (historial) y en la ficha. Si es el que la visita ya tenía, no se toca nada: la ficha puede
+ * tener uno más reciente.
+ */
+async function guardarPeso(db, cita, kg) {
+  if (await pesoDeVisita(db, cita.id_cita) === kg) return;
+  await db.query(
+    `UPDATE tratamiento SET peso_kg = $2
+      WHERE id_cita = $1 AND (peso_kg IS NOT NULL OR id_tratamiento = (SELECT max(id_tratamiento) FROM tratamiento WHERE id_cita = $1))`,
+    [cita.id_cita, kg]);
+  await db.query('UPDATE mascota SET peso_kg = $1 WHERE id_mascota = $2', [kg, cita.id_mascota]);
+}
+
 // ── Atención, vista previa y emisión ─────────────────────────────────────────────────────────────────────────────────
 /** Lo que el veterinario ve antes de empezar. Con la visita cancelada o fuera del plazo no hay acceso a la historia. */
 export async function contextoAtencion(user, idCita) {
@@ -245,6 +262,7 @@ export async function contextoAtencion(user, idCita) {
     formula_vigente: vigente.rowCount ? presentar(user, vigente.rows[0], { nivel: 'completo', idPersonal: yo.id_personal }) : null,
     tiene_registro: registro.rowCount > 0,
     peso_kg: cita.peso_kg == null ? null : Number(cita.peso_kg),
+    peso_visita_kg: await pesoDeVisita({ query }, idCita),
     alergias,
     condiciones_medicas: cita.condiciones_medicas,
     enfermedades: enfermedades.rows.map((r) => r.descripcion),
@@ -341,7 +359,7 @@ export async function emitir(user, idCita, datos) {
         `INSERT INTO condicion_mascota (id_mascota, tipo, descripcion, origen, id_personal) VALUES ($1,'alergia',$2,'veterinario',$3)`,
         [cita.id_mascota, alergia, yo.id_personal]);
     }
-    if (datos.peso_kg != null) await db.query('UPDATE mascota SET peso_kg = $1 WHERE id_mascota = $2', [datos.peso_kg, cita.id_mascota]);
+    if (datos.peso_kg != null) await guardarPeso(db, cita, datos.peso_kg);
     return { id: idFormula, nueva: true };
   }));
   const f = await buscar(id);

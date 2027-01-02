@@ -73,3 +73,9 @@ export function textoOrigen(d: {
 
 /** El profesional abre la historia al confirmar la visita (la API responde 404 antes, si se canceló o pasados 30 días). */
 export const puedeVerHistoria = (c: Pick<CitaDetalle, 'estado'>) => c.estado !== 'Programada' && c.estado !== 'Cancelada'
+
+/** Las alergias registradas y lo escrito en la ficha (texto libre). Con texto en la ficha nunca se dice «ninguna», como en el PDF. */
+export function textoAlergias(registradas: string, ficha?: string | null, ninguna = 'Ninguna registrada'): string {
+  const libre = ficha?.trim()
+  return [registradas, libre && `En la ficha: ${libre}`].filter(Boolean).join('. ') || ninguna
+}

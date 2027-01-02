@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { BadgeCheck } from 'lucide-react'
 import { fechaCorta } from '../../lib/format'
-import { fechaConPrecision, puedeVerHistoria, textoOrigen, useSalud, useVerificarVacuna } from '../../lib/salud'
+import { fechaConPrecision, puedeVerHistoria, textoAlergias, textoOrigen, useSalud, useVerificarVacuna } from '../../lib/salud'
 import type { CitaDetalle, CondicionMascota, VacunaRegistro } from '../../lib/types'
 import { Confirmar } from '../../components/kit'
 import { useAviso } from '../../components/aviso-context'
@@ -45,7 +45,7 @@ export function DatosInformados({ cita }: { cita: CitaDetalle }) {
     <Seccion titulo="Antes de atender">
       <div className="pc-tarjeta pc-informados">
         <dl className="pc-informados__datos">
-          <div><dt>Alergias</dt><dd>{registradas(condiciones, 'alergia') || 'Ninguna registrada'}</dd></div>
+          <div><dt>Alergias</dt><dd>{textoAlergias(registradas(condiciones, 'alergia'), cita.mascota.condiciones_medicas)}</dd></div>
           {registradas(condiciones, 'enfermedad') && <div><dt>Enfermedades</dt><dd>{registradas(condiciones, 'enfermedad')}</dd></div>}
           <div>
             <dt>Medicamentos actuales</dt>

@@ -1,9 +1,10 @@
 import { crc32, deflateSync } from 'node:zlib'
+import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { clienteActivo, registrarMascota } from './support/api'
 import { citaConfirmadaEn, sql } from './support/bd'
-import { DEMO } from './support/entorno'
+import { API_URL, DEMO, WEB_URL } from './support/entorno'
 import { nombreMascota, propietarioNuevo } from './support/datos'
 import { cerrarSesion, iniciarSesion } from './support/sesion'
 
@@ -35,14 +36,14 @@ const ponerFirma = () => sql(
   `INSERT INTO personal_firma (id_personal, imagen, tipo) VALUES (1, $1, 'image/png')
    ON CONFLICT (id_personal) DO UPDATE SET imagen = EXCLUDED.imagen`, [png()])
 
-/** Mascota nueva con una visita de Carlos: realizada hace tres días o confirmada para ahora. */
-async function visita(estado: 'Realizada' | 'Confirmada') {
+/** Mascota nueva con una visita de Carlos: realizada hace tres días o confirmada para ahora (`minutos` > 0: aún no empieza). */
+async function visita(estado: 'Realizada' | 'Confirmada', minutos = -10) {
   const mascota = nombreMascota()
   const dueno = propietarioNuevo('formula')
   const { token } = await clienteActivo(dueno)
   const idMascota = await registrarMascota(token, mascota)
   const id = await citaConfirmadaEn(idMascota, 'Calle 1', estado === 'Confirmada'
-    ? { minutos: -10 }
+    ? { minutos }
     : { fecha: masDias(hoyBogota(), -3), hora: '09:00' })
   if (estado === 'Realizada') await sql(`UPDATE cita SET estado = 'Realizada' WHERE id_cita = $1`, [id])
   return { id, idMascota, mascota, dueno }
@@ -221,29 +222,31 @@ test('al «Formular» no se piden datos que no se guardan, y sin medicamentos el
 
 test('sin firma se guarda el tratamiento y los medicamentos quedan en el borrador', async ({ page }) => {
   const v = await visita('Realizada')
-  await sql('DELETE FROM personal_firma WHERE id_personal = 1', [])
-  try {
-    await entrarComoVeterinario(page)
-    await page.goto(`/personal/citas/${v.id}`)
-    await page.getByRole('button', { name: 'Registrar tratamiento' }).click()
-    const dialogo = page.getByRole('dialog', { name: `Tratamiento de ${v.mascota}` })
-    await paso(dialogo, 'Tratamiento')
-    await dialogo.getByLabel('Descripción').fill('Valoración completa.')
-    await llenarMedicamento(dialogo)
-    await paso(dialogo, 'Revisar')
-    await expect(dialogo.getByRole('link', { name: 'Cárgala en tu perfil' })).toHaveAttribute('href', '/personal/perfil')
-    await dialogo.getByRole('button', { name: 'Guardar tratamiento' }).click()
-    await expect(dialogo).toBeHidden()
-    expect(await sql('SELECT 1 FROM tratamiento WHERE id_cita = $1', [v.id])).toHaveLength(1)
-    await ponerFirma()
-    await page.reload()
-    await page.getByRole('button', { name: 'Formular' }).click()
-    const otra = page.getByRole('dialog', { name: `Fórmula para ${v.mascota}` })
-    await paso(otra, 'Fórmula')
-    await expect(otra.getByLabel('Nombre genérico')).toHaveValue('Medicamento de prueba')
-  } finally {
-    await ponerFirma()
-  }
+  // La firma de Carlos no se borra de la base (otras pruebas emiten a la vez): se simula en lo que recibe la pantalla.
+  const atencion = `**/citas/${v.id}/atencion`
+  await page.route(atencion, async (ruta) => {
+    const r = await ruta.fetch()
+    await ruta.fulfill({ response: r, json: { ...(await r.json()), tiene_firma: false } })
+  })
+  await entrarComoVeterinario(page)
+  await page.goto(`/personal/citas/${v.id}`)
+  await page.getByRole('button', { name: 'Registrar tratamiento' }).click()
+  const dialogo = page.getByRole('dialog', { name: `Tratamiento de ${v.mascota}` })
+  await paso(dialogo, 'Tratamiento')
+  await dialogo.getByLabel('Descripción').fill('Valoración completa.')
+  await llenarMedicamento(dialogo)
+  await paso(dialogo, 'Revisar')
+  await expect(dialogo.getByRole('link', { name: 'Cárgala en tu perfil' })).toHaveAttribute('href', '/personal/perfil')
+  await dialogo.getByRole('button', { name: 'Guardar tratamiento' }).click()
+  await expect(dialogo).toBeHidden()
+  expect(await sql('SELECT 1 FROM tratamiento WHERE id_cita = $1', [v.id])).toHaveLength(1)
+  // Se espera a la respuesta simulada que vaya en camino: quitar la ruta a medias la da por atendida dos veces.
+  await page.unrouteAll({ behavior: 'wait' })
+  await page.reload()
+  await page.getByRole('button', { name: 'Formular' }).click()
+  const otra = page.getByRole('dialog', { name: `Fórmula para ${v.mascota}` })
+  await paso(otra, 'Fórmula')
+  await expect(otra.getByLabel('Nombre genérico')).toHaveValue('Medicamento de prueba')
 })
 
 test('si se pierde la respuesta y se anula, volver a emitir no presenta la anulada como nueva', async ({ page }) => {
@@ -291,4 +294,163 @@ test('un borrador vencido se borra al abrir la app, sin volver a esa visita', as
   await page.reload()
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('petcare360.borrador.'))))
     .toEqual(['petcare360.borrador.99.2'])
+})
+
+// ── Consistencia (correcciones del turno 5) ──────────────────────────────────────────────────────────────────────────
+
+const FICHA = 'Alergia ficticia al polen'
+
+async function api<T>(ruta: string, token: string | null, body: unknown): Promise<T> {
+  const r = await fetch(`${API_URL}${ruta}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: WEB_URL, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  })
+  if (!r.ok) throw new Error(`${ruta} → ${r.status} ${await r.text()}`)
+  return await r.json() as T
+}
+
+async function emitirPorApi(idCita: number) {
+  const { token } = await api<{ token: string }>('/auth/login', null, { correo: DEMO.veterinario.correo, contrasena: DEMO.veterinario.contrasena })
+  await api(`/citas/${idCita}/formula`, token, {
+    clave: randomUUID(), alergias_revisadas: true, sin_control_especial: true, peso_kg: 10,
+    medicamentos: [{
+      nombre: 'Medicamento de prueba', forma: 'Tableta', via: 'Oral', cantidad: { valor: 1, unidad: 'caja' },
+      etapas: [{ dosis: '1 tableta', frecuencia: 'Cada 12 horas', duracion: { tipo: 'dias', dias: 5 } }],
+    }],
+  })
+}
+
+const dato = (donde: Locator, etiqueta: string) => donde.locator(`xpath=.//dt[text()="${etiqueta}"]/following-sibling::dd[1]`)
+
+test('consistencia · lo escrito en la ficha nunca se presenta como «Ninguna registrada»', async ({ page }) => {
+  const v = await visita('Realizada')
+  await sql('UPDATE mascota SET condiciones_medicas = $2 WHERE id_mascota = $1', [v.idMascota, FICHA])
+  await entrarComoVeterinario(page)
+  await page.goto(`/personal/citas/${v.id}`)
+  await expect(dato(page.getByRole('region', { name: 'Antes de atender' }), 'Alergias')).toContainText(FICHA)
+  await page.getByRole('button', { name: 'Registrar tratamiento' }).click()
+  const dialogo = page.getByRole('dialog', { name: `Tratamiento de ${v.mascota}` })
+  await expect(dato(dialogo, 'Alergias registradas')).toContainText(FICHA)
+  await expect(dato(dialogo, 'Alergias registradas')).not.toContainText(/ninguna/i)
+  await paso(dialogo, 'Fórmula')
+  await expect(dialogo.getByText('Alergias:').locator('..')).not.toContainText(/ninguna/i)
+  await paso(dialogo, 'Revisar')
+  await expect(dato(dialogo, 'Alergias')).toContainText(FICHA)
+  await expect(dato(dialogo, 'Alergias')).not.toContainText(/ninguna/i)
+  await dialogo.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await cerrarSesion(page)
+
+  await iniciarSesion(page, v.dueno.correo, v.dueno.contrasena)
+  await expect(page).toHaveURL(/\/cliente/)
+  await page.goto(`/cliente/mascotas/${v.idMascota}`)
+  await expect(dato(page.locator('.pc-perfil-mascota__datos'), 'Alergias')).toContainText(FICHA)
+})
+
+test('consistencia · con una fórmula vigente la administración no cancela y se le dice por qué', async ({ page }) => {
+  const v = await visita('Confirmada')
+  await emitirPorApi(v.id)
+  await iniciarSesion(page, DEMO.admin.correo, DEMO.admin.contrasena)
+  await expect(page).toHaveURL(/\/admin/)
+  await page.goto(`/admin/citas/${v.id}`)
+  await page.getByRole('button', { name: 'Cancelar cita' }).click()
+  const dialogo = page.getByRole('dialog', { name: '¿Cancelar esta cita?' })
+  await dialogo.getByLabel('Motivo de la cancelación').fill('Motivo de prueba')
+  await dialogo.getByRole('button', { name: 'Cancelar cita' }).click()
+  await expect(dialogo.getByRole('alert')).toContainText(/anular/i)
+  expect((await sql('SELECT estado FROM cita WHERE id_cita = $1', [v.id]))[0].estado).toBe('Confirmada')
+})
+
+test('consistencia · emitir y anular se ven al momento, sin esperar la recarga', async ({ page }) => {
+  const v = await visita('Confirmada')
+  await entrarComoVeterinario(page)
+  await page.goto(`/personal/citas/${v.id}`)
+  const dialogo = await formular(page, v.mascota)
+  await paso(dialogo, 'Valoración')
+  await dialogo.getByLabel('Motivo por el que no se pesó').fill('No se dejó pesar')
+  await llenarMedicamento(dialogo)
+  // Desde aquí las recargas no responden nunca: lo que se vea sale de la respuesta del envío.
+  await page.route(/\/api\/v1\/(mascotas\/\d+\/formulas|citas\/\d+\/atencion)$/, (ruta) => (ruta.request().method() === 'GET' ? undefined : ruta.continue()))
+  await emitir(page, dialogo)
+  const seccion = page.getByRole('region', { name: 'Fórmula', exact: true })
+  await expect(seccion).toContainText(/F-\d{4}-\d{6}/)
+  await expect(seccion.getByText('Vigente', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Más opciones' }).click()
+  const opciones = page.getByRole('dialog', { name: 'Más opciones' })
+  await expect(opciones.getByRole('button', { name: 'Formular' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await seccion.getByRole('button', { name: /^Anular/ }).click()
+  const anular = page.getByRole('dialog', { name: 'Anular la fórmula' })
+  await anular.getByLabel('Motivo').fill('Se cambia el tratamiento')
+  await anular.getByRole('button', { name: 'Anular fórmula' }).click()
+  await expect(seccion.getByText('Anulada', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Más opciones' }).click()
+  await expect(opciones.getByRole('button', { name: 'Formular' })).toBeVisible()
+})
+
+test('consistencia · al formular, el peso de la visita ya viene escrito', async ({ page }) => {
+  const v = await visita('Realizada')
+  await sql(`INSERT INTO tratamiento (id_cita, tipo_tratamiento, descripcion, peso_kg) VALUES ($1, 'Consulta', 'Valoración.', 8.4)`, [v.id])
+  await entrarComoVeterinario(page)
+  await page.goto(`/personal/citas/${v.id}`)
+  await page.getByRole('button', { name: 'Formular' }).click()
+  const dialogo = page.getByRole('dialog', { name: `Fórmula para ${v.mascota}` })
+  await paso(dialogo, 'Valoración')
+  await expect(dialogo.getByLabel('Peso (kg)')).toHaveValue('8.4')
+})
+
+test('consistencia · en escritorio los pasos caben sin barra de desplazamiento', async ({ page }) => {
+  const v = await visita('Confirmada')
+  const completa = await visita('Realizada')
+  await entrarComoVeterinario(page)
+  const sinBarra = async (dialogo: Locator, pasos: number) => {
+    const lista = dialogo.getByRole('navigation', { name: 'Pasos de la atención' }).getByRole('list')
+    await expect(lista.getByRole('button')).toHaveCount(pasos)
+    expect(await lista.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+  }
+  await page.goto(`/personal/citas/${v.id}`)
+  await sinBarra(await formular(page, v.mascota), 6)
+  await page.goto(`/personal/citas/${completa.id}`)
+  await page.getByRole('button', { name: 'Registrar tratamiento' }).click()
+  await sinBarra(page.getByRole('dialog', { name: `Tratamiento de ${completa.mascota}` }), 7)
+})
+
+test('consistencia · el perfil del estilista no pide la firma', async ({ page }) => {
+  const pedidas: string[] = []
+  page.on('request', (r) => { if (r.url().includes('/formulas/mi-firma')) pedidas.push(r.method()) })
+  await iniciarSesion(page, DEMO.estilista.correo, DEMO.estilista.contrasena)
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+  await page.goto('/personal/perfil')
+  await expect(page.getByText('Estilista', { exact: true }).first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(pedidas).toEqual([])
+})
+
+test('consistencia · «No puedo atenderla» con fórmula vigente manda anularla primero', async ({ page }) => {
+  const v = await visita('Confirmada', 30)
+  await emitirPorApi(v.id)
+  await iniciarSesion(page, DEMO.veterinario.correo, DEMO.veterinario.contrasena)
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+  await page.goto(`/personal/citas/${v.id}`)
+  await page.getByRole('button', { name: 'No puedo atenderla' }).click()
+  const dialogo = page.getByRole('dialog', { name: 'No puedo atender esta visita' })
+  await expect(dialogo.getByText(/Primero anula la fórmula F-\d{4}-\d{6}/)).toBeVisible()
+  await dialogo.getByLabel(/Por qué no puedes/).fill('Se me cruzó una urgencia')
+  await dialogo.getByRole('button', { name: 'Avisar a la administración' }).click()
+  await expect(page.getByText(/no puede reasignarla hasta que anules la fórmula F-/)).toBeVisible()
+})
+
+test('consistencia · la visita del estilista no pide las fórmulas de la mascota', async ({ page }) => {
+  const v = await visita('Confirmada', 30)
+  await sql('UPDATE cita SET id_personal = (SELECT id_personal FROM personal WHERE correo = $2), id_servicio = (SELECT id_servicio FROM servicio WHERE categoria = \'Estética\' AND estado = \'Activo\' ORDER BY id_servicio LIMIT 1) WHERE id_cita = $1',
+    [v.id, DEMO.estilista.correo])
+  const pedidas: string[] = []
+  page.on('request', (r) => { if (/\/mascotas\/\d+\/formulas/.test(r.url())) pedidas.push(r.url()) })
+  await iniciarSesion(page, DEMO.estilista.correo, DEMO.estilista.contrasena)
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+  await page.goto(`/personal/citas/${v.id}`)
+  await expect(page.getByRole('link', { name: 'Cómo llegar' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(pedidas).toEqual([])
 })

@@ -31,12 +31,12 @@ interface Foto { foto: string | null }
 const clavePerfil = (id?: number) => ['perfil', id] as const
 const claveFoto = (id?: number) => ['perfil', id, 'foto'] as const
 
-export function usePerfil() {
+export function usePerfil(activo = true) {
   const id = useAuth().usuario?.id_usuario
   return useQuery({
     queryKey: clavePerfil(id),
     queryFn: ({ signal }) => apiFetch<ResumenPerfil>('GET', '/perfil', { signal }),
-    enabled: !!id,
+    enabled: !!id && activo,
   })
 }
 

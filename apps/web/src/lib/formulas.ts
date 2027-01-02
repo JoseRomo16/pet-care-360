@@ -66,6 +66,8 @@ export interface ContextoAtencion {
   formula_vigente: FormulaResumen | null
   tiene_registro: boolean
   peso_kg: number | null
+  /** El registrado en esta visita, si lo hay. */
+  peso_visita_kg: number | null
   alergias: { descripcion: string; origen: 'cliente' | 'veterinario' }[]
   /** Texto libre antiguo de la ficha. */
   condiciones_medicas: string | null
@@ -105,18 +107,30 @@ function useRefrescarFormulas() {
   }
 }
 
-export function useEmitirFormula(idCita: number) {
+// Al emitir y al anular se pinta la respuesta del servidor de una vez; la recarga que sigue trae lo demás.
+export function useEmitirFormula(idCita: number, idMascota: number) {
+  const qc = useQueryClient()
   const refrescar = useRefrescarFormulas()
   return useMutation({
     mutationFn: (receta: RecetaEnvio) => apiFetch<FormulaResumen>('POST', `/citas/${idCita}/formula`, { body: receta }),
+    onSuccess: (f) => {
+      qc.setQueryData<FormulaResumen[]>(clavesFormula.deMascota(idMascota), (l) => [f, ...(l ?? []).filter((x) => x.id_formula !== f.id_formula)])
+      qc.setQueryData<ContextoAtencion>(clavesFormula.atencion(idCita), (c) => c && { ...c, puede_formular: false, formula_vigente: f })
+    },
     onSettled: refrescar,
   })
 }
 
 export function useAnularFormula() {
+  const qc = useQueryClient()
   const refrescar = useRefrescarFormulas()
   return useMutation({
     mutationFn: (v: { id: number; motivo: string }) => apiFetch<FormulaResumen>('POST', `/formulas/${v.id}/anular`, { body: { motivo: v.motivo } }),
+    onSuccess: (f) => {
+      qc.setQueriesData<FormulaResumen[]>({ queryKey: ['formulas'] }, (l) => l?.map((x) => (x.id_formula === f.id_formula ? f : x)))
+      qc.setQueriesData<ContextoAtencion>({ queryKey: ['atencion'] }, (c) => (c && c.formula_vigente?.id_formula === f.id_formula
+        ? { ...c, formula_vigente: null, puede_formular: !c.motivo_no_disponible } : c))
+    },
     onSettled: refrescar,
   })
 }

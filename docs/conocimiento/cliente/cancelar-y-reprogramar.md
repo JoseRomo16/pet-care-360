@@ -4,7 +4,7 @@ titulo: ¿Hasta cuándo puedo cancelar o reprogramar una cita y qué pasa con mi
 audiencia: [cliente]
 visibilidad: publica
 temas: [cancelar, cancelación, reprogramar, cambiar horario, cancelación tardía, plan, devolución, emergencia]
-errores: [CANCELACION_TARDIA, REPROGRAMACION_TARDIA, CITA_NO_REPROGRAMABLE, CITA_YA_INICIADA, ANTICIPACION_INSUFICIENTE, HORARIO_NO_DISPONIBLE, PLAN_FUERA_DE_VIGENCIA]
+errores: [CANCELACION_TARDIA, REPROGRAMACION_TARDIA, CITA_NO_REPROGRAMABLE, CITA_YA_INICIADA, ANTICIPACION_INSUFICIENTE, HORARIO_NO_DISPONIBLE, PLAN_FUERA_DE_VIGENCIA, FORMULA_VIGENTE]
 fuentes:
   - apps/api/specs/features/05-citas.md
   - apps/api/specs/features/04-suscripciones.md
@@ -12,13 +12,15 @@ fuentes:
   - apps/web/src/components/ReprogramarCita.tsx
   - apps/web/src/lib/devoluciones.ts
   - apps/web/src/pages/legal/Terminos.tsx
-revisado: 2026-12-31
+revisado: 2027-01-01
 ---
 
 ## ¿Hasta cuándo puedo cancelar o reprogramar una cita?
 Puedes cancelar o reprogramar desde la app hasta un límite antes de la hora de inicio de la visita. La hora exacta de tu cita la ves en su detalle («Puedes cancelar o reprogramar hasta…») y también al reservar, antes de confirmar. Si el límite es hoy verás solo la hora; si es otro día, también la fecha. Pasado ese límite, la app ya no permite cancelar ni reprogramar: el profesional ya está organizando su ruta.
 
 Solo se pueden cancelar o reprogramar las citas que están «Programada» o «Confirmada».
+
+Si el veterinario ya emitió la fórmula de esa visita, no se puede cancelar ni reprogramar: la app te lo dice. Primero el veterinario debe anularla; escríbele a soporte desde «Necesito ayuda».
 
 ## ¿Cómo cancelo una cita?
 1. Entra a «Citas» y abre la cita.

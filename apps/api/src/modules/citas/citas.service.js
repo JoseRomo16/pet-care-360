@@ -351,6 +351,7 @@ export async function reprogramar(user, idCita, { fecha, hora }) {
     if (!['Programada', 'Confirmada'].includes(vigente.estado)) {
       throw AppError.negocio('CITA_NO_REPROGRAMABLE', `Una cita ${vigente.estado.toLowerCase()} no se puede reprogramar`);
     }
+    await exigirSinFormulaVigente(client, idCita, 'no se puede reprogramar');
     // Una cita cubierta por un plan no puede quedar fuera de la vigencia de ese plan.
     const plan = (await client.query(
       `SELECT s.id_suscripcion, s.fecha_fin, pl.nombre FROM cita c JOIN suscripcion s ON s.id_suscripcion = c.id_suscripcion
@@ -606,6 +607,20 @@ function validarInasistencia(rol, cita, { nota, motivo }) {
 }
 
 /**
+ * Con una fórmula vigente la visita no se cancela, no queda «No atendida», no cambia de profesional ni se reprograma: primero hay
+ * que anularla (si no, quien la emitió dejaría de ver la visita). Se llama con la cita bloqueada. `que` completa la frase.
+ */
+async function exigirSinFormulaVigente(db, idCita, que) {
+  const f = (await db.query(
+    `SELECT f.consecutivo, p.estado AS profesional FROM formula f JOIN personal p ON p.id_personal = f.id_personal
+      WHERE f.id_cita = $1 AND f.anulada_en IS NULL`, [idCita])).rows[0];
+  if (!f) return;
+  const quien = f.profesional === 'Inactivo' ? 'la administración, porque quien la emitió está desactivado' : 'el veterinario que la emitió';
+  throw new AppError('FORMULA_VIGENTE', 409,
+    `Esta visita tiene la fórmula vigente ${f.consecutivo} y ${que}. Primero la debe anular ${quien}.`);
+}
+
+/**
  * Cambia el estado de una cita. `extra` = { nota, motivo }:
  *  · «Realizada»: desde la hora de inicio (política activa; apagada, desde el día de la cita).
  *  · «No atendida»: el profesional solo desde `CITA_NO_ATENDIDA_ESPERA_MIN` minutos después del inicio, desde Confirmada,
@@ -672,6 +687,9 @@ export async function cambiarEstado(user, idCita, nuevoEstado, extra = {}) {
           `Ya no puedes cancelar desde la app: solo se puede hasta ${env.citaCancelarAntelacionMin / 60} horas antes de la visita. Escríbenos y revisaremos tu caso`);
       }
     }
+    // La cita está bloqueada y la emisión también la bloquea: no se puede emitir una fórmula entre esta revisión y el cambio.
+    if (nuevoEstado === 'Cancelada') await exigirSinFormulaVigente(client, idCita, 'no puede quedar cancelada');
+    if (nuevoEstado === 'No atendida') await exigirSinFormulaVigente(client, idCita, 'no puede quedar como no atendida');
     // Al cerrar la cita (Realizada, No atendida, Cancelada) el aviso "en camino" deja de
     // tener sentido: se limpia para que ningún cliente vea una llegada estimada obsoleta.
     const r = await client.query(
@@ -972,6 +990,7 @@ export async function cambiarProfesional(user, idCita, idPersonal) {
     if (vigente.id_personal === idPersonal) {
       throw AppError.negocio('PROFESIONAL_SIN_CAMBIOS', 'Esa visita ya la atiende ese profesional');
     }
+    await exigirSinFormulaVigente(client, idCita, 'no se le puede cambiar el profesional');
     const libres = await candidatosParaCita(client, { ...cita, id_personal: vigente.id_personal }, servicio);
     if (!libres.some((p) => p.id_personal === idPersonal)) {
       throw AppError.negocio('PROFESIONAL_NO_DISPONIBLE',

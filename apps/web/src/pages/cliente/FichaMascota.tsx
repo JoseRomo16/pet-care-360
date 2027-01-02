@@ -4,7 +4,7 @@ import { ArrowLeft, CalendarDays, CalendarPlus, ChevronDown, Pencil, Pill, Plus,
 import { useCitas, useDarDeBajaMascota, useHistorialMascota, useMascota } from '../../lib/queries'
 import { edad, fechaCorta, hoyISO, NOMBRE_ESPECIE, pesoKg } from '../../lib/format'
 import { proximas } from '../../lib/citas'
-import { fechaConPrecision, textoOrigen, useRetirarRegistro, useSalud, type TipoRegistro } from '../../lib/salud'
+import { fechaConPrecision, textoAlergias, textoOrigen, useRetirarRegistro, useSalud, type TipoRegistro } from '../../lib/salud'
 import type { HistorialMascota, Mascota, MedicamentoMascota, SaludMascota } from '../../lib/types'
 import { Confirmar } from '../../components/kit'
 import { Avatar, Boton, BotonEnlace, ChipEstado, Consulta, Datos, Pestanas, Seccion, Vacio } from '../../components/ui'
@@ -48,7 +48,7 @@ function CabeceraMascota({ m, salud }: { m: Mascota; salud?: SaludMascota }) {
       </div>
       <dl className="pc-perfil-mascota__datos">
         <div><dt>Último peso</dt><dd className="pc-numerico">{m.peso_kg ? pesoKg(Number(m.peso_kg)) : 'Sin registrar'}</dd></div>
-        {salud && <div><dt>Alergias</dt><dd>{alergias || 'Ninguna registrada'}</dd></div>}
+        {salud && <div><dt>Alergias</dt><dd>{textoAlergias(alergias ?? '', m.condiciones_medicas)}</dd></div>}
       </dl>
     </header>
   )

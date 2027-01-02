@@ -606,7 +606,7 @@ Pantallas de acceso y registro: panel pino profundo con el isotipo y «PETCARE 3
 
 ### Atención por pasos y fórmula (turno 5, `atencion.css` y `formulas.css`)
 - **Diálogo largo** (`Dialogo completo`): 44rem en escritorio; bajo 760 px ocupa toda la pantalla, sin animación de entrada.
-- **Pasos** (`.pc-pasos-atencion`): fila de cápsulas de 44 px que se desplaza; la actual lleva borde de 2 px y negrita (no depende del color) y `aria-current="step"`. Se puede saltar a cualquiera y la fila se desplaza hasta el actual. Lo que se agrega (medicamento, etapa o examen) recibe el foco.
+- **Pasos** (`.pc-pasos-atencion`): fila de cápsulas de 44 px que en el celular se desplaza; desde 760 px la ventana mide hasta 48rem y las cápsulas pasan de línea en vez de dejar barra. La actual lleva borde de 2 px y negrita (no depende del color) y `aria-current="step"`. Se puede saltar a cualquiera y la fila se desplaza hasta el actual. Lo que se agrega (medicamento, etapa o examen) recibe el foco.
 - **Pie fijo** (`.pc-atencion-pie`): «Atrás», «Siguiente» y la acción principal («Guardar tratamiento», «Revisar y emitir» o «Emitir fórmula»), siempre a la vista; si falta la firma o la tarjeta, «Guardar tratamiento» queda además como secundario; al dar error se va al paso y el campo recibe el foco.
 - **Borrador:** se avisa con «Recuperamos tu borrador» y «Descartar borrador».
 - **Fórmula en la visita:** región «Fórmula» con número, fecha, profesional, chip «Vigente» o «Anulada», «Descargar PDF» y «Anular» solo a quien puede.

@@ -80,7 +80,7 @@ export default function Perfil() {
               </div>
               <div className="pc-perfil__columna">
                 {perfil.data?.ficha && <FichaProfesional ficha={perfil.data.ficha} />}
-                {u.rol === 'Personal' && <Firma />}
+                {perfil.data?.ficha?.cargo === 'Médico veterinario' && <Firma />}
                 {perfil.data && <PreferenciasRol preferencias={perfil.data.preferencias} />}
                 <Seccion titulo="Apariencia">
                   <div className="pc-card pc-apariencia">

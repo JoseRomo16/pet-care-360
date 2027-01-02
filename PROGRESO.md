@@ -287,7 +287,9 @@ Cada fallo se reprodujo primero con una prueba de fecha fija. **Sin migración, 
 - **Prueba inestable corregida:** `visita-barra.spec.ts` medía los botones de un diálogo mientras se abría (escala 0,98 → 43 px). Dejó en rojo el CI de `main` tras integrar el #44, en los dos intentos. Ahora mide cuando el diálogo termina de aparecer; el mínimo sigue en 44 px.
 - **Anotado, sin corregir:** al reprogramar una cita cuya fecha ya pasó, el día propuesto todavía puede ser un festivo.
 
-## Turno 5 (`feat/formula-medica`) — H2 del historial médico, con B4
+## Turno 5 (`feat/formula-medica`, PR #46, integrado) — H2 del historial médico, con B4
+**Integrado el 1 de enero de 2027** con #45: la migración 023 y el script `02_supabase_app_role.sql` están aplicados en Supabase y producción responde bien.
+
 **Migración 023** (solo agrega) **y sin variables nuevas.** Se aplica en Supabase **antes** de integrar. No cambia reglas de dinero, precios ni textos legales.
 
 - **Atención por pasos** para el médico veterinario (estilistas: formulario corto). En el celular, pantalla completa, «Guardar» siempre a la vista y borrador en el dispositivo por usuario y visita (B4).
@@ -301,3 +303,16 @@ Cada fallo se reprodujo primero con una prueba de fecha fija. **Sin migración, 
 - **Para después, sin corregir:** decidir qué pasa con la fórmula si se cancela la visita.
 - **Anotado sin corregir:** `01_app_role.sql` (PostgreSQL propio) también devuelve ese borrado si se vuelve a ejecutar; «Subir foto» y «Atajos de teclado» miden 36 px y «Ayuda» 43 px; cancelar o marcar «no atendida» una visita ya formulada no anula la fórmula; si cambian al profesional después de formular, la anula solo quien la emitió.
 - **Pendiente:** avisos al cliente (turno 7), subir resultados de exámenes (turno 6), confirmación de abogado sobre la firma en imagen y el tiempo de conservación.
+
+## Correcciones del turno 5 (`fix/formula-consistencia`)
+**Sin migración y sin variables nuevas.** Cada punto se reprodujo primero con una prueba.
+
+- **Alergias:** con texto en la ficha, ninguna pantalla dice «Ninguna registrada»; muestra lo escrito, como el PDF.
+- **Fórmula vigente:** la visita no pasa a «Cancelada» ni a «No atendida» (cliente, profesional y administración) hasta anularla. Las cancelaciones automáticas solo tocan reservas «Pendiente de pago», que no tienen fórmula.
+- **Al emitir y al anular** la pantalla se actualiza con la respuesta, sin esperar la recarga.
+- **Peso:** al formular llega el de la visita; si cambia, queda igual en la ficha, el historial y el PDF.
+- **Escritorio:** los pasos de la atención caben sin barra de desplazamiento.
+- **Perfil del estilista:** ya no pide la firma.
+- **Tras la revisión del PR:** con fórmula vigente tampoco se reprograma ni se cambia de profesional (quien emitió dejaba de ver la visita y no podía anular). «No puedo atenderla» le dice al veterinario que anule primero. La visita del estilista ya no pide las fórmulas. Se agregó `recorrido-completo.spec.ts`; la prueba «sin firma» ahora simula la falta de firma en vez de borrar la de Carlos, porque las dos corren a la vez.
+- **Aprobado por el propietario:** el peso sin cambios no toca la ficha; en tableta los pasos usan dos líneas; las visitas antiguas no se tocan.
+- **Anotado sin corregir:** una visita que ya hubiera cambiado de profesional con fórmula vigente antes de esta corrección sigue igual.

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Clock, MapPin, Navigation, Phone, Pill, Scissors, ShieldCheck, Stethoscope, TriangleAlert, UserRound } from 'lucide-react'
 import { esEstetica, textosAtencion } from '../lib/atencion'
+import { useAuth } from '../lib/auth-context'
+import { usePerfil } from '../lib/perfil'
 import type { CitaDetalle, Tratamiento } from '../lib/types'
 import { edad, fechaCorta, fechaLarga, hora, NOMBRE_ESPECIE } from '../lib/format'
 import { ChipEstado, ProgresoCita, Seccion } from './ui'
@@ -55,6 +57,10 @@ export function AlertaSalud({ mascota, variante = 'ficha' }: { mascota: CitaDeta
 /** Ficha de la cita compartida por los tres roles; cada rol añade sus acciones. */
 export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: ReactNode }) {
   const datosValoracion = cita.tratamiento ? valoracion(cita.tratamiento) : []
+  // Del equipo, solo el veterinario lee fórmulas: al estilista la API le responde 404, así que ni se piden.
+  const esPersonal = useAuth().usuario?.rol === 'Personal'
+  const cargo = usePerfil(esPersonal).data?.ficha?.cargo
+  const verFormulas = !esPersonal || cargo === 'Médico veterinario'
   const progreso = <ProgresoCita estado={cita.estado} enCamino={!!cita.en_camino_desde} sinProgramar={cita.cancelada_por_pago} />
   // El aviso «en camino» es para quien espera en casa; el profesional lo gestiona en su barra.
   const enCamino = cita.estado === 'Confirmada' && cita.en_camino_desde && cita.llegada_estimada && (
@@ -137,7 +143,7 @@ export function FichaCita({ cita, children }: { cita: CitaDetalle; children?: Re
         </Seccion>
       )}
 
-      <SeccionFormulas idMascota={cita.id_mascota} idCita={cita.id_cita} titulo="Fórmula" />
+      {verFormulas && <SeccionFormulas idMascota={cita.id_mascota} idCita={cita.id_cita} titulo="Fórmula" />}
 
       {children}
 
