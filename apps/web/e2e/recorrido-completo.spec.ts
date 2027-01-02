@@ -103,12 +103,15 @@ test('aislamiento: ninguna cuenta ve ni toca lo de otra (propietario, estilista,
 
 test('dos propietarios por el mismo horario y un doble clic: solo queda una visita', async () => {
   const [a, b] = [await escenario('choque1'), await escenario('choque2')]
-  const cuerpo = (id: number) => ({ id_mascota: id, id_servicio: 1, id_personal: 1, fecha: diaFuturo(85), hora_inicio: '11:00', medio_pago: 'Tarjeta' })
+  // Un día sin visitas del profesional: en una segunda corrida sobre la misma base, el de la anterior ya está ocupado.
+  let fecha = diaFuturo(85)
+  while ((await sql(`SELECT 1 FROM cita WHERE id_personal=1 AND fecha=$1 AND estado<>'Cancelada'`, [fecha])).length) fecha = diaFuturo(1, fecha)
+  const cuerpo = (id: number) => ({ id_mascota: id, id_servicio: 1, id_personal: 1, fecha, hora_inicio: '11:00', medio_pago: 'Tarjeta' })
   const r = await Promise.all([api('POST', '/pagos/checkout-cita', a.token, cuerpo(a.idMascota)), api('POST', '/pagos/checkout-cita', b.token, cuerpo(b.idMascota)),
     api('POST', '/pagos/checkout-cita', a.token, cuerpo(a.idMascota)), api('POST', '/pagos/checkout-cita', b.token, cuerpo(b.idMascota))])
   // Repetir el mismo pedido devuelve la misma reserva; lo que no puede haber es dos visitas.
   expect(new Set(r.filter((x) => x.estado < 300).map((x) => x.json.pago.referencia)).size).toBe(1)
-  expect(await sql(`SELECT 1 FROM cita WHERE id_personal=1 AND fecha=$1 AND hora_inicio='11:00' AND estado<>'Cancelada'`, [diaFuturo(85)])).toHaveLength(1)
+  expect(await sql(`SELECT 1 FROM cita WHERE id_personal=1 AND fecha=$1 AND hora_inicio='11:00' AND estado<>'Cancelada'`, [fecha])).toHaveLength(1)
   for (const x of r.filter((y) => y.estado >= 300)) expect(x.estado, JSON.stringify(x.json)).toBe(422)
 })
 
