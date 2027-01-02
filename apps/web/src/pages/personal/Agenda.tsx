@@ -28,7 +28,8 @@ import { IconoEspecie } from '../../components/Filas'
 import { AlertaSalud, FichaCita } from '../../components/DetalleCita'
 import { SaludCompacta } from '../cliente/Salud'
 import '../../styles/salud.css'
-import { useContextoAtencion } from '../../lib/formulas'
+import { useContextoAtencion, useFormulasMascota } from '../../lib/formulas'
+import { usePerfil } from '../../lib/perfil'
 import { Atencion } from './Atencion'
 import { sinAtencionPorPasos } from './medicamentos'
 
@@ -409,8 +410,8 @@ function FormNoAtendida({ cita, activa, espera, cargando, error, onVolver, onCon
  * «No puedo atenderla» (QA P2-3): avisa a la administración con un motivo. No cambia el estado ni avisa al cliente: la
  * administración decide si pasa la visita a otro profesional o la cancela. Se monta al abrir (cada apertura empieza vacía).
  */
-function FormNoPuedo({ cita, cargando, error, onVolver, onEnviar }: {
-  cita: CitaDetalle; cargando: boolean; error: unknown; onVolver: () => void; onEnviar: (motivo: string) => void
+function FormNoPuedo({ cita, formula, cargando, error, onVolver, onEnviar }: {
+  cita: CitaDetalle; formula?: string; cargando: boolean; error: unknown; onVolver: () => void; onEnviar: (motivo: string) => void
 }) {
   const [motivo, setMotivo] = useState('')
   const campos = erroresPorCampo(error)
@@ -420,6 +421,11 @@ function FormNoPuedo({ cita, cargando, error, onVolver, onEnviar }: {
         Avisamos a la administración para que reasigne la visita de <strong>{cita.mascota.nombre}</strong>.
         {' '}El cliente no recibe ningún aviso hasta que la administración decida; mientras tanto la visita sigue a tu nombre.
       </p>
+      {formula && (
+        <Alerta tipo="aviso">
+          <p>Primero anula la fórmula <span className="pc-numerico">{formula}</span>, en «Fórmula». Mientras siga vigente, la administración no puede cambiar el profesional, reprogramar ni cancelar esta visita.</p>
+        </Alerta>
+      )}
       <AreaTexto label="¿Por qué no puedes atenderla?" name="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)}
         maxLength={500} contador ayuda="Lo lee la administración. Mínimo 5 letras." error={campos.motivo} />
       <AlertaError error={error} />
@@ -473,6 +479,10 @@ export function AtencionCita() {
     abrir()
   }
   const noPuedo = useNoPuedoAtender(id)
+  // La fórmula vigente de esta visita (solo la lee el veterinario): con ella, la administración no puede reasignarla.
+  const esVeterinario = usePerfil().data?.ficha?.cargo === 'Médico veterinario'
+  const formulaVigente = useFormulasMascota(q.data?.id_mascota ?? 0, esVeterinario && !!q.data).data
+    ?.find((f) => f.id_cita === id && f.estado === 'Vigente')?.consecutivo
   const retirar = useRetirarAviso(id)
   const volver = { to: '/personal', texto: 'Volver a la agenda' }
   /** ¿Ya llegó el instante que fijó la API? (sin fecha: sin restricción). */
@@ -499,7 +509,9 @@ export function AtencionCita() {
               <div className="pc-detalle__principal">
                 {c.no_puede_en && (c.estado === 'Programada' || c.estado === 'Confirmada') && (
                   <Alerta tipo="aviso">
-                    <p><strong>Avisaste que no puedes atenderla.</strong> La administración ya lo sabe y reasignará la visita. No hace falta que hagas nada más. {textoAvisoDelProfesional(c.estado, visitaYaEmpezo(c.fecha, c.hora_inicio, ahora))}</p>
+                    <p><strong>Avisaste que no puedes atenderla.</strong> {formulaVigente
+                      ? <>La administración ya lo sabe, pero no puede reasignarla hasta que anules la fórmula <span className="pc-numerico">{formulaVigente}</span>.</>
+                      : 'La administración ya lo sabe y reasignará la visita. No hace falta que hagas nada más.'} {textoAvisoDelProfesional(c.estado, visitaYaEmpezo(c.fecha, c.hora_inicio, ahora))}</p>
                     {c.no_puede_motivo && <p className="pc-texto">Tu motivo: «{c.no_puede_motivo}»</p>}
                     <AlertaError error={retirar.error} />
                     {!visitaYaEmpezo(c.fecha, c.hora_inicio, ahora) && (
@@ -627,7 +639,7 @@ export function AtencionCita() {
                 )}
               </Dialogo>
               <Dialogo abierto={declinando} onCerrar={() => { setDeclinando(false); noPuedo.reset() }} titulo="No puedo atender esta visita">
-                <FormNoPuedo cita={c} cargando={noPuedo.isPending} error={noPuedo.error} onVolver={() => { setDeclinando(false); noPuedo.reset() }}
+                <FormNoPuedo cita={c} formula={formulaVigente} cargando={noPuedo.isPending} error={noPuedo.error} onVolver={() => { setDeclinando(false); noPuedo.reset() }}
                   onEnviar={(motivo) => noPuedo.mutate(motivo, { onSuccess: () => { setDeclinando(false); avisar('Avisamos a la administración') } })} />
               </Dialogo>
               <Dialogo abierto={ausente} onCerrar={() => { setAusente(false); estado.reset() }} titulo="¿Marcar como no atendida?">

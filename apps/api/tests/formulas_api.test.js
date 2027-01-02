@@ -575,6 +575,105 @@ describe('Fórmula vigente y estado de la visita', () => {
   });
 });
 
+describe('Fórmula vigente y cambios de la visita', () => {
+  beforeAll(async () => { await api('post', '/formulas/mi-firma', carlos).send({ imagen: png() }).expect(200); });
+  const filaDe = async (idCita) => (await query(
+    'SELECT estado, id_personal, fecha::text AS fecha, hora_inicio::text AS hora FROM cita WHERE id_cita = $1', [idCita])).rows[0];
+  const reasignar = (idCita, idPersonal) => api('patch', `/citas/${idCita}/profesional`, admin).send({ id_personal: idPersonal });
+  const reprogramar = (idCita, token) => { const { fecha, hora_inicio: hora } = hueco(); return api('patch', `/citas/${idCita}/reprogramar`, token).send({ fecha, hora }); };
+  const anular = (idFormula, token = carlos) => api('post', `/formulas/${idFormula}/anular`, token).send({ motivo: 'Cambia la visita' }).expect(200);
+  /** La fórmula se emite el día de la visita; luego la visita queda para otro día, sin haber empezado. */
+  async function aFuturo(idCita) {
+    const { fecha, hora_inicio: hora } = hueco();
+    await query(`UPDATE cita SET fecha = $2, hora_inicio = $3::time, hora_fin = $3::time + interval '30 minutes' WHERE id_cita = $1`, [idCita, fecha, hora]);
+  }
+  async function conFormulaAFuturo() {
+    const e = await emitida();
+    await aFuturo(e.idCita);
+    return e;
+  }
+  /** 409 FORMULA_VIGENTE, con qué no se puede hacer y quién debe anularla; la visita no cambia. */
+  async function rechazado(pedido, idCita, que, quien = /veterinario que la emitió/) {
+    const antes = await filaDe(idCita);
+    const r = await pedido;
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    expect(r.body.error.code).toBe('FORMULA_VIGENTE');
+    expect(r.body.error.message).toMatch(que);
+    expect(r.body.error.message).toMatch(/anular/);
+    expect(r.body.error.message).toMatch(quien);
+    expect(await filaDe(idCita)).toEqual(antes);
+  }
+
+  it('la administración no le cambia el profesional; tras anularla, sí', async () => {
+    const { idCita, f } = await conFormulaAFuturo();
+    await rechazado(reasignar(idCita, idVetB), idCita, /cambiar el profesional/);
+    await anular(f.id_formula);
+    await reasignar(idCita, idVetB).expect(200);
+  });
+
+  it('ni el cliente ni la administración la reprograman; tras anularla, sí', async () => {
+    const { idCita, f } = await conFormulaAFuturo();
+    await rechazado(reprogramar(idCita, dueno.token), idCita, /no se puede reprogramar/);
+    await rechazado(reprogramar(idCita, admin), idCita, /no se puede reprogramar/);
+    await anular(f.id_formula);
+    await reprogramar(idCita, dueno.token).expect(200);
+  });
+
+  it('con quien la emitió desactivado, la administración la anula y después reasigna, reprograma y cancela', async () => {
+    const otro = await profesional('Médico veterinario', { tarjeta_profesional: 'TP-557' });
+    await api('post', '/formulas/mi-firma', otro.token).send({ imagen: png() }).expect(200);
+    const visitas = [];
+    for (let i = 0; i < 3; i += 1) {
+      const idCita = await cita(await mascotaNueva(), { personal: otro.id });
+      const r = await emitir(idCita, receta(), otro.token);
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      await aFuturo(idCita);
+      visitas.push({ idCita, f: r.body });
+    }
+    await api('patch', `/personal/${otro.id}`, admin).send({ estado: 'Inactivo' }).expect(200);
+    const acciones = [
+      [(id) => reasignar(id, idVetB), /cambiar el profesional/],
+      [(id) => reprogramar(id, admin), /no se puede reprogramar/],
+      [(id) => api('patch', `/citas/${id}/estado`, admin).send({ estado: 'Cancelada', nota: 'Prueba' }), /cancelada/],
+    ];
+    for (const [i, [accion, que]] of acciones.entries()) {
+      const { idCita, f } = visitas[i];
+      await rechazado(accion(idCita), idCita, que, /administración, porque quien la emitió está desactivado/);
+      await anular(f.id_formula, admin);
+      const r = await accion(idCita);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+    }
+  });
+
+  it('«No puedo atenderla» se recibe y el veterinario tiene a mano la fórmula que debe anular', async () => {
+    const { idMascota, idCita, f } = await conFormulaAFuturo();
+    await api('post', `/citas/${idCita}/no-puedo`, carlos).send({ motivo: 'Se me cruzó una urgencia' }).expect(200);
+    const suya = (await api('get', `/mascotas/${idMascota}/formulas`, carlos)).body.find((x) => x.id_cita === idCita);
+    expect(suya).toMatchObject({ id_formula: f.id_formula, estado: 'Vigente', puede_anular: true });
+    await rechazado(reasignar(idCita, idVetB), idCita, /cambiar el profesional/);
+    await anular(f.id_formula);
+    await reasignar(idCita, idVetB).expect(200);
+  });
+
+  it('emitir y reasignar a la vez nunca deja la visita en otro profesional con fórmula vigente', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      // Visita de hoy que aún no empieza: se puede formular y también reasignar.
+      const idCita = await cita(await mascotaNueva(), { esHoy: false });
+      await query(`UPDATE cita SET fecha = $2, hora_inicio = '23:59', hora_fin = '23:59:59' WHERE id_cita = $1`, [idCita, hoy()]);
+      const [e, r] = await Promise.all([emitir(idCita), reasignar(idCita, idVetB)]);
+      const vigente = (await query('SELECT 1 FROM formula WHERE id_cita = $1 AND anulada_en IS NULL', [idCita])).rowCount > 0;
+      if (vigente) {
+        expect([e.status, r.status]).toEqual([201, 409]);
+        expect((await filaDe(idCita)).id_personal).toBe(idCarlos);
+      } else {
+        expect([e.status, r.status]).toEqual([404, 200]);
+      }
+      // Libera el horario para la siguiente vuelta.
+      await query(`UPDATE cita SET estado = 'Cancelada' WHERE id_cita = $1`, [idCita]);
+    }
+  });
+});
+
 describe('Peso de la visita', () => {
   beforeAll(async () => { await api('post', '/formulas/mi-firma', carlos).send({ imagen: png() }).expect(200); });
   const contexto = async (idCita) => (await api('get', `/citas/${idCita}/atencion`, carlos)).body;

@@ -36,14 +36,14 @@ const ponerFirma = () => sql(
   `INSERT INTO personal_firma (id_personal, imagen, tipo) VALUES (1, $1, 'image/png')
    ON CONFLICT (id_personal) DO UPDATE SET imagen = EXCLUDED.imagen`, [png()])
 
-/** Mascota nueva con una visita de Carlos: realizada hace tres días o confirmada para ahora. */
-async function visita(estado: 'Realizada' | 'Confirmada') {
+/** Mascota nueva con una visita de Carlos: realizada hace tres días o confirmada para ahora (`minutos` > 0: aún no empieza). */
+async function visita(estado: 'Realizada' | 'Confirmada', minutos = -10) {
   const mascota = nombreMascota()
   const dueno = propietarioNuevo('formula')
   const { token } = await clienteActivo(dueno)
   const idMascota = await registrarMascota(token, mascota)
   const id = await citaConfirmadaEn(idMascota, 'Calle 1', estado === 'Confirmada'
-    ? { minutos: -10 }
+    ? { minutos }
     : { fecha: masDias(hoyBogota(), -3), hora: '09:00' })
   if (estado === 'Realizada') await sql(`UPDATE cita SET estado = 'Realizada' WHERE id_cita = $1`, [id])
   return { id, idMascota, mascota, dueno }
@@ -222,29 +222,30 @@ test('al «Formular» no se piden datos que no se guardan, y sin medicamentos el
 
 test('sin firma se guarda el tratamiento y los medicamentos quedan en el borrador', async ({ page }) => {
   const v = await visita('Realizada')
-  await sql('DELETE FROM personal_firma WHERE id_personal = 1', [])
-  try {
-    await entrarComoVeterinario(page)
-    await page.goto(`/personal/citas/${v.id}`)
-    await page.getByRole('button', { name: 'Registrar tratamiento' }).click()
-    const dialogo = page.getByRole('dialog', { name: `Tratamiento de ${v.mascota}` })
-    await paso(dialogo, 'Tratamiento')
-    await dialogo.getByLabel('Descripción').fill('Valoración completa.')
-    await llenarMedicamento(dialogo)
-    await paso(dialogo, 'Revisar')
-    await expect(dialogo.getByRole('link', { name: 'Cárgala en tu perfil' })).toHaveAttribute('href', '/personal/perfil')
-    await dialogo.getByRole('button', { name: 'Guardar tratamiento' }).click()
-    await expect(dialogo).toBeHidden()
-    expect(await sql('SELECT 1 FROM tratamiento WHERE id_cita = $1', [v.id])).toHaveLength(1)
-    await ponerFirma()
-    await page.reload()
-    await page.getByRole('button', { name: 'Formular' }).click()
-    const otra = page.getByRole('dialog', { name: `Fórmula para ${v.mascota}` })
-    await paso(otra, 'Fórmula')
-    await expect(otra.getByLabel('Nombre genérico')).toHaveValue('Medicamento de prueba')
-  } finally {
-    await ponerFirma()
-  }
+  // La firma de Carlos no se borra de la base (otras pruebas emiten a la vez): se simula en lo que recibe la pantalla.
+  const atencion = `**/citas/${v.id}/atencion`
+  await page.route(atencion, async (ruta) => {
+    const r = await ruta.fetch()
+    await ruta.fulfill({ response: r, json: { ...(await r.json()), tiene_firma: false } })
+  })
+  await entrarComoVeterinario(page)
+  await page.goto(`/personal/citas/${v.id}`)
+  await page.getByRole('button', { name: 'Registrar tratamiento' }).click()
+  const dialogo = page.getByRole('dialog', { name: `Tratamiento de ${v.mascota}` })
+  await paso(dialogo, 'Tratamiento')
+  await dialogo.getByLabel('Descripción').fill('Valoración completa.')
+  await llenarMedicamento(dialogo)
+  await paso(dialogo, 'Revisar')
+  await expect(dialogo.getByRole('link', { name: 'Cárgala en tu perfil' })).toHaveAttribute('href', '/personal/perfil')
+  await dialogo.getByRole('button', { name: 'Guardar tratamiento' }).click()
+  await expect(dialogo).toBeHidden()
+  expect(await sql('SELECT 1 FROM tratamiento WHERE id_cita = $1', [v.id])).toHaveLength(1)
+  await page.unroute(atencion)
+  await page.reload()
+  await page.getByRole('button', { name: 'Formular' }).click()
+  const otra = page.getByRole('dialog', { name: `Fórmula para ${v.mascota}` })
+  await paso(otra, 'Fórmula')
+  await expect(otra.getByLabel('Nombre genérico')).toHaveValue('Medicamento de prueba')
 })
 
 test('si se pierde la respuesta y se anula, volver a emitir no presenta la anulada como nueva', async ({ page }) => {
@@ -421,6 +422,34 @@ test('consistencia · el perfil del estilista no pide la firma', async ({ page }
   await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
   await page.goto('/personal/perfil')
   await expect(page.getByText('Estilista', { exact: true }).first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(pedidas).toEqual([])
+})
+
+test('consistencia · «No puedo atenderla» con fórmula vigente manda anularla primero', async ({ page }) => {
+  const v = await visita('Confirmada', 30)
+  await emitirPorApi(v.id)
+  await iniciarSesion(page, DEMO.veterinario.correo, DEMO.veterinario.contrasena)
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+  await page.goto(`/personal/citas/${v.id}`)
+  await page.getByRole('button', { name: 'No puedo atenderla' }).click()
+  const dialogo = page.getByRole('dialog', { name: 'No puedo atender esta visita' })
+  await expect(dialogo.getByText(/Primero anula la fórmula F-\d{4}-\d{6}/)).toBeVisible()
+  await dialogo.getByLabel(/Por qué no puedes/).fill('Se me cruzó una urgencia')
+  await dialogo.getByRole('button', { name: 'Avisar a la administración' }).click()
+  await expect(page.getByText(/no puede reasignarla hasta que anules la fórmula F-/)).toBeVisible()
+})
+
+test('consistencia · la visita del estilista no pide las fórmulas de la mascota', async ({ page }) => {
+  const v = await visita('Confirmada', 30)
+  await sql('UPDATE cita SET id_personal = (SELECT id_personal FROM personal WHERE correo = $2), id_servicio = (SELECT id_servicio FROM servicio WHERE categoria = \'Estética\' AND estado = \'Activo\' ORDER BY id_servicio LIMIT 1) WHERE id_cita = $1',
+    [v.id, DEMO.estilista.correo])
+  const pedidas: string[] = []
+  page.on('request', (r) => { if (/\/mascotas\/\d+\/formulas/.test(r.url())) pedidas.push(r.url()) })
+  await iniciarSesion(page, DEMO.estilista.correo, DEMO.estilista.contrasena)
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+  await page.goto(`/personal/citas/${v.id}`)
+  await expect(page.getByRole('link', { name: 'Cómo llegar' })).toBeVisible()
   await page.waitForLoadState('networkidle')
   expect(pedidas).toEqual([])
 })

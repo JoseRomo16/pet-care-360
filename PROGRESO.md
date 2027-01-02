@@ -313,5 +313,6 @@ Cada fallo se reprodujo primero con una prueba de fecha fija. **Sin migración, 
 - **Peso:** al formular llega el de la visita; si cambia, queda igual en la ficha, el historial y el PDF.
 - **Escritorio:** los pasos de la atención caben sin barra de desplazamiento.
 - **Perfil del estilista:** ya no pide la firma.
-- **Anotado sin corregir:** reprogramar o cambiar de profesional una visita con fórmula vigente sigue permitido; la pantalla de visita del estilista pide las fórmulas de la mascota y recibe 404 (no muestra nada).
-- **Pendiente:** agregar `apps/web/e2e/recorrido-completo.spec.ts`, que el propietario adjuntó y no llegó a la sesión.
+- **Tras la revisión del PR:** con fórmula vigente tampoco se reprograma ni se cambia de profesional (quien emitió dejaba de ver la visita y no podía anular). «No puedo atenderla» le dice al veterinario que anule primero. La visita del estilista ya no pide las fórmulas. Se agregó `recorrido-completo.spec.ts`; la prueba «sin firma» ahora simula la falta de firma en vez de borrar la de Carlos, porque las dos corren a la vez.
+- **Aprobado por el propietario:** el peso sin cambios no toca la ficha; en tableta los pasos usan dos líneas; las visitas antiguas no se tocan.
+- **Anotado sin corregir:** una visita que ya hubiera cambiado de profesional con fórmula vigente antes de esta corrección sigue igual.

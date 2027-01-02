@@ -39,4 +39,4 @@ Si la cita muestra que el plan venció, pulsa **Ampliar vigencia**, elige la fec
 ## ¿Qué veo de una fórmula veterinaria?
 En la visita, en «Fórmula»: número, fecha, estado y profesional. No ves los medicamentos ni puedes descargarla. Solo puedes anularla si el veterinario que la emitió está **desactivado**: pulsa «Anular», escribe el motivo y pulsa «Anular fórmula». Queda quién la anuló y cuándo.
 
-Con una fórmula **vigente**, la visita no se puede cancelar ni marcar como no atendida (ni «El cliente no estuvo» ni «El profesional no asistió»). Primero la anula el veterinario que la emitió o, si está desactivado, tú.
+Con una fórmula **vigente**, la visita no se puede cancelar, marcar como no atendida (ni «El cliente no estuvo» ni «El profesional no asistió»), reprogramar ni pasar a otro profesional: la app te lo dice al intentarlo. Primero la anula el veterinario que la emitió o, si está desactivado, tú; después ya puedes hacer el cambio.

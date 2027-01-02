@@ -20,7 +20,7 @@ Puedes cancelar o reprogramar desde la app hasta un límite antes de la hora de 
 
 Solo se pueden cancelar o reprogramar las citas que están «Programada» o «Confirmada».
 
-Si el veterinario ya emitió la fórmula de esa visita, no se puede cancelar: la app te lo dice. Primero el veterinario debe anularla; escríbele a soporte desde «Necesito ayuda».
+Si el veterinario ya emitió la fórmula de esa visita, no se puede cancelar ni reprogramar: la app te lo dice. Primero el veterinario debe anularla; escríbele a soporte desde «Necesito ayuda».
 
 ## ¿Cómo cancelo una cita?
 1. Entra a «Citas» y abre la cita.

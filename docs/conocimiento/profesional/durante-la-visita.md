@@ -38,7 +38,7 @@ También puedes formular con la visita **confirmada** desde su día: **Más opci
 ## ¿Cómo corrijo una fórmula?
 Una fórmula emitida no se edita. En la visita, en **Fórmula**, pulsa **Anular**, escribe el motivo y pulsa **Anular fórmula**; después emite otra. La anulada se conserva y su descarga dice «ANULADA». Solo la anula quien la emitió.
 
-Mientras la fórmula esté vigente, la visita no se puede cancelar ni marcar como no atendida: primero anúlala.
+Mientras la fórmula esté vigente, la visita no se puede cancelar, marcar como no atendida, reprogramar ni pasar a otro profesional: primero anúlala.
 
 ## ¿Qué hago si nadie abre la puerta?
 1. Llama al cliente al teléfono que muestra la visita.
@@ -49,6 +49,8 @@ Mientras la fórmula esté vigente, la visita no se puede cancelar ni marcar com
 
 ## ¿Qué hago si no puedo atender una visita?
 Antes de la hora de inicio, abre la visita, pulsa **No puedo atenderla**, escribe el motivo y pulsa **Avisar a la administración**. La visita sigue a tu nombre hasta que la administración decida, y el cliente no recibe aviso.
+
+Si ya emitiste la fórmula de esa visita, **anúlala primero** (en la visita, en «Fórmula»): la app te lo recuerda. El aviso le llega igual a la administración, pero no podrá reasignar ni cancelar la visita mientras la fórmula esté vigente.
 
 ## ¿Qué hago si después sí puedo atenderla?
 Antes de la hora de inicio, pulsa **Sí puedo atenderla** (si la visita aún no estaba confirmada, confirmarla también retira el aviso). Con la visita ya empezada, habla directamente con la administración.
